@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserService {
+	
 	private final UserRepository userRepository;
 	private final SocialAccountRepository socialAccountRepository;
 	

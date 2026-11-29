@@ -18,7 +18,8 @@ public class AuthService {
 	private final String kakaoClientId;
 	private final String baseRedirectUri;
 
-	public AuthService(@Value("${oauth.kakao.client-id}") String kakaoClientId,
+	public AuthService(
+			@Value("${oauth.kakao.client-id}") String kakaoClientId,
 			@Value("${oauth.base-redirect-uri}") String baseRedirectUri) {
 		this.kakaoClientId = kakaoClientId;
 		this.baseRedirectUri = baseRedirectUri;
