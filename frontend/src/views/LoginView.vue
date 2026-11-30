@@ -1,6 +1,6 @@
 <script setup>
 // PC01 강호 입문 (소셜 로그인) — /login
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import AppLogo from '@/components/AppLogo.vue'
@@ -39,6 +39,14 @@ const error = ref(loginMessages.get(reason) ?? '')
 
 // TODO(API 연결): GET /api/sessions/active 로 진행 중인 세션 확인. 지금은 목업이에요.
 const activeSession = { subject: '데이터베이스', elapsed: '00:42:10' }
+
+function onPageShow(event) {
+  // 뒤로가기 캐시에서 복원되면 이동 중이던 상태도 함께 돌아와요.
+  if (event.persisted) loadingProvider.value = null
+}
+
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
 async function login(provider) {
   if (loadingProvider.value) return
