@@ -7,17 +7,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.wuxiamate.auth.dto.request.OAuthCallbackRequest;
+import com.wuxiamate.auth.dto.request.SignupRequest;
 import com.wuxiamate.auth.dto.response.AuthorizeUrlResponse;
+import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.auth.service.AuthService;
+import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.user.dto.response.UserResponse;
 import com.wuxiamate.user.service.UserService;
 
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -51,14 +55,14 @@ public class AuthController {
 			@PathVariable String provider,
 			@Valid @RequestBody OAuthCallbackRequest body,
 			HttpServletRequest request) {
-		
+
 		var response = authService.callback(
-				OAuthProvider.fromPath(provider), 
-				body.code(), 
-				body.state(), 
+				OAuthProvider.fromPath(provider),
+				body.code(),
+				body.state(),
 				request
 			);
-		
+
 		return ResponseEntity
 				.ok()
 				.cacheControl(CacheControl.noStore())
