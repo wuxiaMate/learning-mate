@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -9,6 +10,11 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
+    },
+    {
+      path: '/auth/callback/:provider(google|kakao|naver)',
+      name: 'auth-callback',
+      component: () => import('@/views/OAuthCallbackView.vue'),
     },
     // 사이드바가 있는 화면들
     {
@@ -22,6 +28,7 @@ const router = createRouter({
           path: 'focus/new',
           name: 'focus-new',
           component: () => import('@/views/FocusSetupView.vue'),
+          meta: { requiresAuth: true },
         },
       ],
     },
@@ -30,9 +37,21 @@ const router = createRouter({
       path: '/focus/:sessionId',
       name: 'focus-session',
       component: () => import('@/views/FocusSessionView.vue'),
+      meta: { requiresAuth: true },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return
+
+  try {
+    await useAuthStore().refresh()
+  } catch (error) {
+    const reason = error.response?.status === 401 ? 'login-required' : 'session-check-failed'
+    return { name: 'login', query: { reason } }
+  }
 })
 
 export default router

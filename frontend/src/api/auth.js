@@ -9,6 +9,25 @@ export async function getAuthorizeUrl(provider) {
   return res.data.data.url
 }
 
+export async function completeOAuth(provider, code, state) {
+  const res = await client.post(`/auth/oauth/${provider}/callback`, { code, state })
+  return res.data.data
+}
+
+export async function signup(nickname) {
+  const res = await client.post('/auth/signup', { nickname })
+  return res.data.data
+}
+
+export async function getMe() {
+  const res = await client.get('/auth/me')
+  return res.data.data
+}
+
+export async function logout() {
+  await client.post('/auth/logout')
+}
+
 /** API 에러에서 화면에 띄울 문장을 꺼내요. 서버가 꺼져 있으면 기본 문장을 써요. */
 export function errorMessage(
   error,
