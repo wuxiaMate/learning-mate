@@ -1,0 +1,31 @@
+package com.wuxiamate.global.exception;
+
+import org.springframework.http.HttpStatus;
+
+public enum ErrorCode {
+    UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 제공자예요."),
+    INVALID_OAUTH_STATE(HttpStatus.BAD_REQUEST, "로그인을 처음부터 다시 시도해 주세요."),
+    OAUTH_FAILED(HttpStatus.UNAUTHORIZED, "소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요."),
+    OAUTH_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "소셜 로그인 제공자에 연결할 수 없어요."),
+    OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "이 소셜 로그인을 아직 사용할 수 없어요."),
+    SIGNUP_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "가입 시간이 만료됐어요. 로그인부터 다시 해 주세요."),
+    SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 가입된 계정이에요. 다시 로그인해 주세요."),
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String message() {
+        return message;
+    }
+}

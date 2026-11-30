@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/dev")
 @RequiredArgsConstructor
 public class DevAuthController {
+	
 	private final UserService userService;
 	
 	@PostMapping("/login")

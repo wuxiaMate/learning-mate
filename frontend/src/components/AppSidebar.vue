@@ -1,5 +1,8 @@
 <script setup>
-import { RouterLink } from 'vue-router'
+import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { errorMessage } from '@/api/auth'
+import { useAuthStore } from '@/stores/auth'
 import AppIcon from './AppIcon.vue'
 import AppLogo from './AppLogo.vue'
 
@@ -24,8 +27,26 @@ const SECTIONS = [
   },
 ]
 
-// TODO(API 연결): GET /api/auth/me 로 교체
-const me = { nickname: '김싸피', initial: 'A', title: '이류 고수', power: 1380 }
+const progress = { title: '이류 고수', power: 1380 }
+const auth = useAuthStore()
+const router = useRouter()
+const signingOut = ref(false)
+const logoutError = ref('')
+
+async function signOut() {
+  if (signingOut.value) return
+  signingOut.value = true
+  logoutError.value = ''
+
+  try {
+    await auth.signOut()
+    await router.replace({ name: 'login' })
+  } catch (e) {
+    logoutError.value = errorMessage(e)
+  } finally {
+    signingOut.value = false
+  }
+}
 </script>
 
 <template>
@@ -49,18 +70,27 @@ const me = { nickname: '김싸피', initial: 'A', title: '이류 고수', power:
       </template>
     </nav>
 
-    <div class="me">
-      <span class="avatar">{{ me.initial }}</span>
+    <div v-if="auth.user" class="me">
+      <span class="avatar">{{ Array.from(auth.user.nickname)[0] }}</span>
       <div class="me-text">
-        <b>{{ me.nickname }}</b>
+        <b>{{ auth.user.nickname }}</b>
         <span
-          ><b class="gold">{{ me.title }}</b> · 내공 {{ me.power.toLocaleString() }}</span
+          ><b class="gold">{{ progress.title }}</b> · 내공
+          {{ progress.power.toLocaleString() }}</span
         >
       </div>
-      <RouterLink :to="{ name: 'login' }" class="logout" title="로그아웃">
+      <button
+        type="button"
+        class="logout"
+        aria-label="로그아웃"
+        title="로그아웃"
+        :disabled="signingOut"
+        @click="signOut"
+      >
         <AppIcon name="logout" :size="16" />
-      </RouterLink>
+      </button>
     </div>
+    <p v-if="logoutError" class="logout-error" role="alert">{{ logoutError }}</p>
   </aside>
 </template>
 
@@ -154,8 +184,17 @@ a.item:hover {
 }
 .logout {
   color: #857865;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 .logout:hover {
   color: #fff;
+}
+.logout-error {
+  margin: 0 14px 12px;
+  color: #f7b5a6;
+  font-size: 12px;
 }
 </style>

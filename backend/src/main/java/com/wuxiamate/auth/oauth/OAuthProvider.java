@@ -1,11 +1,36 @@
 package com.wuxiamate.auth.oauth;
 
-/**
- * 지원하는 소셜 로그인 제공자 (PC-01 명세 1장).
- * DB의 social_accounts.provider 에는 이 이름(GOOGLE, KAKAO, NAVER)이 문자열로 저장돼요.
- */
+import com.wuxiamate.global.exception.BusinessException;
+import com.wuxiamate.global.exception.ErrorCode;
+
 public enum OAuthProvider {
-	GOOGLE,
-	KAKAO,
-	NAVER
+	GOOGLE("google", "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token",
+			"https://openidconnect.googleapis.com/v1/userinfo", "openid email profile"),
+	KAKAO("kakao", "https://kauth.kakao.com/oauth/authorize", "https://kauth.kakao.com/oauth/token",
+			"https://kapi.kakao.com/v2/user/me", ""),
+	NAVER("naver", "https://nid.naver.com/oauth2.0/authorize", "https://nid.naver.com/oauth2.0/token",
+			"https://openapi.naver.com/v1/nid/me", "");
+
+	final String path;
+	final String authorizeUrl;
+	final String tokenUrl;
+	final String profileUrl;
+	final String scope;
+
+	OAuthProvider(String path, String authorizeUrl, String tokenUrl, String profileUrl, String scope) {
+		this.path = path;
+		this.authorizeUrl = authorizeUrl;
+		this.tokenUrl = tokenUrl;
+		this.profileUrl = profileUrl;
+		this.scope = scope;
+	}
+
+	public static OAuthProvider fromPath(String path) {
+		return switch (path) {
+		case "google" -> GOOGLE;
+		case "kakao" -> KAKAO;
+		case "naver" -> NAVER;
+		default -> throw new BusinessException(ErrorCode.UNSUPPORTED_PROVIDER);
+		};
+	}
 }

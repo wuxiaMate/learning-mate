@@ -1,6 +1,7 @@
 <script setup>
 // PC01 강호 입문 (소셜 로그인) — /login
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import AppLogo from '@/components/AppLogo.vue'
 import FocusScene from '@/components/FocusScene.vue'
@@ -27,10 +28,25 @@ const RECENT_KEY = 'lm:lastProvider'
 const recentProvider = ref(localStorage.getItem(RECENT_KEY))
 
 const loadingProvider = ref(null)
-const error = ref('')
+const reason = useRoute().query.reason
+const loginMessages = new Map([
+  ['oauth-cancelled', '소셜 로그인을 취소했어요.'],
+  ['oauth-failed', '소셜 로그인에 실패했어요. 다시 시도해 주세요.'],
+  ['login-required', '로그인이 필요해요.'],
+  ['session-check-failed', '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.'],
+])
+const error = ref(loginMessages.get(reason) ?? '')
 
 // TODO(API 연결): GET /api/sessions/active 로 진행 중인 세션 확인. 지금은 목업이에요.
 const activeSession = { subject: '데이터베이스', elapsed: '00:42:10' }
+
+function onPageShow(event) {
+  // 뒤로가기 캐시에서 복원되면 이동 중이던 상태도 함께 돌아와요.
+  if (event.persisted) loadingProvider.value = null
+}
+
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
 async function login(provider) {
   if (loadingProvider.value) return

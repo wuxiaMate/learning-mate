@@ -14,7 +14,7 @@ import com.wuxiamate.user.entity.SocialAccount;
  */
 public interface SocialAccountRepository extends JpaRepository<SocialAccount, Long> {
 
-	/** 콜백에서 "이미 가입한 소셜 계정인가" 확인 (PC-01 명세 7-2 4단계). */
+	/** 콜백에서 "이미 가입한 소셜 계정인가" 확인 */
 	Optional<SocialAccount> findByProviderAndProviderUserId(OAuthProvider provider, String providerUserId);
 
 	/** /me 응답의 providers 목록용. user.id 로 찾아요 (user_id 컬럼). */
