@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { startFocusSession} from '@/api/focus'
 
 /**
  * 폐관 수련(집중 세션) 상태
@@ -89,38 +90,81 @@ export const useFocusStore = defineStore('focus', () => {
     session.value.events.push({ id: crypto.randomUUID(), type, at: Date.now() })
   }
 
+  // API 연결 전 로컬 세션 시작
+  // function start() {
+  //   const plan = PLANS.find((p) => p.id === setup.planId)
+  //   const startedAt = Date.now()
+  //   session.value = {
+  //     id: String(Math.floor(startedAt / 1000) % 100000),
+  //     mode: setup.mode,
+  //     subjectId: setup.subjectId,
+  //     goal: setup.goal || '자유 수련',
+  //     track: setup.track,
+  //     bgmOn: setup.bgmOn,
+  //     volume: setup.volume,
+  //     startedAt,
+  //     plannedSeconds: (plan?.minutes ?? DEFAULT_MINUTES) * 60,
+  //     state: 'FOCUS', // FOCUS | PAUSED (AWAY · UNKNOWN 은 AI 감지 연결 후)
+  //     focusMsBefore: 0, // 이전 FOCUS 구간들의 합
+  //     focusSince: startedAt, // 현재 FOCUS 구간 시작 시각
+  //     events: [],
+  //   }
+  //   logEvent('START')
+  //   startTicker()
+  //   return session.value.id
+  // }
+
   /** 입관: 세션을 만들고 id 를 돌려줘요 */
-  function start() {
-    const plan = PLANS.find((p) => p.id === setup.planId)
-    const startedAt = Date.now()
+  async function start() {
+    const { planId, subjectId, mode, goal, track, bgmOn, volume} = setup
+    const plan = PLANS.find((item) => item.id === planId)
+
+    const created = await startFocusSession({
+      mode, 
+      goal, 
+      startedAt: new Date().toISOString(),
+    })
+
+    const startedAt = Date.parse(created.startedAt)
+    const id = String(created.id)
+
     session.value = {
-      id: String(Math.floor(startedAt / 1000) % 100000),
-      mode: setup.mode,
-      subjectId: setup.subjectId,
-      goal: setup.goal || '자유 수련',
-      track: setup.track,
-      bgmOn: setup.bgmOn,
-      volume: setup.volume,
+      id,
+      mode: created.mode,
+      subjectId,
+      goal: created.goal || '자유 수련',
+      track,
+      bgmOn,
+      volume,
       startedAt,
       plannedSeconds: (plan?.minutes ?? DEFAULT_MINUTES) * 60,
-      state: 'FOCUS', // FOCUS | PAUSED (AWAY · UNKNOWN 은 AI 감지 연결 후)
+      state: created.currentState, // FOCUS | PAUSED (AWAY · UNKNOWN 은 AI 감지 연결 후)
       focusMsBefore: 0, // 이전 FOCUS 구간들의 합
-      focusSince: startedAt, // 현재 FOCUS 구간 시작 시각
-      events: [],
+      focusSince: created.currentState === 'FOCUS' ? startedAt : null, // 현재 FOCUS 구간 시작 시각
+      events: [{id: `start-${id}`, type: 'START', at: startedAt}],
     }
-    logEvent('START')
+
+    now.value = Date.now()
     startTicker()
-    return session.value.id
+    return id
   }
+
+  // API 연결 전 데모 세션 복구
+  // function ensureSession(id) {
+  //   if (session.value?.id === id) {
+  //     if (!ticker) startTicker()
+  //     return
+  //   }
+  //   start()
+  //   session.value.id = id
+  // }
 
   /** 주소로 바로 들어왔는데 세션이 없으면 (새로고침 등) 데모 세션을 만들어요 */
   function ensureSession(id) {
-    if (session.value?.id === id) {
-      if (!ticker) startTicker()
-      return
-    }
-    start()
-    session.value.id = id
+    if (session.value?.id !== id) return false
+    if (!ticker) startTicker()
+    
+      return true
   }
 
   function pause() {

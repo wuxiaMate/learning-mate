@@ -13,7 +13,7 @@ public record StartFocusSessionResponse(
 		SessionMode mode,
 		SessionState currentState,
 		String goal,
-		Instant stasrtedAt
+		Instant startedAt
 ) {
 	public static StartFocusSessionResponse from(FocusSession session) {
 		return new StartFocusSessionResponse(

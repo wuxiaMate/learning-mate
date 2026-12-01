@@ -20,7 +20,10 @@ const route = useRoute()
 const router = useRouter()
 const focus = useFocusStore()
 
-focus.ensureSession(String(route.params.sessionId))
+// focus.ensureSession(String(route.params.sessionId))
+if (!focus.ensureSession(String(route.params.sessionId))){
+  router.replace({ name: 'focus-new'})
+}
 const session = computed(() => focus.session)
 const subject = computed(() => findSubject(session.value?.subjectId))
 const paused = computed(() => session.value?.state === 'PAUSED')

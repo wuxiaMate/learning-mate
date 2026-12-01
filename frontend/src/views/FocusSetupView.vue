@@ -99,9 +99,40 @@ const summary = computed(() =>
     .join(' · '),
 )
 
-function startSession() {
-  const id = focus.start()
-  router.push({ name: 'focus-session', params: { sessionId: id } })
+// API 연결 전 시작 버튼 처리
+// function startSession() {
+//   const id = focus.start()
+//   router.push({ name: 'focus-session', params: { sessionId: id } })
+// }
+
+const starting = ref(false)
+const startError = ref('')
+
+async function startSession() {
+  if (starting.value || !setup.subjectId) return
+
+  starting.value = true
+  startError.value = ''
+  
+  try{
+    const id = await focus.start()
+    await router.push({ name: 'focus-session', params: { sessionId: id}})
+  } catch (error){
+    const status = error.response?.status
+
+    if (status === 409){
+      startError.value = '이미 진행 중인 수련이 있어요.'
+    } else if (status === 401){
+      startError.value = '로그인한 뒤 다시 시작해 주세요'
+    } if (status === 400){
+      startError.value = '시작 설정을 확인해 주세요. 목표는 100자까지 입력할 수 있어요.'
+    } else{
+      startError.value = '수련을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    }
+  } finally {
+    starting.value = false
+  }
+
 }
 
 function onKeydown(e) {
@@ -368,9 +399,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
       <div class="start-row">
         <span class="muted">{{ summary }}</span>
+        <!-- API 연결 전 시작 버튼
         <button type="button" class="btn btn-lg" :disabled="!setup.subjectId" @click="startSession">
           <AppIcon name="play" :size="15" />
           폐관 시작
+          <span class="kbd enter">Enter</span>
+        </button>
+        -->
+        <button type="button" class="btn btn-lg" :disabled="starting || !setup.subjectId" @click="startSession">
+          <AppIcon name="play" :size="15" />
+          {{ starting ? '시작 중…' : '폐관 시작'}}
           <span class="kbd enter">Enter</span>
         </button>
       </div>
