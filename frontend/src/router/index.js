@@ -12,6 +12,7 @@ const router = createRouter({
       component: () => import('@/views/LoginView.vue'),
     },
     {
+      // 제공자가 브라우저를 돌려보내는 Vue 경로예요. 이 화면이 이어서 백엔드 콜백 API를 호출해요.
       path: '/auth/callback/:provider(google|kakao|naver)',
       name: 'auth-callback',
       component: () => import('@/views/OAuthCallbackView.vue'),
@@ -43,12 +44,14 @@ const router = createRouter({
   ],
 })
 
+// requiresAuth가 설정된 화면에 들어가기 전에 /me로 세션을 확인해요.
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
 
   try {
     await useAuthStore().refresh()
   } catch (error) {
+    // 401은 로그인이 필요한 경우로 처리하고, 그 외 오류는 세션 확인 실패로 안내해요.
     const reason = error.response?.status === 401 ? 'login-required' : 'session-check-failed'
     return { name: 'login', query: { reason } }
   }

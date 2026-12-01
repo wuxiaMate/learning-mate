@@ -33,6 +33,7 @@ const router = useRouter()
 const signingOut = ref(false)
 const logoutError = ref('')
 
+// 로그아웃 요청이 진행 중일 때 중복 클릭을 막고, 완료되면 로그인 화면으로 이동해요.
 async function signOut() {
   if (signingOut.value) return
   signingOut.value = true

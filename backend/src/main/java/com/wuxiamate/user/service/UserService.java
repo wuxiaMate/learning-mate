@@ -24,6 +24,7 @@ public class UserService {
 	
 	public UserResponse getUser(Long userId) {
 		User user = userRepository.findById(userId).orElseThrow();
+		// 로그인과 /me 응답에 포함할 연결된 소셜 로그인 제공자 목록을 조회한다.
 		List<OAuthProvider> providers = socialAccountRepository.findAllByUserId(userId)
 				.stream()
 				.map(SocialAccount::getProvider)
