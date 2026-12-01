@@ -36,6 +36,7 @@ server:
 
 # 소셜 로그인. client-id·secret은 application-local.yml 또는 환경변수로 넣어요.
 oauth:
+  # 제공자가 인증 후 브라우저를 돌려보낼 Vue 콜백의 기본 주소예요. 제공자 경로는 코드에서 붙여요.
   base-redirect-uri: ${APP_BASE_URL:http://localhost:5173}/auth/callback
   google:
     client-id: ${GOOGLE_CLIENT_ID:}

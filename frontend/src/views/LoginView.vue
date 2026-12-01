@@ -23,11 +23,12 @@ const FEATURES = [
   { icon: 'users', text: '초대 코드로 함께하는 문파 합동 수련' },
 ]
 
-// 마지막에 쓴 제공자는 서버와 관계없이 브라우저에 저장해요 (01-auth.md)
+// 브라우저에 저장한 제공자 ID는 로그인 버튼의 ‘최근 사용’ 표시를 보여주는 데 사용해요.
 const RECENT_KEY = 'lm:lastProvider'
 const recentProvider = ref(localStorage.getItem(RECENT_KEY))
 
 const loadingProvider = ref(null)
+// 콜백 화면이나 라우터 가드가 로그인 화면으로 돌려보낼 때 넘긴 사유를 안내 문구로 바꿔요.
 const reason = useRoute().query.reason
 const loginMessages = new Map([
   ['oauth-cancelled', '소셜 로그인을 취소했어요.'],
@@ -41,18 +42,20 @@ const error = ref(loginMessages.get(reason) ?? '')
 const activeSession = { subject: '데이터베이스', elapsed: '00:42:10' }
 
 function onPageShow(event) {
-  // 뒤로가기 캐시에서 복원되면 이동 중이던 상태도 함께 돌아와요.
+  // 뒤로가기로 로그인 화면이 캐시에서 복원되면 이전 로딩 상태를 풀어 버튼을 다시 사용할 수 있게 해요.
   if (event.persisted) loadingProvider.value = null
 }
 
 onMounted(() => window.addEventListener('pageshow', onPageShow))
 onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
+// 소셜 로그인 버튼에서 받은 제공자 ID로 로그인 흐름을 시작해요.
 async function login(provider) {
   if (loadingProvider.value) return
   error.value = ''
   loadingProvider.value = provider
   try {
+    // 백엔드에서 인가 URL을 받고, 브라우저를 제공자의 로그인 화면으로 이동시켜요.
     const url = await getAuthorizeUrl(provider)
     localStorage.setItem(RECENT_KEY, provider)
     location.href = url

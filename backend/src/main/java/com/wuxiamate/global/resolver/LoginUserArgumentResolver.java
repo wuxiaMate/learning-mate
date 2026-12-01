@@ -18,6 +18,7 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
 
 	@Override
 	public boolean supportsParameter(MethodParameter parameter) {
+		// @LoginUser가 붙은 Long 인자에만 이 Resolver를 적용한다.
 		return parameter.hasParameterAnnotation(LoginUser.class)
 				&& parameter.getParameterType() == Long.class;
 	}
@@ -27,6 +28,7 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
 			ModelAndViewContainer container,
 			NativeWebRequest request,
 			WebDataBinderFactory binderFactory) {
+		// 인터셉터가 현재 요청에 넣어 둔 ID를 읽어 컨트롤러 인자로 넘긴다.
 		Object userId = request.getAttribute(SessionConst.LOGIN_USER_ID, RequestAttributes.SCOPE_REQUEST);
 		if (!(userId instanceof Long)) {
 			throw new BusinessException(ErrorCode.UNAUTHENTICATED);

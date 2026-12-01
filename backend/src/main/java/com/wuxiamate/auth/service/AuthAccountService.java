@@ -29,6 +29,8 @@ public class AuthAccountService {
 
     @Transactional
     public Optional<UserResponse> loginIfRegistered(OAuthProvider provider, OAuthProfile profile) {
+        // 제공자와 제공자 사용자 ID로 연결된 계정을 찾는다.
+        // 계정을 찾으면 마지막 로그인 시각을 기록하고 연결된 사용자 정보를 반환한다.
         return accounts.findByProviderAndProviderUserId(provider, profile.providerUserId()).map(account -> {
             account.recordLogin(Instant.now());
             return userService.getUser(account.getUser().getId());
@@ -38,7 +40,9 @@ public class AuthAccountService {
     @Transactional
     public UserResponse register(OAuthProvider provider, String providerUserId, String email, String nickname) {
         Instant now = Instant.now();
+        // 사용자 생성과 소셜 계정 연결을 한 트랜잭션에서 처리한다.
         User user = users.save(User.signUp(nickname, now));
+        // 연결을 저장하고 SQL을 바로 실행해 중복 제약 위반이 있으면 서비스에서 처리할 수 있게 한다.
         accounts.saveAndFlush(SocialAccount.link(user, provider, providerUserId, email, now));
         return UserResponse.of(user, List.of(provider));
     }
