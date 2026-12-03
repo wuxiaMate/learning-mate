@@ -1,0 +1,75 @@
+<script setup>
+// 수련록의 한 회차: 시작 시각, 이름, 분량을 한 줄에 두고, 펼치면 구간 띠와 내공을 보여요.
+import { computed } from 'vue'
+import { clockFormatter, formatDuration } from '@/lib/dates'
+import { recordEvents } from '@/lib/records'
+import { useJournalStore } from '@/stores/journal'
+import { rewardNote } from '@/stores/training'
+import { useYardStore } from '@/stores/yard'
+import RecordTimeline from './RecordTimeline.vue'
+
+const props = defineProps({
+  record: { type: Object, required: true },
+  index: { type: Number, required: true },
+  open: { type: Boolean, default: false },
+  restoring: { type: Boolean, default: false },
+  origin: { type: String, required: true },
+})
+const emit = defineEmits(['toggle'])
+
+const journal = useJournalStore()
+const yard = useYardStore()
+
+const clock = computed(() =>
+  clockFormatter(journal.settings.timezone).format(props.record.startedAt),
+)
+const events = computed(() => recordEvents(props.record))
+const note = computed(() => rewardNote(props.record).trim())
+
+function onSummaryClick(event) {
+  // 한 번에 한 회차만 펼쳐요.
+  event.preventDefault()
+  emit('toggle', props.index)
+}
+</script>
+
+<template>
+  <details class="record-session" name="record-sessions" :data-record="index" :open="open">
+    <summary class="record-entry" @click="onSummaryClick">
+      <time :datetime="new Date(record.startedAt).toISOString()">{{ clock }}</time>
+      <span class="record-marker" aria-hidden="true"></span>
+      <span class="record-work"
+        ><strong>{{ record.name }}</strong
+        >{{ ' ' }}<span class="record-duration">({{ formatDuration(record.duration) }})</span
+        ><span
+          v-if="journal.hasTimelapse(record)"
+          class="record-video-icon"
+          role="img"
+          aria-label="타임랩스 있음"
+          title="타임랩스 있음"
+        ></span
+      ></span>
+      <span class="record-entry-arrow" aria-hidden="true"></span>
+    </summary>
+    <div v-if="open" class="record-inspect">
+      <RecordTimeline :events="events" />
+      <div class="record-inspect-stats">
+        <div class="record-earned">
+          <strong>내공 +{{ record.reward ?? 0 }}</strong>
+          <span v-if="note">{{ note }}</span>
+        </div>
+        <button
+          class="side-text-button"
+          type="button"
+          data-open="record-detail"
+          :data-record="index"
+          :data-origin="origin"
+          :data-restore-focus="restoring ? '' : null"
+          @click="yard.openPanel('record-detail', { record: String(index), origin })"
+        >
+          상세히 보기 ›
+        </button>
+      </div>
+    </div>
+  </details>
+</template>

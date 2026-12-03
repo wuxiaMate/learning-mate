@@ -1,0 +1,122 @@
+import { expect } from '@playwright/test'
+
+// 시안 캡처를 찍은 날(2026-12-02 수요일)의 오후 1시로 시계를 맞춰요.
+export const NOW = new Date('2026-12-02T13:00:00+09:00')
+export const USER = { id: 41, nickname: '청연', timezone: 'Asia/Seoul', providers: ['GOOGLE'] }
+
+function ok(data) {
+  return { json: { success: true, data, error: null } }
+}
+
+function fail(status, code, message) {
+  return { status, json: { success: false, data: null, error: { code, message } } }
+}
+
+/**
+ * 백엔드 인증 API(docs/backend/01-auth.md)를 흉내 내요.
+ * @returns 호출 기록과 상태를 바꾸는 손잡이
+ */
+export async function mockApi(page, { loggedIn = true, user = USER, callback = 'LOGGED_IN' } = {}) {
+  const state = { loggedIn, user, callback, calls: [] }
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill(
+      state.loggedIn ? ok(state.user) : fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'),
+    ),
+  )
+  await page.route('**/api/auth/logout', (route) => {
+    state.calls.push({ type: 'logout' })
+    state.loggedIn = false
+    return route.fulfill({ status: 204, body: '' })
+  })
+  await page.route('**/api/auth/oauth/*/authorize-url', (route) => {
+    const url = new URL(route.request().url())
+    const provider = url.pathname.split('/').at(-2)
+    state.calls.push({ type: 'authorize', provider })
+    return route.fulfill(
+      ok({ url: `${url.origin}/auth/callback/${provider}?code=test-code&state=test-state` }),
+    )
+  })
+  await page.route('**/api/auth/oauth/*/callback', (route) => {
+    const provider = new URL(route.request().url()).pathname.split('/').at(-2)
+    state.calls.push({ type: 'callback', provider, body: route.request().postDataJSON() })
+    if (state.callback === 'SIGNUP_REQUIRED') {
+      return route.fulfill(ok({ status: 'SIGNUP_REQUIRED', suggestedNickname: '매화검수' }))
+    }
+    state.loggedIn = true
+    return route.fulfill(ok({ status: 'LOGGED_IN', user: state.user }))
+  })
+  await page.route('**/api/auth/signup', (route) => {
+    const body = route.request().postDataJSON()
+    state.calls.push({ type: 'signup', body })
+    state.user = { ...state.user, nickname: body.nickname }
+    state.loggedIn = true
+    return route.fulfill(ok(state.user))
+  })
+  return state
+}
+
+/**
+ * 고정한 시계와 로그인 상태로 연무장에 들어가요.
+ * paused면 시계를 멈춰 두고 clock.fastForward로만 시간을 보내요. (수련 시간을 정확히 재려고)
+ */
+export async function enterYard(page, { time = NOW, paused = false, ...options } = {}) {
+  if (paused) {
+    await page.clock.install({ time: new Date(time.getTime() - 60_000) })
+    await page.clock.pauseAt(time)
+  } else {
+    await page.clock.install({ time })
+  }
+  const api = await mockApi(page, options)
+  await page.goto('/')
+  await expect(page.locator('main.yard')).toBeVisible()
+  return api
+}
+
+const NAV_GROUP = {
+  '수련 일정': '수련',
+  '과목 관리': '수련',
+  수련록: '기록',
+  '기록 찾기': '기록',
+  '순공 통계': '통계',
+}
+
+/** 왼쪽 탐색에서 기능을 열어요. 접혀 있으면 펼치고, 묶음이 닫혀 있으면 열어요. */
+export async function openFromNav(page, label) {
+  const toggle = page.locator('.side-toggle')
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  const nav = page.locator('#yard-side')
+  const item = nav.getByRole('button', { name: label, exact: true })
+  if (!(await item.isVisible())) {
+    await nav.locator('summary', { hasText: NAV_GROUP[label] }).click()
+  }
+  await item.click()
+  await expect(panel(page)).toBeVisible()
+}
+
+export function panel(page) {
+  return page.locator('#yard-panel')
+}
+
+export function panelTitle(page) {
+  return page.locator('#panel-title')
+}
+
+/** 수련 준비를 마치고 시작해요. (카메라 켜기 → 장소 → 과목 → 시간) */
+export async function startTraining(page, { kind = 'prepare', place, subject, minutes } = {}) {
+  const dialog = panel(page)
+  await page
+    .locator('.training-actions')
+    .getByRole('button', { name: kind === 'prepare' ? '폐관 수련' : '운기 조식' })
+    .click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
+  if (place) await dialog.getByLabel(place).check()
+  if (subject) await dialog.locator('select[name="subject"]').selectOption(subject)
+  if (minutes) await dialog.locator('#minutes').fill(String(minutes))
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeVisible()
+  await dialog.getByRole('button', { name: '시작' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
+}

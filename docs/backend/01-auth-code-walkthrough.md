@@ -44,10 +44,10 @@ app.use(router)
 app.mount('#app')
 ```
 
-[router/index.js 8~13줄](../../frontend/src/router/index.js#L8)
+[router/index.js 7~12줄](../../frontend/src/router/index.js#L7)
 
 ```js
-// PC01 강호 입문 (소셜 로그인) — 사이드바 없음
+// 화산 정문 (소셜 로그인)
 {
   path: '/login',
   name: 'login',
@@ -60,38 +60,43 @@ app.mount('#app')
 | --- | --- |
 | `main.js` 9, 11 | `createApp(App)`으로 Vue 앱을 만들고 Pinia를 연결해요. Pinia는 이후 로그인 사용자 정보를 보관해요. |
 | `main.js` 12, 14 | Vue Router를 연결하고 앱을 `#app`에 붙여요. `App.vue`의 `<RouterView />` 자리에 현재 주소와 맞는 화면이 들어가요. |
-| `router/index.js` 10~12 | 주소가 `/login`이면 `login`이라는 이름의 라우트를 고르고 `LoginView.vue`를 불러와요. 루트 주소 `/`도 26줄에서 이 라우트로 보내요. |
-| `router/index.js` 48~49 | 화면 전환 전에 가드가 실행돼요. `/login`에는 `requiresAuth`가 없어서 즉시 반환해요. 이때는 `/api/auth/me`를 조회하지 않아요. |
+| `router/index.js` 9~11 | 주소가 `/login`이면 `login`이라는 이름의 라우트를 고르고 `LoginView.vue`를 불러와요. 루트 주소 `/`는 20~25줄의 연무장(`yard`)이고, 로그인하지 않았으면 가드가 이 화면으로 돌려보내요. |
+| `router/index.js` 31~32 | 화면 전환 전에 가드가 실행돼요. `/login`에는 `requiresAuth`가 없어서 즉시 반환해요. 이때는 `/api/auth/me`를 조회하지 않아요. |
 
-코드 위치는 앱의 화면 자리, 루트 이동 규칙, 라우터 가드 순서로 보면 돼요. [App.vue 2줄](../../frontend/src/App.vue#L2) · [router/index.js 26줄](../../frontend/src/router/index.js#L26) · [router/index.js 48줄](../../frontend/src/router/index.js#L48)
+코드 위치는 앱의 화면 자리, 연무장 라우트, 라우터 가드 순서로 보면 돼요. [App.vue 2줄](../../frontend/src/App.vue#L2) · [router/index.js 20줄](../../frontend/src/router/index.js#L20) · [router/index.js 31줄](../../frontend/src/router/index.js#L31)
 
 ### `LoginView.vue`가 로그인 버튼을 만드는 과정
 
 | 줄 | 실행되는 일 |
 | --- | --- |
-| 11~17 | `PROVIDERS` 배열에서 버튼 이름과 `id`를 가져와요. 백엔드가 지원하는 ID는 `google`, `kakao`, `naver`예요. 화면에는 검토 표시가 붙은 Instagram 버튼도 있고, 현재 백엔드로 `instagram`을 보내면 `UNSUPPORTED_PROVIDER`가 반환돼요. |
-| 27~39 | `localStorage`에서 최근 선택한 제공자를 읽고, URL에 `reason`이 있으면 취소나 로그인 필요 같은 메시지를 준비해요. |
-| 44~50 | 화면이 열리면 `pageshow` 리스너를 등록하고 화면이 사라지면 제거해요. 제공자 화면에서 뒤로 가기를 눌러 캐시된 화면으로 돌아오면 이전 로딩 표시를 풀어요. |
-| 108~114 | `v-for`로 버튼을 만들고 `@click="login(p.id)"`로 클릭 시에만 함수를 호출해요. 버튼이 렌더링된 시점부터 클릭하기 전까지 백엔드 컨트롤러로 넘어가는 단계는 없어요. |
+| 9~13 | `PROVIDERS` 배열에서 버튼 이름과 `id`를 가져와요. 백엔드가 지원하는 ID인 `google`, `kakao`, `naver` 버튼을 만들어요. 다른 값을 보내면 백엔드가 `UNSUPPORTED_PROVIDER`를 돌려줘요. |
+| 15~31 | URL에 `reason`이 있으면 취소, 로그인 필요, 로그아웃 같은 안내를 준비해요. 오류는 빨간 경고(`role="alert"`)로, 로그아웃은 일반 안내로 보여요. |
+| 48~59 | 화면이 열리면 `pageshow` 리스너를 등록하고, `localStorage`에 남은 최근 제공자 버튼에 초점을 둬요. 제공자 화면에서 뒤로 가기를 눌러 캐시된 화면으로 돌아오면 이전 로딩 표시를 풀어요. |
+| 87~94 | `v-for`로 버튼을 만들고 `@click="login(provider.id)"`로 클릭 시에만 함수를 호출해요. 버튼이 렌더링된 시점부터 클릭하기 전까지 백엔드 컨트롤러로 넘어가는 단계는 없어요. |
 
-코드 위치는 제공자 배열, 화면 초기화, 클릭 연결이에요. [LoginView.vue 11줄](../../frontend/src/views/LoginView.vue#L11) · [LoginView.vue 27줄](../../frontend/src/views/LoginView.vue#L27) · [LoginView.vue 108줄](../../frontend/src/views/LoginView.vue#L108)
+코드 위치는 제공자 배열, 화면 초기화, 클릭 연결이에요. [LoginView.vue 9줄](../../frontend/src/views/LoginView.vue#L9) · [LoginView.vue 48줄](../../frontend/src/views/LoginView.vue#L48) · [LoginView.vue 87줄](../../frontend/src/views/LoginView.vue#L87)
 
 ## 2. 로그인 버튼을 눌러 로그인 결과를 받기까지
 
 ### 2.1 Vue에서 인가 URL을 요청해요
 
-[LoginView.vue 53~66줄](../../frontend/src/views/LoginView.vue#L53)
+[LoginView.vue 62~80줄](../../frontend/src/views/LoginView.vue#L62)
 
 ```js
 async function login(provider) {
   if (loadingProvider.value) return
   error.value = ''
+  notice.value = ''
   loadingProvider.value = provider
   try {
     // 백엔드에서 인가 URL을 받고, 브라우저를 제공자의 로그인 화면으로 이동시켜요.
     const url = await getAuthorizeUrl(provider)
-    localStorage.setItem(RECENT_KEY, provider)
-    location.href = url
+    try {
+      localStorage.setItem(RECENT_KEY, provider)
+    } catch {
+      // 저장소가 막혀 있어도 로그인은 이어가요.
+    }
+    redirectTo(url)
   } catch (e) {
     error.value = errorMessage(e)
     loadingProvider.value = null
@@ -111,11 +116,11 @@ export async function getAuthorizeUrl(provider) {
 
 | 줄 | 실행되는 일 |
 | --- | --- |
-| `LoginView.vue` 53~56 | 구글 버튼의 `p.id`가 `"google"`로 들어와요. 이미 요청 중이면 반환하고, 아니면 이전 오류를 지우고 구글 버튼을 로딩 상태로 바꿔요. |
-| `LoginView.vue` 59와 `api/auth.js` 7~8 | `await getAuthorizeUrl("google")`이 끝날 때까지 기다려요. Axios 설정의 `baseURL: '/api'`가 붙어서 `GET /api/auth/oauth/google/authorize-url`이 나가요. 개발 환경에서는 Vite가 이 요청을 Spring 서버로 전달해요. |
+| `LoginView.vue` 62~66 | 구글 버튼의 `provider.id`가 `"google"`로 들어와요. 이미 요청 중이면 반환하고, 아니면 이전 안내를 지우고 모든 버튼을 잠근 채 구글 버튼을 "이동하는 중…"으로 바꿔요. |
+| `LoginView.vue` 69와 `api/auth.js` 7~8 | `await getAuthorizeUrl("google")`이 끝날 때까지 기다려요. Axios 설정의 `baseURL: '/api'`가 붙어서 `GET /api/auth/oauth/google/authorize-url`이 나가요. 개발 환경에서는 Vite가 이 요청을 Spring 서버로 전달해요. |
 | `api/auth.js` 9 | 첫 번째 `data`는 Axios의 응답 본문, 두 번째 `data`는 우리 API 응답의 결과 필드예요. 그 안의 `url` 문자열을 뽑아 버튼 함수로 돌려줘요. |
-| `LoginView.vue` 60~61 | URL을 받아오면 제공자 ID를 최근 사용 표시용으로 저장하고 `location.href`로 브라우저를 제공자 화면으로 이동시켜요. |
-| `LoginView.vue` 62~65 | URL 요청이 실패하면 에러 문구를 보여주고 버튼의 로딩 상태를 풀어요. |
+| `LoginView.vue` 70~75 | URL을 받아오면 제공자 ID를 다음 방문 때 초점을 둘 용도로 저장하고, `redirectTo(url)`(`lib/navigation.js`의 `window.location.assign`)로 브라우저를 제공자 화면으로 이동시켜요. |
+| `LoginView.vue` 76~79 | URL 요청이 실패하면 에러 문구를 보여주고 버튼의 로딩 상태를 풀어요. |
 
 요청의 공통 설정과 개발 프록시 위치예요. [client.js 5줄](../../frontend/src/api/client.js#L5) · [vite.config.js 15줄](../../frontend/vite.config.js#L15)
 
@@ -229,7 +234,7 @@ public String authorizeUrl(OAuthProvider provider, String state) {
 
 ### 2.5 제공자 인증이 끝나면 Vue 콜백 화면이 열려요
 
-제공자가 브라우저를 인가 URL에 들어 있던 `redirect_uri`로 돌려보내요. 예를 들어 성공 시 주소는 아래처럼 보이고, `OAuthCallbackView.vue`가 열려요. [router/index.js 14줄](../../frontend/src/router/index.js#L14)
+제공자가 브라우저를 인가 URL에 들어 있던 `redirect_uri`로 돌려보내요. 예를 들어 성공 시 주소는 아래처럼 보이고, `OAuthCallbackView.vue`가 열려요. [router/index.js 13줄](../../frontend/src/router/index.js#L13)
 
 ```text
 /auth/callback/google?code=demo_code&state=demo_state
@@ -237,7 +242,7 @@ public String authorizeUrl(OAuthProvider provider, String state) {
 
 `/auth/callback/google`은 화면 주소예요. Vue가 해당 화면에서 `POST /api/auth/oauth/google/callback`을 호출하는 순간 백엔드 컨트롤러가 실행돼요.
 
-[OAuthCallbackView.vue 16~52줄](../../frontend/src/views/OAuthCallbackView.vue#L16)
+[OAuthCallbackView.vue 19~57줄](../../frontend/src/views/OAuthCallbackView.vue#L19)
 
 ```js
 onMounted(async () => {
@@ -267,11 +272,13 @@ onMounted(async () => {
     if (result.status === 'SIGNUP_REQUIRED') {
       nickname.value = result.suggestedNickname ?? ''
       phase.value = 'signup'
+      await nextTick()
+      nicknameInput.value?.focus()
       return
     }
 
-    // 로그인 완료 응답을 받으면 폐관 준비 화면으로 이동해요.
-    await router.replace({ name: 'focus-new' })
+    // 로그인 완료 응답을 받으면 연무장으로 들어가요.
+    await router.replace({ name: 'yard' })
   } catch (e) {
     phase.value = 'failed'
     error.value = errorMessage(e)
@@ -291,13 +298,13 @@ export async function completeOAuth(provider, code, state) {
 
 | 줄 | 실행되는 일 |
 | --- | --- |
-| `OAuthCallbackView.vue` 16~18 | 화면이 붙으면 `onMounted()`가 실행돼요. `route.params`에서 경로 값 `google`을, `route.query`에서 `code`와 `state`를 꺼내요. `error: providerError`는 쿼리의 `error`를 `providerError`라는 지역 이름으로 받는 문법이에요. |
-| 21~24 | 제공자 오류가 있으면 로그인 화면으로 돌아가요. `access_denied`면 취소 메시지를 보여주는 `reason`을 전달하고, 다른 오류면 실패 사유를 넘겨요. 이 분기에서 함수가 끝나요. |
-| 28~31 | `code`나 `state`가 비어 있거나 단일 문자열이 아니면 실패 화면으로 바꾸고 반환해요. |
-| 36 | 이미 꺼내 둔 두 값은 변수에 남은 상태에서 `router.replace()`로 현재 주소와 방문 기록에 있는 쿼리를 지워요. `provider`는 경로에 남겨요. |
-| 37과 `api/auth.js` 13~15 | `completeOAuth()`가 JSON `{"code":"demo_code","state":"demo_state"}`을 백엔드에 보내고 공통 응답에서 결과를 돌려줘요. 브라우저의 서비스 세션 쿠키가 같은 앱에 보내지면 백엔드가 인가 URL을 만들 때 사용했던 세션을 찾을 수 있어요. |
-| 40~43 | 응답이 `SIGNUP_REQUIRED`면 `suggestedNickname`으로 무호 입력값을 채우고 `phase = 'signup'`으로 바꿔 가입 폼을 열어요. 제안 값이 `null`이나 `undefined`면 빈 문자열을 써요. |
-| 47~50 | 가입 필요 분기에 해당하지 않는 정상 응답은 `focus-new`로 이어져요. 예외가 발생하면 `phase = 'failed'`로 바꾸고 API의 오류 문구를 표시해요. |
+| `OAuthCallbackView.vue` 19~21 | 화면이 붙으면 `onMounted()`가 실행돼요. `route.params`에서 경로 값 `google`을, `route.query`에서 `code`와 `state`를 꺼내요. `error: providerError`는 쿼리의 `error`를 `providerError`라는 지역 이름으로 받는 문법이에요. |
+| 24~27 | 제공자 오류가 있으면 로그인 화면으로 돌아가요. `access_denied`면 취소 메시지를 보여주는 `reason`을 전달하고, 다른 오류면 실패 사유를 넘겨요. 이 분기에서 함수가 끝나요. |
+| 31~34 | `code`나 `state`가 비어 있거나 단일 문자열이 아니면 실패 화면으로 바꾸고 반환해요. |
+| 39 | 이미 꺼내 둔 두 값은 변수에 남은 상태에서 `router.replace()`로 현재 주소와 방문 기록에 있는 쿼리를 지워요. `provider`는 경로에 남겨요. |
+| 40과 `api/auth.js` 13~15 | `completeOAuth()`가 JSON `{"code":"demo_code","state":"demo_state"}`을 백엔드에 보내고 공통 응답에서 결과를 돌려줘요. 브라우저의 서비스 세션 쿠키가 같은 앱에 보내지면 백엔드가 인가 URL을 만들 때 사용했던 세션을 찾을 수 있어요. |
+| 43~48 | 응답이 `SIGNUP_REQUIRED`면 `suggestedNickname`으로 무호 입력값을 채우고 `phase = 'signup'`으로 바꿔 가입 폼을 열고, 무호 입력 칸에 초점을 둬요. 제안 값이 `null`이나 `undefined`면 빈 문자열을 써요. |
+| 52~55 | 가입 필요 분기에 해당하지 않는 정상 응답은 연무장(`yard`)으로 이어져요. 예외가 발생하면 `phase = 'failed'`로 바꾸고 API의 오류 문구를 표시해요. |
 
 ### 2.6 `AuthController.callback()`이 JSON을 받고 서비스로 넘겨요
 
@@ -593,9 +600,9 @@ private void logIn(HttpServletRequest request, HttpSession session, Long userId)
 
 ### 3.1 가입 폼이 입력값을 모아 API로 보내요
 
-가입 폼은 `SIGNUP_REQUIRED`를 받았을 때 같은 `OAuthCallbackView.vue` 안에서 열려요. 이미 가입한 회원은 위의 로그인 완료 분기에서 바로 `focus-new`로 이동해요.
+가입 폼은 `SIGNUP_REQUIRED`를 받았을 때 같은 `OAuthCallbackView.vue` 안에서 열려요. 이미 가입한 회원은 위의 로그인 완료 분기에서 바로 연무장(`yard`)으로 이동해요.
 
-[OAuthCallbackView.vue 54~76줄](../../frontend/src/views/OAuthCallbackView.vue#L54)
+[OAuthCallbackView.vue 59~81줄](../../frontend/src/views/OAuthCallbackView.vue#L59)
 
 ```js
 async function submitSignup() {
@@ -614,7 +621,7 @@ async function submitSignup() {
   try {
     // 무호만 전송해요. 백엔드는 콜백 이후 세션에 보관한 소셜 계정 정보로 가입을 완료해요.
     await signup(value)
-    await router.replace({ name: 'focus-new' })
+    await router.replace({ name: 'yard' })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -626,13 +633,13 @@ async function submitSignup() {
 
 | 줄 | 실행되는 일 |
 | --- | --- |
-| 83, 85, 88 | `v-else-if`로 `phase === 'signup'`일 때만 폼을 보여줘요. `v-model="nickname"`이 입력값과 Vue 상태를 연결해요. `@submit.prevent`는 브라우저의 기본 폼 제출을 막고 `submitSignup()`을 실행해요. `busy`면 버튼이 비활성화돼요. |
-| 55~56 | 이미 가입 요청 중이면 바로 반환하고, 새 요청을 처리할 때는 이전 에러를 지워요. |
-| 59~64 | `trim()`으로 앞뒤 공백을 제거하고 `Array.from(value).length`로 유니코드 코드 포인트 개수를 세요. 2~12자 범위 밖이면 메시지를 띄우고 API를 호출하기 전에 반환해요. |
-| 66~70 | `busy`를 켜고 `await signup(value)`를 실행해요. 예를 들어 입력이 `"검객"`이면 `POST /api/auth/signup`의 본문은 `{"nickname":"검객"}`이에요. 저장 요청이 성공하면 `focus-new`로 이동해요. |
-| 71~75 | 실패하면 메시지를 보여주고 `finally`에서 성공·실패와 상관없이 `busy`를 풀어요. |
+| 88, 90, 95, 101 | `v-else-if`로 `phase === 'signup'`일 때만 폼을 보여줘요. `v-model="nickname"`이 입력값과 Vue 상태를 연결해요. `@submit.prevent`는 브라우저의 기본 폼 제출을 막고 `submitSignup()`을 실행해요. `busy`면 버튼이 비활성화돼요. |
+| 60~61 | 이미 가입 요청 중이면 바로 반환하고, 새 요청을 처리할 때는 이전 에러를 지워요. |
+| 64~69 | `trim()`으로 앞뒤 공백을 제거하고 `Array.from(value).length`로 유니코드 코드 포인트 개수를 세요. 2~12자 범위 밖이면 메시지를 띄우고 API를 호출하기 전에 반환해요. |
+| 71~75 | `busy`를 켜고 `await signup(value)`를 실행해요. 예를 들어 입력이 `"검객"`이면 `POST /api/auth/signup`의 본문은 `{"nickname":"검객"}`이에요. 저장 요청이 성공하면 연무장(`yard`)으로 이동해요. |
+| 76~80 | 실패하면 메시지를 보여주고 `finally`에서 성공·실패와 상관없이 `busy`를 풀어요. |
 
-폼 연결과 API 함수의 위치예요. [OAuthCallbackView.vue 83줄](../../frontend/src/views/OAuthCallbackView.vue#L83) · [api/auth.js 19줄](../../frontend/src/api/auth.js#L19)
+폼 연결과 API 함수의 위치예요. [OAuthCallbackView.vue 90줄](../../frontend/src/views/OAuthCallbackView.vue#L90) · [api/auth.js 19줄](../../frontend/src/api/auth.js#L19)
 
 ### 3.2 `AuthController.signup()`이 가입을 요청하고 `201 Created`를 반환해요
 
@@ -739,11 +746,11 @@ public UserResponse register(OAuthProvider provider, String providerUserId, Stri
 
 두 엔티티 생성 메서드와 응답 DTO 위치예요. [User.java 51줄](../../backend/src/main/java/com/wuxiamate/user/entity/User.java#L51) · [SocialAccount.java 74줄](../../backend/src/main/java/com/wuxiamate/user/entity/SocialAccount.java#L74) · [UserResponse.java 8줄](../../backend/src/main/java/com/wuxiamate/user/dto/response/UserResponse.java#L8)
 
-### 3.5 `focus-new`로 이동하면서 `/me`로 로그인 상태를 확인해요
+### 3.5 연무장(`yard`)으로 이동하면서 `/me`로 로그인 상태를 확인해요
 
 기존 회원과 가입을 마친 신규 회원 모두 이 과정을 거쳐요. 라우터 가드는 브라우저 화면 진입을 확인하고, 서버는 별도로 API를 보호해요.
 
-[router/index.js 48~58줄](../../frontend/src/router/index.js#L48)
+[router/index.js 31~41줄](../../frontend/src/router/index.js#L31)
 
 ```js
 router.beforeEach(async (to) => {
@@ -789,13 +796,13 @@ public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser Long userId) {
 
 | 코드 위치 | 실행되는 일 |
 | --- | --- |
-| `router/index.js` 29~32, 48~52 | `focus-new`는 `requiresAuth: true`라서 가드가 `useAuthStore().refresh()`를 기다려요. |
+| `router/index.js` 20~25, 31~35 | 연무장(`yard`)은 `requiresAuth: true`라서 가드가 `useAuthStore().refresh()`를 기다려요. 연무장은 받아 온 사용자의 무호를 상태판과 설정에 보여 줘요. |
 | `stores/auth.js` 8~14와 `api/auth.js` 25~27 | `getMe()`가 `GET /api/auth/me`를 호출해요. 성공하면 `store.user`에 응답을 저장하고, 실패하면 사용자 정보를 비운 뒤 예외를 가드로 넘겨요. |
 | `WebConfig` 31~37 | `/me`는 `/api/**` 검사 대상이고 제외 경로에 없으므로 요청이 `LoginInterceptor`를 통과해야 해요. |
 | `LoginInterceptor` 20~26 | 기존 세션에서 `LOGIN_USER_ID`가 `Long`인지 확인해요. 없으면 `401 UNAUTHENTICATED`를 던지고, 있으면 인증된 ID를 현재 요청 속성에 넣고 `true`로 진행시켜요. |
 | `LoginUserArgumentResolver` 20~23, 32~36 | `@LoginUser Long` 파라미터에만 적용돼요. 인터셉터가 방금 넣은 요청 속성을 읽고 `Long`을 메서드 인자로 돌려줘요. |
 | `AuthController.me()` 94~98 | 사용자 ID로 `userService.getUser()`를 호출하고 `200 OK`를 반환해요. `getUser()`는 사용자와 연결된 제공자 목록을 조회해 `UserResponse`를 만들어요. |
-| `router/index.js` 53~56 | 인증 확인이 성공하면 화면 진입이 이어져요. 실패하면 상태 코드가 401인지에 따라 `reason`을 정하고 `login` 화면으로 돌려보내요. |
+| `router/index.js` 36~40 | 인증 확인이 성공하면 화면 진입이 이어져요. 실패하면 상태 코드가 401인지에 따라 `reason`을 정하고 `login` 화면으로 돌려보내요. |
 
 `/me` 호출, Pinia 갱신, 컨트롤러 인자 처리의 위치예요. [api/auth.js 25줄](../../frontend/src/api/auth.js#L25) · [stores/auth.js 8줄](../../frontend/src/stores/auth.js#L8) · [LoginUserArgumentResolver.java 20줄](../../backend/src/main/java/com/wuxiamate/global/resolver/LoginUserArgumentResolver.java#L20) · [UserService.java 25줄](../../backend/src/main/java/com/wuxiamate/user/service/UserService.java#L25)
 

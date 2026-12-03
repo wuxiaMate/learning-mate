@@ -1,0 +1,433 @@
+<script setup>
+// 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 장소, 배경음, 과목, 집중 시간) → 카메라 배치 안내
+// 카메라가 연결되어야 다음 단계로 넘어가고 수련을 시작할 수 있어요. (시안 training-setup.js)
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { placeImages } from '@/lib/assets'
+import { PANEL_PROPS } from '@/lib/panel'
+import {
+  DURATION_PRESETS,
+  PLACE_NAMES,
+  PLACE_ORDER,
+  PLACES_BY_MODE,
+  SKY_TIMES,
+  SOUNDS,
+  resolveEnvironment,
+  validMinutes,
+} from '@/lib/setup'
+import { useJournalStore } from '@/stores/journal'
+import { useYardStore } from '@/stores/yard'
+
+const props = defineProps(PANEL_PROPS)
+const journal = useJournalStore()
+const yard = useYardStore()
+
+const kind = props.name === 'breathing' ? 'breathing' : 'prepare'
+const breathing = kind === 'breathing'
+const plan = journal.getPlan(props.plan)
+const previous = journal.settings.trainingSetup?.[kind]
+const initial = resolveEnvironment(journal.settings, kind)
+const places = PLACE_ORDER.filter((place) => PLACES_BY_MODE[kind].includes(place))
+
+const formElement = ref(null)
+const preview = ref(null)
+const step = ref(0)
+const STEPS = ['intro', 'environment', 'guide']
+const configuring = computed(() => STEPS[step.value] === 'environment')
+
+const form = reactive({
+  place: initial.place,
+  sound: initial.sound,
+  volume: initial.volume,
+  skyTime: breathing && initial.skyTime === 'target' ? 'cycle' : initial.skyTime,
+  incense: initial.incense,
+  subject: plan?.subject || previous?.subject || '',
+  minutes: validMinutes(plan?.minutes) ?? validMinutes(previous?.minutes) ?? 50,
+})
+
+// 과목 선택지: 자유 수련, 과목 관리의 과목, 계획·이전 수련의 과목
+const subjectOptions = computed(() => {
+  const names = journal.groups.subject
+    .map((item) => item.name)
+    .filter((name) => name !== '자유 수련')
+  const options = [...new Set(names)]
+  if (form.subject && form.subject !== '자유 수련' && !options.includes(form.subject)) {
+    options.push(form.subject)
+  }
+  return options
+})
+
+/* ---------- 카메라 ---------- */
+
+const media = navigator.mediaDevices
+const stream = shallowRef(null)
+const cameraTick = ref(0)
+const cameraStatus = ref('')
+const cameraBusy = ref(false)
+const cameras = ref([])
+const selectedCamera = ref('')
+let deviceId = previous?.deviceId || ''
+let cameraRequest = 0
+let active = true
+
+const connected = computed(() => {
+  void cameraTick.value
+  return Boolean(
+    stream.value?.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
+  )
+})
+
+function hasLiveCamera() {
+  return Boolean(
+    stream.value?.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
+  )
+}
+
+function stopPreview() {
+  cameraRequest += 1
+  stream.value?.getTracks().forEach((track) => track.stop())
+  stream.value = null
+  if (preview.value) preview.value.srcObject = null
+  cameraBusy.value = false
+  cameraStatus.value = ''
+  cameraTick.value += 1
+}
+
+function isCurrentCameraRequest(request) {
+  return active && request === cameraRequest
+}
+
+async function listCameras(request, current) {
+  const devices = await media.enumerateDevices().catch(() => [])
+  if (!isCurrentCameraRequest(request)) return
+  const found = devices.filter((device) => device.kind === 'videoinput' && device.deviceId)
+  cameras.value = found.map((device, index) => ({
+    id: device.deviceId,
+    label: device.label || '카메라 ' + (index + 1),
+  }))
+  deviceId = current.getVideoTracks()[0]?.getSettings().deviceId || ''
+  selectedCamera.value = found.some((device) => device.deviceId === deviceId) ? deviceId : ''
+}
+
+async function connectCamera() {
+  stopPreview()
+  if (!media?.getUserMedia) {
+    cameraStatus.value = '이 환경에서는 카메라를 열 수 없어요.'
+    return
+  }
+  const request = cameraRequest
+  cameraBusy.value = true
+  cameraStatus.value = '카메라 연결 중…'
+  try {
+    const video = deviceId ? { deviceId: { exact: deviceId } } : true
+    const current = await media.getUserMedia({ video, audio: false })
+    if (!isCurrentCameraRequest(request)) {
+      current.getTracks().forEach((track) => track.stop())
+      return
+    }
+    stream.value = current
+    if (preview.value) preview.value.srcObject = current
+    cameraStatus.value = ''
+    for (const track of current.getVideoTracks()) {
+      track.addEventListener('mute', () => (cameraTick.value += 1))
+      track.addEventListener('unmute', () => (cameraTick.value += 1))
+      track.addEventListener(
+        'ended',
+        () => {
+          cameraTick.value += 1
+          if (!isCurrentCameraRequest(request) || hasLiveCamera()) return
+          stopPreview()
+          cameraStatus.value = '카메라 연결이 끊겼어요. 다시 켜 주세요.'
+        },
+        { once: true },
+      )
+    }
+    cameraTick.value += 1
+    await listCameras(request, current)
+  } catch (error) {
+    if (!isCurrentCameraRequest(request)) return
+    if (deviceId && ['NotFoundError', 'OverconstrainedError'].includes(error.name)) {
+      deviceId = ''
+      selectedCamera.value = ''
+      cameraStatus.value = '선택한 카메라를 찾지 못했어요. 다시 켜면 기본 카메라를 연결해요.'
+    } else {
+      cameraStatus.value =
+        error.name === 'NotAllowedError'
+          ? '브라우저에서 카메라 권한을 확인해 주세요.'
+          : error.name === 'NotFoundError'
+            ? '연결된 카메라가 없어요.'
+            : '카메라를 열 수 없어요.'
+    }
+  } finally {
+    if (isCurrentCameraRequest(request)) cameraBusy.value = false
+  }
+}
+
+function toggleCamera() {
+  if (stream.value) stopPreview()
+  else connectCamera()
+}
+
+function onCameraChange() {
+  deviceId = selectedCamera.value
+  if (stream.value || cameraBusy.value) connectCamera()
+}
+
+/* ---------- 단계 ---------- */
+
+async function showStep(index, focus = true) {
+  if (index === 0 && step.value !== 0) stopPreview()
+  step.value = index
+  await nextTick()
+  if (formElement.value?.parentElement) formElement.value.parentElement.scrollTop = 0
+  if (focus) {
+    formElement.value
+      ?.querySelector(`[data-setup-step="${STEPS[index]}"] h3`)
+      ?.focus({ preventScroll: true })
+  }
+}
+
+async function submit() {
+  if (step.value > 0 && !hasLiveCamera()) {
+    cameraTick.value += 1
+    return
+  }
+  if (step.value < STEPS.length - 1) {
+    showStep(step.value + 1)
+    return
+  }
+  const duration = breathing ? null : validMinutes(form.minutes)
+  if (!form.subject || (!breathing && duration === null)) {
+    await showStep(1)
+    formElement.value.reportValidity()
+    return
+  }
+  const selected = {
+    place: form.place,
+    sound: form.sound,
+    volume: Number(form.volume),
+    skyTime: form.skyTime,
+    incense: form.incense,
+  }
+  journal.settings.trainingSetup = {
+    ...journal.settings.trainingSetup,
+    [kind]: { minutes: duration, subject: form.subject, deviceId, environment: selected },
+  }
+  journal.save()
+  yard.startSession({
+    name: plan?.name ?? (breathing ? '운기 조식' : '폐관 수련'),
+    subject: form.subject,
+    tag: plan?.tag,
+    exam: plan?.exam,
+    planId: plan?.id,
+    target: duration === null ? null : duration * 60000,
+    environment: selected,
+  })
+  stopPreview()
+}
+
+onBeforeUnmount(() => {
+  active = false
+  stopPreview()
+})
+</script>
+
+<template>
+  <form
+    id="prepare-form"
+    ref="formElement"
+    class="panel-form prepare-form"
+    @submit.prevent="submit"
+  >
+    <p id="selected-task" class="task-name" :hidden="!plan">{{ plan?.name ?? '' }}</p>
+
+    <section class="prepare-step prepare-intro" data-setup-step="intro" :hidden="step !== 0">
+      <h3 tabindex="-1" data-autofocus>수련 보상</h3>
+      <p data-setup-seclusion :hidden="breathing">
+        집중 시간을 정하고 수련해요. 정한 시간 대비 순공이 <strong>70% 미만</strong>이면 내공을
+        <strong>0.5배</strong>만 받아요. 목표를 채우면 내공을 1.2배 받아요.
+      </p>
+      <p data-setup-breathing :hidden="!breathing">
+        시간 제한 없이 자유롭게 수련하고, 실제로 공부한 만큼 내공을 얻어요.
+      </p>
+    </section>
+
+    <section
+      class="prepare-step prepare-environment"
+      data-setup-step="environment"
+      :hidden="step !== 1"
+    >
+      <h3 tabindex="-1">수련 환경</h3>
+      <fieldset class="field prepare-camera">
+        <legend>
+          연결 카메라
+          <span class="prepare-camera-hint" :hidden="connected"
+            >카메라가 연결되면 다음 단계로 갈 수 있어요.</span
+          >
+        </legend>
+        <div class="prepare-camera-controls">
+          <select
+            v-model="selectedCamera"
+            name="camera"
+            aria-label="사용할 카메라"
+            :disabled="!cameras.length"
+            @change="onCameraChange"
+          >
+            <option value="">기본 카메라</option>
+            <option v-for="camera in cameras" :key="camera.id" :value="camera.id">
+              {{ camera.label }}
+            </option>
+          </select>
+          <button
+            class="quiet-button"
+            type="button"
+            data-setup-camera
+            :disabled="cameraBusy"
+            @click="toggleCamera"
+          >
+            {{ stream ? '카메라 끄기' : '카메라 켜기' }}
+          </button>
+        </div>
+        <video
+          ref="preview"
+          autoplay
+          muted
+          playsinline
+          aria-label="카메라 미리보기"
+          :hidden="!stream"
+        ></video>
+        <p class="hint" role="status" :hidden="!cameraStatus">{{ cameraStatus }}</p>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>수련 장소</legend>
+        <div class="prepare-places">
+          <label v-for="place in places" :key="place">
+            <img :data-setup-place="place" :src="placeImages[place]" alt="" />
+            <span
+              ><input v-model="form.place" type="radio" name="place" :value="place" />
+              {{ PLACE_NAMES[place] }}</span
+            >
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="prepare-environment-row">
+        <label class="schedule-field"
+          >배경음
+          <select v-model="form.sound" name="sound">
+            <option v-for="sound in SOUNDS" :key="sound">{{ sound }}</option>
+          </select>
+        </label>
+        <label class="schedule-field"
+          >볼륨 <output for="prepare-volume">{{ form.volume }}%</output>
+          <input
+            id="prepare-volume"
+            v-model.number="form.volume"
+            type="range"
+            name="volume"
+            min="0"
+            max="100"
+            :disabled="form.sound === '없음'"
+          />
+        </label>
+      </div>
+      <div class="prepare-environment-row">
+        <label class="schedule-field"
+          >과목
+          <select v-model="form.subject" name="subject" required :disabled="!configuring">
+            <option value="">과목 선택</option>
+            <option value="자유 수련">자유 수련</option>
+            <option v-for="subject in subjectOptions" :key="subject" :value="subject">
+              {{ subject }}
+            </option>
+          </select>
+        </label>
+        <label class="schedule-field" :hidden="!breathing"
+          >풍경 시간
+          <select v-model="form.skyTime" name="skyTime" :disabled="form.place !== 'plum'">
+            <option
+              v-for="option in SKY_TIMES"
+              :key="option.value"
+              :value="option.value"
+              :hidden="option.value === 'target' && breathing"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <label class="prepare-incense" :hidden="breathing"
+        >일주향 표시<input v-model="form.incense" type="checkbox" name="incense"
+      /></label>
+      <div class="prepare-line" :hidden="breathing">
+        <label class="prepare-label" for="minutes">집중 시간</label>
+        <div class="prepare-time">
+          <input
+            id="minutes"
+            v-model="form.minutes"
+            type="number"
+            name="minutes"
+            min="1"
+            max="180"
+            required
+            :disabled="breathing || !configuring"
+            aria-label="집중 시간 (분)"
+          />
+          <span>분</span>
+        </div>
+        <div class="prepare-presets" role="group" aria-label="빠른 시간 선택">
+          <button
+            v-for="preset in DURATION_PRESETS"
+            :key="preset"
+            type="button"
+            :data-duration="preset"
+            :aria-pressed="String(String(preset) === String(form.minutes))"
+            @click="form.minutes = preset"
+          >
+            {{ preset }}분
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="prepare-step prepare-guide" data-setup-step="guide" :hidden="step !== 2">
+      <h3 tabindex="-1">카메라 배치 방법</h3>
+      <div class="prepare-guide-grid">
+        <figure>
+          <div class="prepare-guide-image" aria-hidden="true"></div>
+          <figcaption>휴대폰을 책상 앞쪽 대각선에 놓고 몸 쪽으로 돌려 주세요.</figcaption>
+        </figure>
+        <figure>
+          <div class="prepare-guide-image" aria-hidden="true"></div>
+          <figcaption>카메라 화면에 얼굴과 상반신이 함께 보이게 해 주세요.</figcaption>
+        </figure>
+        <figure>
+          <div class="prepare-guide-image" aria-hidden="true"></div>
+          <figcaption>팔을 뻗으면 닿을 정도에 두고 화면에 맞춰 거리를 조절해 주세요.</figcaption>
+        </figure>
+        <figure>
+          <div class="prepare-guide-image" aria-hidden="true"></div>
+          <figcaption>빛이 얼굴 쪽을 비추도록 하고, 휴대폰은 거치대에 고정해 주세요.</figcaption>
+        </figure>
+      </div>
+      <p id="prepare-camera-required" class="hint" role="status" :hidden="connected">
+        시작하려면 이전 단계에서 카메라를 연결해 주세요.
+      </p>
+    </section>
+
+    <div class="prepare-actions">
+      <button
+        class="quiet-button"
+        type="button"
+        data-setup-back
+        :hidden="step === 0"
+        @click="showStep(step - 1)"
+      >
+        이전
+      </button>
+      <button class="primary prepare-start" type="submit" :disabled="step > 0 && !connected">
+        {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
+      </button>
+    </div>
+  </form>
+</template>

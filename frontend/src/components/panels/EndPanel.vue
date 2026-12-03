@@ -1,0 +1,27 @@
+<script setup>
+// 출관 확인 (운기 조식은 마치기 확인). 연 순간까지의 순공을 보여 줘요.
+import { formatElapsed } from '@/lib/dates'
+import { PANEL_PROPS } from '@/lib/panel'
+import { useTrainingStore } from '@/stores/training'
+import { useYardStore } from '@/stores/yard'
+
+defineProps(PANEL_PROPS)
+const training = useTrainingStore()
+const yard = useYardStore()
+const breathing = training.breathing
+const summary = formatElapsed(training.currentElapsed())
+</script>
+
+<template>
+  <p class="tally">
+    <span>지금까지 순공</span><strong id="end-summary">{{ summary }}</strong>
+  </p>
+  <div class="choices dialog-actions">
+    <button class="quiet-button" type="button" data-action="close" @click="yard.closePanel()">
+      {{ breathing ? '계속 재기' : '계속 수련' }}
+    </button>
+    <button class="primary" type="button" data-action="finish" @click="yard.finishSession()">
+      {{ breathing ? '마치기' : '출관' }}
+    </button>
+  </div>
+</template>

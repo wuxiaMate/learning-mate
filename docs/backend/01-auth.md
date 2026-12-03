@@ -142,7 +142,7 @@ v0.1에 있던 `email`, `password_hash`는 **없어졌어요.**
 { "success": true, "error": null,
   "data": { "url": "https://kauth.kakao.com/oauth/authorize?client_id=...&redirect_uri=...&response_type=code&state=..." } }
 ```
-프론트는 `location.href = url`로 이동해요.
+프론트는 `window.location.assign(url)`로 이동해요. (`frontend/src/lib/navigation.js`)
 
 ### 7-2. `POST /api/auth/oauth/{provider}/callback`
 

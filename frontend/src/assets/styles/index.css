@@ -1,0 +1,18 @@
+/* PC 수련장 최종본 v3 시안의 스타일을 그대로 써요. 순서도 시안 index.html과 같아요. */
+@import './training-yard.css';
+@import './side-references.css';
+@import './side-tabs.css';
+
+html {
+  background: #355e73;
+}
+
+#app {
+  min-height: 100svh;
+}
+
+/* 주소 이동 중이나 세션 확인 중에 잠깐 보이는 빈 화면 */
+.route-pending {
+  min-height: 100svh;
+  background: #355e73;
+}
