@@ -27,6 +27,12 @@ export async function getMe() {
   return res.data.data
 }
 
+// 개발용: local 프로필 백엔드에만 있는 테스트 로그인이에요. 소셜 로그인 없이 그 사용자로 세션을 만들어요.
+export async function devLogin(userId) {
+  const res = await client.post('/dev/login', { userId })
+  return res.data.data
+}
+
 // 백엔드에 현재 세션을 종료해 달라고 요청해요. 성공하면 본문 없이 204가 와요.
 export async function logout() {
   await client.post('/auth/logout')

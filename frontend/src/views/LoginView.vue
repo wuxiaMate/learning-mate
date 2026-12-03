@@ -1,6 +1,6 @@
 <script setup>
 // 화산 정문 — 소셜 계정으로 로그인해요. /login
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
 import { errorMessage, getAuthorizeUrl } from '@/api/auth'
@@ -23,6 +23,13 @@ const loginMessages = new Map([
   ['session-check-failed', '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.'],
   ['logged-out', '로그아웃했어요.'],
 ])
+
+// 개발 서버(npm run dev)에서 admin 계정 ID를 정해 두면 정문 아래에 바로 들어가는 버튼을 붙여요.
+// 배포용 빌드에서는 import.meta.env.DEV가 false라 이 버튼 코드가 통째로 빠져요.
+const devAdminId = import.meta.env.DEV ? import.meta.env.VITE_DEV_ADMIN_USER_ID : undefined
+const DevAdminLogin = devAdminId
+  ? defineAsyncComponent(() => import('@/components/gate/DevAdminLogin.vue'))
+  : null
 
 const route = useRoute()
 const reason = route.query.reason
@@ -106,5 +113,6 @@ async function login(provider) {
     <p class="feedback" :class="{ error: Boolean(error) }" :role="error ? 'alert' : 'status'">
       {{ feedback }}
     </p>
+    <component :is="DevAdminLogin" v-if="DevAdminLogin" :user-id="devAdminId" />
   </GateLayout>
 </template>

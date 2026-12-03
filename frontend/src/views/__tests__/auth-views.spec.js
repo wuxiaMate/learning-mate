@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -14,6 +14,7 @@ vi.mock('@/api/auth', async (importOriginal) => {
     signup: vi.fn(),
     getMe: vi.fn(),
     logout: vi.fn(),
+    devLogin: vi.fn(),
   }
 })
 vi.mock('@/lib/navigation', () => ({ redirectTo: vi.fn() }))
@@ -50,6 +51,10 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   vi.clearAllMocks()
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('화산 정문 (로그인)', () => {
@@ -100,6 +105,53 @@ describe('화산 정문 (로그인)', () => {
     const { wrapper } = await mountAt('/login?reason=logged-out', LoginView)
     expect(wrapper.find('.feedback').text()).toBe('로그아웃했어요.')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('개발용 admin 입장 (npm run dev 전용)', () => {
+  // admin 버튼은 비동기 컴포넌트라 불러올 때까지 기다려요.
+  async function mountLogin() {
+    const mounted = await mountAt('/login', LoginView)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    return mounted
+  }
+
+  it('admin 계정 ID가 없으면 버튼을 붙이지 않아요', async () => {
+    const { wrapper } = await mountLogin()
+    expect(wrapper.find('.dev-login').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('admin 계정 ID가 있으면 버튼으로 테스트 로그인하고 연무장에 들어가요', async () => {
+    vi.stubEnv('VITE_DEV_ADMIN_USER_ID', '15')
+    api.devLogin.mockResolvedValue({ id: 15, nickname: 'admin' })
+    const { wrapper, router } = await mountLogin()
+    const button = wrapper.find('.dev-login button')
+    expect(button.text()).toBe('admin 계정으로 입장')
+    expect(wrapper.find('.dev-login p').text()).toBe('개발용 · local 백엔드 userId 15')
+    // 정문에 들어오면 초점은 여전히 첫 소셜 로그인 버튼에 있어요.
+    expect(document.activeElement).toBe(wrapper.find('[data-provider="google"]').element)
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(api.devLogin).toHaveBeenCalledWith(15)
+    expect(router.currentRoute.value.name).toBe('yard')
+    wrapper.unmount()
+  })
+
+  it('테스트 로그인이 실패하면 이유를 보여 주고 버튼을 다시 열어요', async () => {
+    vi.stubEnv('VITE_DEV_ADMIN_USER_ID', '15')
+    api.devLogin.mockRejectedValue(new Error('Network Error'))
+    const { wrapper, router } = await mountLogin()
+    await wrapper.find('.dev-login button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.dev-login [role="alert"]').text()).toBe(
+      'admin 계정으로 들어가지 못했어요. local 백엔드가 켜져 있는지 확인해 주세요.',
+    )
+    expect(wrapper.find('.dev-login button').attributes('disabled')).toBeUndefined()
+    expect(router.currentRoute.value.name).toBe('login')
     wrapper.unmount()
   })
 })
