@@ -1,0 +1,98 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>화산문파 PC 수련장 v3 와이어프레임</title>
+<style>
+@font-face{font-family:Yeossi;src:url(../../frontend/src/assets/fonts/yeossi-regular.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#171f20;color:#f3e8d3;font:16px/1.5 Yeossi,serif;word-break:keep-all}
+main{max-width:1560px;margin:auto;padding:48px 52px 72px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap}
+h1{margin:0;font-size:34px}p{margin:8px 0 0;color:#d0c3af}a{color:#f1cb94;text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:9px 26px;padding:17px 0;margin:20px 0;border-block:1px solid #574e43}
+section{scroll-margin-top:20px;margin-top:44px}h2{margin:0 0 15px;font-size:24px;color:#ead5b3}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px}
+.shot{text-decoration:none}.shot:hover span,.shot:focus-visible span{text-decoration:underline}
+.shot img{display:block;width:100%;height:auto;background:#22302f;border:1px solid #574e43}
+.shot span{display:block;padding-top:6px;color:#f3e8d3}
+</style></head><body><main>
+<header><div><h1>화산문파 PC 수련장 v3</h1><p>실행 화면 80장 (1920 × 1080). 촬영에는 예시 기록과 테스트 카메라를 사용했습니다.</p></div>
+<a href="../../frontend/README.md">Vue 구현 보기</a></header><nav aria-label="화면 목차"><a href="#group-1">입구와 연무장</a><a href="#group-2">폐관 수련</a><a href="#group-3">운기 조식</a><a href="#group-4">수련 현황과 일정</a><a href="#group-5">수련록과 기록 찾기</a><a href="#group-6">순공 통계</a><a href="#group-7">문파와 설정</a><a href="#group-8">시안에 포함된 기능 예시</a></nav>
+<section id="group-1"><h2>입구와 연무장</h2><div class="shots"><a class="shot" href="01-입구와-연무장/01-화산-정문과-로그인.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/01-화산-정문과-로그인.webp" alt="화산 정문과 로그인"><span>화산 정문과 로그인</span></a>
+<a class="shot" href="01-입구와-연무장/02-연무장과-오늘-할-일.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/02-연무장과-오늘-할-일.webp" alt="연무장과 오늘 할 일"><span>연무장과 오늘 할 일</span></a>
+<a class="shot" href="01-입구와-연무장/03-다가오는-시험.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/03-다가오는-시험.webp" alt="다가오는 시험"><span>다가오는 시험</span></a>
+<a class="shot" href="01-입구와-연무장/04-사이드탭-수련.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/04-사이드탭-수련.webp" alt="사이드탭 수련"><span>사이드탭 수련</span></a>
+<a class="shot" href="01-입구와-연무장/05-사이드탭-기록.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/05-사이드탭-기록.webp" alt="사이드탭 기록"><span>사이드탭 기록</span></a>
+<a class="shot" href="01-입구와-연무장/06-사이드탭-통계.webp"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/06-사이드탭-통계.webp" alt="사이드탭 통계"><span>사이드탭 통계</span></a></div></section>
+<section id="group-2"><h2>폐관 수련</h2><div class="shots"><a class="shot" href="02-폐관-수련/01-폐관-수련-보상-안내.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/01-폐관-수련-보상-안내.webp" alt="폐관 수련 보상 안내"><span>폐관 수련 보상 안내</span></a>
+<a class="shot" href="02-폐관-수련/02-카메라를-연결한-수련-환경.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/02-카메라를-연결한-수련-환경.webp" alt="카메라를 연결한 수련 환경"><span>카메라를 연결한 수련 환경</span></a>
+<a class="shot" href="02-폐관-수련/03-카메라-권한-확인-안내.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/03-카메라-권한-확인-안내.webp" alt="카메라 권한 확인 안내"><span>카메라 권한 확인 안내</span></a>
+<a class="shot" href="02-폐관-수련/04-수련-장소와-과목-및-집중-시간.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/04-수련-장소와-과목-및-집중-시간.webp" alt="수련 장소와 과목 및 집중 시간"><span>수련 장소와 과목 및 집중 시간</span></a>
+<a class="shot" href="02-폐관-수련/05-폐관-수련-카메라-배치-안내.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/05-폐관-수련-카메라-배치-안내.webp" alt="폐관 수련 카메라 배치 안내"><span>폐관 수련 카메라 배치 안내</span></a>
+<a class="shot" href="02-폐관-수련/06-폭포-석굴에서-폐관-수련.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/06-폭포-석굴에서-폐관-수련.webp" alt="폭포 석굴에서 폐관 수련"><span>폭포 석굴에서 폐관 수련</span></a>
+<a class="shot" href="02-폐관-수련/07-일시정지.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/07-일시정지.webp" alt="일시정지"><span>일시정지</span></a>
+<a class="shot" href="02-폐관-수련/08-연무장으로-돌아가기.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/08-연무장으로-돌아가기.webp" alt="연무장으로 돌아가기"><span>연무장으로 돌아가기</span></a>
+<a class="shot" href="02-폐관-수련/09-진행-중-수련-복구.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/09-진행-중-수련-복구.webp" alt="진행 중 수련 복구"><span>진행 중 수련 복구</span></a>
+<a class="shot" href="02-폐관-수련/10-출관-확인.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/10-출관-확인.webp" alt="출관 확인"><span>출관 확인</span></a>
+<a class="shot" href="02-폐관-수련/11-집중-목표-달성.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/11-집중-목표-달성.webp" alt="집중 목표 달성"><span>집중 목표 달성</span></a>
+<a class="shot" href="02-폐관-수련/12-폐관-수련-상세와-내공-보상.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/12-폐관-수련-상세와-내공-보상.webp" alt="폐관 수련 상세와 내공 보상"><span>폐관 수련 상세와 내공 보상</span></a>
+<a class="shot" href="02-폐관-수련/13-계획에서-폐관-수련-준비.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/13-계획에서-폐관-수련-준비.webp" alt="계획에서 폐관 수련 준비"><span>계획에서 폐관 수련 준비</span></a>
+<a class="shot" href="02-폐관-수련/14-계획-완료-처리.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/14-계획-완료-처리.webp" alt="계획 완료 처리"><span>계획 완료 처리</span></a>
+<a class="shot" href="02-폐관-수련/15-중도-출관과-내공-패널티.webp"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/15-중도-출관과-내공-패널티.webp" alt="중도 출관과 내공 패널티"><span>중도 출관과 내공 패널티</span></a></div></section>
+<section id="group-3"><h2>운기 조식</h2><div class="shots"><a class="shot" href="03-운기-조식/01-운기-조식-보상-안내.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/01-운기-조식-보상-안내.webp" alt="운기 조식 보상 안내"><span>운기 조식 보상 안내</span></a>
+<a class="shot" href="03-운기-조식/02-운기-조식-수련-환경과-과목.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/02-운기-조식-수련-환경과-과목.webp" alt="운기 조식 수련 환경과 과목"><span>운기 조식 수련 환경과 과목</span></a>
+<a class="shot" href="03-운기-조식/03-운기-조식-카메라-배치-안내.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/03-운기-조식-카메라-배치-안내.webp" alt="운기 조식 카메라 배치 안내"><span>운기 조식 카메라 배치 안내</span></a>
+<a class="shot" href="03-운기-조식/04-매화-풍경에서-운기-조식.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/04-매화-풍경에서-운기-조식.webp" alt="매화 풍경에서 운기 조식"><span>매화 풍경에서 운기 조식</span></a>
+<a class="shot" href="03-운기-조식/05-화산-운해정에서-일시정지.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/05-화산-운해정에서-일시정지.webp" alt="화산 운해정에서 일시정지"><span>화산 운해정에서 일시정지</span></a>
+<a class="shot" href="03-운기-조식/06-운기-조식-마치기-확인.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/06-운기-조식-마치기-확인.webp" alt="운기 조식 마치기 확인"><span>운기 조식 마치기 확인</span></a>
+<a class="shot" href="03-운기-조식/07-운기-조식-수련-상세.webp"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/07-운기-조식-수련-상세.webp" alt="운기 조식 수련 상세"><span>운기 조식 수련 상세</span></a></div></section>
+<section id="group-4"><h2>수련 현황과 일정</h2><div class="shots"><a class="shot" href="04-수련-현황과-일정/01-연무장-오른쪽의-수련-현황.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/01-연무장-오른쪽의-수련-현황.webp" alt="연무장 오른쪽의 수련 현황"><span>연무장 오른쪽의 수련 현황</span></a>
+<a class="shot" href="04-수련-현황과-일정/02-주간-일정과-선택한-날.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/02-주간-일정과-선택한-날.webp" alt="주간 일정과 선택한 날"><span>주간 일정과 선택한 날</span></a>
+<a class="shot" href="04-수련-현황과-일정/03-23시-빈칸에-마우스를-올린-상태.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/03-23시-빈칸에-마우스를-올린-상태.webp" alt="23시 빈칸에 마우스를 올린 상태"><span>23시 빈칸에 마우스를 올린 상태</span></a>
+<a class="shot" href="04-수련-현황과-일정/04-빈-시간에-계획-추가.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/04-빈-시간에-계획-추가.webp" alt="빈 시간에 계획 추가"><span>빈 시간에 계획 추가</span></a>
+<a class="shot" href="04-수련-현황과-일정/05-일정이-겹칠-때-안내.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/05-일정이-겹칠-때-안내.webp" alt="일정이 겹칠 때 안내"><span>일정이 겹칠 때 안내</span></a>
+<a class="shot" href="04-수련-현황과-일정/06-계획-수정.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/06-계획-수정.webp" alt="계획 수정"><span>계획 수정</span></a>
+<a class="shot" href="04-수련-현황과-일정/07-계획-삭제-확인.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/07-계획-삭제-확인.webp" alt="계획 삭제 확인"><span>계획 삭제 확인</span></a>
+<a class="shot" href="04-수련-현황과-일정/08-과목-관리.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/08-과목-관리.webp" alt="과목 관리"><span>과목 관리</span></a>
+<a class="shot" href="04-수련-현황과-일정/09-과목-추가.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/09-과목-추가.webp" alt="과목 추가"><span>과목 추가</span></a>
+<a class="shot" href="04-수련-현황과-일정/10-과목-수정.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/10-과목-수정.webp" alt="과목 수정"><span>과목 수정</span></a>
+<a class="shot" href="04-수련-현황과-일정/11-과목-삭제-확인.webp"><img width="1920" height="1080" loading="lazy" src="04-수련-현황과-일정/11-과목-삭제-확인.webp" alt="과목 삭제 확인"><span>과목 삭제 확인</span></a></div></section>
+<section id="group-5"><h2>수련록과 기록 찾기</h2><div class="shots"><a class="shot" href="05-수련록과-기록-찾기/01-수련록-월간-전체.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/01-수련록-월간-전체.webp" alt="수련록 월간 전체"><span>수련록 월간 전체</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/02-날짜별-수련록.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/02-날짜별-수련록.webp" alt="날짜별 수련록"><span>날짜별 수련록</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/03-기록이-없는-날짜.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/03-기록이-없는-날짜.webp" alt="기록이 없는 날짜"><span>기록이 없는 날짜</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/04-수련-회차-펼침.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/04-수련-회차-펼침.webp" alt="수련 회차 펼침"><span>수련 회차 펼침</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/05-회차-상세와-타임랩스.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/05-회차-상세와-타임랩스.webp" alt="회차 상세와 타임랩스"><span>회차 상세와 타임랩스</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/06-회차-기록-수정.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/06-회차-기록-수정.webp" alt="회차 기록 수정"><span>회차 기록 수정</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/07-회차-타임랩스-재생.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/07-회차-타임랩스-재생.webp" alt="회차 타임랩스 재생"><span>회차 타임랩스 재생</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/08-회차-영상-삭제-확인.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/08-회차-영상-삭제-확인.webp" alt="회차 영상 삭제 확인"><span>회차 영상 삭제 확인</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/09-시간-구간과-이벤트-기록.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/09-시간-구간과-이벤트-기록.webp" alt="시간 구간과 이벤트 기록"><span>시간 구간과 이벤트 기록</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/10-연도와-월로-기록-찾기.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/10-연도와-월로-기록-찾기.webp" alt="연도와 월로 기록 찾기"><span>연도와 월로 기록 찾기</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/11-영상이-있는-기록만-조회.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/11-영상이-있는-기록만-조회.webp" alt="영상이 있는 기록만 조회"><span>영상이 있는 기록만 조회</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/12-검색-결과에서-날짜-펼치기.webp"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/12-검색-결과에서-날짜-펼치기.webp" alt="검색 결과에서 날짜 펼치기"><span>검색 결과에서 날짜 펼치기</span></a></div></section>
+<section id="group-6"><h2>순공 통계</h2><div class="shots"><a class="shot" href="06-순공-통계/01-주간-순공-통계.webp"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/01-주간-순공-통계.webp" alt="주간 순공 통계"><span>주간 순공 통계</span></a>
+<a class="shot" href="06-순공-통계/02-월간-순공-통계.webp"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/02-월간-순공-통계.webp" alt="월간 순공 통계"><span>월간 순공 통계</span></a>
+<a class="shot" href="06-순공-통계/03-통계-기간-선택.webp"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/03-통계-기간-선택.webp" alt="통계 기간 선택"><span>통계 기간 선택</span></a>
+<a class="shot" href="06-순공-통계/04-날짜를-선택한-과목별-순공.webp"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/04-날짜를-선택한-과목별-순공.webp" alt="날짜를 선택한 과목별 순공"><span>날짜를 선택한 과목별 순공</span></a>
+<a class="shot" href="06-순공-통계/05-날짜를-선택한-시간대별-순공.webp"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/05-날짜를-선택한-시간대별-순공.webp" alt="날짜를 선택한 시간대별 순공"><span>날짜를 선택한 시간대별 순공</span></a></div></section>
+<section id="group-7"><h2>문파와 설정</h2><div class="shots"><a class="shot" href="07-문파와-설정/01-문파-방-목록.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/01-문파-방-목록.webp" alt="문파 방 목록"><span>문파 방 목록</span></a>
+<a class="shot" href="07-문파와-설정/02-초대-코드-확인-안내.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/02-초대-코드-확인-안내.webp" alt="초대 코드 확인 안내"><span>초대 코드 확인 안내</span></a>
+<a class="shot" href="07-문파와-설정/03-방-만들기.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/03-방-만들기.webp" alt="방 만들기"><span>방 만들기</span></a>
+<a class="shot" href="07-문파와-설정/04-방-초대-코드와-링크.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/04-방-초대-코드와-링크.webp" alt="방 초대 코드와 링크"><span>방 초대 코드와 링크</span></a>
+<a class="shot" href="07-문파와-설정/05-합동-수련-영상-공유-선택.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/05-합동-수련-영상-공유-선택.webp" alt="합동 수련 영상 공유 선택"><span>합동 수련 영상 공유 선택</span></a>
+<a class="shot" href="07-문파와-설정/06-합동-수련방-입장.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/06-합동-수련방-입장.webp" alt="합동 수련방 입장"><span>합동 수련방 입장</span></a>
+<a class="shot" href="07-문파와-설정/07-수련방-영상-공유-설정.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/07-수련방-영상-공유-설정.webp" alt="수련방 영상 공유 설정"><span>수련방 영상 공유 설정</span></a>
+<a class="shot" href="07-문파와-설정/08-영상-공유를-켠-수련방.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/08-영상-공유를-켠-수련방.webp" alt="영상 공유를 켠 수련방"><span>영상 공유를 켠 수련방</span></a>
+<a class="shot" href="07-문파와-설정/09-설정.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/09-설정.webp" alt="설정"><span>설정</span></a>
+<a class="shot" href="07-문파와-설정/10-설정-적용.webp"><img width="1920" height="1080" loading="lazy" src="07-문파와-설정/10-설정-적용.webp" alt="설정 적용"><span>설정 적용</span></a></div></section>
+<section id="group-8"><h2>시안에 포함된 기능 예시</h2><p>카메라 판정과 수련방 연결 상태를 보여주는 시안 예시가 포함되어 있습니다.</p><div class="shots"><a class="shot" href="08-시안에-포함된-기능-예시/01-카메라-권한-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/01-카메라-권한-예시.webp" alt="카메라 권한 예시"><span>카메라 권한 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/02-카메라-미리보기-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/02-카메라-미리보기-예시.webp" alt="카메라 미리보기 예시"><span>카메라 미리보기 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/03-재실과-집중-목표-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/03-재실과-집중-목표-예시.webp" alt="재실과 집중 목표 예시"><span>재실과 집중 목표 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/04-자리-이탈-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/04-자리-이탈-예시.webp" alt="자리 이탈 예시"><span>자리 이탈 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/05-판정-불가-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/05-판정-불가-예시.webp" alt="판정 불가 예시"><span>판정 불가 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/06-카메라-자동-재개-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/06-카메라-자동-재개-예시.webp" alt="카메라 자동 재개 예시"><span>카메라 자동 재개 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/07-카메라-수련-몰입-보기-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/07-카메라-수련-몰입-보기-예시.webp" alt="카메라 수련 몰입 보기 예시"><span>카메라 수련 몰입 보기 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/08-카메라-수련-복구-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/08-카메라-수련-복구-예시.webp" alt="카메라 수련 복구 예시"><span>카메라 수련 복구 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/09-기록-저장-대기-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/09-기록-저장-대기-예시.webp" alt="기록 저장 대기 예시"><span>기록 저장 대기 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/10-출관-결과-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/10-출관-결과-예시.webp" alt="출관 결과 예시"><span>출관 결과 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/11-계획-완료-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/11-계획-완료-예시.webp" alt="계획 완료 예시"><span>계획 완료 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/12-카메라-이벤트-기록-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/12-카메라-이벤트-기록-예시.webp" alt="카메라 이벤트 기록 예시"><span>카메라 이벤트 기록 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/13-수련방-멤버와-연결-상태-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/13-수련방-멤버와-연결-상태-예시.webp" alt="수련방 멤버와 연결 상태 예시"><span>수련방 멤버와 연결 상태 예시</span></a>
+<a class="shot" href="08-시안에-포함된-기능-예시/14-수련방-카메라-공유-동의-예시.webp"><img width="1920" height="1080" loading="lazy" src="08-시안에-포함된-기능-예시/14-수련방-카메라-공유-동의-예시.webp" alt="수련방 카메라 공유 동의 예시"><span>수련방 카메라 공유 동의 예시</span></a></div></section>
+</main></body></html>
