@@ -1,5 +1,6 @@
 package com.wuxiamate.auth.service;
 
+import java.io.Serializable;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,7 +13,7 @@ import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
 import com.wuxiamate.auth.oauth.OAuthClient;
 import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
-import com.wuxiamate.global.constant.SessionConst;
+import com.wuxiamate.global.session.LoginSessions;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.user.dto.response.UserResponse;
@@ -130,13 +131,14 @@ public class AuthService {
         // 세션 고정 공격을 막기 위해 로그인 성공 시 기존 세션의 ID를 바꾼다.
         request.changeSessionId();
         // 이후 인증이 필요한 요청에서 사용할 사용자 ID를 세션에 저장한다.
-        session.setAttribute(SessionConst.LOGIN_USER_ID, userId);
+        LoginSessions.store(session, userId);
         session.removeAttribute(PENDING_SIGNUP);
     }
 
-    private record OAuthState(OAuthProvider provider, String state) {
+    // 세션은 DB(Spring Session JDBC)에 직렬화해서 저장하므로 세션에 넣는 값은 Serializable 이어야 해요.
+    private record OAuthState(OAuthProvider provider, String state) implements Serializable {
     }
 
-    private record PendingSignup(OAuthProvider provider, String providerUserId, String email) {
+    private record PendingSignup(OAuthProvider provider, String providerUserId, String email) implements Serializable {
     }
 }

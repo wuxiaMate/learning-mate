@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.wuxiamate.global.constant.SessionConst;
+import com.wuxiamate.global.session.LoginSessions;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.user.dto.response.UserResponse;
 import com.wuxiamate.user.service.UserService;
@@ -26,7 +26,7 @@ public class DevAuthController {
 	public ApiResponse<UserResponse> login(@RequestBody DevLoginRequest request, HttpSession session){
 		// 로컬 테스트용으로 기존 사용자를 조회하고 실제 로그인과 같은 키에 사용자 ID를 저장한다.
 		UserResponse user = userService.getUser(request.userId());
-		session.setAttribute(SessionConst.LOGIN_USER_ID, user.id());
+		LoginSessions.store(session, user.id());
 		return ApiResponse.ok(user);
 	}
 }
