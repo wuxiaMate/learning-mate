@@ -1,0 +1,520 @@
+import { reactive, ref } from 'vue'
+import { defineStore } from 'pinia'
+import {
+  MINUTE,
+  dateKey,
+  endMinutes,
+  formatDuration,
+  formatTime,
+  shiftDate,
+  startOfWeek,
+  timeMinutes,
+  zonedDateKey,
+} from '@/lib/dates'
+
+/**
+ * 수련 일정·수련록·시험·과목·설정 (시안 training-journal.js)
+ * - 백엔드 계획·기록 API가 생기기 전까지 브라우저(localStorage)에 저장해요.
+ * - 저장 키는 시안과 같고, 로그인한 사용자마다 따로 나눠요.
+ */
+export const JOURNAL_STORAGE_KEY = 'learning-mate-pc-journal-v1'
+export const SAMPLE_TIMELAPSE = 'study-example'
+export const SUBJECT_COLORS = ['청록', '적갈', '황토', '남색']
+
+function starterPlans(today) {
+  return [
+    ['morning-db', 'DB 기출 풀이', '데이터베이스', 0, '09:30', 40, 'sql', '기출', true],
+    ['morning-algo', '자료구조 복습', '알고리즘', 0, '11:00', 50, '', '복습', true],
+    ['db', '정규화 개념 정리', '데이터베이스', 0, '14:00', 50, 'sql', '개념'],
+    ['dp', '백준 DP 3문제', '알고리즘', 0, '16:20', 40, '', '실전'],
+    ['rc', '토익 RC 오답', '영어', 0, '20:00', 30, 'toeic', '복습'],
+    ['sql', 'DB 기출 풀이', '데이터베이스', 1, '14:00', 40, 'sql', '기출'],
+    ['practice', '정보처리기사 모의고사', '데이터베이스', 2, '16:00', 60, 'sql', '실전'],
+    ['read', '알고리즘 복습', '알고리즘', 3, '15:00', 45, '', '복습'],
+  ].map(([id, name, subject, offset, time, minutes, exam, tag, completed = false]) => ({
+    id,
+    name,
+    subject,
+    date: shiftDate(today, offset),
+    time,
+    minutes,
+    exam,
+    tag,
+    completed,
+  }))
+}
+
+function starterRecords(today) {
+  return [
+    ['DB 기출 풀이', '데이터베이스', 0, '09:30', 38, 38, 'camera', '기출', 'sql'],
+    ['자료구조 복습', '알고리즘', 0, '11:00', 48, 48, 'manual', '복습', ''],
+    ['JOIN 연습', '데이터베이스', -1, '19:20', 45, 45, 'manual', '실전', 'sql'],
+    ['DB 정리', '데이터베이스', -1, '14:00', 43, 43, 'camera', '개념', 'sql'],
+    ['데이터베이스 기출', '데이터베이스', -9, '14:10', 52, 52, 'manual', '기출', 'sql'],
+  ].map(([name, subject, offset, time, minutes, reward, mode, tag, exam]) => ({
+    name,
+    subject,
+    startedAt: new Date(shiftDate(today, offset) + 'T' + time).getTime(),
+    duration: minutes * MINUTE,
+    reward,
+    mode,
+    tag,
+    exam,
+  }))
+}
+
+function starterExams(today) {
+  return [
+    { id: 'sql', name: '정보처리기사', date: shiftDate(today, 11), subject: '데이터베이스' },
+    { id: 'toeic', name: '토익', date: shiftDate(today, 18), subject: '영어' },
+  ]
+}
+
+function starterGroups() {
+  return {
+    subject: ['데이터베이스', '알고리즘', '영어'].map((name) => ({ name, color: '청록' })),
+    tag: ['개념', '기출', '실전', '복습'].map((name) => ({ name, color: '' })),
+  }
+}
+
+export const DEFAULT_SETTINGS = {
+  goal: 120,
+  contrast: false,
+  timezone: 'Asia/Seoul',
+  away: 20,
+  autoResume: true,
+}
+
+function replaceArray(target, items) {
+  target.splice(0, target.length, ...items)
+}
+
+function replaceObject(target, value) {
+  for (const key of Object.keys(target)) delete target[key]
+  Object.assign(target, value)
+}
+
+export const useJournalStore = defineStore('journal', () => {
+  const plans = reactive([])
+  const records = reactive([])
+  const exams = reactive([])
+  const groups = reactive({ subject: [], tag: [] })
+  const settings = reactive({ ...DEFAULT_SETTINGS })
+  const storageKey = ref(JOURNAL_STORAGE_KEY)
+  const loadedFor = ref(null)
+  let nextId = Date.now()
+
+  /** 사용자별 저장소에서 읽고, 처음이면 시안의 예시 기록으로 시작해요. */
+  function load(owner = '') {
+    const key = owner ? JOURNAL_STORAGE_KEY + ':' + owner : JOURNAL_STORAGE_KEY
+    if (loadedFor.value === key) return
+    storageKey.value = key
+    loadedFor.value = key
+    let saved
+    try {
+      saved = JSON.parse(localStorage.getItem(key))
+    } catch {
+      // 브라우저 저장소가 막혀 있어도 메모리에서 이어서 써요.
+    }
+    const today = dateKey()
+    replaceArray(plans, saved?.plans ?? starterPlans(today))
+    replaceArray(records, saved?.records ?? starterRecords(today))
+    const sample = records.find(
+      (record) =>
+        record.name === 'DB 기출 풀이' &&
+        record.subject === '데이터베이스' &&
+        record.exam === 'sql' &&
+        record.mode === 'camera' &&
+        record.duration === 38 * MINUTE &&
+        !record.events,
+    )
+    if (sample && !Object.hasOwn(sample, 'timelapse')) sample.timelapse = SAMPLE_TIMELAPSE
+    replaceArray(exams, saved?.exams ?? starterExams(today))
+    replaceObject(groups, saved?.groups ?? starterGroups())
+    replaceObject(settings, { ...DEFAULT_SETTINGS, ...saved?.settings })
+    if (!saved?.exams) save()
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(
+        storageKey.value,
+        JSON.stringify({ plans, records, exams, groups, settings }),
+      )
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /* ---------- 날짜 ---------- */
+
+  function recordDate(record) {
+    return zonedDateKey(record.startedAt, settings.timezone)
+  }
+
+  function focusToday() {
+    return recordDate({ startedAt: Date.now() })
+  }
+
+  function totalDuration(entries) {
+    return entries.reduce((sum, entry) => sum + entry.duration, 0)
+  }
+
+  function weekRecords(today = focusToday()) {
+    const start = startOfWeek(today)
+    const last = shiftDate(start, 6)
+    return records.filter((record) => recordDate(record) >= start && recordDate(record) <= last)
+  }
+
+  function timeBuckets(entries = weekRecords()) {
+    const hourFormat = new Intl.DateTimeFormat('en-GB', {
+      timeZone: settings.timezone,
+      hour: 'numeric',
+      hourCycle: 'h23',
+    })
+    return [
+      ['오전 06–12시', 6, 12],
+      ['오후 12–18시', 12, 18],
+      ['저녁 18–24시', 18, 24],
+      ['심야 00–06시', 0, 6],
+    ].map(([label, from, to]) => [
+      label,
+      totalDuration(
+        entries.filter((record) => {
+          const hour = Number(hourFormat.format(record.startedAt))
+          return hour >= from && hour < to
+        }),
+      ),
+    ])
+  }
+
+  /* ---------- 계획 ---------- */
+
+  function dayPlans(date) {
+    return plans.filter((plan) => plan.date === date).sort((a, b) => a.time.localeCompare(b.time))
+  }
+
+  function getPlan(id) {
+    return id ? plans.find((plan) => plan.id === id) : undefined
+  }
+
+  function planEnd(plan) {
+    return plan.end || formatTime(timeMinutes(plan.time) + plan.minutes)
+  }
+
+  function planStatus(plan, activePlanId) {
+    if (activePlanId && plan.id === activePlanId) return '수련 중'
+    if (plan.completed) return '완료'
+    const now = new Date()
+    const time = now.getHours() * 60 + now.getMinutes()
+    if (
+      plan.date === dateKey(now) &&
+      timeMinutes(plan.time) <= time &&
+      time < endMinutes(planEnd(plan))
+    ) {
+      return '현재 일정'
+    }
+    return '예정'
+  }
+
+  function examName(id) {
+    return exams.find((exam) => exam.id === id)?.name
+  }
+
+  function registerGroups(entry) {
+    for (const key of ['subject', 'tag']) {
+      const name = entry[key]
+      if (name && !groups[key].some((item) => item.name === name)) {
+        groups[key].push({ name, color: key === 'subject' ? '청록' : '' })
+      }
+    }
+  }
+
+  function findFreeTime(entries, from, minutes) {
+    let free = from
+    for (const entry of entries) {
+      const busy = timeMinutes(entry.time)
+      if (free + minutes <= busy) return free
+      free = Math.max(free, endMinutes(planEnd(entry)))
+    }
+    return free + minutes <= 1440 ? free : null
+  }
+
+  /**
+   * 계획을 저장해요. 겹치거나 시간이 맞지 않으면 conflict에 안내 문구와 비어 있는 시각을 담아요.
+   * @returns {{ ok: true, plan } | { ok: false, nameError?: string, conflict?: { message, suggestion } }}
+   */
+  function submitPlan(data, id = '') {
+    const existing = getPlan(id)
+    const plan = {
+      ...existing,
+      id: existing?.id ?? 'plan-' + ++nextId,
+      name: data.name.trim(),
+      subject: (data.subject ?? '').trim(),
+      date: data.date,
+      time: data.time,
+      end: data.end,
+      minutes: Number(data.minutes),
+      exam: data.exam ?? '',
+      completed: existing?.completed ?? false,
+    }
+    if (!plan.name) return { ok: false, nameError: '할 일을 적어 주세요.' }
+
+    const others = dayPlans(plan.date).filter((entry) => entry.id !== plan.id)
+    const start = timeMinutes(plan.time)
+    const end = endMinutes(plan.end)
+    const length = end - start
+    const overlaps = others.find(
+      (entry) => start < endMinutes(planEnd(entry)) && end > timeMinutes(entry.time),
+    )
+    if (overlaps || length <= 0 || plan.minutes > length) {
+      const invalidLength = length <= 0 || plan.minutes > length
+      const free = invalidLength
+        ? null
+        : (findFreeTime(others, start, length) ?? findFreeTime(others, 0, length))
+      const message =
+        length <= 0
+          ? '종료 시각은 시작보다 뒤로 잡아 주세요.'
+          : invalidLength
+            ? '목표 순공은 일정 시간 안에서 정해 주세요.'
+            : '‘' +
+              overlaps.name +
+              '’ (' +
+              overlaps.time +
+              '–' +
+              planEnd(overlaps) +
+              ')과 시간이 겹쳐요.'
+      return {
+        ok: false,
+        conflict: { message, suggestion: free === null ? null : formatTime(free) },
+      }
+    }
+
+    const index = plans.findIndex((entry) => entry.id === plan.id)
+    const previous = plans[index]
+    const subjectCount = groups.subject.length
+    const tagCount = groups.tag.length
+    if (index < 0) plans.push(plan)
+    else plans[index] = plan
+    registerGroups(plan)
+    if (!save()) {
+      if (index < 0) plans.pop()
+      else plans[index] = previous
+      groups.subject.length = subjectCount
+      groups.tag.length = tagCount
+      return {
+        ok: false,
+        conflict: { message: '계획을 저장하지 못했어요. 다시 시도해 주세요.', suggestion: null },
+      }
+    }
+    return { ok: true, plan }
+  }
+
+  function removePlan(id) {
+    const index = plans.findIndex((plan) => plan.id === id)
+    if (index < 0) return false
+    const [plan] = plans.splice(index, 1)
+    if (!save()) {
+      plans.splice(index, 0, plan)
+      return false
+    }
+    return true
+  }
+
+  function completePlan(id) {
+    const plan = getPlan(id)
+    if (!plan) return
+    plan.completed = true
+    save()
+  }
+
+  function nextPlan(id) {
+    const plan = getPlan(id)
+    const date = plan?.date || dateKey()
+    const now = new Date()
+    return dayPlans(date).find(
+      (entry) =>
+        !entry.completed &&
+        (plan
+          ? entry.time > plan.time
+          : timeMinutes(entry.time) > now.getHours() * 60 + now.getMinutes()),
+    )
+  }
+
+  /* ---------- 기록 ---------- */
+
+  function hasTimelapse(record) {
+    return record?.timelapse === SAMPLE_TIMELAPSE
+  }
+
+  function removeRecordVideo(index) {
+    const record = records[index]
+    if (!hasTimelapse(record)) return false
+    const previous = record.timelapse
+    record.timelapse = null
+    if (save()) return true
+    record.timelapse = previous
+    return false
+  }
+
+  /** 1초보다 짧은 수련은 남기지 않아요. 이미 들어 있는 기록이면 다시 저장만 해요. */
+  function addRecord(record) {
+    if (record.duration < 1000) return true
+    if (records.includes(record)) return save()
+    records.push(record)
+    if (!save()) {
+      records.pop()
+      return false
+    }
+    return true
+  }
+
+  /**
+   * 수련 기록의 이름·과목·태그·시험을 고쳐요.
+   * @returns {{ ok: true } | { ok: false, nameError?: string, error?: string }}
+   */
+  function updateRecord(index, data) {
+    const record = records[index]
+    if (!record) return { ok: false, error: '수련 기록을 찾을 수 없어요.' }
+    const changes = Object.fromEntries(
+      ['name', 'subject', 'tag', 'exam'].map((key) => [key, String(data[key] ?? '').trim()]),
+    )
+    if (!changes.name) return { ok: false, nameError: '수련 이름을 적어 주세요.' }
+    const previous = { ...record }
+    const subjectCount = groups.subject.length
+    const tagCount = groups.tag.length
+    Object.assign(record, changes)
+    registerGroups(record)
+    if (!save()) {
+      Object.assign(record, previous)
+      groups.subject.length = subjectCount
+      groups.tag.length = tagCount
+      return { ok: false, error: '변경 내용을 저장하지 못했어요. 다시 시도해 주세요.' }
+    }
+    return { ok: true }
+  }
+
+  /* ---------- 과목 ---------- */
+
+  /**
+   * 과목을 추가·수정·삭제해요. 이름이 바뀌면 같은 과목을 쓰던 계획과 기록도 함께 바꾸고,
+   * 삭제하면 계획에서만 과목을 비워요(저장된 수련 기록은 그대로 남아요).
+   * @returns {{ ok: true } | { ok: false, error: string }}
+   */
+  function applyCatalog({ index, name: rawName = '', color = '청록' }, remove = false) {
+    const name = rawName.trim()
+    const items = groups.subject
+    const key = index === undefined || index === null || index === '' ? '' : String(index)
+    const existing = key === '' ? undefined : items[key]
+    if (remove && !existing) return { ok: true }
+    if (!remove && !name) return { ok: false, error: '과목 이름을 적어 주세요.' }
+    if (!remove && items.some((item, position) => item.name === name && String(position) !== key)) {
+      return { ok: false, error: '같은 이름이 있어요.' }
+    }
+    const changed = existing
+      ? (remove ? plans : [...plans, ...records]).filter((entry) => entry.subject === existing.name)
+      : []
+    if (remove) items.splice(Number(key), 1)
+    else if (existing) items[key] = { name, color }
+    else items.push({ name, color })
+    for (const entry of changed) entry.subject = remove ? '' : name
+    if (!save()) {
+      if (remove) items.splice(Number(key), 0, existing)
+      else if (existing) items[key] = existing
+      else items.pop()
+      for (const entry of changed) entry.subject = existing.name
+      return { ok: false, error: '과목을 저장하지 못했어요. 다시 시도해 주세요.' }
+    }
+    return { ok: true }
+  }
+
+  /** 설정을 적용해요. 저장하지 못하면 이전 값으로 되돌려요. */
+  function applySettings(changes) {
+    const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, settings[key]]))
+    Object.assign(settings, changes)
+    if (save()) return true
+    Object.assign(settings, previous)
+    return false
+  }
+
+  /* ---------- 수련 현황 ---------- */
+
+  /**
+   * 오른쪽 위 두루마리의 수련 현황이에요. 진행 중인 수련의 순공은 오늘과 이번 주에 한 번씩 더해요.
+   * @param {object|null} session 진행 중인 수련
+   * @param {number} activeElapsed 진행 중인 수련의 순공(밀리초)
+   */
+  function overview(session = null, activeElapsed = 0) {
+    const today = focusToday()
+    const saved = totalDuration(records.filter((record) => recordDate(record) === today))
+    const activeDate = session ? recordDate(session) : ''
+    const active = session ? Math.min(activeElapsed, session.target ?? Infinity) : 0
+    const duration = saved + (activeDate === today ? active : 0)
+    const goal = settings.goal * MINUTE
+    const remainingMinutes = Math.max(0, Math.ceil((goal - duration) / MINUTE))
+    const remaining = remainingMinutes
+      ? '목표까지 ' + formatDuration(remainingMinutes * MINUTE)
+      : '오늘 목표 달성'
+    const goalLabel = '오늘 목표 ' + formatDuration(goal)
+
+    const weekStart = startOfWeek(today)
+    const weekEnd = shiftDate(weekStart, 6)
+    const weeklyDuration =
+      totalDuration(weekRecords(today)) +
+      (activeDate >= weekStart && activeDate <= weekEnd ? active : 0)
+    const trainingDays = new Set(records.map(recordDate))
+    if (active >= 1000) trainingDays.add(activeDate)
+    let streak = 0
+    let day = trainingDays.has(today) ? today : shiftDate(today, -1)
+    while (trainingDays.has(day)) {
+      streak++
+      day = shiftDate(day, -1)
+    }
+    const plansToday = dayPlans(dateKey())
+    const completed = plansToday.filter((plan) => plan.completed).length
+    return {
+      duration,
+      goal,
+      remaining,
+      goalLabel,
+      totals: [
+        ['이번 주 누적', formatDuration(weeklyDuration)],
+        ['연속 수련', streak + '일'],
+        ['오늘 계획', completed + '/' + plansToday.length + ' 완료'],
+      ],
+    }
+  }
+
+  return {
+    plans,
+    records,
+    exams,
+    groups,
+    settings,
+    load,
+    save,
+    recordDate,
+    focusToday,
+    totalDuration,
+    weekRecords,
+    timeBuckets,
+    dayPlans,
+    getPlan,
+    planEnd,
+    planStatus,
+    examName,
+    findFreeTime,
+    submitPlan,
+    removePlan,
+    completePlan,
+    nextPlan,
+    hasTimelapse,
+    removeRecordVideo,
+    addRecord,
+    updateRecord,
+    applyCatalog,
+    applySettings,
+    overview,
+  }
+})

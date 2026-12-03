@@ -1,0 +1,235 @@
+import { reactive, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { dateKey } from '@/lib/dates'
+import { useJournalStore } from './journal'
+import { useTrainingStore } from './training'
+
+/**
+ * 연무장 화면 상태: 가운데 두루마리(패널), 왼쪽 탐색, 오른쪽 위 수련 현황판,
+ * 그리고 일정·통계·수련록이 다시 열려도 이어지는 보기 상태를 담아요.
+ */
+
+// 두루마리로 여는 화면과 제목
+export const PANEL_TITLES = {
+  schedule: '수련 일정',
+  stats: '순공 통계',
+  recovery: '진행 중인 수련 복구',
+  prepare: '폐관 수련',
+  breathing: '운기 조식',
+  records: '수련록',
+  'record-search': '기록 찾기',
+  'record-detail': '수련 상세',
+  together: '문파',
+  'together-create': '방 만들기',
+  'together-invite': '방 초대',
+  'together-consent': '영상 공유',
+  'together-room': '합동 수련방',
+  settings: '설정',
+  end: '출관할까요?',
+  'record-edit': '수련 기록 정리',
+  taxonomy: '과목 관리',
+  'taxonomy-edit': '과목 추가',
+}
+
+// 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
+export const REFERENCE_ROUTES = {
+  'camera-state': ['14', '15', '18', '19', '20', '21', '22'],
+  'record-history': ['23', '24', '25', '27'],
+  'together-reference': ['32', '33'],
+  'recovery-example': ['04'],
+}
+
+export const RECORD_PANELS = new Set(['records', 'record-search'])
+
+// 왼쪽 탐색에서 어느 항목을 현재 위치로 표시할지
+const OWNERS = {
+  'record-history': 'records',
+  'record-edit': 'records',
+  'record-detail': 'records',
+  'taxonomy-edit': 'taxonomy',
+  'together-create': 'together',
+  'together-invite': 'together',
+  'together-consent': 'together',
+  'together-room': 'together',
+  'together-reference': 'together',
+}
+
+export const NAV_GROUPS = [
+  {
+    id: 'training',
+    label: '수련',
+    items: [
+      { open: 'schedule', icon: '▦', label: '수련 일정' },
+      { open: 'taxonomy', icon: '▧', label: '과목 관리' },
+    ],
+  },
+  {
+    id: 'records',
+    label: '기록',
+    items: [
+      { open: 'records', icon: '▤', label: '수련록' },
+      { open: 'record-search', icon: '⌕', label: '기록 찾기' },
+    ],
+  },
+  {
+    id: 'stats',
+    label: '통계',
+    items: [{ open: 'stats', icon: '▥', label: '순공 통계' }],
+  },
+]
+
+export const NAV_LINKS = [
+  { open: 'together', icon: '♧', label: '문파' },
+  { open: 'settings', icon: '⚙', label: '설정' },
+]
+
+const NAV_ENTRIES = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_LINKS]
+
+export function isReferencePanel(name) {
+  return Boolean(REFERENCE_ROUTES[name])
+}
+
+export const useYardStore = defineStore('yard', () => {
+  const panel = reactive({ open: false, name: '', options: {}, key: 0 })
+  const navOpen = ref(false)
+  const navGroup = ref('training')
+  const navCurrent = ref('')
+  const boardIndex = ref(0)
+  const schedule = reactive({ selectedDate: dateKey() })
+  const stats = reactive({
+    period: 'week',
+    date: undefined,
+    range: undefined,
+    rangeMonth: undefined,
+    selectedDay: undefined,
+  })
+  const recordView = ref(null)
+
+  function setCurrent(route, origin) {
+    const own =
+      OWNERS[route] === 'records' && origin === 'record-search' ? origin : OWNERS[route] || route
+    const entry = NAV_ENTRIES.find((item) => item.open === own)
+    if (!entry) return
+    navCurrent.value = own
+    const group = NAV_GROUPS.find((item) => item.items.includes(entry))
+    if (group) navGroup.value = group.id
+  }
+
+  function isKnown(name) {
+    return Boolean(PANEL_TITLES[name] || REFERENCE_ROUTES[name])
+  }
+
+  /**
+   * 두루마리를 열어요. 이미 열려 있으면 내용만 바꿔요.
+   * options: plan(계획 id), recordDate, key(방·과목·장면), record(기록 위치), origin(어디서 왔는지)
+   */
+  function openPanel(name, options = {}) {
+    const training = useTrainingStore()
+    const journal = useJournalStore()
+    const preparing = name === 'prepare' || name === 'breathing'
+    if (preparing && training.session) {
+      openPanel('recovery')
+      return
+    }
+    if (!isKnown(name)) return
+    const { plan, recordDate, key, record, origin } = options
+    if (RECORD_PANELS.has(name)) {
+      const current = recordView.value
+      if (current?.name !== name || origin !== name) {
+        recordView.value = {
+          name,
+          date: recordDate || journal.focusToday(),
+          monthAll: !recordDate,
+          filters: {},
+          searching: name === 'record-search',
+          expanded: record === undefined ? undefined : String(record),
+          searchDay: undefined,
+        }
+      }
+    }
+    panel.name = name
+    panel.options = { plan, recordDate, key, record, origin }
+    panel.key += 1
+    panel.open = true
+    setCurrent(name, origin)
+  }
+
+  function closePanel() {
+    panel.open = false
+  }
+
+  /** 준비를 마치면 수련 풍경을 띄우고 두루마리와 탐색을 접어요. */
+  function startSession(options) {
+    useTrainingStore().start(options)
+    navOpen.value = false
+    closePanel()
+  }
+
+  /** 출관(마치기)하고 실제 순공·보상·이벤트를 담은 수련 상세를 바로 열어요. */
+  function finishSession() {
+    const training = useTrainingStore()
+    if (!training.session) return
+    training.finish()
+    openPanel('record-detail', { origin: 'session-finish' })
+  }
+
+  /**
+   * 하던 수련으로 돌아가요. 이미 목표를 채웠다면 출관해요.
+   * @returns {boolean} 수련 풍경으로 돌아갔는지
+   */
+  function resumeSession() {
+    const training = useTrainingStore()
+    const current = training.session
+    if (!current) return false
+    if (current.target !== null && training.currentElapsed() >= current.target) {
+      finishSession()
+      return false
+    }
+    closePanel()
+    navOpen.value = false
+    training.sceneActive = true
+    if (current.started === null) training.togglePause()
+    return true
+  }
+
+  function setNavOpen(open) {
+    navOpen.value = open
+  }
+
+  function reset() {
+    panel.open = false
+    panel.name = ''
+    navOpen.value = false
+    navCurrent.value = ''
+    navGroup.value = 'training'
+    boardIndex.value = 0
+    schedule.selectedDate = dateKey()
+    Object.assign(stats, {
+      period: 'week',
+      date: undefined,
+      range: undefined,
+      rangeMonth: undefined,
+      selectedDay: undefined,
+    })
+    recordView.value = null
+  }
+
+  return {
+    panel,
+    navOpen,
+    navGroup,
+    navCurrent,
+    boardIndex,
+    schedule,
+    stats,
+    recordView,
+    openPanel,
+    closePanel,
+    startSession,
+    finishSession,
+    resumeSession,
+    setNavOpen,
+    setCurrent,
+    reset,
+  }
+})

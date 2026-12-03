@@ -1,0 +1,17 @@
+// 수련록 화면에서 함께 쓰는 작은 계산이에요.
+
+/** 저장된 이벤트 가운데 시각과 이름이 제대로 있는 것만 써요. */
+export function recordEvents(record) {
+  return (record?.events ?? []).filter(
+    (event) => Number.isFinite(event.time) && typeof event.label === 'string',
+  )
+}
+
+/** 이벤트 사이 구간이 하나라도 있으면 수련 구간 띠를 그릴 수 있어요. */
+export function hasTimeline(events) {
+  for (const [index, event] of events.slice(0, -1).entries()) {
+    if (event.label === '목표 달성') return false
+    if (events[index + 1].time - event.time > 0) return true
+  }
+  return false
+}

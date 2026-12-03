@@ -1,0 +1,182 @@
+<script setup>
+// 한 회차의 상세: 기록 수정, 계획·실제 순공과 내공, 수련 구간, 이벤트 기록, 타임랩스
+import { computed, nextTick, ref } from 'vue'
+import { clockFormatter, formatDuration } from '@/lib/dates'
+import { hasTimeline, recordEvents } from '@/lib/records'
+import { useJournalStore } from '@/stores/journal'
+import { rewardNote } from '@/stores/training'
+import RecordEditForm from './RecordEditForm.vue'
+import RecordTimelapse from './RecordTimelapse.vue'
+import RecordTimeline from './RecordTimeline.vue'
+
+const props = defineProps({
+  record: { type: Object, default: null },
+  index: { type: Number, required: true },
+})
+const journal = useJournalStore()
+
+const editing = ref(false)
+const message = ref('')
+const editButton = ref(null)
+const statusLine = ref(null)
+const formKey = ref(0)
+
+const timezone = computed(() => journal.settings.timezone)
+const started = computed(() => {
+  const date = new Intl.DateTimeFormat('ko-KR', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: timezone.value,
+  })
+  return (
+    date.format(props.record.startedAt) +
+    ' ' +
+    clockFormatter(timezone.value).format(props.record.startedAt)
+  )
+})
+
+const labels = computed(() => {
+  const record = props.record
+  const exam = journal.exams.find((item) => item.id === record.exam)
+  return [
+    record.subject,
+    record.tag,
+    exam?.name || (record.exam && '이전에 연결한 시험'),
+    record.mode === 'camera' ? 'AI 카메라' : record.mode === 'manual' ? '직접 재기' : '',
+  ].filter(Boolean)
+})
+
+const metrics = computed(() => {
+  const record = props.record
+  const goals = Number.isFinite(record.target) && record.target > 0
+  const reward = '+' + (record.reward ?? 0) + rewardNote(record)
+  return [
+    ...(goals ? [['계획 순공', formatDuration(record.target)]] : []),
+    ['실제 순공', formatDuration(record.duration)],
+    ...(goals ? [['달성률', Math.floor((record.duration * 100) / record.target) + '%']] : []),
+    ['수련 내공', reward],
+  ]
+})
+
+const events = computed(() => recordEvents(props.record))
+const eventRows = computed(() => {
+  const clock = clockFormatter(timezone.value, true)
+  return events.value.map((event, position) => {
+    const duration =
+      event.label === '목표 달성'
+        ? 0
+        : (events.value[position + 1]?.time ?? event.time) - event.time
+    return {
+      key: position,
+      time: clock.format(event.time),
+      iso: new Date(event.time).toISOString(),
+      label: event.label,
+      duration: duration <= 0 ? '—' : duration < 1000 ? '1초 미만' : formatDuration(duration),
+    }
+  })
+})
+
+function startEdit() {
+  formKey.value += 1
+  editing.value = true
+  message.value = ''
+}
+
+async function stopEdit() {
+  editing.value = false
+  await nextTick()
+  editButton.value?.focus()
+}
+
+async function onSaved() {
+  editing.value = false
+  message.value = '기록을 저장했어요.'
+  await nextTick()
+  editButton.value?.focus()
+}
+
+async function onVideoDeleted() {
+  message.value = '영상을 삭제했어요.'
+  await nextTick()
+  statusLine.value?.focus()
+}
+</script>
+
+<template>
+  <p v-if="!record" class="journal-empty">수련 기록을 찾을 수 없어요.</p>
+  <template v-else>
+    <div class="record-detail-heading">
+      <div>
+        <h3>{{ record.name }}</h3>
+        <p class="record-inspect-meta">
+          <time :datetime="new Date(record.startedAt).toISOString()">{{ started }}</time>
+          <span v-for="label in labels" :key="label">{{ label }}</span>
+        </p>
+      </div>
+      <button
+        ref="editButton"
+        class="side-text-button record-detail-edit"
+        type="button"
+        :hidden="index < 0 || editing"
+        @click="startEdit"
+      >
+        기록 수정
+      </button>
+    </div>
+    <div class="record-detail-editor" :hidden="!editing">
+      <RecordEditForm
+        v-if="editing"
+        :key="formKey"
+        :index="index"
+        @cancel="stopEdit"
+        @saved="onSaved"
+      />
+    </div>
+    <p
+      ref="statusLine"
+      class="hint record-detail-status"
+      role="status"
+      tabindex="-1"
+      :hidden="!message || editing"
+    >
+      {{ message }}
+    </p>
+    <dl class="overview-totals record-detail-metrics">
+      <div v-for="[label, value] in metrics" :key="label">
+        <dt>{{ label }}</dt>
+        <dd>{{ value }}</dd>
+      </div>
+    </dl>
+    <section v-if="hasTimeline(events)" class="record-detail-section">
+      <h4>수련 구간</h4>
+      <RecordTimeline :events="events" />
+    </section>
+    <section class="record-detail-section record-events">
+      <h4 id="record-event-title">이벤트 기록</h4>
+      <p v-if="!events.length" class="side-note">저장된 이벤트가 없어요.</p>
+      <table v-else aria-labelledby="record-event-title">
+        <thead>
+          <tr>
+            <th scope="col">시각</th>
+            <th scope="col">이벤트</th>
+            <th scope="col">구간 길이</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in eventRows" :key="row.key">
+            <td>
+              <time :datetime="row.iso">{{ row.time }}</time>
+            </td>
+            <td>{{ row.label }}</td>
+            <td>{{ row.duration }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section v-if="journal.hasTimelapse(record)" class="record-detail-section">
+      <h4>타임랩스 (예시)</h4>
+      <RecordTimelapse :name="record.name" :index="index" @deleted="onVideoDeleted" />
+    </section>
+  </template>
+</template>

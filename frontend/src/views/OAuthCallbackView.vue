@@ -1,6 +1,8 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+// 소셜 로그인 제공자가 돌려보내는 화면이에요. 로그인을 마치거나, 처음이면 무호를 정해 가입해요.
+import { nextTick, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import GateLayout from '@/components/gate/GateLayout.vue'
 import { completeOAuth, errorMessage, signup } from '@/api/auth'
 
 const route = useRoute()
@@ -11,6 +13,7 @@ const phase = ref('loading')
 const busy = ref(false)
 const nickname = ref('')
 const error = ref('')
+const nicknameInput = ref(null)
 
 // 제공자가 브라우저를 이 화면으로 돌려보내면 URL에서 제공자와 인가 결과를 읽어요.
 onMounted(async () => {
@@ -40,11 +43,13 @@ onMounted(async () => {
     if (result.status === 'SIGNUP_REQUIRED') {
       nickname.value = result.suggestedNickname ?? ''
       phase.value = 'signup'
+      await nextTick()
+      nicknameInput.value?.focus()
       return
     }
 
-    // 로그인 완료 응답을 받으면 폐관 준비 화면으로 이동해요.
-    await router.replace({ name: 'focus-new' })
+    // 로그인 완료 응답을 받으면 연무장으로 들어가요.
+    await router.replace({ name: 'yard' })
   } catch (e) {
     phase.value = 'failed'
     error.value = errorMessage(e)
@@ -67,7 +72,7 @@ async function submitSignup() {
   try {
     // 무호만 전송해요. 백엔드는 콜백 이후 세션에 보관한 소셜 계정 정보로 가입을 완료해요.
     await signup(value)
-    await router.replace({ name: 'focus-new' })
+    await router.replace({ name: 'yard' })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -77,35 +82,33 @@ async function submitSignup() {
 </script>
 
 <template>
-  <main class="callback">
-    <p v-if="phase === 'loading'" role="status">로그인을 확인하고 있어요.</p>
+  <GateLayout :title="phase === 'signup' ? '무호를 정하다' : '화산에 들다'">
+    <p v-if="phase === 'loading'" class="intro" role="status">로그인을 확인하고 있어요.</p>
 
-    <form v-else-if="phase === 'signup'" @submit.prevent="submitSignup">
-      <label for="nickname">무호</label>
-      <input id="nickname" v-model="nickname" required autocomplete="nickname" />
-      <p>무호를 2~12자로 입력해 주세요.</p>
-      <p>계속하면 서비스 이용약관에 동의하게 돼요.</p>
-      <button type="submit" :disabled="busy">가입하기</button>
-    </form>
+    <template v-else-if="phase === 'signup'">
+      <p class="intro">강호에서 불릴 이름을 정하면 바로 수련장으로 들어가요.</p>
+      <form class="signup" @submit.prevent="submitSignup">
+        <label for="nickname">무호</label>
+        <input
+          id="nickname"
+          ref="nicknameInput"
+          v-model="nickname"
+          required
+          maxlength="40"
+          autocomplete="nickname"
+        />
+        <p class="note">2~12자로 정해 주세요. 계속하면 서비스 이용약관에 동의하게 돼요.</p>
+        <button class="submit" type="submit" :disabled="busy">
+          {{ busy ? '가입하는 중…' : '가입하고 입장' }}
+        </button>
+      </form>
+    </template>
 
-    <p v-if="error" role="alert">{{ error }}</p>
-    <RouterLink v-if="phase !== 'loading'" :to="{ name: 'login' }">로그인 화면으로</RouterLink>
-  </main>
+    <p v-else class="intro">소셜 로그인을 마치지 못했어요.</p>
+
+    <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
+    <RouterLink v-if="phase !== 'loading'" class="gate-link" :to="{ name: 'login' }">
+      로그인 화면으로
+    </RouterLink>
+  </GateLayout>
 </template>
-
-<style scoped>
-.callback {
-  max-width: 28rem;
-  margin: 3rem auto;
-  padding: 1.5rem;
-}
-form {
-  display: grid;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-input,
-button {
-  padding: 0.65rem;
-}
-</style>

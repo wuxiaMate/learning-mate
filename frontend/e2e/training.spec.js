@@ -1,0 +1,344 @@
+import { expect, test } from '@playwright/test'
+import { enterYard, openFromNav, panel, panelTitle, startTraining } from './support.js'
+
+test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → 수련 → 연무장 → 복구 → 목표 달성 → 출관 → 상세', async ({
+  page,
+}) => {
+  await enterYard(page, { paused: true })
+  const dialog = panel(page)
+  const yard = page.locator('main.yard')
+  const actions = page.locator('.training-actions')
+
+  await actions.getByRole('button', { name: '폐관 수련' }).click()
+  await expect(panelTitle(page)).toHaveText('폐관 수련')
+  await expect(dialog.getByRole('heading', { name: '수련 보상' })).toBeFocused()
+  await expect(dialog.locator('[data-setup-seclusion]')).toHaveText(
+    '집중 시간을 정하고 수련해요. 정한 시간 대비 순공이 70% 미만이면 내공을 0.5배만 받아요. 목표를 채우면 내공을 1.2배 받아요.',
+  )
+  await expect(dialog.locator('[data-setup-breathing]')).toBeHidden()
+  await expect(dialog.getByRole('button', { name: '이전' })).toBeHidden()
+
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.getByRole('heading', { name: '수련 환경' })).toBeFocused()
+  const next = dialog.getByRole('button', { name: '다음' })
+  await expect(next).toBeDisabled()
+  await expect(dialog.locator('.prepare-camera-hint')).toHaveText(
+    '카메라가 연결되면 다음 단계로 갈 수 있어요.',
+  )
+  await expect(dialog.locator('.prepare-places label')).toHaveText([
+    /폐관 동굴/,
+    /은거 석실/,
+    /폭포 석굴/,
+  ])
+  await expect(dialog.getByLabel('폐관 동굴')).toBeChecked()
+  await expect(dialog.locator('select[name="skyTime"]')).toBeHidden()
+  await expect(dialog.getByLabel('일주향 표시')).toBeChecked()
+  await expect(dialog.locator('#minutes')).toHaveValue('50')
+
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.locator('video[aria-label="카메라 미리보기"]')).toBeVisible()
+  await expect(next).toBeEnabled()
+  await expect(dialog.locator('.prepare-camera-hint')).toBeHidden()
+  await expect(dialog.locator('select[name="camera"]')).toBeEnabled()
+
+  await dialog.getByLabel('폭포 석굴').check()
+  await dialog.locator('select[name="sound"]').selectOption('없음')
+  await expect(dialog.locator('#prepare-volume')).toBeDisabled()
+  await dialog.locator('select[name="subject"]').selectOption('알고리즘')
+  await dialog.getByRole('button', { name: '25분' }).click()
+  await expect(dialog.locator('#minutes')).toHaveValue('25')
+  await expect(dialog.getByRole('button', { name: '25분' })).toHaveAttribute('aria-pressed', 'true')
+
+  await next.click()
+  await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeFocused()
+  await expect(dialog.locator('.prepare-guide figcaption')).toHaveCount(4)
+  await expect(dialog.locator('#prepare-camera-required')).toBeHidden()
+  await dialog.getByRole('button', { name: '시작' }).click()
+
+  await expect(yard).toHaveClass(/focus-mode/)
+  await expect(yard).toHaveAttribute('aria-label', '폐관 수련')
+  await expect(page.locator('[data-static-place="waterfall"]')).toBeVisible()
+  await expect(page.locator('.yard-top')).toBeHidden()
+  await expect(actions).toBeHidden()
+  const bar = page.locator('.session-bar')
+  await expect(bar).toHaveAttribute('aria-label', '진행 중인 폐관 수련')
+  await expect(bar.locator('#elapsed')).toHaveText('00:00')
+  await expect(bar.locator('#session-target')).toHaveText('25:00')
+  await expect(bar.locator('#session-task')).toBeHidden()
+  await expect(bar.getByRole('button', { name: '일시정지' })).toBeFocused()
+  await expect(bar.getByRole('button', { name: '연무장' })).toBeHidden()
+
+  await page.clock.fastForward('10:00')
+  await expect(bar.locator('#elapsed')).toHaveText('10:00')
+  await expect(bar.locator('#session-progress')).toHaveAttribute('value', String(10 * 60000))
+  await yard.focus()
+  await page.keyboard.press('Space')
+  await expect(bar.getByRole('button', { name: '이어서 수련' })).toBeVisible()
+  await page.clock.fastForward('03:00')
+  await expect(bar.locator('#elapsed')).toHaveText('10:00')
+
+  await bar.getByRole('button', { name: '연무장' }).click()
+  await expect(yard).not.toHaveClass(/focus-mode/)
+  await expect(actions.getByRole('button', { name: '폐관 수련' })).toBeFocused()
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 36분')
+
+  await actions.getByRole('button', { name: '운기 조식' }).click()
+  await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')
+  await expect(dialog.locator('#recovery-name')).toHaveText('폐관 수련')
+  await expect(dialog.locator('#recovery-detail')).toHaveText('알고리즘 / 폐관 수련')
+  await expect(dialog.locator('#recovery-totals dt')).toHaveText([
+    '저장된 순공',
+    '목표',
+    '마지막 저장',
+  ])
+  await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('10분')
+  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await expect(yard).toHaveClass(/focus-mode/)
+  await expect(bar.getByRole('button', { name: '일시정지' })).toBeFocused()
+
+  await page.clock.fastForward('16:00')
+  await expect(bar.locator('#elapsed')).toHaveText('25:00')
+  await expect(bar.locator('.session-status')).toHaveText('목표 달성')
+  await expect(bar.getByRole('button', { name: '일시정지' })).toBeHidden()
+  await expect(bar.getByRole('button', { name: '출관' })).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(panelTitle(page)).toHaveText('출관할까요?')
+  await expect(dialog.locator('#end-summary')).toHaveText('25:00')
+  await dialog.getByRole('button', { name: '출관' }).click()
+
+  await expect(panelTitle(page)).toHaveText('수련 상세')
+  await expect(yard).not.toHaveClass(/focus-mode/)
+  const body = dialog.locator('.record-detail-body')
+  await expect(body.locator('h3')).toHaveText('폐관 수련')
+  await expect(body.locator('.record-inspect-meta')).toHaveText(
+    /12월 2일 \(수\) 13:00\s*알고리즘\s*직접 재기/,
+  )
+  await expect(body.locator('.record-detail-metrics dt')).toHaveText([
+    '계획 순공',
+    '실제 순공',
+    '달성률',
+    '수련 내공',
+  ])
+  await expect(body.locator('.record-detail-metrics dd')).toHaveText([
+    '25분',
+    '25분',
+    '100%',
+    '+30 (폐관 보너스 +5)',
+  ])
+  await expect(body.locator('.record-segments span')).toHaveCount(3)
+  await expect(body.locator('.record-legend span')).toHaveText(['집중', '일시정지'])
+  await expect(body.locator('.record-events tbody td:nth-child(2)')).toHaveText([
+    '수련 시작',
+    '수동 일시정지',
+    '수련 재개',
+    '목표 달성',
+    '출관',
+  ])
+  await expect(body.locator('.record-events tbody td:nth-child(3)')).toHaveText([
+    '10분',
+    '3분',
+    '16분',
+    '—',
+    '—',
+  ])
+  const finish = dialog.locator('[data-record-finish-actions]')
+  await expect(finish.getByRole('button', { name: '계획 완료 처리' })).toBeHidden()
+  await finish.getByRole('button', { name: '다음 계획 수련 준비 ›' }).click()
+  await expect(panelTitle(page)).toHaveText('폐관 수련')
+  await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 51분')
+})
+
+test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패널티, 계획 완료 처리', async ({
+  page,
+}) => {
+  await enterYard(page, { paused: true })
+  const dialog = panel(page)
+  await openFromNav(page, '수련 일정')
+  await dialog.locator('#journal-schedule-list .plan-task', { hasText: '정규화 개념 정리' }).click()
+  await dialog.getByRole('button', { name: '폐관 준비' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.locator('select[name="subject"]')).toHaveValue('데이터베이스')
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '시작' }).click()
+
+  const bar = page.locator('.session-bar')
+  await expect(bar.locator('#session-task')).toHaveText('정규화 개념 정리')
+  await expect(bar.locator('#session-target')).toHaveText('50:00')
+  await expect(page.locator('#yard-side')).toBeHidden()
+  await page.clock.fastForward('20:00')
+  await bar.getByRole('button', { name: '일시정지' }).click()
+  await bar.getByRole('button', { name: '연무장' }).click()
+
+  await openFromNav(page, '수련 일정')
+  await expect(
+    dialog
+      .locator('#journal-schedule-list .plan-task', { hasText: '정규화 개념 정리' })
+      .locator('.side-plan-state'),
+  ).toHaveText('수련 중')
+  await page.keyboard.press('Escape')
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: '출관' }).click()
+
+  const body = dialog.locator('.record-detail-body')
+  await expect(body.locator('.record-inspect-meta')).toContainText('데이터베이스')
+  await expect(body.locator('.record-inspect-meta')).toContainText('정보처리기사')
+  await expect(body.locator('.record-detail-metrics dd')).toHaveText([
+    '50분',
+    '20분',
+    '40%',
+    '+10 (패널티 0.5배)',
+  ])
+  const finish = dialog.locator('[data-record-finish-actions]')
+  await expect(finish.locator('[data-record-save-error]')).toBeHidden()
+  await finish.getByRole('button', { name: '계획 완료 처리' }).click()
+  await expect(finish.getByRole('button', { name: '계획 완료' })).toBeDisabled()
+  await expect(finish.getByRole('button', { name: '다음 계획 수련 준비 ›' })).toBeVisible()
+
+  await dialog.getByRole('button', { name: '‹ 수련록' }).click()
+  await expect(panelTitle(page)).toHaveText('수련록')
+  await expect(dialog.locator('#record-day-label')).toHaveText('오늘')
+  await expect(dialog.locator('.record-entry').last()).toContainText('정규화 개념 정리 (20분)')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#status-totals dd').last()).toHaveText('3/5 완료')
+})
+
+test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마쳐요', async ({ page }) => {
+  await enterYard(page, { paused: true })
+  const dialog = panel(page)
+  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  await expect(panelTitle(page)).toHaveText('운기 조식')
+  await expect(dialog.locator('[data-setup-breathing]')).toHaveText(
+    '시간 제한 없이 자유롭게 수련하고, 실제로 공부한 만큼 내공을 얻어요.',
+  )
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.locator('.prepare-places label')).toHaveText([
+    /매화 처마/,
+    /화산 연무장/,
+    /화산 운해정/,
+  ])
+  await expect(dialog.getByLabel('매화 처마')).toBeChecked()
+  const skyTime = dialog.locator('select[name="skyTime"]')
+  await expect(skyTime).toBeEnabled()
+  await expect(skyTime.locator('option:not([hidden])')).toHaveText([
+    '하루 풍경 순환',
+    '실제 시각에 맞춤',
+  ])
+  await dialog.getByLabel('화산 연무장').check()
+  await expect(skyTime).toBeDisabled()
+  await dialog.getByLabel('매화 처마').check()
+  await expect(dialog.locator('.prepare-line')).toBeHidden()
+  await expect(dialog.locator('.prepare-incense')).toBeHidden()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await dialog.locator('select[name="subject"]').selectOption('자유 수련')
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '시작' }).click()
+
+  const yard = page.locator('main.yard')
+  await expect(yard).toHaveAttribute('aria-label', '운기 조식')
+  await expect(page.locator('.breathing-landscape')).toBeVisible()
+  await expect(page.locator('.static-landscape:visible')).toHaveCount(0)
+  const bar = page.locator('.session-bar')
+  await expect(bar).toHaveAttribute('aria-label', '진행 중인 운기 조식')
+  await expect(bar.locator('.session-goal')).toBeHidden()
+  await expect(bar.locator('#session-progress')).toBeHidden()
+  await expect(bar.getByRole('button', { name: '마치기' })).toBeVisible()
+
+  await page.clock.fastForward('42:00')
+  await expect(bar.locator('#elapsed')).toHaveText('42:00')
+  await bar.getByRole('button', { name: '일시정지' }).click()
+  await expect(bar.getByRole('button', { name: '연무장' })).toBeHidden()
+  await bar.getByRole('button', { name: '이어서 수련' }).click()
+
+  await page.keyboard.press('Escape')
+  await expect(panelTitle(page)).toHaveText('운기 조식을 마칠까요?')
+  await dialog.getByRole('button', { name: '계속 재기' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(yard).toHaveClass(/focus-mode/)
+  await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: '마치기' }).click()
+
+  const body = dialog.locator('.record-detail-body')
+  await expect(body.locator('h3')).toHaveText('운기 조식')
+  await expect(body.locator('.record-detail-metrics dt')).toHaveText(['실제 순공', '수련 내공'])
+  await expect(body.locator('.record-detail-metrics dd')).toHaveText(['42분', '+42'])
+  await expect(body.locator('.record-events tbody td:nth-child(2)').last()).toHaveText(
+    '운기 조식 종료',
+  )
+  await expect(dialog.locator('[data-record-finish-actions]')).toBeHidden()
+})
+
+test('새로고침해도 하던 수련을 일시정지 상태로 되살려요', async ({ page }) => {
+  await enterYard(page, { paused: true })
+  await startTraining(page, { subject: '알고리즘', minutes: 30 })
+  await page.clock.fastForward('07:00')
+  await expect(page.locator('#elapsed')).toHaveText('07:00')
+  await page.reload()
+  await expect(page.locator('main.yard')).toBeVisible()
+  await expect(page.locator('main.yard')).not.toHaveClass(/focus-mode/)
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 33분')
+
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  const dialog = panel(page)
+  await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')
+  await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('7분')
+  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await expect(page.locator('#elapsed')).toHaveText('07:00')
+  await page.clock.fastForward('01:00')
+  await expect(page.locator('#elapsed')).toHaveText('08:00')
+})
+
+test('카메라 권한이 없거나 꺼지면 다음 단계로 가지 않아요', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new DOMException('denied', 'NotAllowedError'))
+  })
+  await enterYard(page)
+  const dialog = panel(page)
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.locator('.prepare-camera [role="status"]')).toHaveText(
+    '브라우저에서 카메라 권한을 확인해 주세요.',
+  )
+  await expect(dialog.getByRole('button', { name: '다음' })).toBeDisabled()
+  await dialog.getByRole('button', { name: '이전' }).click()
+  await expect(dialog.getByRole('heading', { name: '수련 보상' })).toBeFocused()
+})
+
+test('카메라를 끄면 다시 켤 때까지 시작할 수 없어요', async ({ page }) => {
+  await enterYard(page)
+  const dialog = panel(page)
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await dialog.locator('select[name="subject"]').selectOption('영어')
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '이전' }).click()
+  await dialog.getByRole('button', { name: '카메라 끄기' }).click()
+  await expect(dialog.locator('video[aria-label="카메라 미리보기"]')).toBeHidden()
+  await expect(dialog.getByRole('button', { name: '다음' })).toBeDisabled()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.getByRole('button', { name: '시작' })).toBeEnabled()
+})
+
+test('과목을 고르지 않으면 수련 환경에서 멈춰요', async ({ page }) => {
+  await enterYard(page)
+  const dialog = panel(page)
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.getByRole('heading', { name: '수련 환경' })).toBeVisible()
+  expect(
+    await dialog
+      .locator('select[name="subject"]')
+      .evaluate((select) => select.validity.valueMissing),
+  ).toBe(true)
+})
