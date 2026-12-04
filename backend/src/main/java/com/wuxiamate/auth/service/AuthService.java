@@ -29,11 +29,11 @@ public class AuthService {
     private static final String PENDING_SIGNUP = "PENDING_SIGNUP";
 
     private final OAuthClient oauthClient;
-    private final AuthAccountService accounts;
+    private final AuthAccountService authAccountService;
 
-    public AuthService(OAuthClient oauthClient, AuthAccountService accounts) {
+    public AuthService(OAuthClient oauthClient, AuthAccountService authAccountService) {
         this.oauthClient = oauthClient;
-        this.accounts = accounts;
+        this.authAccountService = authAccountService;
     }
 
     // 이번 로그인 시도의 state를 인가 URL에 넣고, 콜백에서 비교할 수 있도록 세션에도 저장한다.
@@ -59,7 +59,7 @@ public class AuthService {
 
         // state 검증이 끝나면 인가 코드로 제공자의 프로필을 가져온다.
         OAuthProfile profile = oauthClient.fetchProfile(provider, code, state);
-        Optional<UserResponse> existing = accounts.loginIfRegistered(provider, profile);
+        Optional<UserResponse> existing = authAccountService.loginIfRegistered(provider, profile);
 
         if (existing.isPresent()) {
             // 기존 회원의 로그인 세션을 설정하고 LOGGED_IN 응답을 만든다.
@@ -91,16 +91,23 @@ public class AuthService {
 		UserResponse user;
 
 		try {
-			user = accounts.register(pending.provider(), pending.providerUserId(), pending.email(), nickname);
+			user = authAccountService.register(pending.provider(), pending.providerUserId(), pending.email(), nickname);
 		}
 		catch (DataIntegrityViolationException ex) {
 			// 원인 예외를 따라가며 소셜 계정 중복 제약 위반인지 확인한다.
 			// 해당 위반이면 가입 대기 정보를 지우고 이미 연결된 계정이라는 오류를 반환한다.
 			for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-				if (cause instanceof ConstraintViolationException constraint
-						&& "uk_social_accounts_provider_user".equals(constraint.getConstraintName())) {
-					session.removeAttribute(PENDING_SIGNUP);
-					throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED);
+				if(cause instanceof ConstraintViolationException constraint) {
+					String name = constraint.getConstraintName();
+					// 그 사이 같은 소셜 계정이 가입됨 → 가입 대기 정보를 지우고 로그인부터 다시
+					if ("uk_social_accounts_provider_user".equals(name)) {
+						session.removeAttribute(PENDING_SIGNUP);
+						throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED);
+					}
+					// 무호만 겹침 → 가입 대기 정보는 남겨 둬서 다른 무호로 바로 다시 시도할 수 있게
+					if ("uk_users_nickname_lower".equals(name)) {
+						throw new BusinessException(ErrorCode.NICKNAME_TAKEN);
+					}
 				}
 			}
 			throw ex;
@@ -127,7 +134,7 @@ public class AuthService {
 		}
 	}
 
-	private void logIn(HttpServletRequest request, HttpSession session, Long userId) {
+	private void logIn(HttpServletRequest request, HttpSession session, UUID userId) {
         // 세션 고정 공격을 막기 위해 로그인 성공 시 기존 세션의 ID를 바꾼다.
         request.changeSessionId();
         // 이후 인증이 필요한 요청에서 사용할 사용자 ID를 세션에 저장한다.

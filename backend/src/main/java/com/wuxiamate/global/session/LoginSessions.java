@@ -1,5 +1,7 @@
 package com.wuxiamate.global.session;
 
+import java.util.UUID;
+
 import org.springframework.session.FindByIndexNameSessionRepository;
 
 import com.wuxiamate.global.constant.SessionConst;
@@ -19,7 +21,7 @@ public final class LoginSessions {
 	 * PRINCIPAL_NAME_INDEX_NAME 은 Spring Session JDBC가 따로 색인하는 값이라,
 	 * 나중에 탈퇴할 때 그 사용자의 모든 브라우저 세션을 한 번에 찾아 지울 수 있어요 (00 ERD v0.5 8장).
 	 */
-	public static void store(HttpSession session, Long userId) {
+	public static void store(HttpSession session, UUID userId) {
 		session.setAttribute(SessionConst.LOGIN_USER_ID, userId);
 		session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, String.valueOf(userId));
 	}

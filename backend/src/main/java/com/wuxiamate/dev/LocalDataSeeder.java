@@ -1,6 +1,5 @@
 package com.wuxiamate.dev;
 
-import java.time.Instant;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -25,15 +24,16 @@ public class LocalDataSeeder implements ApplicationRunner{ // 서버가 다 뜬 
 	@Override
 	@Transactional
 	public void run(ApplicationArguments args) {
-		seedUser("테스트 계정 A");
-		seedUser("테스트 계정 B");
+		seed(User.signUp("테스트 계정 A"));
+		seed(User.signUp("테스트 계정 B"));
+		seed(User.devAdmin("admin")); 
 	}
-	
-	private void seedUser(String nickname) {
-		if(userRepository.existsByNickname(nickname)) {
+
+	private void seed(User user) {
+		if (userRepository.existsByNickname(user.getNickname())) {
 			return;
 		}
-		User user = userRepository.save(User.signUp(nickname, Instant.now()));
-		log.info("[local 시드] {} 생성 (userId={})", nickname, user.getId());
+		userRepository.save(user); 
+		log.info("[local 시드] {} 생성 (userId={}, role={})", user.getNickname(), user.getId(), user.getRole());
 	}
 }

@@ -1,5 +1,7 @@
 package com.wuxiamate.auth.controller;
 
+import java.util.UUID;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -91,7 +93,7 @@ public class AuthController {
 
 	// 로그인한 사용자의 정보를 조회한다. @LoginUser는 인증을 거친 요청에서 사용자 ID를 받는다.
 	@GetMapping("/me")
-	public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser Long userId) {
+	public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser UUID userId) {
 		return ResponseEntity
 				.ok()
 				.cacheControl(CacheControl.noStore())

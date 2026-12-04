@@ -11,7 +11,9 @@ public enum ErrorCode {
     SIGNUP_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "가입 시간이 만료됐어요. 로그인부터 다시 해 주세요."),
     SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 가입된 계정이에요. 다시 로그인해 주세요."),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
-    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요.");
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요."),
+    NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요."),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없어요.");
 
     private final HttpStatus status;
     private final String message;

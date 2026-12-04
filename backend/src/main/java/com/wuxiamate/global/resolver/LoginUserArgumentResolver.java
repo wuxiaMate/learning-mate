@@ -1,5 +1,7 @@
 package com.wuxiamate.global.resolver;
 
+import java.util.UUID;
+
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -18,9 +20,9 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
 
 	@Override
 	public boolean supportsParameter(MethodParameter parameter) {
-		// @LoginUser가 붙은 Long 인자에만 이 Resolver를 적용한다.
+		// @LoginUser가 붙은 UUID 인자에만 이 Resolver를 적용한다.
 		return parameter.hasParameterAnnotation(LoginUser.class)
-				&& parameter.getParameterType() == Long.class;
+				&& parameter.getParameterType() == UUID.class;
 	}
 
 	@Override
@@ -30,7 +32,7 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
 			WebDataBinderFactory binderFactory) {
 		// 인터셉터가 현재 요청에 넣어 둔 ID를 읽어 컨트롤러 인자로 넘긴다.
 		Object userId = request.getAttribute(SessionConst.LOGIN_USER_ID, RequestAttributes.SCOPE_REQUEST);
-		if (!(userId instanceof Long)) {
+		if (!(userId instanceof UUID)) {
 			throw new BusinessException(ErrorCode.UNAUTHENTICATED);
 		}
 		return userId;
