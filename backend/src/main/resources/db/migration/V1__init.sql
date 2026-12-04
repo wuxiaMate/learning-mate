@@ -1,10 +1,9 @@
 -- =====================================================================
--- LearningMate 스키마 (00 ERD v0.6 · docs/backend/00-erd.md)
+-- V1: LearningMate 첫 스키마 (00 ERD v0.6 · docs/backend/00-erd.md)
 --
--- docker compose 가 DB를 "처음" 만들 때 한 번만 실행해요 (/docker-entrypoint-initdb.d).
--- 이미 만든 볼륨에는 다시 실행되지 않아요. 스키마를 바꾼 뒤 처음부터 다시 만들려면
---   docker compose down -v && docker compose up -d
--- (데이터가 전부 지워져요)
+-- Flyway가 서버를 띄울 때 한 번만 실행해요. 실행 기록은 flyway_schema_history 테이블에 남아요.
+-- 이미 실행된 마이그레이션 파일은 고치지 않아요. 스키마를 바꾸려면 V2__설명.sql 처럼 새 파일을 추가해요.
+-- 트랜잭션은 Flyway가 파일 하나를 통째로 묶어 줘서 BEGIN/COMMIT을 쓰지 않아요.
 --
 -- 규칙 (ERD 3장 · 6장)
 --   - PK는 UUIDv7. 앱이 만들어 넣고, SQL로 직접 넣을 때를 위해 DEFAULT uuidv7() (PostgreSQL 18 내장)
@@ -12,11 +11,8 @@
 --   - enum은 VARCHAR + CHECK. 값을 추가할 때 CHECK 한 줄만 고치면 돼요
 --   - FK ON DELETE는 기본 RESTRICT. 예외만 CASCADE / SET NULL (6장)
 --   - 이름 규칙: pk_ / fk_ / uk_ / ck_ / ix_ / ex_ + 테이블 + 내용
---
--- 나중에 Flyway를 들이면 이 파일을 V1__init.sql 로 그대로 옮기면 돼요 (ERD 8장).
 -- =====================================================================
 
-BEGIN;
 
 -- plans 겹침 금지 EXCLUDE 제약에서 uuid(=)와 tstzrange(&&)를 GiST 인덱스 하나로 묶으려고 켜요
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -574,4 +570,35 @@ COMMENT ON TABLE room_invites          IS '초대 코드 (재발급 이력 포�
 COMMENT ON TABLE room_participations   IS '방 입장 기록 (입장 1회 = 1행)';
 COMMENT ON TABLE room_activity_logs    IS '방 활동 로그 (90일 보관)';
 
-COMMIT;
+
+-- =====================================================================
+-- 로그인 세션 저장소 (Spring Session JDBC, ERD 8장 "로그인 유지")
+-- spring.session.jdbc.initialize-schema 는 never 라서 이 마이그레이션이 테이블을 만들어요.
+--
+-- spring-session-jdbc 4.2.0 의 org/springframework/session/jdbc/schema-postgresql.sql 그대로예요.
+-- ERD의 20개 테이블에는 세지 않아요. 만료 세션 정리는 Spring Session이 스스로 해요.
+-- =====================================================================
+
+CREATE TABLE spring_session (
+    primary_id             CHAR(36)      NOT NULL,
+    session_id             CHAR(36)      NOT NULL,
+    creation_time          BIGINT        NOT NULL,
+    last_access_time       BIGINT        NOT NULL,
+    max_inactive_interval  INT           NOT NULL,
+    expiry_time            BIGINT        NOT NULL,
+    principal_name         VARCHAR(100),
+    CONSTRAINT spring_session_pk PRIMARY KEY (primary_id)
+);
+
+CREATE UNIQUE INDEX spring_session_ix1 ON spring_session (session_id);
+CREATE INDEX spring_session_ix2 ON spring_session (expiry_time);
+CREATE INDEX spring_session_ix3 ON spring_session (principal_name);
+
+CREATE TABLE spring_session_attributes (
+    session_primary_id  CHAR(36)      NOT NULL,
+    attribute_name      VARCHAR(200)  NOT NULL,
+    attribute_bytes     BYTEA         NOT NULL,
+    CONSTRAINT spring_session_attributes_pk PRIMARY KEY (session_primary_id, attribute_name),
+    CONSTRAINT spring_session_attributes_fk FOREIGN KEY (session_primary_id)
+        REFERENCES spring_session (primary_id) ON DELETE CASCADE
+);

@@ -23,7 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 사용자의 로그인 수단 (00 ERD v0.6 4-1 social_accounts). 테이블은 db/init/01_schema.sql 이 만들어요.
+ * 사용자의 로그인 수단 (00 ERD v0.6 4-1 social_accounts). 테이블은 Flyway 마이그레이션(db/migration/V1__init.sql)이 만들어요.
  * 사용자는 (provider, providerUserId) 로 알아봐요.
  * 소셜 계정 하나가 계정 하나예요. 같은 사람이 Google과 카카오로 들어오면 서로 다른 계정이에요.
  */

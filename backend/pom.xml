@@ -47,6 +47,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-session-jdbc</artifactId>
 		</dependency>
+		<!-- 스키마 변경은 Flyway로만 해요 (00 ERD 8장, 기능명세서 FC-OP-900-003).
+		     src/main/resources/db/migration/V*.sql 을 서버가 뜰 때 순서대로 실행해요. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
 		<!-- Swagger UI: http://localhost:8080/swagger-ui/index.html (Spring Boot 4 → springdoc 3.x) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

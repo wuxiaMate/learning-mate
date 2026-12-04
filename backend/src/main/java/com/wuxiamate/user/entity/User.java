@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
  * 서비스 사용자 (00 ERD v0.6 4-1 users).
  * 비밀번호는 저장하지 않아요. 로그인 수단은 {@link SocialAccount}에 있어요.
  *
- * <p>테이블은 db/init/01_schema.sql 이 만들어요. 무호 2~12자, 대소문자 무시 중복 불가(uk_users_nickname_lower),
+ * <p>테이블은 Flyway 마이그레이션(db/migration/V1__init.sql)이 만들어요. 무호 2~12자, 대소문자 무시 중복 불가(uk_users_nickname_lower),
  * 탈퇴 상태와 탈퇴 시각의 짝(ck_users_withdrawn)은 DB 제약이 지켜요.
  */
 @Entity
