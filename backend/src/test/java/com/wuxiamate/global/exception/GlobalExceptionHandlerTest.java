@@ -71,6 +71,12 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void 동시_수정_충돌이면_409() throws Exception {
+        expectError(mockMvc.perform(get("/test/stale")), 409, "CONCURRENT_MODIFICATION");
+        expectError(mockMvc.perform(get("/test/stale-jpa")), 409, "CONCURRENT_MODIFICATION");
+    }
+
+    @Test
     void 로그인하지_않고_api를_부르면_없는_주소여도_401() throws Exception {
         // 인터셉터가 핸들러 탐색보다 먼저 차단 → 비로그인 상태에서 주소 존재 여부 노출 안 됨
         expectError(mockMvc.perform(get("/api/nope")), 401, "UNAUTHENTICATED");
@@ -108,6 +114,18 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/bug")
         void bug() {
             throw new IllegalStateException("비밀번호=1234 같은 내부 정보");
+        }
+
+        // Spring이 변환한 예외 (실제 서비스에서 주로 발생하는 형태)
+        @GetMapping("/test/stale")
+        void stale() {
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Object.class, 1);
+        }
+
+        // 변환 전 JPA 원본 예외
+        @GetMapping("/test/stale-jpa")
+        void staleJpa() {
+            throw new jakarta.persistence.OptimisticLockException();
         }
 
         record Payload(String name) {

@@ -1,5 +1,6 @@
 package com.wuxiamate.global.exception;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -13,6 +14,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.wuxiamate.global.response.ApiResponse;
 
+import jakarta.persistence.OptimisticLockException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -57,6 +59,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed() {
         return failure(ErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    // 동시 수정 충돌 → 409
+    // - OptimisticLockingFailureException: @Version 불일치 (같은 행을 두 요청이 동시에 수정, 나중 커밋이 실패)
+    //   Spring이 JPA·Hibernate 예외를 이 타입으로 변환 (ObjectOptimisticLockingFailureException)
+    // - OptimisticLockException: 변환 전 JPA 원본 예외가 그대로 올라오는 경우 대비
+    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ApiResponse<Void>> handleConcurrentModification() {
+        return failure(ErrorCode.CONCURRENT_MODIFICATION);
     }
 
     // Exception: 위 핸들러에 걸리지 않은 나머지 전부 = 예상 못 한 버그 → 500

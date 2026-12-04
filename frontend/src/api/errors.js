@@ -19,6 +19,7 @@ const MESSAGES = {
   USER_NOT_FOUND: '사용자를 찾을 수 없어요.',
   NOT_FOUND: '찾을 수 없는 주소예요.',
   METHOD_NOT_ALLOWED: '지원하지 않는 요청이에요.',
+  CONCURRENT_MODIFICATION: '다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요.',
   INTERNAL_ERROR: RETRY_MESSAGE,
 }
 
