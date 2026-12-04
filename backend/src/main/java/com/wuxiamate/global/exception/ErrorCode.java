@@ -13,7 +13,11 @@ public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요."),
     NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요."),
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없어요.");
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없어요."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

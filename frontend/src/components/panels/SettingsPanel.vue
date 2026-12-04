@@ -2,7 +2,7 @@
 // 설정: 순공 기준, 자리 이탈, 화면, 내 계정을 한 화면에 두고 적용 버튼은 한 번만 보여 줘요.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { errorMessage } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'

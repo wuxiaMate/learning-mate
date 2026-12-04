@@ -3,7 +3,7 @@ package com.wuxiamate.auth.oauth;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 
-// 제공자마다 URL 경로 값, 인가·토큰·프로필 주소, 요청 권한을 한곳에 정의한다.
+// 제공자별 URL 경로 값, 인가·토큰·프로필 주소, 요청 권한 정의
 public enum OAuthProvider {
 	GOOGLE("google", "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token",
 			"https://openidconnect.googleapis.com/v1/userinfo", "openid email profile"),
@@ -26,7 +26,7 @@ public enum OAuthProvider {
 		this.scope = scope;
 	}
 
-	// URL의 문자열을 지원하는 제공자 enum으로 변환한다. 모르는 경로 값은 오류로 처리한다.
+	// URL 문자열 → 제공자 enum 변환, 모르는 값은 오류
 	public static OAuthProvider fromPath(String path) {
 		return switch (path) {
 		case "google" -> GOOGLE;

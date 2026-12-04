@@ -37,11 +37,3 @@ export async function devLogin(nickname) {
 export async function logout() {
   await client.post('/auth/logout')
 }
-
-/** API 에러에서 화면에 띄울 문장을 꺼내요. 서버가 꺼져 있으면 기본 문장을 써요. */
-export function errorMessage(
-  error,
-  fallback = '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.',
-) {
-  return error?.response?.data?.error?.message ?? fallback
-}

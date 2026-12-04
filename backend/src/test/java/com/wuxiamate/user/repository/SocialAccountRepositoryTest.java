@@ -18,12 +18,12 @@ import com.wuxiamate.user.entity.SocialAccount;
 import com.wuxiamate.user.entity.User;
 
 /**
- * User·SocialAccount 매핑과 UNIQUE 제약을 실제 PostgreSQL(docker compose)로 확인해요.
- * 테스트마다 끝나면 롤백돼서 DB에 데이터가 남지 않아요.
+ * User·SocialAccount 매핑과 UNIQUE 제약 검증 (실제 PostgreSQL)
+ * - 테스트마다 롤백, DB에 데이터 남지 않음
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE) // 내장 DB 대신 실제 PostgreSQL 사용
-@Import(JpaAuditingConfig.class) // @DataJpaTest 는 created_at 자동 기록 설정을 따로 불러와야 해요
+@Import(JpaAuditingConfig.class) // @DataJpaTest는 Auditing 설정 별도 로드 필요
 class SocialAccountRepositoryTest {
 
 	@Autowired
@@ -83,7 +83,7 @@ class SocialAccountRepositoryTest {
 
 	@Test
 	void 한_사용자에게_다른_제공자를_붙일_수_없다() {
-		// 소셜 계정 하나 = 계정 하나. Google로 들어오면 카카오 계정과 다른 사용자예요 (00 ERD v0.5)
+		// 소셜 계정 하나 = 계정 하나, Google 로그인은 카카오 계정과 다른 사용자
 		Instant now = Instant.now();
 		User user = userRepository.save(User.signUp("청운검객"));
 		socialAccountRepository.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));

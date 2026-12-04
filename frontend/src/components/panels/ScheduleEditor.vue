@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { endMinutes, formatTime, timeMinutes } from '@/lib/dates'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
+import { PLAN_TITLE_MAX, SUBJECT_NAME_MAX } from '@/lib/inputLimits'
 
 const props = defineProps({
   plan: { type: Object, default: null },
@@ -94,7 +95,12 @@ function remove() {
     <h4 class="journal-editor-title">{{ plan ? '계획 수정' : '계획 추가' }}</h4>
     <div class="schedule-plan-identity">
       <label class="schedule-field"
-        >계획 이름<input ref="nameInput" v-model="form.name" name="name" maxlength="60" required
+        >계획 이름<input
+          ref="nameInput"
+          v-model="form.name"
+          name="name"
+          :maxlength="PLAN_TITLE_MAX"
+          required
       /></label>
       <label class="schedule-field"
         >목표 순공 (분)<input
@@ -122,7 +128,7 @@ function remove() {
         v-model="form.subject"
         name="subject"
         list="plan-subjects"
-        maxlength="30"
+        :maxlength="SUBJECT_NAME_MAX"
         placeholder="선택하거나 새로 입력"
     /></label>
     <datalist id="plan-subjects">

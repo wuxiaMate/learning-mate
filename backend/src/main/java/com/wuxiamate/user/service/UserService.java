@@ -29,14 +29,14 @@ public class UserService {
 		return toResponse(userRepository.findById(userId).orElseThrow());
 	}
 	
-	/** 개발용 로그인: 무호로 사용자를 찾아요. 없으면 404 USER_NOT_FOUND. */
+	/** 개발용 로그인: 무호로 사용자 조회, 없으면 404 USER_NOT_FOUND */
 	public UserResponse getUserByNickname(String nickname) {
 		User user = userRepository.findByNickname(nickname)
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		return toResponse(user);
 	}
 	
-	// 로그인과 /me 응답에 포함할 연결된 소셜 로그인 제공자 목록을 붙여 응답을 만든다.
+	// 로그인·/me 응답 생성 (연결된 소셜 로그인 제공자 목록 포함)
 	private UserResponse toResponse(User user) {
 		List<OAuthProvider> providers = socialAccountRepository.findAllByUserId(user.getId())
 				.stream()

@@ -1,4 +1,4 @@
 /**
- * PC-05 계획 조회 (추가·수정·완료는 PC03·PC04).
+ * 수련 계획
  */
 package com.wuxiamate.plan;

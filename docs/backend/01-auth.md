@@ -7,7 +7,7 @@
 
 - 로그인은 **Google·카카오·네이버 소셜 로그인만** 있어요. 서비스 자체 아이디·비밀번호, 회원가입 폼, 비밀번호 찾기는 없고, **비밀번호를 저장하지 않아요.**
 - 사용자는 **(제공자, 제공자 사용자 ID)** 로 알아봐요. 처음 들어온 계정이면 무호(닉네임)만 받고 가입시켜요.
-- 로그인이 끝나면 서버가 **세션 쿠키(JSESSIONID)** 를 발급해요. 이후 API는 01 v0.1과 똑같이 이 쿠키로 사용자를 확인해요.
+- 로그인이 끝나면 서버가 **세션 쿠키(SESSION)** 를 발급해요. 세션은 DB에 저장돼서 30일 동안, 서버를 다시 띄워도 유지돼요.
 - 제공자의 액세스 토큰은 **프로필을 한 번 읽는 데만 쓰고 버려요.** 저장하지 않아요.
 
 ---
@@ -87,33 +87,12 @@ oauth:
 
 ## 5. DB
 
-### `users` — 서비스 사용자
+테이블 정의의 기준은 **`00-erd.md` 4-1장**과 **`backend/src/main/resources/db/migration/V1__init.sql`**이에요. 이 문서의 v0.2 초안과 달라진 점만 적어요.
 
-| 컬럼 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| id | BIGSERIAL | PK | |
-| nickname | VARCHAR(20) | NOT NULL | 무호. 중복 허용 (MVP) |
-| timezone | VARCHAR(40) | NOT NULL, 기본 `Asia/Seoul` | 통계·D-Day 계산용 |
-| terms_agreed_at | TIMESTAMPTZ | NOT NULL | 가입 시 약관 동의 시각 |
-| created_at | TIMESTAMPTZ | NOT NULL | |
-
-v0.1에 있던 `email`, `password_hash`는 **없어졌어요.**
-
-### `social_accounts` — 사용자에 연결된 소셜 계정
-
-| 컬럼 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| id | BIGSERIAL | PK | |
-| user_id | BIGINT | FK → users, NOT NULL | |
-| provider | VARCHAR(20) | NOT NULL | `GOOGLE` / `KAKAO` / `NAVER` |
-| provider_user_id | VARCHAR(100) | NOT NULL | 제공자가 준 사용자 ID |
-| email | VARCHAR(255) | NULL | 받았으면 참고용 |
-| created_at | TIMESTAMPTZ | NOT NULL | |
-| last_login_at | TIMESTAMPTZ | NOT NULL | |
-
-- **UNIQUE (provider, provider_user_id)**: 같은 소셜 계정은 한 사용자에게만 연결돼요.
-- **UNIQUE (user_id)**: 사용자당 소셜 계정은 하나예요 (00 ERD v0.5에서 `UNIQUE (user_id, provider)`를 바꿈).
-- 테이블을 나눠 두는 이유: `users`는 "누구인가"만, 이 테이블은 "어떻게 들어오는가"만 맡아요.
+- `users.id`, `social_accounts.id`는 **UUID(v7)**예요 (v0.2는 BIGSERIAL).
+- `users`: 무호 2~12자, **대소문자 무시 중복 불가** (`uk_users_nickname_lower`). `sect_code`·`role`·`status`·`withdrawn_at`·`updated_at`이 생겼고, `timezone`·`terms_agreed_at`은 빠졌어요 (시간대는 Asia/Seoul 고정, 약관 동의는 `user_terms_agreements`).
+- `social_accounts`: **UNIQUE (provider, provider_user_id)** 같은 소셜 계정으로 두 계정 불가, **UNIQUE (user_id)** 사용자당 로그인 수단 하나.
+- 테이블을 나눠 두는 이유: `users`는 "누구인가"만, `social_accounts`는 "어떻게 들어오는가"만 맡아요.
 
 ## 6. API 목록
 
@@ -223,10 +202,11 @@ v0.1에 있던 `email`, `password_hash`는 **없어졌어요.**
 
 ## 8. 로그인 확인 규칙 (인터셉터 — v0.1과 같아요)
 
-- `/api/**` 중 `/api/auth/oauth/**`, `/api/auth/signup`, `/api/dev/**`를 뺀 모든 요청은 로그인이 필요해요.
-- 세션에 `LOGIN_USER_ID`가 없으면 `401 UNAUTHENTICATED`예요.
-- 컨트롤러에서는 `@LoginUser Long userId`로 현재 사용자를 받아요.
-- `server.servlet.session.timeout=12h`로 설정해요. AI 모드에서 상태 변화 없이 30분 넘게 공부해도 출관 요청이 실패하지 않게 하려는 거예요.
+- `/api/**` 중 `/api/auth/oauth/**`, `/api/auth/signup`, `/api/auth/logout`, `/api/dev/**`를 뺀 모든 요청은 로그인이 필요해요 (`WebConfig`).
+- 세션에 `LOGIN_USER_ID`가 없으면 `401 UNAUTHENTICATED`예요. 로그인 전에는 없는 주소도 404가 아니라 401이에요.
+- 컨트롤러에서는 `@LoginUser UUID userId`로 현재 사용자를 받아요.
+- 세션은 **Spring Session JDBC**로 DB에 저장하고, **마지막 요청부터 30일** 유지해요 (`server.servlet.session.timeout=30d`). 쿠키 `SESSION`은 HttpOnly · SameSite=Lax · Max-Age 1년이고, local을 뺀 환경에서는 Secure예요.
+- 프론트: 사용 중 API가 401이면 로그인 화면으로 보내요 (`api/client.js`). 로그인 전 API(`/auth/**`, `/dev/**`)의 401은 화면이 직접 안내해요.
 
 ## 9. 코드 구조 제안
 

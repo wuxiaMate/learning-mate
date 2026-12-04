@@ -4,6 +4,7 @@ import { nextTick, ref } from 'vue'
 import { PANEL_PROPS } from '@/lib/panel'
 import { SUBJECT_COLORS, useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
+import { SUBJECT_NAME_MAX } from '@/lib/inputLimits'
 
 const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
@@ -41,7 +42,7 @@ async function askDelete() {
     @submit.prevent="apply()"
   >
     <label class="schedule-field"
-      >과목 이름<input v-model="name" name="name" maxlength="40" required
+      >과목 이름<input v-model="name" name="name" :maxlength="SUBJECT_NAME_MAX" required
     /></label>
     <label class="schedule-field"
       >표시 색상<select v-model="color" name="color">
