@@ -27,9 +27,9 @@ export async function getMe() {
   return res.data.data
 }
 
-// 개발용: local 프로필 백엔드에만 있는 테스트 로그인이에요. 소셜 로그인 없이 그 사용자로 세션을 만들어요.
-export async function devLogin(userId) {
-  const res = await client.post('/dev/login', { userId })
+// 개발용: local 프로필 백엔드에만 있는 테스트 로그인이에요. 소셜 로그인 없이 그 무호의 사용자로 세션을 만들어요.
+export async function devLogin(nickname) {
+  const res = await client.post('/dev/login', { nickname })
   return res.data.data
 }
 
