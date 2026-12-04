@@ -49,15 +49,14 @@ class SocialAccountRepositoryTest {
 	}
 
 	@Test
-	void 사용자ID로_연결된_소셜계정_목록을_찾는다() {
+	void 사용자ID로_로그인_수단을_찾는다() {
 		Instant now = Instant.now();
 		User user = userRepository.save(User.signUp("청운검객", now));
-		socialAccountRepository.save(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
 		socialAccountRepository.save(SocialAccount.link(user, OAuthProvider.GOOGLE, "google-1", "a@example.com", now));
 
 		assertThat(socialAccountRepository.findAllByUserId(user.getId()))
 			.extracting(SocialAccount::getProvider)
-			.containsExactlyInAnyOrder(OAuthProvider.KAKAO, OAuthProvider.GOOGLE);
+			.containsExactly(OAuthProvider.GOOGLE);
 	}
 
 	@Test
@@ -73,13 +72,25 @@ class SocialAccountRepositoryTest {
 	}
 
 	@Test
-	void 한_사용자는_같은_제공자를_두_번_연결할_수_없다() {
+	void 한_사용자에게_같은_제공자의_다른_계정을_붙일_수_없다() {
 		Instant now = Instant.now();
 		User user = userRepository.save(User.signUp("청운검객", now));
 		socialAccountRepository.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
 
 		assertThatThrownBy(() -> socialAccountRepository
 			.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-2", null, now)))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 한_사용자에게_다른_제공자를_붙일_수_없다() {
+		// 소셜 계정 하나 = 계정 하나. Google로 들어오면 카카오 계정과 다른 사용자예요 (00 ERD v0.5)
+		Instant now = Instant.now();
+		User user = userRepository.save(User.signUp("청운검객", now));
+		socialAccountRepository.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
+
+		assertThatThrownBy(() -> socialAccountRepository
+			.saveAndFlush(SocialAccount.link(user, OAuthProvider.GOOGLE, "google-1", null, now)))
 			.isInstanceOf(DataIntegrityViolationException.class);
 	}
 }

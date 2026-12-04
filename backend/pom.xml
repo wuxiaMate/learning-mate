@@ -42,6 +42,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- 로그인 세션을 PostgreSQL에 저장해요. 브라우저·서버를 다시 켜도 로그인이 유지돼요 (00 ERD v0.5 8장) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-jdbc</artifactId>
+		</dependency>
 		<!-- Swagger UI: http://localhost:8080/swagger-ui/index.html (Spring Boot 4 → springdoc 3.x) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

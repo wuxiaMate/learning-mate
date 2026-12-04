@@ -24,15 +24,26 @@ spring:
           # 시각은 UTC로 저장 (PC-05 명세 7장)
           time_zone: UTC
 
+  session:
+    jdbc:
+      # spring_session, spring_session_attributes 테이블을 Spring이 주는 스크립트로 만들어요.
+      # 이미 있으면 오류를 무시하고 넘어가요. Flyway를 들이면 V1에 이 스크립트를 옮기고 never로 바꿔요.
+      initialize-schema: always
+
 server:
   port: 8080
   servlet:
     session:
-      # 기본 30분이면 AI 모드로 오래 공부한 뒤 출관할 때 401이 나요 (PC-01 명세 8장)
-      timeout: 12h
+      # 로그인 유지 (00 ERD v0.5 8장): 마지막 요청부터 30일. 요청이 올 때마다 다시 30일이 시작돼요.
+      # 세션은 DB(Spring Session JDBC)에 있어서 서버를 다시 띄워도 유지돼요.
+      timeout: 30d
       cookie:
         http-only: true
         same-site: lax
+        # 쿠키는 로그인할 때 한 번만 내려가고 요청마다 다시 쓰지 않아요.
+        # 그래서 쿠키 수명은 넉넉히 1년으로 두고, 실제 유지 기간은 위의 서버 세션 30일이 정해요.
+        # 이 값이 없으면 브라우저를 닫을 때 쿠키가 사라져요.
+        max-age: 365d
 
 # 소셜 로그인. client-id·secret은 application-local.yml 또는 환경변수로 넣어요.
 oauth:

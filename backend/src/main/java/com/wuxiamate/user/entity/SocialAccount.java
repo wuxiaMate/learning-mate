@@ -22,17 +22,18 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 사용자에 연결된 소셜 계정 (PC-01 명세 6장 social_accounts).
+ * 사용자의 로그인 수단 (00 ERD v0.5 social_accounts).
  * 사용자는 (provider, providerUserId) 로 알아봐요.
+ * 소셜 계정 하나가 계정 하나예요. 같은 사람이 Google과 카카오로 들어오면 서로 다른 계정이에요.
  */
 @Entity
 @Table(
 	name = "social_accounts",
 	uniqueConstraints = {
-		// 같은 소셜 계정은 한 사용자에게만 연결
+		// 같은 소셜 계정으로 계정을 두 개 만들 수 없어요
 		@UniqueConstraint(name = "uk_social_accounts_provider_user", columnNames = {"provider", "provider_user_id"}),
-		// 한 사용자는 제공자마다 하나만 연결
-		@UniqueConstraint(name = "uk_social_accounts_user_provider", columnNames = {"user_id", "provider"})
+		// 사용자당 로그인 수단은 하나예요 (계정 연결 기능 없음)
+		@UniqueConstraint(name = "uk_social_accounts_user", columnNames = {"user_id"})
 	}
 )
 @Getter
@@ -43,7 +44,11 @@ public class SocialAccount extends BaseTimeEntity {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 연결된 사용자. LAZY: 소셜 계정을 조회할 때 users 까지 바로 읽지 않아요. */
+	/**
+	 * 이 소셜 계정의 사용자. LAZY: 소셜 계정을 조회할 때 users 까지 바로 읽지 않아요.
+	 * 1:1 이지만 @OneToOne 대신 @ManyToOne + uk_social_accounts_user 로 둬요.
+	 * Hibernate가 @OneToOne에 이름 없는 UNIQUE를 따로 만들어 제약이 두 개가 되는 걸 피하려고요.
+	 */
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
