@@ -4,7 +4,8 @@
 // id(UUID)는 DB를 다시 만들 때마다 바뀌어서, 시더가 늘 같은 이름으로 만드는 무호로 들어가요.
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { devLogin, errorMessage } from '@/api/auth'
+import { devLogin } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
 
 const props = defineProps({
   nickname: { type: String, required: true },

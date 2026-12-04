@@ -3,7 +3,8 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
-import { completeOAuth, errorMessage, signup } from '@/api/auth'
+import { completeOAuth, signup } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
 
 const route = useRoute()
 const router = useRouter()

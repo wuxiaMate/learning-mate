@@ -3,7 +3,8 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
-import { errorMessage, getAuthorizeUrl } from '@/api/auth'
+import { getAuthorizeUrl } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
 import { redirectTo } from '@/lib/navigation'
 
 const PROVIDERS = [

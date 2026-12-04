@@ -79,13 +79,13 @@ describe('화산 정문 (로그인)', () => {
 
   it('인가 주소를 받지 못하면 안내하고 버튼을 다시 열어요', async () => {
     api.getAuthorizeUrl.mockRejectedValue({
-      response: { data: { error: { message: '지원하지 않는 제공자예요.' } } },
+      response: { data: { error: { code: 'UNSUPPORTED_PROVIDER', message: '서버 문구' } } },
     })
     const { wrapper } = await mountAt('/login', LoginView)
     await wrapper.find('[data-provider="naver"]').trigger('click')
     await flushPromises()
     const alert = wrapper.find('[role="alert"]')
-    expect(alert.text()).toBe('지원하지 않는 제공자예요.')
+    expect(alert.text()).toBe('지원하지 않는 로그인 제공자예요.')
     expect(wrapper.find('[data-provider="naver"]').attributes('disabled')).toBeUndefined()
     expect(redirectTo).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -218,10 +218,12 @@ describe('소셜 로그인 콜백', () => {
     mounted.wrapper.unmount()
 
     api.completeOAuth.mockRejectedValue({
-      response: { data: { error: { message: '로그인 요청이 만료됐어요.' } } },
+      response: { data: { error: { code: 'OAUTH_FAILED', message: '서버 문구' } } },
     })
     mounted = await mountAt('/auth/callback/google?code=a&state=b', OAuthCallbackView)
-    expect(mounted.wrapper.find('[role="alert"]').text()).toBe('로그인 요청이 만료됐어요.')
+    expect(mounted.wrapper.find('[role="alert"]').text()).toBe(
+      '소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요.',
+    )
     mounted.wrapper.unmount()
   })
 })

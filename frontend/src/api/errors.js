@@ -1,0 +1,42 @@
+// API 오류 → 화면 안내 문구 변환
+// - 문구는 서버 error.code로 선택, 서버 error.message는 사용 안 함
+// - 응답 자체가 없음(네트워크 오류)·500·모르는 코드 → 공통 재시도 문구
+
+export const RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.'
+
+// 서버 ErrorCode → 안내 문구 (서버에 코드 추가 시 함께 추가)
+const MESSAGES = {
+  UNSUPPORTED_PROVIDER: '지원하지 않는 로그인 제공자예요.',
+  INVALID_OAUTH_STATE: '로그인을 처음부터 다시 시도해 주세요.',
+  OAUTH_FAILED: '소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요.',
+  OAUTH_PROVIDER_ERROR: '소셜 로그인 제공자에 연결할 수 없어요.',
+  OAUTH_NOT_CONFIGURED: '이 소셜 로그인을 아직 사용할 수 없어요.',
+  SIGNUP_SESSION_EXPIRED: '가입 시간이 만료됐어요. 로그인부터 다시 해 주세요.',
+  SOCIAL_ACCOUNT_ALREADY_LINKED: '이미 가입된 계정이에요. 다시 로그인해 주세요.',
+  VALIDATION_FAILED: '입력값을 확인해 주세요.',
+  UNAUTHENTICATED: '로그인이 필요해요.',
+  NICKNAME_TAKEN: '이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요.',
+  USER_NOT_FOUND: '사용자를 찾을 수 없어요.',
+  NOT_FOUND: '찾을 수 없는 주소예요.',
+  METHOD_NOT_ALLOWED: '지원하지 않는 요청이에요.',
+  INTERNAL_ERROR: RETRY_MESSAGE,
+}
+
+// 응답 없음 표시용 코드 (서버 코드와 겹치지 않는 이름)
+export const NETWORK_ERROR = 'NETWORK_ERROR'
+
+// axios 오류에서 서버 error.code 추출
+// - 응답 없음(서버 꺼짐, 연결 끊김, 타임아웃) → NETWORK_ERROR
+// - 응답은 있으나 공통 형식이 아님 → null
+export function errorCode(error) {
+  if (!error?.response) return NETWORK_ERROR
+  return error.response.data?.error?.code ?? null
+}
+
+// 화면에 띄울 안내 문구
+// - fallback: 네트워크 오류·모르는 코드일 때 대신 쓸 문구 (화면별 안내가 필요할 때)
+export function errorMessage(error, fallback = RETRY_MESSAGE) {
+  const code = errorCode(error)
+  if (code === NETWORK_ERROR) return fallback
+  return MESSAGES[code] ?? fallback
+}
