@@ -1,8 +1,8 @@
-# 00. ERD — 서버가 관리하는 데이터 (v0.5)
+# 00. ERD — 서버가 관리하는 데이터 (v0.6)
 
 > 관련: 기획서 v0.2 5장 "계정과 저장 범위" · [01 인증 명세](01-auth.md) · [02 폐관 수련 명세](02-focus-session.md) · 프론트 `stores/journal.js`, `training.js`, `rooms.js`
 > **와이어프레임·시안과 다르면 이 문서가 우선이에요.** 시안은 언제든 바뀔 수 있고, 이 문서는 팀 대화에서 정한 내용을 따라요 (14장 결정 기록).
-> 처음 읽을 때는 **한눈에 보기 → 2. 전체 그림 → 14. 결정 기록 → 15. 프론트에 반영할 것**만 보면 돼요. 팀이 정할 질문은 모두 정했어요 (v0.5).
+> 처음 읽을 때는 **한눈에 보기 → 2. 전체 그림 → 14. 결정 기록 → 15. 프론트에 반영할 것**만 보면 돼요. 팀이 정할 질문은 모두 정했어요 (v0.6).
 
 ## 한눈에 보기
 
@@ -36,6 +36,8 @@
 | 방 실시간 접속·상태, 영상 공유 켜짐, WebRTC 연결 정보 | **서버 메모리 또는 Redis** (WebSocket) | 초 단위로 바뀌는 값이라 DB에 쓰지 않아요 |
 | 진행 중 타이머의 매 tick | **브라우저** | 서버에는 30초마다 이벤트 묶음, 중요한 순간에는 바로 보내요 (4-4) |
 | 카메라 deviceId | **브라우저** | 기기마다 다른 값이에요 |
+| 타임랩스 촬영 켜기/끄기 (기본 꺼짐) | **브라우저** | 영상이 기기에만 있어서 기기마다 따로 정해요 (v0.6) |
+| 기기 표시 (`deviceId`, UUID) | **브라우저** (`localStorage`) | 수련을 시작한 기기를 알아보는 값이에요. 서버는 세션에 복사해 둬요 (v0.6) |
 | 카메라 프레임 · 얼굴 이미지 | **저장 안 함** | 기획서 M05 |
 | 타임랩스 영상 파일 | **사용자 기기** (브라우저 IndexedDB, 최근 10개 · 합계 500MB까지) | 서버에 올리지도, 있는지 기록하지도 않아요. 출관 후 "기기에 저장" 버튼으로 PC나 휴대폰에 내려받아요 (v0.3 확정) |
 | 배경음 재생 상태 | **브라우저** | 기획서 M10 |
@@ -325,7 +327,7 @@ erDiagram
 |---|---|---|---|---|
 | id | UUID | PK |  | 목표 이력 한 건을 가리키는 키예요 |
 | user_id | UUID | FK → users, NOT NULL |  | 누구의 목표인지 정해요 |
-| goal_minutes | SMALLINT | NOT NULL, CHECK 1~1440 | 하루 순공 목표(분). 설정 "하루 순공 목표" | 수련 현황판의 "오늘 목표"와 통계의 목표선·달성 여부 계산 기준이에요 |
+| goal_minutes | SMALLINT | NOT NULL, CHECK 60~1440 | 하루 순공 목표(분). 설정 "하루 순공 목표". **하루 최소 1시간** (v0.6 확정) | 수련 현황판의 "오늘 목표"와 통계의 목표선·달성 여부 계산 기준이에요 |
 | effective_from | DATE | NOT NULL | 이 목표가 적용되기 시작한 날 (한국 날짜) | 어느 날짜에 어떤 목표가 걸려 있었는지 찾는 기준이에요 |
 | created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 처음 정한 시각과 같은 날 다시 바꾼 시각이에요 |
 
@@ -475,7 +477,6 @@ erDiagram
         timestamptz starts_at
         timestamptz ends_at "다음 날 가능"
         smallint target_minutes "목표 순공"
-        timestamptz completed_at "완료 처리 시각"
         uuid pushed_by_session_id FK "이 계획을 민 수련"
         int version
         timestamptz created_at
@@ -509,12 +510,13 @@ erDiagram
 
 - `CHECK ((repeat_type = 'DAILY' AND weekdays IS NULL) OR (repeat_type = 'WEEKLY' AND cardinality(weekdays) BETWEEN 1 AND 7 AND weekdays <@ '{1,2,3,4,5,6,7}'))`
 - `CHECK (target_minutes BETWEEN 1 AND duration_minutes)` · `CHECK (ends_on >= starts_on AND ends_on <= starts_on + 365)`
-- **왜 날짜별 행을 미리 만드나:** 규칙만 저장하고 화면에서 펼치면 겹침 검사(EXCLUDE), "이 날만 고치기·지우기", 계획에서 수련 시작, 완료 처리를 모두 규칙과 예외로 따로 계산해야 해요. 행으로 만들어 두면 반복 계획도 일반 계획과 똑같이 다뤄져요.
+- **왜 날짜별 행을 미리 만드나:** 규칙만 저장하고 화면에서 펼치면 겹침 검사(EXCLUDE), "이 날만 고치기·지우기", 계획에서 수련 시작을 모두 규칙과 예외로 따로 계산해야 해요. 행으로 만들어 두면 반복 계획도 일반 계획과 똑같이 다뤄져요.
 - 규칙을 저장할 때 **종료일까지의** `plans` 행을 같은 트랜잭션에서 한 번에 만들어요. 종료일이 필수이고 최대 1년이라, 매일 반복이어도 366행을 넘지 않아요. 새벽 작업이 필요 없어서 작업이 멈춰 계획이 비는 일도 없어요.
 - **이미 있는 계획과 겹치는 날은 건너뛰고**, 건너뛴 날짜를 저장 결과로 알려 줘요 (v0.3 확정).
 - **"이 날만 고치기"**는 그 행만 고치고 `detached = true`로 표시해요. **"이후 모두 고치기"**는 규칙을 고쳐요 (v0.3 확정).
-- **규칙을 고치면** 내일 이후의, 따로 고치지 않은(`detached = false`) 미완료 행만 새 규칙으로 다시 만들어요. 지난 계획과 완료한 계획은 그대로예요.
-- **반복을 그만하면** 규칙에 `deleted_at`을 채우고 내일 이후 행을 지워요(soft delete). 오늘까지의 계획은 남아요.
+- **규칙을 고치면** 내일 이후의, 따로 고치지 않은(`detached = false`), 아직 수련하지 않은 행만 새 규칙으로 다시 만들어요. 지난 계획과 이미 수련한 계획은 그대로예요.
+- **지우기는 "이 날만 지우기"만 있어요 (v0.6 확정).** 반복 전체를 한 번에 지우는 버튼은 없어요. 지난 날 계획과 이미 수련한 계획은 지울 수 없어요.
+- **반복을 일찍 끝내려면** "이후 모두 고치기"에서 종료일을 앞당겨요. 새 종료일 뒤의, 아직 수련하지 않은 행을 지워요(soft delete).
 
 #### `plans` — 수련 일정의 계획 한 칸 (M06)
 
@@ -532,7 +534,6 @@ erDiagram
 | starts_at | TIMESTAMPTZ | NOT NULL | 시작 시각 | 일정표 칸의 시작 위치, "현재 일정" 판단, 겹침 검사에 써요 |
 | ends_at | TIMESTAMPTZ | NOT NULL | 끝 시각. **다음 날이어도 돼요** (23:00 ~ 다음 날 01:50) | 칸의 끝 위치, 겹침 검사, 빈 시간 제안에 써요 |
 | target_minutes | SMALLINT | NOT NULL | 계획 시간 안에서 채울 목표 순공 | 계획에서 시작한 폐관 수련의 집중 목표 시간이 돼요 |
-| completed_at | TIMESTAMPTZ | NULL | NULL이면 미완료. 버튼으로 완료하거나, 목표 순공을 채우면 자동으로 채워요 (v0.3 확정) | 완료 표시, "오늘 계획 n/m 완료", 오늘 할 일에서 빼는 기준이에요 |
 | pushed_by_session_id | UUID | FK → focus_sessions, NULL | 출관할 때 이 계획을 뒤로 민 수련. 밀린 적 없으면 NULL | 일정표에 "수련 때문에 밀렸어요" 표시를 하고, 밀림 문의를 확인할 때 써요 |
 | version | INT | NOT NULL |  | 두 탭에서 같은 계획을 동시에 고칠 때 덮어쓰기를 막아요 |
 | created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 계획 등록·수정 시각이에요 |
@@ -555,22 +556,19 @@ erDiagram
   ORDER BY starts_at;
   ```
   EXCLUDE 제약이 만든 GiST 인덱스를 이 조회가 그대로 써요.
-- **자유롭게 고쳐요 (v0.3 확정):** 지난 날짜에 계획 만들기, 완료한 계획 고치기를 막지 않아요. 겹침만 막아요.
-- 화면의 상태(`완료` / `수련 중` / `현재 일정` / `예정`)는 **저장하지 않고 계산**해요. `수련 중`은 "이 계획의 ACTIVE 세션이 있는가"예요.
+- **자유롭게 고쳐요 (v0.3 확정):** 지난 날짜에 계획 만들기, 이미 수련한 계획 고치기를 막지 않아요. 겹침만 막아요.
+- **계획 완료 기능은 없어요 (v0.6 확정).** 완료 버튼도, 목표 순공을 채우면 자동 완료하는 것도 없어요. 계획은 실제 순공 / 목표 순공만 보여 줘요. v0.5의 `completed_at`을 뺐어요.
+- 화면의 상태(`수련 중` / `현재 일정` / `예정` / `지난 일정`)는 **저장하지 않고 계산**해요. `수련 중`은 "이 계획의 ACTIVE 세션이 있는가"예요.
+- 연무장 "오늘 할 일"은 오늘 계획 중 **끝 시각이 지나지 않은 것**이에요 (v0.6 확정).
 - 계획의 실제 순공 = 그 계획에서 시작한 수련의 합 = `SUM(focus_sessions.focus_seconds) WHERE plan_id = ? AND status = 'ENDED'`예요 (v0.3 확정). 한 계획에서 여러 번 수련해도 돼요.
-
-**목표 순공을 채우면 자동 완료 (v0.3 확정)**
-
-- 출관할 때 그 계획의 실제 순공이 `target_minutes`에 닿으면 같은 트랜잭션에서 `completed_at`을 채워요. 수련 상세의 "계획 완료 처리" 버튼도 그대로 있어요.
-- 출관 트랜잭션이 끝까지 가지 못하면 완료도 남지 않아요. 놓친 계획은 10장 점검 쿼리 6으로 찾아요.
 
 **실제 수련이 계획을 밀어내요 (v0.3 확정)**
 
 출관할 때 수련한 시간 `[started_at, ended_at)`이 일정표를 차지하고, 그 시간과 겹치는 계획은 뒤로 밀려요. 같은 트랜잭션에서 아래 순서로 처리해요.
 
-1. 밀 대상: 이 수련의 `[시작, 끝)`과 겹치는 **미완료 계획**이에요. 이 수련을 시작한 계획 자신과 완료한 계획은 움직이지 않아요.
+1. 밀 대상: 이 수련의 `[시작, 끝)`과 겹치는 계획이에요. **이 수련을 시작한 계획 자신과 이미 수련한 계획(그 계획으로 끝난 세션이 있음)은 움직이지 않아요** (v0.6, 완료 기능을 빼면서 바꿈).
 2. 커서 = 수련이 끝난 시각. 대상 계획을 시작 시각 순으로 하나씩, 길이는 그대로 두고 커서에서 시작하게 옮겨요. 옮긴 계획의 끝이 새 커서예요.
-3. 옮긴 뒤 다음 계획과 또 겹치면 그 계획도 이어서 밀어요(연쇄). 완료한 계획이 자리에 있으면 그 뒤로 넘겨요. 겹치지 않는 계획을 만나면 멈춰요.
+3. 옮긴 뒤 다음 계획과 또 겹치면 그 계획도 이어서 밀어요(연쇄). 움직이지 않는 계획이 자리에 있으면 그 뒤로 넘겨요. 겹치지 않는 계획을 만나면 멈춰요.
 4. 옮긴 계획에는 `pushed_by_session_id`를 채우고, 반복 계획이면 `detached = true`로 표시해요. 계획은 자정을 넘을 수 있어서 밀린 계획이 다음 날로 넘어가도 그대로 둬요.
 5. EXCLUDE 제약이 커밋할 때 겹침을 마지막으로 확인해요. 중간에 실패하면 하나도 밀리지 않아요.
 
@@ -597,13 +595,13 @@ erDiagram
         uuid plan_id FK
         int target_seconds "폐관만, 운기는 NULL"
         varchar place_code "수련 장소"
-        varchar mode "AI, MANUAL 현재 모드"
         varchar current_state "FOCUS, AWAY, UNKNOWN, PAUSED"
         timestamptz state_changed_at "현재 상태 시작"
         varchar status "ACTIVE, ENDED, DISCARDED"
         varchar end_reason "USER, PAUSE_TIMEOUT, CONNECTION_LOST"
         varchar client_app_version "프론트 빌드"
         varchar client_platform "PC_WEB, MOBILE_WEB"
+        varchar client_device_id "시작한 기기"
         timestamptz started_at
         timestamptz ended_at
         timestamptz last_seen_at "서버가 마지막으로 받은 시각"
@@ -627,7 +625,6 @@ erDiagram
         int seq "세션 안 순번"
         varchar type "START, FOCUS, AWAY ..."
         varchar source "USER, AI, SYSTEM, RECOVERY"
-        varchar mode "MODE_CHANGE일 때"
         varchar reason "UNKNOWN, PAUSE 사유"
         timestamptz occurred_at "프론트 시계"
         jsonb payload "AI 진단값, 이미지 금지"
@@ -657,16 +654,16 @@ erDiagram
 | title | VARCHAR(100) | NOT NULL | 수련 이름. 계획에서 시작하면 계획 이름을 복사해요 | 수련록·수련 상세·내공 내역에 보이는 이름이에요 |
 | subject_id | UUID | FK → subjects, NULL | NULL = 자유 수련. 과목을 지우면 NULL이 돼요 | 과목별 통계와 기록 찾기 과목 필터의 기준이에요 |
 | exam_id | UUID | FK → exams, NULL |  | 기록 찾기 시험 필터에 써요 |
-| plan_id | UUID | FK → plans, NULL | 계획에서 시작했으면 연결 | 계획 옆에 실제 순공을 보여 주고, 출관 후 "계획 완료 처리"를 할 대상이에요 |
+| plan_id | UUID | FK → plans, NULL | 계획에서 시작했으면 연결 | 계획 옆에 실제 순공을 보여 주고, 출관할 때 "이미 수련한 계획"(밀지 않을 계획)을 가려요 |
 | target_seconds | INT | NULL | 폐관 수련의 집중 목표 (1~180분). **목표에 닿아도 멈추지 않아요** | 목표 달성 안내, 달성률, 넘친 시간 계산의 기준이에요 |
 | place_code | VARCHAR(20) | NOT NULL | 수련 장소 (5장 enum) | 수련 풍경(배경)을 다시 그릴 때 써요 |
-| mode | VARCHAR(10) | NOT NULL | `AI` / `MANUAL`. **시작은 항상 `AI`**(카메라를 연결해야 입관할 수 있어요). 카메라를 못 쓰게 되어 "수동으로 계속"을 고르면 `MANUAL`로 바뀌어요. **현재** 모드를 담는 새로고침 복구용 캐시 | 새로고침 후 카메라 감지를 이어갈지 정하고, AWAY·UNKNOWN 이벤트를 받아도 되는지 검사해요 |
 | current_state | VARCHAR(10) | NOT NULL | **현재** 상태 (새로고침 복구용 캐시) | 새로고침 후 화면을 수련 중·일시정지·이탈 중 어느 상태로 복구할지 정해요 |
 | state_changed_at | TIMESTAMPTZ | NOT NULL | 현재 상태가 시작된 시각 (프론트 시계) | 일시정지 1시간 자동 종료 작업이 대상과 끝 시각을 찾아요 |
 | status | VARCHAR(10) | NOT NULL | `ACTIVE` / `ENDED` / `DISCARDED`(1초 미만) | 진행 중 세션 찾기, 통계·보상 대상(ENDED만) 고르기, 이벤트를 더 받을지 판단에 써요 |
 | end_reason | VARCHAR(16) | NULL | `USER`(출관) / `PAUSE_TIMEOUT`(일시정지 1시간 초과) / `CONNECTION_LOST`(연결이 끊긴 채 1시간) | 자동 종료된 세션을 골라 확인하고, 수련 상세에 "자동으로 끝났어요" 안내를 정해요 |
 | client_app_version | VARCHAR(40) | NULL | 프론트 빌드 버전. **"버그 있던 버전으로 만든 세션만" 찾아 재계산할 때 써요** | 특정 프론트 배포에 버그가 있었을 때 영향받은 세션만 골라내요 |
 | client_platform | VARCHAR(20) | NULL | `PC_WEB` / `MOBILE_WEB`. 시연은 모바일 웹이에요 | PC·모바일 중 어디서 생긴 문제인지 좁히는 데 써요 |
+| client_device_id | VARCHAR(36) | NOT NULL | 수련을 시작한 기기 표시. 프론트가 처음 열 때 만들어 `localStorage`에 둔 UUID (v0.6) | **수련 중에는 다른 기기를 막아요.** 이벤트·이어하기 요청의 기기 표시가 다르면 409 `SESSION_ON_OTHER_DEVICE`. 다른 기기에서는 출관만 할 수 있어요 |
 | started_at | TIMESTAMPTZ | NOT NULL | 프론트 시계 기준 | 수련록 정렬·날짜 구분, 통계 기간 조회, 이벤트 시각 검증의 시작점이에요 |
 | ended_at | TIMESTAMPTZ | NULL |  | 수련 시간 표시, 마지막 구간의 끝, 출관이 이미 끝났는지 판단에 써요 |
 | last_seen_at | TIMESTAMPTZ | NOT NULL | 서버가 이 세션의 이벤트 묶음을 마지막으로 받은 시각 (**서버 시계**) | 2분 넘게 소식이 없던 시간을 순공에서 빼고, 1시간 넘게 끊긴 세션을 자동으로 끝내요 |
@@ -683,6 +680,8 @@ erDiagram
 제약과 인덱스:
 
 - `UNIQUE (user_id) WHERE status = 'ACTIVE'` — **사용자당 진행 중 세션 1개.** 두 탭에서 동시에 입관해도 하나만 저장돼요 (409 `SESSION_ALREADY_ACTIVE`).
+- **측정은 AI(카메라)만이에요 (v0.6 확정).** 수동 모드가 없어서 v0.5의 `mode` 컬럼과 `MODE_CHANGE` 이벤트를 뺐어요. 카메라를 연결해야 입관할 수 있고, 수련 중 카메라가 끊기면 `UNKNOWN`(`CAMERA_LOST`)이 되어 순공이 멈춰요.
+- **다른 기기 차단 (v0.6 확정):** 진행 중 세션은 `client_device_id`가 같은 기기에서만 이벤트를 받고 이어할 수 있어요. 시작한 기기가 사라지면 다른 기기에서 출관하거나, 연결 없음 1시간 뒤 자동 종료돼요.
 - `UNIQUE (user_id, client_key)` — 입관 재시도 멱등. 사용자 범위로 걸어서 남의 키와 부딪힐 일이 없어요.
 - `UNIQUE (user_id, round_no)` — 회차는 입관할 때 `MAX(round_no) + 1`로 붙여요. 진행 중 세션이 하나뿐이라 한 사용자가 동시에 두 회차를 만들 수 없어요.
 - `CHECK ((kind = 'SECLUSION' AND target_seconds BETWEEN 60 AND 10800) OR (kind = 'BREATHING' AND target_seconds IS NULL))`
@@ -690,21 +689,42 @@ erDiagram
 - `CHECK (status <> 'ENDED' OR (focus_seconds IS NOT NULL AND calc_version IS NOT NULL AND end_reason IS NOT NULL))` — 결과 없이 종료된 세션이 생기지 않게 해요.
 - 인덱스: `(user_id, started_at DESC)` — 수련록·통계·기록 찾기 · `(plan_id)` · `(last_seen_at) WHERE status = 'ACTIVE'` — 연결 끊김 정리 · `(state_changed_at) WHERE status = 'ACTIVE' AND current_state = 'PAUSED'` — 일시정지 1시간 정리
 
-**기록 찾기 조건 (v0.5 확정)**
+**수련록 · 기록 찾기는 "요약 먼저, 누르면 상세" (v0.6 확정)**
+
+한 번에 많은 기록을 내려보내지 않으려고 두 단계로 불러와요.
+
+| 화면 | 1단계 (처음 열 때) | 2단계 (날짜를 누를 때) |
+|---|---|---|
+| 수련록 달력 | 그달의 **날짜별 요약** (날짜, 수련 수, 순공) | 그날 수련 목록 |
+| 기록 찾기 | 조건에 맞는 **날짜 목록** (날짜, 맞는 수련 수, 순공) | 그날의 맞는 수련 목록 |
+
+기록 찾기 조건:
 
 | 조건 | 예 | 쿼리 |
 |---|---|---|
-| 기간 | 오늘 / 이번 주 / 이번 달 / 직접 선택 | `started_at` 범위 (한국 날짜 → UTC로 바꿔서) |
+| 연도·월 | 2026년 11월 / 2026년 **전체** | `started_at` 범위 (한국 날짜 → UTC로 바꿔서) |
 | 과목 | 수학, "과목 없음 (자유 수련)" | `subject_id = ?` 또는 `subject_id IS NULL` |
 | 시험 | 정보처리기사 필기 | `exam_id = ?` |
 | 수련 방식 | 폐관 수련 / 운기 조식 | `kind = ?` |
-| 이름 | "모의고사"가 들어간 기록 | `title ILIKE '%…%'` |
-| 영상 있음 | 이 기기에 타임랩스가 남은 기록 | **서버 조건 아님.** 프론트가 IndexedDB에 있는 세션 id로 걸러요 |
+| 수련 이름 | "모의고사"가 들어간 기록 | `title ILIKE '%…%'` |
+| 영상 있음 | 이 기기에 타임랩스가 남은 기록 | **서버 조건 아님.** 프론트가 IndexedDB에 있는 날짜로 걸러요 |
 
-- 조건은 모두 AND예요. 대상은 `status = 'ENDED'`인 내 세션만이에요.
-- 정렬: 최신순(기본) / 순공 많은 순 / 내공 많은 순. 결과 위에 "14건 · 순공 9시간 20분 · 내공 612"처럼 합계를 보여 줘요.
+```sql
+-- 1단계: 날짜 목록 (월 '전체'면 10개씩 페이지)
+SELECT (s.started_at AT TIME ZONE 'Asia/Seoul')::date AS day,
+       COUNT(*) AS sessions, SUM(s.focus_seconds) AS focus_seconds
+FROM focus_sessions s
+WHERE s.user_id = :userId AND s.status = 'ENDED'
+  AND s.started_at >= :from AND s.started_at < :to   -- 연도·월
+  /* AND 과목·시험·방식·이름 조건 */
+GROUP BY day
+ORDER BY day DESC            -- 최신순(기본) / ASC 오래된 순
+LIMIT 10 OFFSET :offset;     -- 월을 고르면 LIMIT 없이 그달 전부(최대 31)
+```
+
+- 조건은 모두 AND예요. 대상은 `status = 'ENDED'`인 내 세션만이에요. 태그·측정 방식 조건은 없어요 (v0.6).
+- 날짜 묶음은 **수련을 시작한 날** 기준이에요. 날짜를 누르면 같은 조건에 `day`를 더해 그날 목록을 불러와요.
 - 모든 조건이 `user_id`로 먼저 좁혀져서 `(user_id, started_at DESC)` 인덱스 하나로 충분해요. 이름 검색도 한 사람의 기록 안에서만 찾아서 별도 인덱스가 없어요.
-- 계획 연결, 순공 범위, 목표 달성 여부 조건은 1차에 넣지 않아요.
 
 **순공은 끝난 수련만 세요 (v0.3 확정)**
 
@@ -763,10 +783,9 @@ focus_rate SMALLINT GENERATED ALWAYS AS (
 | id | UUID | PK | 서버가 만들어요 | DB 안에서 이벤트 한 건을 가리키는 키예요 |
 | session_id | UUID | FK → focus_sessions, NOT NULL |  | 어느 세션의 수련 일지인지 정해요 |
 | event_id | UUID | NOT NULL | 프론트가 `crypto.randomUUID()`로 만들어요. START·END·끼워 넣은 PAUSE 등 서버 이벤트는 서버가 만들어요 | 같은 이벤트를 다시 보내도 한 번만 저장되게 하는 멱등 키예요 |
-| seq | INT | NOT NULL | 세션 안에서 서버가 붙이는 순번. **같은 시각 이벤트의 순서를 정해요** (예: "수동으로 계속" = `MODE_CHANGE` → `FOCUS`가 같은 ms) | 순공 계산과 수련 일지 표시 순서를 확정해요 |
+| seq | INT | NOT NULL | 세션 안에서 서버가 붙이는 순번. **같은 시각 이벤트의 순서를 정해요** (예: 화면 숨김 `PAUSE`와 출관 `END`가 같은 ms) | 순공 계산과 수련 일지 표시 순서를 확정해요 |
 | type | VARCHAR(20) | NOT NULL | 아래 표 | 순공 계산기가 상태 구간을 나누는 기준이고, 수련 일지에 표시돼요 |
 | source | VARCHAR(10) | NOT NULL | `USER`(버튼) / `AI`(카메라 판정) / `SYSTEM`(서버 자동) / `RECOVERY`(새로고침 복구) | 사용자 조작·AI 판정·서버 자동을 구분해 오탐 분석과 문의 대응에 써요 |
-| mode | VARCHAR(10) | NULL | `MODE_CHANGE`일 때 필수 | 모드 전환 시점을 남겨요. 이후 들어오는 AI 이벤트(AWAY·UNKNOWN)를 받을지 판단하는 기준이에요 |
 | reason | VARCHAR(20) | NULL | `UNKNOWN`일 때 필수: `LOW_LIGHT` / `OCCLUDED` / `CAMERA_LOST` / `OTHER`. `PAUSE`일 때 선택: `OFFLINE` / `CONNECTION_GAP` / `HIDDEN` | 판정 불가·자동 일시정지의 원인을 남겨 안내 문구와 개선에 써요 |
 | occurred_at | TIMESTAMPTZ | NOT NULL | 상태가 바뀐 시각 (**프론트 시계**, 계산 기준) | 순공 계산에 쓰는 실제 상태 변화 시각이에요 |
 | payload | JSONB | NULL | AI 진단값만: 신뢰도, 밝기, 검출기 버전 등. **이미지·영상 금지** | 카메라 판정 품질(오탐·누락)을 검출기 버전별로 분석하는 데 써요 |
@@ -774,18 +793,17 @@ focus_rate SMALLINT GENERATED ALWAYS AS (
 
 - `UNIQUE (session_id, event_id)` — 같은 세션에 같은 이벤트가 두 번 저장되지 않아요. 이미 있으면 저장하지 않고 200 (02 명세).
 - `UNIQUE (session_id, seq)` · 인덱스 `(session_id, occurred_at, seq)`
-- `CHECK (type <> 'MODE_CHANGE' OR mode IS NOT NULL)` · `CHECK (type <> 'UNKNOWN' OR reason IS NOT NULL)`
+- `CHECK (type <> 'UNKNOWN' OR reason IS NOT NULL)`
 - **UPDATE·DELETE를 하지 않아요.** 잘못 들어온 이벤트도 지우지 않고, 계산기가 무시하도록 규칙을 고쳐요. 그래야 "그때 무슨 일이 있었는지"를 다시 볼 수 있어요. 보관 기간은 두지 않아요 (v0.3 확정).
 - `payload`에 AI 검출기 버전을 남기면, 모델을 바꾼 뒤 오탐·누락이 늘었는지 버전별로 비교할 수 있어요 (기획서 7장 "오탐과 누락 횟수를 기록").
 
 | type | 바뀌는 상태 | 순공에 합산 | 비고 |
 |---|---|---|---|
 | `START` | FOCUS | O | 02 명세 |
-| `FOCUS` | FOCUS | O | 재개, AI 재실, 수동으로 계속 |
+| `FOCUS` | FOCUS | O | 재개, AI 재실 |
 | `AWAY` | AWAY | X | AI만 |
-| `UNKNOWN` | UNKNOWN | X | AI만, reason 필수 |
+| `UNKNOWN` | UNKNOWN | X | AI, reason 필수 (`CAMERA_LOST` = 카메라 끊김) |
 | `PAUSE` | PAUSED | X | 일시정지, 연무장으로 돌아가기, 새로고침 복구(`source=RECOVERY`), 연결 끊김(`OFFLINE`·`CONNECTION_GAP`), 화면 숨김(`HIDDEN`) |
-| `MODE_CHANGE` | 그대로 (mode만) | — | AI 판정과 수동 사이를 바꾼 시각. 구간은 나누지 않아요 |
 | `GOAL_REACHED` | 그대로 | — | 폐관 수련이 목표에 닿은 시각. **안내만 하고 멈추지 않아요** (v0.3) |
 | `END` | — | — | 02 명세 |
 
@@ -805,7 +823,7 @@ focus_rate SMALLINT GENERATED ALWAYS AS (
 - **시각을 초 단위로 맞추는 이유:** 경계가 모두 정수 초면 "세션 순공 = 날짜별로 나눈 순공의 합"이 1초도 어긋나지 않아요. 기획서 M02 완료 기준이 "세션 상세 합계 = 통계 합계"예요.
 - **왜 필요한가:** 자정을 넘는 세션을 한국 시간 자정 경계로 나눠 일간 통계에 넣으려면 합계가 아니라 **구간의 시작·끝**이 있어야 해요. 수련 상세의 "수련 구간 띠"(M02 구간별 상세)도 이 표를 그대로 그려요.
 - **원본이 아니에요.** 출관할 때 `session_events`로 만들고, 재계산할 때 세션 단위로 지우고 다시 넣어요. 그래서 FK는 `ON DELETE CASCADE`예요.
-- `MODE_CHANGE`·`GOAL_REACHED`는 구간을 나누지 않아요 (02 명세 4장과 같아요).
+- `GOAL_REACHED`는 구간을 나누지 않아요 (02 명세 4장과 같아요).
 
 ---
 
@@ -896,6 +914,7 @@ ORDER BY ranking;
 | version | INT | NOT NULL | 출관 두 건이 동시에 끝나도 잔액이 꼬이지 않게 | 출관 두 건이 동시에 내공을 더해도 값이 꼬이지 않게 해요 |
 | updated_at | TIMESTAMPTZ | NOT NULL |  | 내공이 마지막으로 바뀐 시각이에요. 잔액 문의 때 확인해요 |
 
+- **연속 수련일 (v0.6 확정)** = 그날 하루 목표(`user_daily_goals`, 최소 60분)를 채운 날이 이어진 수예요. 오늘 아직 못 채웠으면 어제까지로 세요.
 - 총 순공, 수련 횟수, 연속 수련일, 입문 n일째, 오늘 내공은 **저장하지 않고 계산**해요 (세션·원장에서 바로 나와요). 느려지면 그때 캐시를 추가해요.
 
 #### `session_rewards` — 출관 보상 판정 (세션당 1건)
@@ -1004,13 +1023,14 @@ erDiagram
 |---|---|---|---|---|
 | id | UUID | PK |  | 초대 코드·참여 기록·활동 로그가 가리키는 키예요 |
 | host_id | UUID | FK → users, NOT NULL | 지금 방장. 처음에는 만든 사람 | 초대 코드 재발급 같은 방장 권한을 확인해요 |
-| name | VARCHAR(40) | NOT NULL |  | 수련방 화면과 초대 화면에 보이는 이름이에요 |
-| capacity | SMALLINT | NOT NULL, 기본 6, CHECK 2~6 | 최대 인원. 방을 만들 때 방장이 2~6명 중 골라요 (v0.3 확정) | 입장할 때 정원을 넘지 않게 검사해요 |
+| name | VARCHAR(40) | NOT NULL | 방장이 나중에 바꿀 수 있어요 (v0.6) | 수련방 화면과 초대 화면에 보이는 이름이에요 |
+| capacity | SMALLINT | NOT NULL, 기본 6, CHECK 2~6 | 최대 인원. 방을 만들 때 방장이 2~6명 중 골라요 (v0.3 확정). 나중에 바꿀 때는 지금 방 안 인원보다 적게 할 수 없어요 (v0.6) | 입장할 때 정원을 넘지 않게 검사해요 |
 | status | VARCHAR(10) | NOT NULL, 기본 `OPEN` | `OPEN` / `CLOSED` | 닫힌 방에 입장하지 못하게 막아요 |
 | closed_at | TIMESTAMPTZ | NULL | 마지막 사람이 나간 시각 | 방이 언제 닫혔는지, 정리 대상인지 판단해요 |
 | version | INT | NOT NULL |  | 방장 변경과 닫기가 동시에 일어날 때 덮어쓰기를 막아요 |
 | created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 방 개설·수정 시각이에요 |
 
+- **방 설정 변경 (v0.6 확정):** 방장만 이름·정원을 바꿔요. 방 행을 잠그고 지금 인원을 센 뒤 정원을 고쳐요(입장과 같은 잠금). `ROOM_UPDATED` 로그를 남겨요.
 - **코드로만 들어와요 (v0.3 확정).** 공개 방 목록이 없어서 v0.2의 `visibility` 컬럼을 뺐어요.
 - **정원 초과 방지:** 입장할 때 `SELECT … FROM study_rooms WHERE id = ? FOR UPDATE`로 방 행을 잠그고 `left_at IS NULL`인 참여 수를 세요. 두 명이 마지막 자리에 동시에 들어와도 한 명만 들어가요.
 - **방장은 넘기고 나가요 (v0.3 확정).** 방장이 나가려면 남은 사람 중 한 명을 골라 방장을 넘겨요(`host_id` 변경, `HOST_CHANGED` 로그). 혼자 남은 방장이 나가면 방이 닫혀요.
@@ -1062,7 +1082,7 @@ erDiagram
 | id | UUID | PK |  | 로그 한 건을 가리키는 키예요 |
 | room_id | UUID | FK → study_rooms, NOT NULL |  | 어느 방의 활동인지 정해요. 방 활동 목록을 이 값으로 조회해요 |
 | user_id | UUID | FK → users, NULL | 시스템 이벤트면 NULL | 누구의 활동인지 표시해요 ("하늘님이 입장했어요") |
-| type | VARCHAR(20) | NOT NULL | `ROOM_CREATED` / `JOINED` / `LEFT` / `SHARE_ON` / `SHARE_OFF` / `INVITE_REISSUED` / `HOST_CHANGED` / `DISCONNECTED` / `RECONNECTED` / `ROOM_CLOSED` | 방 활동 문구를 정하고, 연결 문제를 분석할 때 종류별로 걸러요 |
+| type | VARCHAR(20) | NOT NULL | `ROOM_CREATED` / `JOINED` / `LEFT` / `SHARE_ON` / `SHARE_OFF` / `INVITE_REISSUED` / `HOST_CHANGED` / `ROOM_UPDATED` / `DISCONNECTED` / `RECONNECTED` / `ROOM_CLOSED` | 방 활동 문구를 정하고, 연결 문제를 분석할 때 종류별로 걸러요 |
 | payload | JSONB | NULL | 예: 끊김 사유, 재연결까지 걸린 시간 | 끊김 사유 같은 상세 정보를 남겨 연결 문제를 분석해요 |
 | created_at | TIMESTAMPTZ | NOT NULL |  | 방 활동 목록의 시각 표시와 순서예요 |
 
@@ -1088,7 +1108,7 @@ erDiagram
 | `PlanColor` | `RED`(빨강) · `ORANGE`(주황) · `YELLOW`(노랑) · `GREEN`(초록) · `BLUE`(파랑) · `NAVY`(남색) · `PURPLE`(보라) · `BLACK`(검정). 과목 색과 따로예요 | `plans.color_key`, `plan_series.color_key` |
 | `TermsType` | `SERVICE` · `PRIVACY` · `AGE_14`(필수) · `MARKETING`(선택) | `user_terms_agreements.terms_type` |
 
-프론트 값과 매핑: 모드 `camera` ↔ `AI`, `manual` ↔ `MANUAL` / 과목 색 `청록·적갈·황토·남색` ↔ `PINE·CRIMSON·SAND·INK` / 배경음 `없음·빗소리·바람 소리` ↔ `NONE·RAIN·WIND`.
+프론트 값과 매핑: 과목 색 `청록·적갈·황토·남색` ↔ `PINE·CRIMSON·SAND·INK` / 배경음 `없음·빗소리·바람 소리` ↔ `NONE·RAIN·WIND`.
 
 ---
 
@@ -1133,6 +1153,10 @@ erDiagram
   WHERE s.user_id = :userId AND s.status = 'ENDED' AND g.state = 'FOCUS'
     AND g.started_at < :to AND g.ended_at > :from;
   ```
+- **순공은 실제 시간대, 내공은 끝난 날 (v0.6 확정):**
+  - 순공(잔디 달력, 일별, **시간대별**, 과목별)은 위 쿼리처럼 `focus_segments`를 실제 시간대로 나눠 더해요. 23:30~00:30 수련은 23시 30분 + 0시 30분이에요. 시간대별도 시작 시각이 아니라 구간으로 나눠요.
+  - 내공(랭킹, 오늘 얻은 내공)은 수련 한 번에 한 번 계산하는 값이라 나눌 수 없어서 **수련이 끝난 날**에 넣어요.
+  - 수련록·기록 찾기의 날짜 묶음은 **시작한 날**이에요 (한 수련이 두 날짜에 나뉘어 보이지 않게).
 - **초대 코드 만료:** 발급 + 24시간이라 날짜 계산이 없어요.
 
 ---
@@ -1169,6 +1193,7 @@ erDiagram
 | 이벤트 응답을 못 받아 같은 이벤트를 다시 보냄 | `UNIQUE (session_id, event_id)` | 저장하지 않고 200 (02 명세) |
 | 입관 응답을 못 받아 다시 시작 | `UNIQUE (user_id, client_key)` | 같은 세션을 돌려줘요 |
 | 탭 두 개에서 동시에 입관 | 부분 UNIQUE `(user_id) WHERE ACTIVE` | 하나는 409 |
+| 다른 기기에서 진행 중 수련에 이벤트를 보냄 | `client_device_id` 비교 | 409 `SESSION_ON_OTHER_DEVICE`, 다른 기기는 출관만 |
 | 출관 응답 유실 후 재시도 | `status = ENDED`면 저장된 결과 반환 + `session_rewards.session_id` UNIQUE + 원장 부분 UNIQUE | 기록 1건, 보상 1건 (M12) |
 | 인터넷이 끊김 | 프론트 자동 일시정지 + 서버 2분 공백 규칙 | 끊긴 시간은 순공에 들어가지 않아요 |
 | 브라우저를 닫거나 끊긴 채 돌아오지 않음 | `last_seen_at` + 매분 작업 | 1시간 뒤 마지막 연락 시각으로 자동 종료 (`CONNECTION_LOST`) |
@@ -1239,13 +1264,7 @@ LEFT JOIN inner_power_ledger l ON l.session_reward_id = r.id
 GROUP BY r.id, r.amount
 HAVING r.amount <> COALESCE(SUM(l.amount), 0);
 
--- 6. 목표 순공을 채웠는데 완료 처리되지 않은 계획 (자동 완료 누락)
-SELECT p.id, p.target_minutes, SUM(s.focus_seconds) AS focus_seconds
-FROM plans p
-JOIN focus_sessions s ON s.plan_id = p.id AND s.status = 'ENDED'
-WHERE p.completed_at IS NULL AND p.deleted_at IS NULL
-GROUP BY p.id, p.target_minutes
-HAVING SUM(s.focus_seconds) >= p.target_minutes * 60;
+-- 6. (v0.6 삭제) 계획 자동 완료 누락 — 계획 완료 기능을 뺐어요
 
 -- 7. 닫힌 방에 아직 들어가 있는 사람
 SELECT p.id, p.room_id, p.user_id
@@ -1281,6 +1300,15 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 - 이름 변경: `study_rooms.owner_id` → `host_id`(방장이 바뀔 수 있어요)
 - 모든 PK `BIGINT` → `UUID`
 
+**v0.5 → v0.6** (기능명세서 v0.4의 결정 반영)
+- `plans.completed_at` 삭제 — 계획 완료 기능 없음. 밀지 않는 계획은 "이미 수련한 계획"으로 바꿈
+- `focus_sessions.mode`, `session_events.mode`, 이벤트 `MODE_CHANGE` 삭제 — 수동 모드 없음
+- `focus_sessions.client_device_id` 추가 — 수련 중 다른 기기 차단
+- `user_daily_goals.goal_minutes` CHECK 1~1440 → 60~1440
+- `room_activity_logs.type`에 `ROOM_UPDATED` 추가 — 방장이 이름·정원 변경
+- 수련록·기록 찾기를 "날짜 요약 먼저, 누르면 그날 목록"으로 (컬럼 변경 없음)
+- 시간대별 순공도 실제 시간대로 나눔, 내공은 끝난 날 (7장)
+
 **v0.4 → v0.5**
 - `social_accounts`: `UNIQUE (user_id, provider)` → `UNIQUE (user_id)`. 소셜 계정 하나가 계정 하나예요. `users`와 1:1
 - `room_participations.joined_at`: 방장 넘길 순서로 쓰지 않음 (무작위 위임)
@@ -1312,11 +1340,35 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 
 지금은 남은 질문이 없어요. v0.3까지 나온 질문은 모두 정해서 14장에 옮겼어요. 구현하다 새 질문이 생기면 여기에 번호를 이어서 적어요.
 
+화면·동작 쪽 질문도 모두 정했어요. 결정은 14장 "기능명세서 결정" 표에 있고, 기능별 동작은 **기능명세서 v1.0** (`docs/project plan/LearningMate_기능명세서_v1.0.xlsx`)에 있어요.
+
 ---
 
 ## 14. 결정 기록
 
 팀 대화에서 정한 내용이에요. 시안과 다르면 이 표가 우선이에요.
+
+**기능명세서 결정 (v0.6에서 반영, 기능명세서 v1.0에서 마무리)**
+
+| # | 결정 | 반영한 곳 |
+|---|---|---|
+| 1 | 계획 완료 기능 삭제 (버튼·자동 완료 모두) | `plans.completed_at` 삭제 |
+| 2 | 반복 계획은 "이 날만 지우기"만. 지난 날·이미 수련한 계획은 남김 | `plan_series` |
+| 4 | 과목 관리에 [과목] [시험] 탭. 시험 탭 아래에 지난 시험 | 화면만 |
+| 6 | 수련 중에는 다른 기기 차단 | `focus_sessions.client_device_id` |
+| 7 | 수동 모드 없음(AI만). 타임랩스는 설정에서 켜고 끔 | `mode`·`MODE_CHANGE` 삭제, 0장 |
+| 8 | 수련록·기록 찾기는 날짜 요약 먼저, 누르면 그날 목록. 월 '전체'는 날짜 10개씩, 최신·오래된 순. 태그·측정 방식 조건 삭제, 이름 검색 | `focus_sessions` |
+| 10 | 연속 수련일 = 하루 목표를 채운 날이 이어진 수. 하루 목표 최소 60분 | `user_daily_goals`, `user_growth` |
+| 11 | 무호 중복은 입력을 멈추면 확인 | `users` |
+| 13 | 방장이 방 이름·정원을 나중에 변경 | `study_rooms`, `ROOM_UPDATED` |
+| 14 | 알림 기능 없음 | — |
+| 16 | 순공은 실제 시간대로 나눔, 내공은 끝난 날 | 7장 |
+| 17 | 로그아웃은 확인 창, 수련 중이면 출관 후 로그아웃 | 화면만 |
+| 5·9·12·15 | 기본안대로 (주간표 유지, 랭킹 상위 50 + 내 순위, 30일 뒤 unlink, P2P WebRTC) | — |
+| 3 | "이후 모두 고치기"로 다시 만들 때 분리된 계획·이미 수련한 계획은 그대로, 겹치는 날은 건너뛰고 알림 | `plan_series` |
+| 18 | 출관할 때 이번 수련의 계획과 이미 수련한 계획은 밀지 않음 | `plans` 밀기 규칙 |
+| 19 | 연무장 "오늘 할 일" = 오늘 계획 중 끝 시각이 지나지 않은 것 + 실제 순공/목표 | `plans` |
+| 20 | 시작한 기기가 사라지면 다른 기기에서는 출관만, 안 하면 1시간 뒤 자동 종료 | `focus_sessions.client_device_id` |
 
 **v0.4 후속 질문 (1~3, v0.5에서 확정)**
 
@@ -1348,9 +1400,9 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 |---|---|---|
 | 1 | 30초마다 묶어 보내고 중요한 순간은 바로. 2분 공백은 순공 제외, 1시간이면 자동 종료 | 4-4 전송 주기 |
 | 2 | 문파 랭킹: 문파끼리 + 문파 안 개인. 내공 기준, 오늘 · 이번 달 · 누적. 하루 상한 없음 | 4-5 |
-| 3 | 계획 완료: 버튼 + 목표 순공을 채우면 자동 | `plans.completed_at` |
+| 3 | ~~계획 완료: 버튼 + 목표 순공을 채우면 자동~~ (v0.6에서 기능 삭제) | ~~`plans.completed_at`~~ |
 | 4 | 계획의 실제 순공은 그 계획에서 한 수련의 합 | `plans` |
-| 5 | 출관할 때 겹치는 미완료 계획을 뒤로 밀기 | `plans.pushed_by_session_id` |
+| 5 | 출관할 때 겹치는 미완료 계획을 뒤로 밀기 (v0.6: 완료 대신 이미 수련한 계획을 안 밀기) | `plans.pushed_by_session_id` |
 | 6 | 계획 과목과 시험 과목이 달라도 막지 않음 | — |
 | 7 | 타임랩스는 기기에만. 출관 후 PC·휴대폰에 저장하는 버튼. 서버에는 아무것도 남기지 않음 | `focus_sessions.timelapse_status` 삭제, 0장 |
 | 8 | 입력 길이는 ERD 기준으로 프론트를 맞춤 | 15장 |
@@ -1391,7 +1443,7 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 | 18 | 가입할 때 기본 과목 없음 | — |
 | 20 | 자정을 넘는 계획은 다음 날로 이어짐 | `plans.starts_at`·`ends_at` |
 | 21 | 반복 계획(매일, 고른 요일)과 계획 색 | `plan_series`, `color_key` |
-| 25 | 계획은 자유롭게 수정 (지난 날짜, 완료한 계획 포함) | `plans` |
+| 25 | 계획은 자유롭게 수정 (지난 날짜, 완료한 계획 포함. v0.6에서 완료 기능 삭제) | `plans` |
 | 26 | 계획 시간이 겹치지 않게 막음 | `plans` EXCLUDE |
 | 27 | 목표를 넘겨도 안내만 하고 이어감. 넘친 시간 표시 | `overflow_seconds` |
 | 28 | 일시정지 최대 1시간, 넘으면 자동 종료 | `end_reason = PAUSE_TIMEOUT` |
@@ -1429,11 +1481,11 @@ ERD 결정 때문에 화면이 바뀌어야 하는 곳이에요.
 
 **화면별 변경**
 
-- **계정:** 설정의 "계정 연결" 영역 삭제(소셜 계정마다 다른 계정) / 로그인 유지: 새 탭에서 열어도 `/me`로 바로 연무장 / 가입 화면에 약관 4개(이용약관·개인정보·만 14세 이상 필수, 마케팅 선택) / 설정에서 무호 변경(겹치면 안내)과 마케팅 수신 켜고 끄기 / 탈퇴 신청 후 로그인하면 "복구" · "새로 시작" 화면 / 설정에서 시간대 값 제거
-- **분류:** 과목 삭제 확인 창("이 과목이 모든 기록과 통계에서 사라져요") / 시험에 과목 여러 개 고르기 / 시험일 다음 날 "다가오는 시험"에서 숨기기
-- **계획:** 끝 시각이 시작보다 이르면 다음 날로 이어지는 계획 / 반복 계획(매일·요일, 종료일 필수, 겹쳐서 건너뛴 날 안내, "이 날만"·"이후 모두" 고치기) / 계획 색 8개 / 목표 순공을 채우면 자동 완료 / 출관 후 "계획 n개가 뒤로 밀렸어요" 안내 / 일정표에 계획 없이 한 수련 칸
-- **수련:** 목표에 닿아도 멈추지 않고 안내 창 / 수련 현황에 넘친 시간 / 일시정지 1시간 자동 종료 / 인터넷이 끊기거나 화면이 숨겨지면 자동 일시정지 / 보상 계산식(폐관 목표 달성 1.2배, 폐관 집중률 70% 미만 0.5배, 운기 1배) / 화면 번호를 회차("제 n회")로
+- **계정:** 설정의 "계정 연결" 영역 삭제(소셜 계정마다 다른 계정) / 로그인 유지: 새 탭에서 열어도 `/me`로 바로 연무장 / 가입 화면에 약관 4개(이용약관·개인정보·만 14세 이상 필수, 마케팅 선택) / 설정에서 무호 변경(겹치면 안내)과 마케팅 수신 켜고 끄기 / 탈퇴 신청 후 로그인하면 "복구" · "새로 시작" 화면 / 설정에서 시간대 값 제거 / 무호는 입력을 멈추면 중복 확인 / 하루 목표 최소 60분 / 로그아웃 확인 창(수련 중이면 출관 후 로그아웃) / 설정에 타임랩스 촬영 켜기·끄기
+- **분류:** 과목 관리에 [과목] [시험] 탭 새로 (지금은 시험을 만들고 고치는 화면이 없음). 시험 탭 위는 다가오는 시험, 아래는 지난 시험(접기) / 과목 삭제 확인 창("이 과목이 모든 기록과 통계에서 사라져요") / 시험에 과목 여러 개 고르기 / 시험일 다음 날 "다가오는 시험"에서 숨기기
+- **계획:** 끝 시각이 시작보다 이르면 다음 날로 이어지는 계획 / 반복 계획(매일·요일, 종료일 필수, 겹쳐서 건너뛴 날 안내, "이 날만"·"이후 모두" 고치기) / 계획 색 8개 / **"계획 완료 처리" 버튼과 완료 상태 삭제**, 계획마다 실제 순공/목표 / 반복 계획은 "이 날만 지우기"만 / 출관 후 "계획 n개가 뒤로 밀렸어요" 안내 / 일정표에 계획 없이 한 수련 칸
+- **수련:** 목표에 닿아도 멈추지 않고 안내 창 / 수련 현황에 넘친 시간 / 일시정지 1시간 자동 종료 / 인터넷이 끊기거나 화면이 숨겨지면 자동 일시정지 / 보상 계산식(폐관 목표 달성 1.2배, 폐관 집중률 70% 미만 0.5배, 운기 1배) / 화면 번호를 회차("제 n회")로 / 수동 측정 없음: 카메라가 끊기면 "카메라 다시 연결" / 다른 기기에서 수련 중이면 입관 막기
 - **타임랩스:** 영상은 `localStorage`가 아니라 **IndexedDB**에 저장(최근 10개 · 합계 500MB, 넘으면 오래된 것부터 지우기 전에 알림) / 출관 후 "기기에 저장" 버튼(PC는 파일 내려받기, 휴대폰은 공유 시트로 사진 앱 저장) / "영상 있음" 표시와 필터는 그 기기에 영상이 있는지로 판단
-- **수련록:** 수정 폼의 태그 칸과 태그 필터 삭제 / 기록 찾기 조건 6개(기간 · 과목 · 시험 · 수련 방식 · 이름 · 영상 있음)와 정렬 3개, 결과 합계 줄
-- **통계:** 문파 랭킹 (문파끼리 · 문파 안 개인, 오늘 · 이번 달 · 누적)
-- **문파:** 공개 방 목록·공개 범위 삭제(코드로만 입장) / 초대 코드 24시간 / 내보내기 삭제 / 최대 인원 2~6명 / 들어올 때마다 영상 공유 동의 / "방장 넘기고 나가기" / 방장 연결이 끊기면 "방장 연결이 끊겼어요", 2분 뒤 무작위로 정해진 새 방장 안내
+- **수련록:** 수정 폼의 태그 칸과 태그 필터 삭제 / 달력은 날짜별 요약만 먼저, 날짜를 누르면 그날 목록 / 기록 찾기: 연도·월(전체 가능) · 과목 · 시험 · 수련 방식 · 수련 이름 · 영상 있음, 결과는 날짜 목록 → 누르면 그날 기록, 월 전체면 날짜 10개씩 페이지와 최신·오래된 순 / 측정 방식 조건 삭제
+- **통계:** 문파 랭킹 (문파끼리 · 문파 안 개인, 오늘 · 이번 달 · 누적) / 시간대별 순공을 시작 시각이 아니라 실제 시간대로
+- **문파:** 공개 방 목록·공개 범위 삭제(코드로만 입장) / 초대 코드 24시간 / 내보내기 삭제 / 최대 인원 2~6명 / 들어올 때마다 영상 공유 동의 / "방장 넘기고 나가기" / 방장 연결이 끊기면 "방장 연결이 끊겼어요", 2분 뒤 무작위로 정해진 새 방장 안내 / 방장의 [방 설정] (이름·정원)
