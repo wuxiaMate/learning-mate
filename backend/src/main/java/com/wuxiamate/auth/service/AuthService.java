@@ -4,7 +4,6 @@ import java.io.Serializable;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.WebUtils;
@@ -15,6 +14,7 @@ import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.global.session.LoginSessions;
 import com.wuxiamate.global.exception.BusinessException;
+import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.user.dto.response.UserResponse;
 
@@ -85,23 +85,18 @@ public class AuthService {
 			user = authAccountService.register(pending.provider(), pending.providerUserId(), pending.email(), nickname);
 		}
 		catch (DataIntegrityViolationException ex) {
-			// 원인 예외를 따라가며 위반된 제약 이름 확인
-			// 제약별로 가입 대기 정보 삭제·유지 결정
-			for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-				if(cause instanceof ConstraintViolationException constraint) {
-					String name = constraint.getConstraintName();
-					// 그 사이 같은 소셜 계정이 가입됨 → 가입 대기 정보를 지우고 로그인부터 다시
-					if ("uk_social_accounts_provider_user".equals(name)) {
-						session.removeAttribute(PENDING_SIGNUP);
-						throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED);
-					}
-					// 무호만 겹침 → 가입 대기 정보 유지, 다른 무호로 바로 재시도 가능
-					if ("uk_users_nickname_lower".equals(name)) {
-						throw new BusinessException(ErrorCode.NICKNAME_TAKEN);
-					}
+			// 위반된 제약별로 오류 코드·가입 대기 정보 처리 결정
+			switch (ConstraintViolations.nameOf(ex)) {
+				// 그 사이 같은 소셜 계정이 가입됨 → 가입 대기 정보 삭제, 로그인부터 다시
+				case "uk_social_accounts_provider_user" -> {
+					session.removeAttribute(PENDING_SIGNUP);
+					throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED);
 				}
+				// 무호만 겹침 → 가입 대기 정보 유지, 다른 무호로 바로 재시도 가능
+				case "uk_users_nickname_lower" -> throw new BusinessException(ErrorCode.NICKNAME_TAKEN);
+				// 예상 못 한 제약 위반·제약 이름 없음 → 그대로 던짐 (500)
+				case null, default -> throw ex;
 			}
-			throw ex;
 		}
 
 		// 가입 완료 후 기존 회원과 같은 방식으로 로그인 세션 설정
