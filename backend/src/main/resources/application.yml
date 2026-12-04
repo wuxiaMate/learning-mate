@@ -65,6 +65,10 @@ oauth:
     client-id: ${NAVER_CLIENT_ID:}
     client-secret: ${NAVER_CLIENT_SECRET:}
 
+# 서비스 시간대 ("오늘"·날짜 계산 기준)
+app:
+  zone: Asia/Seoul
+
 ---
 # local 프로필 전용 공통 설정 (비밀값 아님)
 spring:
