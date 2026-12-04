@@ -50,6 +50,8 @@ server:
         # → 쿠키 수명은 1년, 실제 유지 기간은 서버 세션 30일이 결정
         # 값이 없으면 브라우저 종료 시 쿠키 삭제
         max-age: 365d
+        # HTTPS에서만 쿠키 전송, 기본 켜짐 (local 프로필만 http라 끔)
+        secure: true
 
 # 소셜 로그인: client-id·secret은 application-local.yml 또는 환경변수로 주입
 oauth:
@@ -80,3 +82,10 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+# 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
