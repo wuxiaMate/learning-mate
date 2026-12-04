@@ -3,6 +3,12 @@
 #   중지:  docker compose stop
 #   초기화(데이터 전부 삭제): docker compose down -v
 #
+# 스키마: DB를 처음 만들 때 db/init/*.sql 을 이름 순서대로 한 번 실행해요 (00 ERD v0.6).
+#   01_schema.sql          ERD 테이블 20개 + 제약·인덱스
+#   02_spring_session.sql  로그인 세션 테이블 2개
+#   이미 만들어진 볼륨에는 다시 실행되지 않아요. 스키마가 바뀌면 초기화(down -v) 후 다시 up 해요.
+#   실행 결과 확인: docker compose logs postgres
+#
 # 접속 정보는 backend/src/main/resources/application-local.yml 과 맞춰요.
 # 로컬 전용 비밀번호이고, 포트는 이 PC(127.0.0.1)에서만 열려요.
 
@@ -20,6 +26,7 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - wuxiamate-pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U wuxiamate -d wuxiamate"]
       interval: 5s

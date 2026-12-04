@@ -6,7 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +42,7 @@ class LoginSessionPersistenceTest {
 	// 쿠키 저장소가 없는 클라이언트라서 쿠키는 테스트가 직접 붙여요
 	private final HttpClient http = HttpClient.newHttpClient();
 
-	private Long userId;
+	private UUID userId;
 
 	@AfterEach
 	void cleanUp() {
@@ -55,11 +55,11 @@ class LoginSessionPersistenceTest {
 	@Test
 	void 로그인_세션은_DB에_30일로_저장되고_쿠키로_다시_들어온다() throws Exception {
 		String nickname = "세션" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
-		userId = userRepository.save(User.signUp(nickname, Instant.now())).getId();
+		userId = userRepository.save(User.signUp(nickname)).getId();
 
 		HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/api/dev/login"))
 				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString("{\"userId\":" + userId + "}"))
+				.POST(HttpRequest.BodyPublishers.ofString("{\"nickname\":\"" + nickname + "\"}"))
 				.build(), HttpResponse.BodyHandlers.ofString());
 		assertThat(login.statusCode()).isEqualTo(200);
 

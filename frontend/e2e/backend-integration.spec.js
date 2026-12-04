@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
 test.skip(!process.env.BACKEND_E2E, 'BACKEND_E2E가 없으면 실제 백엔드 확인을 건너뛰어요.')
 
 test('실제 세션으로 연무장에 들어가고, 로그아웃하면 세션이 끝나요', async ({ page }) => {
-  const login = await page.request.post('/api/dev/login', { data: { userId: 1 } })
+  // local 시더가 만드는 계정이라 DB를 다시 만들어도 같은 무호로 들어갈 수 있어요.
+  const login = await page.request.post('/api/dev/login', { data: { nickname: '테스트 계정 A' } })
   expect(login.ok()).toBe(true)
   const user = (await login.json()).data
 

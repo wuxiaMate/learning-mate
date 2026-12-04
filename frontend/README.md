@@ -20,17 +20,15 @@ npm run build   # 배포용 빌드 → dist/
 ### 개발용 admin 입장 버튼
 
 소셜 로그인 없이 연무장을 보려면 정문(`/login`)에 **admin 계정으로 입장** 버튼을 붙일 수 있어요.
-local 프로필 백엔드의 테스트 로그인(`POST /api/dev/login`)을 그대로 쓰므로 백엔드 코드는 필요 없어요.
+local 프로필 백엔드의 테스트 로그인(`POST /api/dev/login`, 본문 `{ "nickname": "admin" }`)을 그대로 써요.
 
-1. local Postgres에 admin 계정을 만들고 ID를 확인해요. (이미 있으면 그 ID만 보여 줘요)
+1. 백엔드를 local 프로필로 켜면 시더(`LocalDataSeeder`)가 admin 계정(무호 `admin`, role `ADMIN`)을 만들어요.
+   이미 있으면 그대로 둬요. id(UUID)는 DB를 다시 만들 때마다 바뀌어서 무호로 들어가요.
+2. `frontend/.env.development.local` 파일에 그 무호를 적어요. 이 파일은 PC마다 따로 두고 git에 올리지 않아요(`*.local`).
    ```sh
-   docker exec wuxiamate-postgres psql -U wuxiamate -d wuxiamate -c "insert into users (created_at, nickname, terms_agreed_at, timezone) select now(), 'admin', now(), 'Asia/Seoul' where not exists (select 1 from users where nickname = 'admin')" -c "select id from users where nickname = 'admin'"
+   VITE_DEV_ADMIN_NICKNAME=admin
    ```
-2. `frontend/.env.development.local` 파일에 그 ID를 적어요. 이 파일은 PC마다 따로 두고 git에 올리지 않아요(`*.local`).
-   ```sh
-   VITE_DEV_ADMIN_USER_ID=15
-   ```
-3. 백엔드(local 프로필)를 켜고 `npm run dev`를 하면 정문 아래에 버튼이 생겨요.
+3. `npm run dev`를 하면 정문 아래에 버튼이 생겨요. env를 바꿨다면 `npm run dev`를 다시 켜요.
 
 버튼은 `npm run dev`에서만 보여요. 배포용 빌드(`npm run build`)에는 버튼 코드가 들어가지 않고,
 백엔드도 local 프로필이 아니면 `/api/dev/login` 주소 자체가 없어요.

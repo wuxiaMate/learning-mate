@@ -39,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-        // 컨트롤러의 @LoginUser Long 인자에 인증된 사용자 ID를 넣을 수 있도록 등록한다.
+        // 컨트롤러의 @LoginUser UUID 인자에 인증된 사용자 ID를 넣을 수 있도록 등록한다.
         resolvers.add(loginUserResolver);
     }
 }

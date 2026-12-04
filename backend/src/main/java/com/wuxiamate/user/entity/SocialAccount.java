@@ -1,6 +1,9 @@
 package com.wuxiamate.user.entity;
 
 import java.time.Instant;
+import java.util.UUID;
+
+import org.hibernate.annotations.UuidGenerator;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.global.entity.BaseTimeEntity;
@@ -10,8 +13,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -22,7 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 사용자의 로그인 수단 (00 ERD v0.5 social_accounts).
+ * 사용자의 로그인 수단 (00 ERD v0.6 4-1 social_accounts). 테이블은 db/init/01_schema.sql 이 만들어요.
  * 사용자는 (provider, providerUserId) 로 알아봐요.
  * 소셜 계정 하나가 계정 하나예요. 같은 사람이 Google과 카카오로 들어오면 서로 다른 계정이에요.
  */
@@ -40,9 +41,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SocialAccount extends BaseTimeEntity {
 
+	/** UUIDv7. 저장 전에 앱이 만들어요 (00 ERD 3장). */
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+	private UUID id;
 
 	/**
 	 * 이 소셜 계정의 사용자. LAZY: 소셜 계정을 조회할 때 users 까지 바로 읽지 않아요.

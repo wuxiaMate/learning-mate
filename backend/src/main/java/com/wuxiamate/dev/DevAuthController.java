@@ -25,7 +25,7 @@ public class DevAuthController {
 	@PostMapping("/login")
 	public ApiResponse<UserResponse> login(@RequestBody DevLoginRequest request, HttpSession session){
 		// 로컬 테스트용으로 기존 사용자를 조회하고 실제 로그인과 같은 키에 사용자 ID를 저장한다.
-		UserResponse user = userService.getUser(request.userId());
+		UserResponse user = userService.getUserByNickname(request.nickname());
 		LoginSessions.store(session, user.id());
 		return ApiResponse.ok(user);
 	}
