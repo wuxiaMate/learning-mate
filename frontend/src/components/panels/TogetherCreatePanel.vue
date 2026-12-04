@@ -5,6 +5,7 @@ import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
+import { ROOM_NAME_MAX } from '@/lib/inputLimits'
 
 defineProps(PANEL_PROPS)
 const journal = useJournalStore()
@@ -42,7 +43,7 @@ function create() {
         ref="nameInput"
         v-model="name"
         name="name"
-        maxlength="40"
+        :maxlength="ROOM_NAME_MAX"
         required
         @input="nameInput.setCustomValidity('')"
     /></label>

@@ -2,6 +2,7 @@
 // 수련 기록 정리: 이름·과목·태그·준비한 시험을 고쳐요.
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useJournalStore } from '@/stores/journal'
+import { SESSION_TITLE_MAX, SUBJECT_NAME_MAX } from '@/lib/inputLimits'
 
 const props = defineProps({
   index: { type: Number, required: true },
@@ -52,7 +53,12 @@ function submit() {
     @input="onInput"
   >
     <label class="schedule-field"
-      >수련 이름<input ref="nameInput" v-model="form.name" name="name" maxlength="60" required
+      >수련 이름<input
+        ref="nameInput"
+        v-model="form.name"
+        name="name"
+        :maxlength="SESSION_TITLE_MAX"
+        required
     /></label>
     <div class="side-form-line two">
       <label class="schedule-field"
@@ -60,7 +66,7 @@ function submit() {
           v-model="form.subject"
           name="subject"
           list="record-edit-subjects"
-          maxlength="30"
+          :maxlength="SUBJECT_NAME_MAX"
           placeholder="선택하거나 새로 입력"
       /></label>
       <label class="schedule-field"

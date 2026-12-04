@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
 import { completeOAuth, signup } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
+import { NICKNAME_MAX, NICKNAME_MIN } from '@/lib/inputLimits'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,7 +65,7 @@ async function submitSignup() {
   // 앞뒤 공백을 없애고 코드 포인트 기준으로 무호 길이를 확인해요. 백엔드도 길이를 검사해요.
   const value = nickname.value.trim()
   const length = Array.from(value).length
-  if (length < 2 || length > 12) {
+  if (length < NICKNAME_MIN || length > NICKNAME_MAX) {
     error.value = '무호를 2~12자로 입력해 주세요.'
     return
   }
@@ -95,7 +96,7 @@ async function submitSignup() {
           ref="nicknameInput"
           v-model="nickname"
           required
-          maxlength="40"
+          :maxlength="NICKNAME_MAX"
           autocomplete="nickname"
         />
         <p class="note">2~12자로 정해 주세요. 계속하면 서비스 이용약관에 동의하게 돼요.</p>

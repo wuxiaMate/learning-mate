@@ -20,8 +20,10 @@ import com.wuxiamate.user.dto.response.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 	// 인가 URL 발급 시 세션 저장, 콜백에서 1회 사용
 	private static final String OAUTH_STATE = "OAUTH_STATE";
@@ -30,11 +32,6 @@ public class AuthService {
 
     private final OAuthClient oauthClient;
     private final AuthAccountService authAccountService;
-
-    public AuthService(OAuthClient oauthClient, AuthAccountService authAccountService) {
-        this.oauthClient = oauthClient;
-        this.authAccountService = authAccountService;
-    }
 
     // 로그인 시도별 state를 인가 URL과 세션에 함께 저장 (콜백에서 비교)
     public String authorizeUrl(OAuthProvider provider, HttpSession session) {
@@ -74,14 +71,8 @@ public class AuthService {
         return OAuthCallbackResponse.signupRequired(profile.nickname());
     }
 
-	public UserResponse signup(String rawNickname, HttpServletRequest request) {
-		// 무호 앞뒤 공백 제거 후 코드 포인트 기준 2~12자 검사
-		String nickname = rawNickname == null ? "" : rawNickname.strip();
-		int length = nickname.codePointCount(0, nickname.length());
-		if (length < 2 || length > 12) {
-			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-		}
-
+	// nickname: 컨트롤러 @Valid에서 공백 제거·길이 검사 완료된 값
+	public UserResponse signup(String nickname, HttpServletRequest request) {
 		// 콜백에서 저장한 가입 대기 정보 확인, 없으면 가입 처음부터
 		HttpSession session = request.getSession(false);
 		if (session == null || !(session.getAttribute(PENDING_SIGNUP) instanceof PendingSignup pending)) {

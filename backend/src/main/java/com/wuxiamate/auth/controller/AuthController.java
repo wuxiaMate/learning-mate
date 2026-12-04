@@ -83,7 +83,7 @@ public class AuthController {
 	// 무호 + 세션의 소셜 계정 정보로 가입 완료, 201 Created
 	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<ApiResponse<UserResponse>> signup(
-			@RequestBody SignupRequest body,
+			@Valid @RequestBody SignupRequest body,
 			HttpServletRequest request) {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)
