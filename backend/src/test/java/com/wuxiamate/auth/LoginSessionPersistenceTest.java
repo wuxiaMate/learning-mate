@@ -21,9 +21,9 @@ import com.wuxiamate.user.entity.User;
 import com.wuxiamate.user.repository.UserRepository;
 
 /**
- * 로그인 유지 (00 ERD v0.5 8장): 로그인 세션이 DB에 30일짜리로 저장되고,
- * 쿠키만 있으면 다른 탭이나 서버 재시작 뒤에도 같은 사용자로 들어오는지 확인해요.
- * 쿠키 설정은 실제 내장 서버가 떠야 적용돼서 RANDOM_PORT로 띄워요. 실제 PostgreSQL(docker compose)을 써요.
+ * 로그인 유지 검증
+ * - 세션이 DB에 30일 유효로 저장, 쿠키만으로 다른 탭·서버 재시작 후에도 같은 사용자 인증
+ * - 쿠키 설정은 내장 서버에서만 적용 → RANDOM_PORT, 실제 PostgreSQL(docker compose) 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class LoginSessionPersistenceTest {
@@ -39,7 +39,7 @@ class LoginSessionPersistenceTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
-	// 쿠키 저장소가 없는 클라이언트라서 쿠키는 테스트가 직접 붙여요
+	// 쿠키 저장소 없는 클라이언트 → 테스트에서 쿠키 직접 첨부
 	private final HttpClient http = HttpClient.newHttpClient();
 
 	private UUID userId;
@@ -63,7 +63,7 @@ class LoginSessionPersistenceTest {
 				.build(), HttpResponse.BodyHandlers.ofString());
 		assertThat(login.statusCode()).isEqualTo(200);
 
-		// 쿠키에 수명이 있어야 브라우저를 닫아도 남아요
+		// 쿠키 수명이 있어야 브라우저 종료 후에도 유지
 		String setCookie = login.headers().firstValue("Set-Cookie").orElseThrow();
 		assertThat(setCookie)
 			.startsWith("SESSION=")
@@ -72,13 +72,13 @@ class LoginSessionPersistenceTest {
 			.contains("SameSite=Lax");
 		String cookie = setCookie.substring(0, setCookie.indexOf(';'));
 
-		// 세션이 DB에 사용자 색인과 30일 유효 기간으로 남았는지
+		// DB 세션의 사용자 색인·30일 유효 기간 확인
 		Long maxInactive = jdbc.queryForObject(
 			"SELECT max_inactive_interval FROM spring_session WHERE principal_name = ?",
 			Long.class, String.valueOf(userId));
 		assertThat(maxInactive).isEqualTo(THIRTY_DAYS_SECONDS);
 
-		// 같은 쿠키로 오면 (다른 탭, 서버 재시작 뒤) 로그인 상태예요
+		// 같은 쿠키 요청(다른 탭, 서버 재시작 후) → 로그인 상태
 		assertThat(me(cookie)).isEqualTo(200);
 		// 쿠키가 없으면 401
 		assertThat(me(null)).isEqualTo(401);

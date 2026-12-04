@@ -1,5 +1,5 @@
-# 공통 설정 (git에 올림)
-# 비밀값(DB 비밀번호, OAuth client-secret)은 여기 쓰지 않아요.
+# 공통 설정 (git 커밋 대상)
+# 비밀값(DB 비밀번호, OAuth client-secret) 작성 금지
 #   - 로컬: application-local.yml (gitignore됨, application-local.example.yml을 복사해서 사용)
 #   - 배포: 환경변수
 
@@ -15,45 +15,45 @@ spring:
     username: ${DB_USERNAME:wuxiamate}
     password: ${DB_PASSWORD:}
 
-  # 테이블은 Flyway가 만들고 고쳐요 (src/main/resources/db/migration). 기본 위치라 따로 적지 않아요.
+  # 테이블 생성·변경은 Flyway 담당 (기본 위치 db/migration)
   flyway:
     enabled: true
 
   jpa:
-    # 컨트롤러까지 DB 연결을 붙잡고 있지 않도록 꺼요 (지연 로딩은 서비스 안에서 끝내기)
+    # 컨트롤러까지 DB 연결 유지 안 함 (지연 로딩은 서비스 안에서 완료)
     open-in-view: false
     hibernate:
-      # Hibernate는 테이블을 고치지 않고 검사만 해요. 엔티티와 테이블이 다르면 서버가 뜨지 않아요 (FC-OP-900-003)
+      # Hibernate는 테이블 검사만, 엔티티와 테이블 불일치 시 서버 시작 실패
       ddl-auto: validate
     properties:
       hibernate:
         jdbc:
-          # 시각은 UTC로 저장 (PC-05 명세 7장)
+          # 시각은 UTC로 저장
           time_zone: UTC
 
   session:
     jdbc:
-      # spring_session, spring_session_attributes 테이블은 Flyway V1이 만들어요.
+      # spring_session, spring_session_attributes 테이블은 Flyway V1에서 생성
       initialize-schema: never
 
 server:
   port: 8080
   servlet:
     session:
-      # 로그인 유지 (00 ERD v0.5 8장): 마지막 요청부터 30일. 요청이 올 때마다 다시 30일이 시작돼요.
-      # 세션은 DB(Spring Session JDBC)에 있어서 서버를 다시 띄워도 유지돼요.
+      # 로그인 유지: 마지막 요청부터 30일, 요청마다 30일 재시작
+      # 세션은 DB(Spring Session JDBC) 저장 → 서버 재시작 후에도 유지
       timeout: 30d
       cookie:
         http-only: true
         same-site: lax
-        # 쿠키는 로그인할 때 한 번만 내려가고 요청마다 다시 쓰지 않아요.
-        # 그래서 쿠키 수명은 넉넉히 1년으로 두고, 실제 유지 기간은 위의 서버 세션 30일이 정해요.
-        # 이 값이 없으면 브라우저를 닫을 때 쿠키가 사라져요.
+        # 쿠키는 로그인 시 1회 발급, 요청마다 갱신 안 됨
+        # → 쿠키 수명은 1년, 실제 유지 기간은 서버 세션 30일이 결정
+        # 값이 없으면 브라우저 종료 시 쿠키 삭제
         max-age: 365d
 
-# 소셜 로그인. client-id·secret은 application-local.yml 또는 환경변수로 넣어요.
+# 소셜 로그인: client-id·secret은 application-local.yml 또는 환경변수로 주입
 oauth:
-  # 제공자가 인증 후 브라우저를 돌려보낼 Vue 콜백의 기본 주소예요. 제공자 경로는 코드에서 붙여요.
+  # 인증 후 브라우저 복귀용 프론트 콜백 기본 주소 (제공자 경로는 코드에서 추가)
   base-redirect-uri: ${APP_BASE_URL:http://localhost:5173}/auth/callback
   google:
     client-id: ${GOOGLE_CLIENT_ID:}

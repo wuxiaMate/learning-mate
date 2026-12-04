@@ -3,12 +3,12 @@
 #   중지:  docker compose stop
 #   초기화(데이터 전부 삭제): docker compose down -v
 #
-# 스키마: 여기서는 빈 DB만 만들어요. 테이블은 백엔드 서버가 뜰 때 Flyway가 만들어요.
+# 스키마: 빈 DB만 생성, 테이블은 백엔드 서버 시작 시 Flyway가 생성
 #   마이그레이션 파일: backend/src/main/resources/db/migration/V*.sql
-#   스키마가 바뀌어도 볼륨을 지울 필요가 없어요. 서버를 다시 띄우면 새 파일만 실행돼요.
+#   스키마 변경 시 볼륨 삭제 불필요, 서버 재시작 시 새 파일만 실행
 #
-# 접속 정보는 backend/src/main/resources/application-local.yml 과 맞춰요.
-# 로컬 전용 비밀번호이고, 포트는 이 PC(127.0.0.1)에서만 열려요.
+# 접속 정보는 backend/src/main/resources/application-local.yml과 일치
+# 로컬 전용 비밀번호, 포트는 이 PC(127.0.0.1)에서만 개방
 
 services:
   postgres:

@@ -17,7 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 @Profile("local")
 @Component
 @RequiredArgsConstructor
-public class LocalDataSeeder implements ApplicationRunner{ // 서버가 다 뜬 직후 run()이 한 번 실햄됨
+public class LocalDataSeeder implements ApplicationRunner{ // 서버 시작 직후 run() 1회 실행
 	
 	private final UserRepository userRepository;
 	

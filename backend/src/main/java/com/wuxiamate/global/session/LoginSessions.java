@@ -9,7 +9,7 @@ import com.wuxiamate.global.constant.SessionConst;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * 로그인한 사용자를 세션에 남기는 곳을 한 군데로 모아요 (실제 로그인, 개발용 로그인).
+ * 로그인 사용자 세션 저장 로직 모음 (실제 로그인, 개발용 로그인 공용)
  */
 public final class LoginSessions {
 
@@ -17,9 +17,9 @@ public final class LoginSessions {
 	}
 
 	/**
-	 * 세션에 사용자 ID를 남겨요.
-	 * PRINCIPAL_NAME_INDEX_NAME 은 Spring Session JDBC가 따로 색인하는 값이라,
-	 * 나중에 탈퇴할 때 그 사용자의 모든 브라우저 세션을 한 번에 찾아 지울 수 있어요 (00 ERD v0.5 8장).
+	 * 세션에 사용자 ID 저장
+	 * - PRINCIPAL_NAME_INDEX_NAME: Spring Session JDBC가 따로 색인하는 값
+	 * - 탈퇴 시 해당 사용자의 모든 브라우저 세션 일괄 삭제에 사용
 	 */
 	public static void store(HttpSession session, UUID userId) {
 		session.setAttribute(SessionConst.LOGIN_USER_ID, userId);

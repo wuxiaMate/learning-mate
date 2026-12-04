@@ -42,13 +42,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
-		<!-- 로그인 세션을 PostgreSQL에 저장해요. 브라우저·서버를 다시 켜도 로그인이 유지돼요 (00 ERD v0.5 8장) -->
+		<!-- 로그인 세션 PostgreSQL 저장: 브라우저·서버 재시작 후에도 로그인 유지 -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-session-jdbc</artifactId>
 		</dependency>
-		<!-- 스키마 변경은 Flyway로만 해요 (00 ERD 8장, 기능명세서 FC-OP-900-003).
-		     src/main/resources/db/migration/V*.sql 을 서버가 뜰 때 순서대로 실행해요. -->
+		<!-- Flyway 스키마 관리: 서버 시작 시 db/migration/V*.sql 순서대로 실행 -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>

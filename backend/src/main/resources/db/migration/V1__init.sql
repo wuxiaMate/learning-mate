@@ -1,25 +1,25 @@
 -- =====================================================================
--- V1: LearningMate 첫 스키마 (00 ERD v0.6 · docs/backend/00-erd.md)
+-- V1: LearningMate 초기 스키마
 --
--- Flyway가 서버를 띄울 때 한 번만 실행해요. 실행 기록은 flyway_schema_history 테이블에 남아요.
--- 이미 실행된 마이그레이션 파일은 고치지 않아요. 스키마를 바꾸려면 V2__설명.sql 처럼 새 파일을 추가해요.
--- 트랜잭션은 Flyway가 파일 하나를 통째로 묶어 줘서 BEGIN/COMMIT을 쓰지 않아요.
+-- 서버 시작 시 Flyway가 1회 실행, 실행 기록은 flyway_schema_history
+-- 실행된 마이그레이션 파일 수정 금지, 스키마 변경은 V2__설명.sql 새 파일로
+-- 트랜잭션은 Flyway가 파일 단위로 처리 → BEGIN/COMMIT 미사용
 --
--- 규칙 (ERD 3장 · 6장)
---   - PK는 UUIDv7. 앱이 만들어 넣고, SQL로 직접 넣을 때를 위해 DEFAULT uuidv7() (PostgreSQL 18 내장)
+-- 규칙
+--   - PK는 UUIDv7, 앱에서 생성 (SQL 직접 입력 대비 DEFAULT uuidv7(), PostgreSQL 18 내장)
 --   - 시각은 TIMESTAMPTZ(UTC), 날짜만 있는 값은 DATE(한국 날짜)
---   - enum은 VARCHAR + CHECK. 값을 추가할 때 CHECK 한 줄만 고치면 돼요
---   - FK ON DELETE는 기본 RESTRICT. 예외만 CASCADE / SET NULL (6장)
+--   - enum은 VARCHAR + CHECK, 값 추가 시 CHECK만 수정
+--   - FK ON DELETE는 기본 RESTRICT, 예외만 CASCADE / SET NULL
 --   - 이름 규칙: pk_ / fk_ / uk_ / ck_ / ix_ / ex_ + 테이블 + 내용
 -- =====================================================================
 
 
--- plans 겹침 금지 EXCLUDE 제약에서 uuid(=)와 tstzrange(&&)를 GiST 인덱스 하나로 묶으려고 켜요
+-- plans 겹침 금지 EXCLUDE 제약용: uuid(=)와 tstzrange(&&)를 GiST 인덱스 하나로 처리
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 
 -- =====================================================================
--- 4-1. 계정
+-- 계정
 -- =====================================================================
 
 CREATE TABLE users (
@@ -36,10 +36,10 @@ CREATE TABLE users (
     CONSTRAINT ck_users_sect_code CHECK (sect_code IN ('HWASAN')),
     CONSTRAINT ck_users_role      CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT ck_users_status    CHECK (status IN ('ACTIVE', 'WITHDRAWN')),
-    -- 탈퇴 신청 중일 때만 탈퇴 시각이 있어요. 복구하면 둘 다 돌아가요
+    -- 탈퇴 신청 중일 때만 탈퇴 시각 존재, 복구 시 둘 다 원복
     CONSTRAINT ck_users_withdrawn CHECK ((status = 'WITHDRAWN') = (withdrawn_at IS NOT NULL))
 );
--- 무호는 대소문자만 다른 것도 같은 이름이에요 ("Hwa" = "hwa") → 409 NICKNAME_TAKEN
+-- 무호는 대소문자 무시 중복 불가 ("Hwa" = "hwa") → 409 NICKNAME_TAKEN
 CREATE UNIQUE INDEX uk_users_nickname_lower ON users (lower(nickname));
 
 
@@ -53,14 +53,14 @@ CREATE TABLE social_accounts (
     created_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
     CONSTRAINT pk_social_accounts PRIMARY KEY (id),
     CONSTRAINT fk_social_accounts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
-    -- 소셜 계정 하나 = 계정 하나 (v0.5): 사용자당 로그인 수단 1개, 같은 소셜 계정으로 두 계정 불가
+    -- 소셜 계정 하나 = 계정 하나: 사용자당 로그인 수단 1개, 같은 소셜 계정으로 두 계정 불가
     CONSTRAINT uk_social_accounts_user          UNIQUE (user_id),
     CONSTRAINT uk_social_accounts_provider_user UNIQUE (provider, provider_user_id),
     CONSTRAINT ck_social_accounts_provider CHECK (provider IN ('GOOGLE', 'KAKAO', 'NAVER'))
 );
 
 
--- 추가만 하는 동의 이력. 지금 상태 = 사용자·종류별 가장 최근 행
+-- 동의 이력 (추가만), 현재 상태 = 사용자·종류별 최신 행
 CREATE TABLE user_terms_agreements (
     id             UUID         NOT NULL DEFAULT uuidv7(),
     user_id        UUID         NOT NULL,
@@ -71,13 +71,13 @@ CREATE TABLE user_terms_agreements (
     CONSTRAINT pk_user_terms_agreements PRIMARY KEY (id),
     CONSTRAINT fk_user_terms_agreements_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_user_terms_agreements_type CHECK (terms_type IN ('SERVICE', 'PRIVACY', 'AGE_14', 'MARKETING')),
-    -- 필수 약관은 동의 행만 있어요. 거부·철회는 마케팅만
+    -- 필수 약관은 동의 행만, 거부·철회는 마케팅만
     CONSTRAINT ck_user_terms_agreements_required_agreed CHECK (terms_type = 'MARKETING' OR agreed)
 );
 CREATE INDEX ix_user_terms_agreements_latest ON user_terms_agreements (user_id, terms_type, decided_at DESC);
 
 
--- 사용자와 1:1. 가입할 때 같이 만들어요
+-- 사용자와 1:1, 가입 시 함께 생성
 CREATE TABLE user_settings (
     user_id         UUID         NOT NULL,
     training_setup  JSONB        NOT NULL DEFAULT '{}'::jsonb,
@@ -89,7 +89,7 @@ CREATE TABLE user_settings (
 );
 
 
--- 목표를 바꾼 날마다 한 행. 어느 날의 목표 = effective_from <= 그날 중 가장 늦은 행
+-- 목표 변경일마다 1행, 특정 날짜의 목표 = effective_from <= 그날 중 가장 늦은 행
 CREATE TABLE user_daily_goals (
     id              UUID         NOT NULL DEFAULT uuidv7(),
     user_id         UUID         NOT NULL,
@@ -105,10 +105,10 @@ CREATE TABLE user_daily_goals (
 
 
 -- =====================================================================
--- 4-2. 분류 (과목 · 시험)
+-- 분류 (과목 · 시험)
 -- =====================================================================
 
--- 과목은 하드 삭제해요. 가리키던 계획·기록의 subject_id는 DB가 비워요(SET NULL)
+-- 과목은 하드 삭제, 참조하던 계획·기록의 subject_id는 SET NULL
 CREATE TABLE subjects (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     user_id     UUID         NOT NULL,
@@ -119,13 +119,13 @@ CREATE TABLE subjects (
     updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT pk_subjects PRIMARY KEY (id),
     CONSTRAINT fk_subjects_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
-    -- 대소문자를 구분해요 ("DB"와 "db"는 다른 과목). INSERT … ON CONFLICT (user_id, name) DO NOTHING 대상
+    -- 대소문자 구분 ("DB"와 "db"는 다른 과목), INSERT … ON CONFLICT (user_id, name) DO NOTHING 대상
     CONSTRAINT uk_subjects_user_name UNIQUE (user_id, name),
     CONSTRAINT ck_subjects_color_key CHECK (color_key IN ('PINE', 'CRIMSON', 'SAND', 'INK'))
 );
 
 
--- 시험은 숨기기만 해요(deleted_at). 지난 기록에는 시험 이름이 남아요
+-- 시험은 숨김 삭제(deleted_at), 지난 기록에 시험 이름 유지
 CREATE TABLE exams (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     user_id     UUID         NOT NULL,
@@ -153,10 +153,10 @@ CREATE INDEX ix_exam_subjects_subject ON exam_subjects (subject_id);
 
 
 -- =====================================================================
--- 4-3. 계획
+-- 계획
 -- =====================================================================
 
--- 반복 규칙. 저장할 때 종료일까지의 plans 행을 같은 트랜잭션에서 한 번에 만들어요
+-- 반복 규칙, 저장 시 종료일까지의 plans 행을 같은 트랜잭션에서 일괄 생성
 CREATE TABLE plan_series (
     id                UUID          NOT NULL DEFAULT uuidv7(),
     user_id           UUID          NOT NULL,
@@ -184,7 +184,7 @@ CREATE TABLE plan_series (
     CONSTRAINT ck_plan_series_duration_minutes CHECK (duration_minutes BETWEEN 1 AND 1440),
     CONSTRAINT ck_plan_series_target_minutes   CHECK (target_minutes BETWEEN 1 AND duration_minutes),
     CONSTRAINT ck_plan_series_repeat_type      CHECK (repeat_type IN ('DAILY', 'WEEKLY')),
-    -- WEEKLY일 때만 요일(1=월 … 7=일)이 있어요
+    -- WEEKLY일 때만 요일(1=월 … 7=일) 존재
     CONSTRAINT ck_plan_series_weekdays CHECK (
         (repeat_type = 'DAILY' AND weekdays IS NULL)
         OR (repeat_type = 'WEEKLY'
@@ -197,7 +197,7 @@ CREATE TABLE plan_series (
 CREATE INDEX ix_plan_series_subject ON plan_series (subject_id) WHERE subject_id IS NOT NULL;
 
 
--- 수련 일정의 한 칸. 자정을 넘을 수 있어서 시각(TIMESTAMPTZ)으로 저장해요
+-- 수련 일정의 한 칸, 자정을 넘을 수 있어 시각(TIMESTAMPTZ)으로 저장
 CREATE TABLE plans (
     id                    UUID          NOT NULL DEFAULT uuidv7(),
     user_id               UUID          NOT NULL,
@@ -211,7 +211,7 @@ CREATE TABLE plans (
     starts_at             TIMESTAMPTZ   NOT NULL,
     ends_at               TIMESTAMPTZ   NOT NULL,
     target_minutes        SMALLINT      NOT NULL,
-    pushed_by_session_id  UUID,          -- FK는 focus_sessions를 만든 뒤 걸어요 (아래)
+    pushed_by_session_id  UUID,          -- FK는 focus_sessions 생성 후 추가 (아래)
     version               INT           NOT NULL DEFAULT 0,
     created_at            TIMESTAMPTZ   NOT NULL DEFAULT now(),
     updated_at            TIMESTAMPTZ   NOT NULL DEFAULT now(),
@@ -223,16 +223,16 @@ CREATE TABLE plans (
     CONSTRAINT fk_plans_exam    FOREIGN KEY (exam_id)    REFERENCES exams (id)       ON DELETE RESTRICT,
     CONSTRAINT ck_plans_color_key CHECK (color_key IN ('RED', 'ORANGE', 'YELLOW', 'GREEN', 'BLUE', 'NAVY', 'PURPLE', 'BLACK')),
     CONSTRAINT ck_plans_time_range CHECK (ends_at > starts_at AND ends_at - starts_at <= interval '24 hours'),
-    -- 목표 순공은 계획 시간 안에서 (프론트 검사와 같아요)
+    -- 목표 순공은 계획 시간 이내 (프론트 검사와 동일)
     CONSTRAINT ck_plans_target_minutes CHECK (
         target_minutes >= 1 AND target_minutes * interval '1 minute' <= ends_at - starts_at
     ),
     CONSTRAINT ck_plans_series_occurrence CHECK ((series_id IS NULL) = (occurrence_date IS NULL)),
-    -- 지운 행도 포함해서 걸어요. 규칙을 고쳐 다시 만들 때 "이 날만 지운" 계획이 되살아나지 않아요
+    -- 삭제된 행도 포함, 규칙 수정 후 재생성 시 "이 날만 지운" 계획 부활 방지
     CONSTRAINT uk_plans_series_occurrence UNIQUE (series_id, occurrence_date),
-    -- 겹치는 계획 0개. 범위는 [시작, 끝)이라 14:00~15:00과 15:00~16:00은 겹치지 않아요.
-    -- 출관할 때 여러 계획을 한 번에 뒤로 밀어서, 중간 상태가 아니라 커밋할 때 검사해요.
-    -- 이 제약이 만든 GiST 인덱스를 "그날 0시~다음 날 0시와 겹치는 계획" 조회가 그대로 써요.
+    -- 겹치는 계획 0개, 범위 [시작, 끝) → 14:00~15:00과 15:00~16:00은 비겹침
+    -- 출관 시 여러 계획을 한 번에 밀기 때문에 커밋 시점에 검사
+    -- 이 제약의 GiST 인덱스를 날짜별 계획 조회에서 재사용
     CONSTRAINT ex_plans_no_overlap EXCLUDE USING gist (
         user_id WITH =,
         tstzrange(starts_at, ends_at) WITH &&
@@ -242,7 +242,7 @@ CREATE INDEX ix_plans_subject ON plans (subject_id) WHERE subject_id IS NOT NULL
 
 
 -- =====================================================================
--- 4-4. 수련 세션
+-- 수련 세션
 -- =====================================================================
 
 CREATE TABLE focus_sessions (
@@ -272,13 +272,13 @@ CREATE TABLE focus_sessions (
     unknown_seconds     INT,
     paused_seconds      INT,
     away_count          INT,
-    -- 목표를 넘겨 더 한 순공 = max(순공 − 목표, 0). 폐관 수련만. DB가 계산해요
+    -- 목표 초과 순공 = max(순공 − 목표, 0), 폐관 수련만, DB 계산
     overflow_seconds    INT GENERATED ALWAYS AS (
         CASE WHEN kind = 'SECLUSION' AND focus_seconds IS NOT NULL
              THEN GREATEST(focus_seconds - target_seconds, 0)
         END
     ) STORED,
-    -- 집중률(%) = 순공 × 100 ÷ (순공 + 이탈 + 판정 불가), 내림. 일시정지는 분모에서 빼요. DB가 계산해요
+    -- 집중률(%) = 순공 × 100 ÷ (순공 + 이탈 + 판정 불가), 내림, 일시정지는 분모 제외, DB 계산
     focus_rate          SMALLINT GENERATED ALWAYS AS (
         CASE WHEN focus_seconds + away_seconds + unknown_seconds > 0
              THEN (focus_seconds * 100 / (focus_seconds + away_seconds + unknown_seconds))::smallint
@@ -294,9 +294,9 @@ CREATE TABLE focus_sessions (
     CONSTRAINT fk_focus_sessions_subject FOREIGN KEY (subject_id) REFERENCES subjects (id) ON DELETE SET NULL,
     CONSTRAINT fk_focus_sessions_exam    FOREIGN KEY (exam_id)    REFERENCES exams (id)    ON DELETE RESTRICT,
     CONSTRAINT fk_focus_sessions_plan    FOREIGN KEY (plan_id)    REFERENCES plans (id)    ON DELETE RESTRICT,
-    -- 입관 재시도 멱등 (같은 키면 같은 세션을 돌려줘요)
+    -- 입관 재시도 멱등 (같은 키면 같은 세션 반환)
     CONSTRAINT uk_focus_sessions_client_key UNIQUE (user_id, client_key),
-    -- 화면 번호 "제 37회 수련". 입관할 때 MAX(round_no) + 1
+    -- 화면 번호 "제 37회 수련", 입관 시 MAX(round_no) + 1
     CONSTRAINT uk_focus_sessions_round_no   UNIQUE (user_id, round_no),
     CONSTRAINT ck_focus_sessions_kind          CHECK (kind IN ('SECLUSION', 'BREATHING')),
     CONSTRAINT ck_focus_sessions_place_code    CHECK (place_code IN ('CAVE', 'CHAMBER', 'WATERFALL', 'PLUM', 'YARD', 'PAVILION')),
@@ -304,14 +304,14 @@ CREATE TABLE focus_sessions (
     CONSTRAINT ck_focus_sessions_status        CHECK (status IN ('ACTIVE', 'ENDED', 'DISCARDED')),
     CONSTRAINT ck_focus_sessions_end_reason    CHECK (end_reason IN ('USER', 'PAUSE_TIMEOUT', 'CONNECTION_LOST')),
     CONSTRAINT ck_focus_sessions_platform      CHECK (client_platform IN ('PC_WEB', 'MOBILE_WEB')),
-    -- 폐관 수련만 목표(1~180분)가 있어요
+    -- 폐관 수련만 목표(1~180분) 존재
     CONSTRAINT ck_focus_sessions_target CHECK (
         (kind = 'SECLUSION' AND target_seconds BETWEEN 60 AND 10800)
         OR (kind = 'BREATHING' AND target_seconds IS NULL)
     ),
     CONSTRAINT ck_focus_sessions_active_not_ended CHECK ((status = 'ACTIVE') = (ended_at IS NULL)),
     CONSTRAINT ck_focus_sessions_ended_after_start CHECK (ended_at IS NULL OR ended_at >= started_at),
-    -- 결과 없이 종료된 세션이 생기지 않게 해요
+    -- 결과 없는 종료 세션 방지
     CONSTRAINT ck_focus_sessions_ended_has_result CHECK (
         status <> 'ENDED'
         OR (focus_seconds IS NOT NULL AND calc_version IS NOT NULL AND end_reason IS NOT NULL)
@@ -328,14 +328,14 @@ CREATE INDEX ix_focus_sessions_active_last_seen ON focus_sessions (last_seen_at)
 CREATE INDEX ix_focus_sessions_active_paused ON focus_sessions (state_changed_at)
     WHERE status = 'ACTIVE' AND current_state = 'PAUSED';
 
--- plans ↔ focus_sessions 는 서로를 가리켜서, 두 테이블을 만든 뒤 FK를 걸어요.
--- (탈퇴 정리 때는 plans.pushed_by_session_id 를 먼저 비우고 지워야 해요. 둘 다 RESTRICT라서요)
+-- plans ↔ focus_sessions 상호 참조 → 두 테이블 생성 후 FK 추가
+-- (탈퇴 정리 시 plans.pushed_by_session_id 먼저 비운 뒤 삭제, 둘 다 RESTRICT)
 ALTER TABLE plans
     ADD CONSTRAINT fk_plans_pushed_by_session
     FOREIGN KEY (pushed_by_session_id) REFERENCES focus_sessions (id) ON DELETE RESTRICT;
 
 
--- 수련 일지 (원본, 추가만). UPDATE·DELETE 하지 않아요
+-- 수련 일지 (원본, 추가만), UPDATE·DELETE 금지
 CREATE TABLE session_events (
     id           UUID         NOT NULL DEFAULT uuidv7(),
     session_id   UUID         NOT NULL,
@@ -364,7 +364,7 @@ CREATE TABLE session_events (
 CREATE INDEX ix_session_events_timeline ON session_events (session_id, occurred_at, seq);
 
 
--- 계산된 구간 (원본 아님, 재계산할 때 세션 단위로 지우고 다시 만들어요)
+-- 계산된 구간 (원본 아님, 재계산 시 세션 단위로 삭제 후 재생성)
 CREATE TABLE focus_segments (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     session_id  UUID         NOT NULL,
@@ -387,10 +387,10 @@ CREATE TABLE focus_segments (
 
 
 -- =====================================================================
--- 4-5. 성장 (내공 · 경지)
+-- 성장 (내공 · 경지)
 -- =====================================================================
 
--- 사용자와 1:1. 내공은 원장 합계의 캐시예요 (다르면 원장이 맞아요)
+-- 사용자와 1:1, 내공은 원장 합계의 캐시 (불일치 시 원장 기준)
 CREATE TABLE user_growth (
     user_id      UUID         NOT NULL,
     inner_power  BIGINT       NOT NULL DEFAULT 0,
@@ -406,7 +406,7 @@ CREATE TABLE user_growth (
 );
 
 
--- 출관 보상 판정. 세션당 1건 (중복 지급 방지 1차 방어선)
+-- 출관 보상 판정, 세션당 1건 (중복 지급 방지 1차 방어선)
 CREATE TABLE session_rewards (
     id            UUID          NOT NULL DEFAULT uuidv7(),
     session_id    UUID          NOT NULL,
@@ -430,14 +430,14 @@ CREATE TABLE session_rewards (
     CONSTRAINT ck_session_rewards_status CHECK (status IN ('GRANTED', 'NOT_ELIGIBLE')),
     CONSTRAINT ck_session_rewards_reason_code CHECK (reason_code IN ('BELOW_MIN_FOCUS', 'SESSION_DISCARDED')),
     CONSTRAINT ck_session_rewards_amount CHECK (amount >= 0),
-    -- 지급량이 0이면 GRANTED가 아니라 NOT_ELIGIBLE이에요
+    -- 지급량 0이면 GRANTED가 아닌 NOT_ELIGIBLE
     CONSTRAINT ck_session_rewards_amount_status CHECK ((status = 'GRANTED') = (amount > 0))
 );
 -- 무인 성장 화면 "내공 획득 내역"
 CREATE INDEX ix_session_rewards_user_created ON session_rewards (user_id, created_at DESC);
 
 
--- 내공 원장 (추가만). 사용자별 합계 = 정확한 내공. 틀린 지급은 음수 항목으로 바로잡아요
+-- 내공 원장 (추가만), 사용자별 합계 = 정확한 내공, 잘못된 지급은 음수 항목으로 정정
 CREATE TABLE inner_power_ledger (
     id                 UUID          NOT NULL DEFAULT uuidv7(),
     user_id            UUID          NOT NULL,
@@ -451,7 +451,7 @@ CREATE TABLE inner_power_ledger (
     CONSTRAINT fk_inner_power_ledger_reward FOREIGN KEY (session_reward_id) REFERENCES session_rewards (id) ON DELETE RESTRICT,
     CONSTRAINT ck_inner_power_ledger_entry_type CHECK (entry_type IN ('SESSION_REWARD', 'REWARD_ADJUST')),
     CONSTRAINT ck_inner_power_ledger_amount CHECK (amount <> 0),
-    -- 재판정 조정이면 사유가 꼭 있어요
+    -- 재판정 조정이면 사유 필수
     CONSTRAINT ck_inner_power_ledger_adjust_memo CHECK (entry_type <> 'REWARD_ADJUST' OR memo IS NOT NULL)
 );
 -- 이중 지급 2차 방어선: 판정 1건에 지급 항목은 1줄
@@ -462,10 +462,10 @@ CREATE INDEX ix_inner_power_ledger_created ON inner_power_ledger (created_at);  
 
 
 -- =====================================================================
--- 4-6. 문파 (합동 수련방)
+-- 문파 (합동 수련방)
 -- =====================================================================
 
--- 그때그때 여는 방. 마지막 사람이 나가면 닫히고 다시 열지 않아요
+-- 필요할 때 여는 방, 마지막 사람이 나가면 닫히고 재개방 없음
 CREATE TABLE study_rooms (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     host_id     UUID         NOT NULL,
@@ -484,27 +484,27 @@ CREATE TABLE study_rooms (
 );
 
 
--- 초대 코드 (재발급 이력 포함). 한 번 쓴 코드는 다시 쓰지 않아요
+-- 초대 코드 (재발급 이력 포함), 한 번 쓴 코드 재사용 금지
 CREATE TABLE room_invites (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     room_id     UUID         NOT NULL,
     code        CHAR(6)      NOT NULL,
     issued_by   UUID         NOT NULL,
     expires_at  TIMESTAMPTZ  NOT NULL,   -- 발급 + 24시간
-    revoked_at  TIMESTAMPTZ,             -- 재발급하거나 방이 닫히면 채워요
+    revoked_at  TIMESTAMPTZ,             -- 재발급 또는 방 닫힘 시 기록
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT pk_room_invites PRIMARY KEY (id),
     CONSTRAINT fk_room_invites_room   FOREIGN KEY (room_id)   REFERENCES study_rooms (id) ON DELETE RESTRICT,
     CONSTRAINT fk_room_invites_issuer FOREIGN KEY (issued_by) REFERENCES users (id)       ON DELETE RESTRICT,
     CONSTRAINT uk_room_invites_code UNIQUE (code),
-    -- "HWZ-24X" → "HWZ24X" 로 정규화해서 저장 (프론트 invitationCode()와 같아요)
+    -- "HWZ-24X" → "HWZ24X"  정규화 저장 (프론트 invitationCode()와 동일)
     CONSTRAINT ck_room_invites_code_format CHECK (code ~ '^[A-Z0-9]{6}$')
 );
 -- 방마다 살아 있는 코드는 1개
 CREATE UNIQUE INDEX uk_room_invites_one_live ON room_invites (room_id) WHERE revoked_at IS NULL;
 
 
--- 방 입장 기록 (입장 1회 = 1행). 다시 들어오면 새 행이고 영상 공유 동의도 다시 받아요
+-- 방 입장 기록 (입장 1회 = 1행), 재입장 시 새 행 + 영상 공유 동의 재요청
 CREATE TABLE room_participations (
     id                  UUID         NOT NULL DEFAULT uuidv7(),
     room_id             UUID         NOT NULL,
@@ -521,13 +521,13 @@ CREATE TABLE room_participations (
     CONSTRAINT ck_room_participations_leave_reason CHECK (leave_reason IN ('LEFT', 'DISCONNECTED', 'ROOM_CLOSED', 'WITHDRAWN')),
     CONSTRAINT ck_room_participations_left CHECK ((left_at IS NULL) = (leave_reason IS NULL))
 );
--- 한 번에 한 방에만 있어요
+-- 한 번에 한 방만 참여 가능
 CREATE UNIQUE INDEX uk_room_participations_one_room ON room_participations (user_id) WHERE left_at IS NULL;
 -- 방 안 사람 수 (정원 검사)
 CREATE INDEX ix_room_participations_room_present ON room_participations (room_id) WHERE left_at IS NULL;
 
 
--- 방 활동 (추가만). 매일 새벽 90일 지난 행을 지워요
+-- 방 활동 (추가만), 매일 새벽 90일 지난 행 삭제
 CREATE TABLE room_activity_logs (
     id          UUID         NOT NULL DEFAULT uuidv7(),
     room_id     UUID         NOT NULL,
@@ -547,7 +547,7 @@ CREATE INDEX ix_room_activity_logs_room_created ON room_activity_logs (room_id, 
 
 
 -- =====================================================================
--- 테이블 설명 (DBeaver · IntelliJ 같은 DB 도구에 보여요)
+-- 테이블 설명 (DB 도구 표시용)
 -- =====================================================================
 COMMENT ON TABLE users                 IS '서비스 사용자 (무호·문파·탈퇴 상태)';
 COMMENT ON TABLE social_accounts       IS '로그인 수단. 소셜 계정 하나 = 계정 하나';
@@ -572,11 +572,11 @@ COMMENT ON TABLE room_activity_logs    IS '방 활동 로그 (90일 보관)';
 
 
 -- =====================================================================
--- 로그인 세션 저장소 (Spring Session JDBC, ERD 8장 "로그인 유지")
--- spring.session.jdbc.initialize-schema 는 never 라서 이 마이그레이션이 테이블을 만들어요.
+-- 로그인 세션 저장소 (Spring Session JDBC)
+-- spring.session.jdbc.initialize-schema=never → 이 마이그레이션에서 생성
 --
--- spring-session-jdbc 4.2.0 의 org/springframework/session/jdbc/schema-postgresql.sql 그대로예요.
--- ERD의 20개 테이블에는 세지 않아요. 만료 세션 정리는 Spring Session이 스스로 해요.
+-- spring-session-jdbc 4.2.0의 schema-postgresql.sql 그대로
+-- 만료 세션 정리는 Spring Session이 자동 처리
 -- =====================================================================
 
 CREATE TABLE spring_session (

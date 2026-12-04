@@ -19,33 +19,32 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 서비스 사용자 (00 ERD v0.6 4-1 users).
- * 비밀번호는 저장하지 않아요. 로그인 수단은 {@link SocialAccount}에 있어요.
- *
- * <p>테이블은 Flyway 마이그레이션(db/migration/V1__init.sql)이 만들어요. 무호 2~12자, 대소문자 무시 중복 불가(uk_users_nickname_lower),
- * 탈퇴 상태와 탈퇴 시각의 짝(ck_users_withdrawn)은 DB 제약이 지켜요.
+ * 서비스 사용자 (users)
+ * - 비밀번호 미저장, 로그인 수단은 {@link SocialAccount}
+ * - DB 제약으로 보장: 무호 2~12자, 대소문자 무시 중복 불가(uk_users_nickname_lower),
+ *   탈퇴 상태·탈퇴 시각 짝(ck_users_withdrawn)
  */
 @Entity
-@Table(name = "users") // user 는 PostgreSQL 예약어라 users 로 써요
+@Table(name = "users") // user는 PostgreSQL 예약어 → users
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA용 기본 생성자. 밖에서 new User() 못 하게 막아요
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA용 기본 생성자, 외부 new User() 차단
 public class User extends BaseTimeEntity {
 
-	/** 소속 문파 (ERD 5장 Sect). 문파가 늘면 값만 추가해요. */
+	/** 소속 문파, 문파 추가 시 값만 추가 */
 	public enum Sect { HWASAN }
 
-	/** ADMIN은 개발용 슈퍼 계정 하나뿐이에요. 랭킹에서 빼는 기준이기도 해요. */
+	/** ADMIN: 개발용 슈퍼 계정 1개, 랭킹 제외 기준 */
 	public enum Role { USER, ADMIN }
 
-	/** WITHDRAWN = 탈퇴 신청 중 (30일 안에 복구 가능). */
+	/** WITHDRAWN: 탈퇴 신청 중 (30일 내 복구 가능) */
 	public enum Status { ACTIVE, WITHDRAWN }
 
-	/** UUIDv7: 앞부분이 생성 시각이라 시간 순으로 쌓이고, 주소에 넣어도 가입자 수가 드러나지 않아요. 저장 전에 앱이 만들어요. */
+	/** UUIDv7, 저장 전 앱에서 생성 (시간순 정렬, 주소 노출 시 가입자 수 비노출) */
 	@Id
 	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
 	private UUID id;
 
-	/** 무호(닉네임). 2~12자, 대소문자 무시 중복 불가. */
+	/** 무호(닉네임), 2~12자, 대소문자 무시 중복 불가 */
 	@Column(nullable = false, length = 12)
 	private String nickname;
 
@@ -61,11 +60,11 @@ public class User extends BaseTimeEntity {
 	@Column(nullable = false, length = 12)
 	private Status status;
 
-	/** 탈퇴 신청 시각. 30일 경과 판단 기준. 복구하면 NULL로 돌아가요. */
+	/** 탈퇴 신청 시각, 30일 경과 판단 기준, 복구 시 NULL */
 	@Column(name = "withdrawn_at")
 	private Instant withdrawnAt;
 
-	/** 마지막 정보 변경 시각. 저장할 때 JPA Auditing이 채워요 (처음 저장할 때도). */
+	/** 마지막 변경 시각, 저장 시 JPA Auditing이 기록 (최초 저장 포함) */
 	@LastModifiedDate
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
@@ -77,12 +76,12 @@ public class User extends BaseTimeEntity {
 		this.status = Status.ACTIVE;
 	}
 
-	/** 처음 온 사용자를 가입시켜요. 문파는 화산파, 일반 사용자, 활동 상태로 시작해요. */
+	/** 신규 가입: 화산파, 일반 사용자, 활동 상태로 시작 */
 	public static User signUp(String nickname) {
 		return new User(nickname, Role.USER);
 	}
 
-	/** 개발용 슈퍼 계정. local 시드에서만 만들어요. 운영 DB에는 만들지 않아요. */
+	/** 개발용 슈퍼 계정, local 시드 전용 (운영 DB 미생성) */
 	public static User devAdmin(String nickname) {
 		return new User(nickname, Role.ADMIN);
 	}

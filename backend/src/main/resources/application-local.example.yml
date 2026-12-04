@@ -1,8 +1,8 @@
-# application-local.yml 양식 (git에 올림)
+# application-local.yml 양식 (git 커밋 대상)
 #
-# 사용법: 이 파일을 같은 폴더에 application-local.yml 로 복사하고 값을 채워요.
-#   application-local.yml 은 .gitignore 되어 있어서 git에 올라가지 않아요.
-#   절대 이 example 파일에 실제 비밀값을 쓰지 마세요.
+# 사용법: 같은 폴더에 application-local.yml로 복사 후 값 입력
+#   - application-local.yml은 .gitignore 대상
+#   - 이 example 파일에 실제 비밀값 입력 금지
 
 spring:
   datasource:
