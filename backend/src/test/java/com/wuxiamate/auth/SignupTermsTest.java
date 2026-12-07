@@ -36,10 +36,12 @@ import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsType;
+import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.repository.UserRepository;
 
 /**
- * 가입 약관 동의 검증
- * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 가입 완료
+ * 가입 약관 동의·무호 확인 검증
+ * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 무호 확인 → 가입 완료
  * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·PostgreSQL(docker compose) 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -56,6 +58,9 @@ class SignupTermsTest {
 	@Autowired
 	private TermsCatalog termsCatalog;
 
+	@Autowired
+	private UserRepository userRepository;
+
 	@MockitoBean
 	private OAuthClient oauthClient;
 
@@ -65,9 +70,13 @@ class SignupTermsTest {
 	private final String providerUserId = "terms-test-" + UUID.randomUUID();
 	private final List<String> sessionCookies = new ArrayList<>();
 	private String cookie;
+	private UUID existingUserId;
 
 	@AfterEach
 	void cleanUp() {
+		if (existingUserId != null) {
+			userRepository.deleteById(existingUserId);
+		}
 		List<UUID> userIds = jdbc.queryForList(
 				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
 		for (UUID userId : userIds) {
@@ -131,6 +140,39 @@ class SignupTermsTest {
 				agreement(TermsType.MARKETING, version(TermsType.MARKETING), false)) + "]}";
 		HttpResponse<String> res = send("POST", "/api/auth/signup/terms", json);
 		assertError(res, 409, "TERMS_VERSION_OUTDATED");
+	}
+
+	@Test
+	void 가입_대기_정보_없이_무호를_확인하면_400() throws Exception {
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", "{\"nickname\":\"청운검객\"}");
+		assertError(res, 400, "SIGNUP_SESSION_EXPIRED");
+	}
+
+	@Test
+	void 아무도_안_쓰는_무호면_사용_가능() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", nicknameJson());
+		assertThat(res.statusCode()).isEqualTo(200);
+		assertThat(res.body()).contains("\"available\":true");
+	}
+
+	@Test
+	void 대소문자만_다른_무호도_이미_쓰는_무호() throws Exception {
+		String suffix = String.valueOf(ThreadLocalRandom.current().nextInt(100_000, 1_000_000));
+		existingUserId = userRepository.save(User.signUp("Hwa" + suffix)).getId();
+		startSignup();
+
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check",
+				"{\"nickname\":\" hWA" + suffix + " \"}");
+		assertThat(res.statusCode()).isEqualTo(200);
+		assertThat(res.body()).contains("\"available\":false");
+	}
+
+	@Test
+	void 무호_확인도_2자_미만이면_400() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", "{\"nickname\":\"청\"}");
+		assertError(res, 400, "VALIDATION_FAILED");
 	}
 
 	@Test

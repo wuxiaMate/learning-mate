@@ -22,6 +22,14 @@ export async function agreeSignupTerms(agreements) {
   await client.post('/auth/signup/terms', { agreements })
 }
 
+// 가입 2단계 입력 중: 무호 사용 가능 여부 확인
+// - 가입 대기 세션이 있어야 함 (없으면 400 SIGNUP_SESSION_EXPIRED)
+// - 반환: { available } (이미 쓰는 무호면 false, 대소문자 무시)
+export async function checkNickname(nickname) {
+  const res = await client.post('/auth/signup/nickname-check', { nickname })
+  return res.data.data
+}
+
 // 가입 폼에서 입력한 무호를 백엔드에 제출해요.
 export async function signup(nickname) {
   const res = await client.post('/auth/signup', { nickname })

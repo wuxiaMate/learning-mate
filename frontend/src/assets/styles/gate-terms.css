@@ -11,6 +11,11 @@
   font: 700 13px/1.4 var(--sans);
 }
 
+/* 무호 사용 가능 여부 (빈 상태에서도 높이 유지 → 입력 중 아래 버튼이 흔들리지 않음) */
+.gate-login .nickname-check { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .nickname-check.available { color: #2f6b45; font-weight: 700; }
+.gate-login .nickname-check.taken { color: var(--cinnabar); font-weight: 700; }
+
 /* 약관 동의 폼 */
 .gate-login .terms-form { display: grid; gap: 10px; margin-top: 20px; }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -7,7 +7,11 @@ import SignupProfileView from '../SignupProfileView.vue'
 import PolicyView from '../PolicyView.vue'
 import { useSignupStore } from '@/stores/signup'
 
-vi.mock('@/api/auth', () => ({ agreeSignupTerms: vi.fn(), signup: vi.fn() }))
+vi.mock('@/api/auth', () => ({
+  agreeSignupTerms: vi.fn(),
+  checkNickname: vi.fn(),
+  signup: vi.fn(),
+}))
 vi.mock('@/api/terms', () => ({ getTerms: vi.fn(), getPrivacyPolicy: vi.fn() }))
 
 const api = await import('@/api/auth')
@@ -81,6 +85,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   termsApi.getTerms.mockResolvedValue(TERMS)
+  api.checkNickname.mockResolvedValue({ available: true })
 })
 
 describe('가입 1단계 약관 동의', () => {
@@ -255,7 +260,82 @@ describe('가입 2단계 무호 정하기', () => {
     expect(wrapper.find('[role="alert"]').text()).toBe(
       '이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요.',
     )
+    expect(wrapper.find('.nickname-check').text()).toBe('이미 쓰는 무호예요')
     expect(router.currentRoute.value.name).toBe('signup-profile')
+    wrapper.unmount()
+  })
+})
+
+describe('무호 입력 중 확인', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => vi.useRealTimers())
+
+  async function wait(ms) {
+    vi.advanceTimersByTime(ms)
+    await flushPromises()
+  }
+
+  it('입력을 멈추면 확인해서 쓸 수 있는지 알려 줘요', async () => {
+    useSignupStore().suggestedNickname = '청연'
+    const { wrapper } = await mountAt('/signup/profile', SignupProfileView)
+    const status = () => wrapper.find('.nickname-check').text()
+    expect(api.checkNickname).not.toHaveBeenCalled()
+
+    await wait(400)
+    expect(api.checkNickname).toHaveBeenCalledWith('청연')
+    expect(status()).toBe('쓸 수 있어요')
+
+    api.checkNickname.mockResolvedValueOnce({ available: false })
+    await wrapper.find('#nickname').setValue(' 매화 ')
+    expect(status()).toBe('')
+    await wait(399)
+    expect(api.checkNickname).toHaveBeenCalledTimes(1)
+    await wait(1)
+    expect(api.checkNickname).toHaveBeenLastCalledWith('매화')
+    expect(status()).toBe('이미 쓰는 무호예요')
+    wrapper.unmount()
+  })
+
+  it('길이가 맞지 않으면 서버에 묻지 않아요', async () => {
+    const { wrapper } = await mountAt('/signup/profile', SignupProfileView)
+    await wrapper.find('#nickname').setValue('청')
+    await wait(400)
+    await wrapper.find('#nickname').setValue('가'.repeat(13))
+    await wait(400)
+    expect(api.checkNickname).not.toHaveBeenCalled()
+    expect(wrapper.find('.nickname-check').text()).toBe('')
+    wrapper.unmount()
+  })
+
+  it('늦게 도착한 앞선 응답은 무시해요', async () => {
+    let resolveFirst
+    api.checkNickname
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce({ available: true })
+    const { wrapper } = await mountAt('/signup/profile', SignupProfileView)
+
+    await wrapper.find('#nickname').setValue('청운')
+    await wait(400)
+    expect(wrapper.find('.nickname-check').text()).toBe('확인하는 중…')
+    await wrapper.find('#nickname').setValue('청운검')
+    await wait(400)
+    expect(wrapper.find('.nickname-check').text()).toBe('쓸 수 있어요')
+
+    resolveFirst({ available: false })
+    await flushPromises()
+    expect(wrapper.find('.nickname-check').text()).toBe('쓸 수 있어요')
+    wrapper.unmount()
+  })
+
+  it('가입 대기 정보가 없으면 확인할 때 알려 줘요', async () => {
+    api.checkNickname.mockRejectedValue(serverError(400, 'SIGNUP_SESSION_EXPIRED'))
+    useSignupStore().suggestedNickname = '청연'
+    const { wrapper } = await mountAt('/signup/profile', SignupProfileView)
+    await wait(400)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      '가입 시간이 만료됐어요. 로그인부터 다시 해 주세요.',
+    )
+    expect(wrapper.find('.nickname-check').text()).toBe('')
     wrapper.unmount()
   })
 })
