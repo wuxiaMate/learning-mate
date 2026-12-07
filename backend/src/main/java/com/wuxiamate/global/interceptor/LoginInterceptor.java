@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
+//컨트롤러 실행 전 로그인 여부 확인
 @Component
 public class LoginInterceptor implements HandlerInterceptor {
 

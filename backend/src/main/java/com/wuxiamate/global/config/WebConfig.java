@@ -13,16 +13,12 @@ import com.wuxiamate.global.resolver.LoginUserArgumentResolver;
 import lombok.RequiredArgsConstructor;
 
 @Configuration
+@RequiredArgsConstructor
 // 로그인 검사 인터셉터와 @LoginUser 인자 처리 등록
 public class WebConfig implements WebMvcConfigurer {
 
     private final LoginInterceptor loginInterceptor;
     private final LoginUserArgumentResolver loginUserResolver;
-
-    public WebConfig(LoginInterceptor loginInterceptor, LoginUserArgumentResolver loginUserResolver) {
-        this.loginInterceptor = loginInterceptor;
-        this.loginUserResolver = loginUserResolver;
-    }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
