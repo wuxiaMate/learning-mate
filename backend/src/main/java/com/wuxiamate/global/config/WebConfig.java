@@ -27,13 +27,15 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // /api/** 로그인 세션 검사
-        // 제외: 로그인 시작·콜백·가입, 로그아웃, 개발용 경로
+        // 제외: 로그인 시작·콜백·가입·약관 동의, 로그아웃, 약관 조회, 개발용 경로
+        // - /** 는 0개 이상 경로 → /api/auth/signup 자체도 포함
         registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
                         "/api/auth/oauth/**",
-                        "/api/auth/signup",
+                        "/api/auth/signup/**",
                         "/api/auth/logout",
+                        "/api/terms/**",
                         "/api/dev/**");
     }
 

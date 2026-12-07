@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LoginView from '../LoginView.vue'
 import OAuthCallbackView from '../OAuthCallbackView.vue'
+import { useSignupStore } from '@/stores/signup'
 
 vi.mock('@/api/auth', async (importOriginal) => {
   const actual = await importOriginal()
@@ -24,6 +25,7 @@ const { redirectTo } = await import('@/lib/navigation')
 
 function makeRouter() {
   const Yard = { template: '<main>yard</main>' }
+  const Stub = { template: '<main>stub</main>' }
   return createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -33,6 +35,8 @@ function makeRouter() {
         name: 'auth-callback',
         component: OAuthCallbackView,
       },
+      { path: '/signup/terms', name: 'signup-terms', component: Stub },
+      { path: '/policies/:doc(terms|privacy)', name: 'policy', component: Stub },
       { path: '/', name: 'yard', component: Yard },
     ],
   })
@@ -171,28 +175,15 @@ describe('소셜 로그인 콜백', () => {
     wrapper.unmount()
   })
 
-  it('처음이면 추천 무호로 가입 폼을 열고 길이를 확인해요', async () => {
+  it('처음이면 추천 무호를 보관하고 약관 동의로 넘어가요', async () => {
     api.completeOAuth.mockResolvedValue({ status: 'SIGNUP_REQUIRED', suggestedNickname: '청연' })
-    api.signup.mockResolvedValue({ id: 3, nickname: '매화검수' })
     const { wrapper, router } = await mountAt(
       '/auth/callback/google?code=a&state=b',
       OAuthCallbackView,
     )
-    expect(router.currentRoute.value.fullPath).toBe('/auth/callback/google')
-    expect(wrapper.find('h1').text()).toBe('무호를 정하다')
-    const input = wrapper.find('#nickname')
-    expect(input.element.value).toBe('청연')
-
-    await input.setValue(' 매 ')
-    await wrapper.find('form').trigger('submit')
-    expect(wrapper.find('[role="alert"]').text()).toBe('무호를 2~12자로 입력해 주세요.')
+    expect(router.currentRoute.value.name).toBe('signup-terms')
+    expect(useSignupStore().suggestedNickname).toBe('청연')
     expect(api.signup).not.toHaveBeenCalled()
-
-    await input.setValue(' 매화검수 ')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-    expect(api.signup).toHaveBeenCalledWith('매화검수')
-    expect(router.currentRoute.value.name).toBe('yard')
     wrapper.unmount()
   })
 
