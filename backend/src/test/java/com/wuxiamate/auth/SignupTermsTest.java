@@ -1,0 +1,242 @@
+package com.wuxiamate.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import com.wuxiamate.auth.oauth.OAuthClient;
+import com.wuxiamate.auth.oauth.OAuthProfile;
+import com.wuxiamate.auth.oauth.OAuthProvider;
+import com.wuxiamate.terms.TermsCatalog;
+import com.wuxiamate.terms.TermsType;
+
+/**
+ * 가입 약관 동의 검증
+ * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 가입 완료
+ * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·PostgreSQL(docker compose) 사용
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class SignupTermsTest {
+
+	private static final Pattern STATE = Pattern.compile("state=([0-9a-f-]+)");
+
+	@LocalServerPort
+	private int port;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@Autowired
+	private TermsCatalog termsCatalog;
+
+	@MockitoBean
+	private OAuthClient oauthClient;
+
+	private final HttpClient http = HttpClient.newHttpClient();
+
+	// 테스트마다 새 소셜 계정, 정리 대상 세션 쿠키
+	private final String providerUserId = "terms-test-" + UUID.randomUUID();
+	private final List<String> sessionCookies = new ArrayList<>();
+	private String cookie;
+
+	@AfterEach
+	void cleanUp() {
+		List<UUID> userIds = jdbc.queryForList(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		for (UUID userId : userIds) {
+			jdbc.update("DELETE FROM user_terms_agreements WHERE user_id = ?", userId);
+			jdbc.update("DELETE FROM social_accounts WHERE user_id = ?", userId);
+			jdbc.update("DELETE FROM users WHERE id = ?", userId);
+		}
+		// 가입 전 세션은 사용자 색인이 없어 쿠키의 세션 ID로 삭제 (쿠키 값 = Base64 세션 ID)
+		for (String value : sessionCookies) {
+			String sessionId = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+			jdbc.update("DELETE FROM spring_session WHERE session_id = ?", sessionId);
+		}
+	}
+
+	@Test
+	void 약관과_처리방침은_로그인_없이_조회() throws Exception {
+		HttpResponse<String> terms = send("GET", "/api/terms", null);
+		assertThat(terms.statusCode()).isEqualTo(200);
+		assertThat(terms.body()).contains("\"SERVICE\"", "\"PRIVACY\"", "\"AGE_14\"", "\"MARKETING\"");
+
+		HttpResponse<String> policy = send("GET", "/api/terms/privacy-policy", null);
+		assertThat(policy.statusCode()).isEqualTo(200);
+		assertThat(policy.body()).contains("개인정보 처리방침", "개인정보 보호책임자");
+	}
+
+	@Test
+	void 가입_대기_정보_없이_약관에_동의하면_400() throws Exception {
+		HttpResponse<String> res = send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
+		assertError(res, 400, "SIGNUP_SESSION_EXPIRED");
+	}
+
+	@Test
+	void 약관에_동의하지_않고_가입하면_400() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup", nicknameJson());
+		assertError(res, 400, "TERMS_AGREEMENT_REQUIRED");
+	}
+
+	@Test
+	void 필수_약관을_거부하면_400() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup/terms", termsJson(Map.of(TermsType.AGE_14, false)));
+		assertError(res, 400, "REQUIRED_TERMS_NOT_AGREED");
+	}
+
+	@Test
+	void 항목이_빠지면_400() throws Exception {
+		startSignup();
+		String json = "{\"agreements\":[" + agreement(TermsType.SERVICE, version(TermsType.SERVICE), true) + "]}";
+		HttpResponse<String> res = send("POST", "/api/auth/signup/terms", json);
+		assertError(res, 400, "VALIDATION_FAILED");
+	}
+
+	@Test
+	void 지난_버전에_동의하면_409() throws Exception {
+		startSignup();
+		String json = "{\"agreements\":[" + String.join(",",
+				agreement(TermsType.SERVICE, "2000-01-01", true),
+				agreement(TermsType.PRIVACY, version(TermsType.PRIVACY), true),
+				agreement(TermsType.AGE_14, version(TermsType.AGE_14), true),
+				agreement(TermsType.MARKETING, version(TermsType.MARKETING), false)) + "]}";
+		HttpResponse<String> res = send("POST", "/api/auth/signup/terms", json);
+		assertError(res, 409, "TERMS_VERSION_OUTDATED");
+	}
+
+	@Test
+	void 약관에_동의하고_가입하면_항목별_동의_이력이_남는다() throws Exception {
+		startSignup();
+
+		Instant before = Instant.now();
+		HttpResponse<String> agreed = send("POST", "/api/auth/signup/terms",
+				termsJson(Map.of(TermsType.MARKETING, false)));
+		assertThat(agreed.statusCode()).isEqualTo(204);
+		Instant after = Instant.now();
+
+		HttpResponse<String> signup = send("POST", "/api/auth/signup", nicknameJson());
+		assertThat(signup.statusCode()).isEqualTo(201);
+
+		List<Map<String, Object>> rows = jdbc.queryForList("""
+				SELECT t.terms_type, t.terms_version, t.agreed, t.decided_at
+				FROM user_terms_agreements t
+				JOIN social_accounts s ON s.user_id = t.user_id
+				WHERE s.provider_user_id = ?
+				""", providerUserId);
+		Map<String, Map<String, Object>> byType = rows.stream()
+				.collect(Collectors.toMap(row -> (String) row.get("terms_type"), row -> row));
+
+		// 항목마다 1행, 현재 버전, 마케팅 거부도 기록
+		assertThat(byType).containsOnlyKeys("SERVICE", "PRIVACY", "AGE_14", "MARKETING");
+		for (TermsType type : TermsType.values()) {
+			assertThat(byType.get(type.name()).get("terms_version")).isEqualTo(version(type));
+			assertThat(byType.get(type.name()).get("agreed")).isEqualTo(type != TermsType.MARKETING);
+		}
+		// 동의 시각 = 약관 동의 요청 시각 (가입 완료 시각 아님)
+		Instant decidedAt = jdbc.queryForObject("""
+				SELECT MIN(t.decided_at) FROM user_terms_agreements t
+				JOIN social_accounts s ON s.user_id = t.user_id
+				WHERE s.provider_user_id = ?
+				""", Instant.class, providerUserId);
+		assertThat(decidedAt).isBetween(before.minusMillis(1), after.plusMillis(1));
+	}
+
+	// 인가 URL 발급 → 콜백까지 진행, 가입 대기 상태로 만듦
+	private void startSignup() throws Exception {
+		when(oauthClient.authorizeUrl(any(), anyString()))
+				.thenAnswer(call -> "https://oauth.test/authorize?state=" + call.getArgument(1));
+		when(oauthClient.fetchProfile(eq(OAuthProvider.GOOGLE), eq("test-code"), anyString()))
+				.thenReturn(new OAuthProfile(providerUserId, null, "청운"));
+
+		HttpResponse<String> url = send("GET", "/api/auth/oauth/google/authorize-url", null);
+		Matcher matcher = STATE.matcher(url.body());
+		assertThat(matcher.find()).isTrue();
+
+		String body = "{\"code\":\"test-code\",\"state\":\"" + matcher.group(1) + "\"}";
+		HttpResponse<String> callback = send("POST", "/api/auth/oauth/google/callback", body);
+		assertThat(callback.statusCode()).isEqualTo(200);
+		assertThat(callback.body()).contains("SIGNUP_REQUIRED");
+	}
+
+	// 항목별 값 지정, 지정 안 한 항목은 동의(true), 버전은 모두 현재 버전
+	private String termsJson(Map<TermsType, Boolean> overrides) {
+		List<String> items = new ArrayList<>();
+		for (TermsType type : TermsType.values()) {
+			items.add(agreement(type, version(type), overrides.getOrDefault(type, true)));
+		}
+		return "{\"agreements\":[" + String.join(",", items) + "]}";
+	}
+
+	private String agreement(TermsType type, String version, boolean agreed) {
+		return "{\"type\":\"" + type + "\",\"version\":\"" + version + "\",\"agreed\":" + agreed + "}";
+	}
+
+	private String version(TermsType type) {
+		return termsCatalog.items().stream()
+				.filter(item -> item.type() == type)
+				.findFirst()
+				.orElseThrow()
+				.version();
+	}
+
+	private String nicknameJson() {
+		return "{\"nickname\":\"약관" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000) + "\"}";
+	}
+
+	private void assertError(HttpResponse<String> res, int status, String code) {
+		assertThat(res.statusCode()).isEqualTo(status);
+		assertThat(res.body()).contains("\"code\":\"" + code + "\"");
+	}
+
+	// 세션 쿠키를 직접 주고받음 (로그인 시 세션 ID가 바뀌면 새 쿠키로 교체)
+	private HttpResponse<String> send(String method, String path, String json) throws Exception {
+		HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+		if (json == null) {
+			req.method(method, HttpRequest.BodyPublishers.noBody());
+		}
+		else {
+			req.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(json));
+		}
+		if (cookie != null) {
+			req.header("Cookie", cookie);
+		}
+
+		HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+		res.headers().firstValue("Set-Cookie")
+				.filter(value -> value.startsWith("SESSION="))
+				.ifPresent(value -> {
+					cookie = value.substring(0, value.indexOf(';'));
+					sessionCookies.add(cookie.substring("SESSION=".length()));
+				});
+		return res;
+	}
+}

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.wuxiamate.auth.dto.request.OAuthCallbackRequest;
 import com.wuxiamate.auth.dto.request.SignupRequest;
+import com.wuxiamate.auth.dto.request.SignupTermsRequest;
 import com.wuxiamate.auth.dto.response.AuthorizeUrlResponse;
 import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
 import com.wuxiamate.auth.oauth.OAuthProvider;
@@ -80,7 +81,17 @@ public class AuthController {
 				.body(ApiResponse.ok(response));
 	}
 
-	// 무호 + 세션의 소셜 계정 정보로 가입 완료, 201 Created
+	// 가입 1단계: 약관 동의 결정을 가입 대기 세션에 보관, 204 No Content
+	// - 계정 생성은 가입 완료(/signup) 때 동의 이력과 함께
+	@PostMapping(path = "/signup/terms", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Void> agreeTerms(
+			@Valid @RequestBody SignupTermsRequest body,
+			HttpServletRequest request) {
+		authService.agreeTerms(body.agreements(), request);
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
+	// 가입 완료: 무호 + 세션의 소셜 계정 정보·약관 동의로 계정 생성, 201 Created
 	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<ApiResponse<UserResponse>> signup(
 			@Valid @RequestBody SignupRequest body,
