@@ -28,6 +28,18 @@ const router = createRouter({
       name: 'signup-profile',
       component: () => import('@/views/SignupProfileView.vue'),
     },
+    // 가입 3단계: 문파 정하기 후 계정 생성
+    {
+      path: '/signup/sect',
+      name: 'signup-sect',
+      component: () => import('@/views/SignupSectView.vue'),
+    },
+    // 탈퇴 신청 후 30일 이내 다시 로그인했을 때: 복구 또는 새로 시작
+    {
+      path: '/account/recovery',
+      name: 'account-recovery',
+      component: () => import('@/views/AccountRecoveryView.vue'),
+    },
     // 이용약관·개인정보 처리방침 공개 페이지 (로그인 불필요)
     {
       path: '/policies/:doc(terms|privacy)',

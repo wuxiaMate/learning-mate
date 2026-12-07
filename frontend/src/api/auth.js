@@ -22,9 +22,40 @@ export async function agreeSignupTerms(agreements) {
   await client.post('/auth/signup/terms', { agreements })
 }
 
-// 가입 폼에서 입력한 무호를 백엔드에 제출해요.
-export async function signup(nickname) {
-  const res = await client.post('/auth/signup', { nickname })
+// 가입 2단계 입력 중: 무호 사용 가능 여부 확인
+// - 가입 대기 세션이 있어야 함 (없으면 400 SIGNUP_SESSION_EXPIRED)
+// - 반환: { available } (이미 쓰는 무호면 false, 대소문자 무시)
+export async function checkNickname(nickname) {
+  const res = await client.post('/auth/signup/nickname-check', { nickname })
+  return res.data.data
+}
+
+// 가입 3단계: 무호·문파로 계정 생성 (성공 시 로그인 세션 발급, 201)
+// - sect: 지금은 'HWASAN'만 가능
+// - 반환: 로그인한 사용자 정보
+export async function signup(nickname, sect) {
+  const res = await client.post('/auth/signup', { nickname, sect })
+  return res.data.data
+}
+
+// 탈퇴 계정 복구 화면 정보 (콜백이 RECOVERY_AVAILABLE을 준 뒤)
+// - 반환: { nickname, recoverableUntil } (recoverableUntil은 ISO 시각)
+// - 복구 대기 정보가 없거나 30일이 지났으면 400 RECOVERY_SESSION_EXPIRED
+export async function getRecovery() {
+  const res = await client.get('/auth/recovery')
+  return res.data.data
+}
+
+// [복구]: 탈퇴 신청 취소 후 로그인, 반환은 로그인한 사용자 정보
+export async function restoreAccount() {
+  const res = await client.post('/auth/recovery/restore')
+  return res.data.data
+}
+
+// [새로 시작]: 옛 계정 영구 삭제 후 가입 대기 시작
+// - 반환: { status: 'SIGNUP_REQUIRED', suggestedNickname }
+export async function restartAccount() {
+  const res = await client.post('/auth/recovery/restart')
   return res.data.data
 }
 

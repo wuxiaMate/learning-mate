@@ -95,10 +95,14 @@ export async function mockApi(page, { loggedIn = true, user = USER, callback = '
     state.calls.push({ type: 'terms', body: route.request().postDataJSON() })
     return route.fulfill({ status: 204, body: '' })
   })
+  await page.route('**/api/auth/signup/nickname-check', (route) => {
+    const { nickname } = route.request().postDataJSON()
+    return route.fulfill(ok({ available: nickname !== state.user.nickname }))
+  })
   await page.route('**/api/auth/signup', (route) => {
     const body = route.request().postDataJSON()
     state.calls.push({ type: 'signup', body })
-    state.user = { ...state.user, nickname: body.nickname }
+    state.user = { ...state.user, nickname: body.nickname, sect: body.sect }
     state.loggedIn = true
     return route.fulfill(ok(state.user))
   })

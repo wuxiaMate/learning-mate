@@ -11,6 +11,116 @@
   font: 700 13px/1.4 var(--sans);
 }
 
+/* 최근 사용 로그인: 버튼 오른쪽 위 꼬리표 (버튼 격자 밖에 띄움) */
+.gate-login .providers button { position: relative; }
+.gate-login .recent-badge {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.5 var(--sans);
+}
+
+/* 무호 사용 가능 여부 (빈 상태에서도 높이 유지 → 입력 중 아래 버튼이 흔들리지 않음) */
+.gate-login .nickname-check { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .nickname-check.available { color: #2f6b45; font-weight: 700; }
+.gate-login .nickname-check.taken { color: var(--cinnabar); font-weight: 700; }
+
+/* 화면에는 안 보이고 스크린리더만 읽는 글자 */
+.gate-login .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.gate-login .inline-link { margin-left: 4px; color: var(--ink); font-size: 13px; text-underline-offset: .25em; }
+
+/* 문파 정하기: 고를 수 있는 문파 + 잠긴 문파 */
+.gate-login .sect-form { display: grid; gap: 12px; margin-top: 20px; }
+.gate-login .sect-options { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.gate-login .sect-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 88%);
+  cursor: pointer;
+}
+.gate-login .sect-option input { position: absolute; opacity: 0; pointer-events: none; }
+.gate-login .sect-option.selected { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); }
+.gate-login .sect-option:has(input:focus-visible) { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.gate-login .sect-seal {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--cinnabar);
+  color: var(--paper);
+  font: 700 19px/1 var(--serif);
+}
+.gate-login .sect-text { display: grid; gap: 2px; }
+.gate-login .sect-text strong { font: 700 16px/1.3 var(--serif); }
+.gate-login .sect-text small { color: var(--muted); font-size: 11px; letter-spacing: .1em; }
+.gate-login .sect-text span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.gate-login .sect-option.locked { cursor: not-allowed; background: rgb(226 233 237 / 80%); }
+.gate-login .sect-option.locked .sect-seal { background: #8b9aa6; }
+.gate-login .sect-option.locked .sect-text { opacity: .7; }
+.gate-login .sect-lock {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.5 var(--sans);
+}
+.gate-login .sect-form .submit {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+  text-align: center;
+}
+.gate-login .sect-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+
+/* 계정 복구: 복구 / 새로 시작, 새로 시작 확인 */
+.gate-login .recovery-actions { display: grid; gap: 9px; margin-top: 20px; }
+.gate-login .recovery-actions .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .recovery-actions .warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgb(150 58 51 / 8%);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.gate-login .recovery-actions button { grid-template-columns: minmax(0, 1fr); text-align: center; }
+.gate-login .recovery-actions .primary,
+.gate-login .recovery-actions .danger {
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+}
+.gate-login .recovery-actions .primary:hover,
+.gate-login .recovery-actions .danger:hover { border-color: #792f21; background: #ad4b3e; }
+
 /* 약관 동의 폼 */
 .gate-login .terms-form { display: grid; gap: 10px; margin-top: 20px; }
 

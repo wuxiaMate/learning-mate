@@ -1,4 +1,4 @@
 /**
- * UserRepository, SocialAccountRepository, UserTermsAgreementRepository
+ * UserRepository, SocialAccountRepository, UserTermsAgreementRepository, UserSettingsRepository, UserDailyGoalRepository
  */
 package com.wuxiamate.user.repository;

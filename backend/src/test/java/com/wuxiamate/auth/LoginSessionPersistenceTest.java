@@ -55,7 +55,7 @@ class LoginSessionPersistenceTest {
 	@Test
 	void 로그인_세션은_DB에_30일로_저장되고_쿠키로_다시_들어온다() throws Exception {
 		String nickname = "세션" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
-		userId = userRepository.save(User.signUp(nickname)).getId();
+		userId = userRepository.save(User.signUp(nickname, User.Sect.HWASAN)).getId();
 
 		HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/api/dev/login"))
 				.header("Content-Type", "application/json")

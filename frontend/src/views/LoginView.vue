@@ -35,6 +35,7 @@ const DevAdminLogin = devAdminNickname
 const route = useRoute()
 const reason = route.query.reason
 const loadingProvider = ref(null)
+const recentProvider = ref(null)
 const error = ref(reason === 'logged-out' ? '' : (loginMessages.get(reason) ?? ''))
 const notice = ref(reason === 'logged-out' ? loginMessages.get(reason) : '')
 const buttons = ref([])
@@ -53,6 +54,12 @@ function onPageShow(event) {
   if (event.persisted) loadingProvider.value = null
 }
 
+/**
+ * 정문 진입 시 최근 사용 제공자 표시
+ * 1. 브라우저 저장소에서 마지막으로 쓴 제공자 읽기 (저장소가 막혀 있으면 없음으로)
+ * 2. 아는 제공자면 그 버튼에 '최근 사용' 표시
+ * 3. 최근 사용 버튼(없으면 첫 버튼)에 초점
+ */
 onMounted(() => {
   window.addEventListener('pageshow', onPageShow)
   let recent = null
@@ -62,6 +69,7 @@ onMounted(() => {
     recent = null
   }
   const index = PROVIDERS.findIndex((provider) => provider.id === recent)
+  recentProvider.value = index >= 0 ? recent : null
   buttons.value[Math.max(index, 0)]?.focus({ preventScroll: true })
 })
 onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
@@ -101,6 +109,7 @@ async function login(provider) {
         :disabled="loadingProvider !== null"
         @click="login(provider.id)"
       >
+        <span v-if="recentProvider === provider.id" class="recent-badge">최근 사용</span>
         <span v-if="provider.id === 'google'" class="provider-icon google" aria-hidden="true"
           >G</span
         >

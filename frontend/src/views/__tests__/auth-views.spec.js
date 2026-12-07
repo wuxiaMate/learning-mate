@@ -36,6 +36,7 @@ function makeRouter() {
         component: OAuthCallbackView,
       },
       { path: '/signup/terms', name: 'signup-terms', component: Stub },
+      { path: '/account/recovery', name: 'account-recovery', component: Stub },
       { path: '/policies/:doc(terms|privacy)', name: 'policy', component: Stub },
       { path: '/', name: 'yard', component: Yard },
     ],
@@ -79,6 +80,27 @@ describe('화산 정문 (로그인)', () => {
     expect(redirectTo).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?x=1')
     expect(localStorage.getItem('lm:lastProvider')).toBe('google')
     wrapper.unmount()
+  })
+
+  it('마지막으로 쓴 제공자 버튼에만 최근 사용을 붙이고 초점을 둬요', async () => {
+    let mounted = await mountAt('/login', LoginView)
+    expect(mounted.wrapper.find('.recent-badge').exists()).toBe(false)
+    mounted.wrapper.unmount()
+
+    localStorage.setItem('lm:lastProvider', 'kakao')
+    mounted = await mountAt('/login', LoginView)
+    const badges = mounted.wrapper.findAll('.recent-badge')
+    expect(badges).toHaveLength(1)
+    expect(badges[0].text()).toBe('최근 사용')
+    const kakao = mounted.wrapper.find('[data-provider="kakao"]')
+    expect(kakao.find('.recent-badge').exists()).toBe(true)
+    expect(document.activeElement).toBe(kakao.element)
+    mounted.wrapper.unmount()
+
+    localStorage.setItem('lm:lastProvider', 'instagram')
+    mounted = await mountAt('/login', LoginView)
+    expect(mounted.wrapper.find('.recent-badge').exists()).toBe(false)
+    mounted.wrapper.unmount()
   })
 
   it('인가 주소를 받지 못하면 안내하고 버튼을 다시 열어요', async () => {
@@ -184,6 +206,16 @@ describe('소셜 로그인 콜백', () => {
     expect(router.currentRoute.value.name).toBe('signup-terms')
     expect(useSignupStore().suggestedNickname).toBe('청연')
     expect(api.signup).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('탈퇴 신청 후 30일 이내 계정이면 복구 화면으로 보내요', async () => {
+    api.completeOAuth.mockResolvedValue({ status: 'RECOVERY_AVAILABLE' })
+    const { wrapper, router } = await mountAt(
+      '/auth/callback/kakao?code=a&state=b',
+      OAuthCallbackView,
+    )
+    expect(router.currentRoute.value.name).toBe('account-recovery')
     wrapper.unmount()
   })
 

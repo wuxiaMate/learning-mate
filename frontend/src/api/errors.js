@@ -13,6 +13,7 @@ const MESSAGES = {
   OAUTH_NOT_CONFIGURED: '이 소셜 로그인을 아직 사용할 수 없어요.',
   SIGNUP_SESSION_EXPIRED: '가입 시간이 만료됐어요. 로그인부터 다시 해 주세요.',
   SOCIAL_ACCOUNT_ALREADY_LINKED: '이미 가입된 계정이에요. 다시 로그인해 주세요.',
+  RECOVERY_SESSION_EXPIRED: '복구할 수 있는 시간이 지났어요. 로그인부터 다시 해 주세요.',
   TERMS_AGREEMENT_REQUIRED: '약관 동의부터 해 주세요.',
   REQUIRED_TERMS_NOT_AGREED: '필수 항목에 모두 동의해 주세요.',
   TERMS_VERSION_OUTDATED: '약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요.',
@@ -42,5 +43,10 @@ export function errorCode(error) {
 export function errorMessage(error, fallback = RETRY_MESSAGE) {
   const code = errorCode(error)
   if (code === NETWORK_ERROR) return fallback
+  return messageFor(code, fallback)
+}
+
+// 오류 코드 → 안내 문구 (서버 응답 없이 화면이 같은 문구를 쓸 때, 예: 확인 결과가 이미 쓰는 무호)
+export function messageFor(code, fallback = RETRY_MESSAGE) {
   return MESSAGES[code] ?? fallback
 }

@@ -5,6 +5,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.user.entity.SocialAccount;
@@ -20,4 +23,9 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, UU
 
 	/** /me 응답 providers 목록용, user.id(user_id 컬럼)로 조회 */
 	List<SocialAccount> findAllByUserId(UUID userId);
+
+	/** 계정 정리용 일괄 삭제, 지운 행 수 반환 */
+	@Modifying
+	@Query("delete from SocialAccount a where a.user.id = :userId")
+	int deleteAllOfUser(@Param("userId") UUID userId);
 }

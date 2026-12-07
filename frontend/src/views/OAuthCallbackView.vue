@@ -2,6 +2,7 @@
 // 소셜 로그인 제공자가 돌려보내는 화면
 // - 가입된 계정 → 연무장
 // - 처음 온 사용자 → 가입 1단계(약관 동의), 계정은 아직 만들지 않음
+// - 탈퇴 신청 후 30일 이내 → 계정 복구 화면 (로그인하지 않은 상태)
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
@@ -45,6 +46,11 @@ onMounted(async () => {
     if (result.status === 'SIGNUP_REQUIRED') {
       useSignupStore().suggestedNickname = result.suggestedNickname ?? ''
       await router.replace({ name: 'signup-terms' })
+      return
+    }
+
+    if (result.status === 'RECOVERY_AVAILABLE') {
+      await router.replace({ name: 'account-recovery' })
       return
     }
 

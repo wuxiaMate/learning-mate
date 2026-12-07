@@ -25,7 +25,7 @@ test('소셜 로그인으로 콜백을 거쳐 연무장에 들어가요', async 
   ])
 })
 
-test('처음 로그인하면 약관에 동의하고 무호를 정해 들어가요', async ({ page }) => {
+test('처음 로그인하면 약관 동의, 무호, 문파를 정해 들어가요', async ({ page }) => {
   const api = await mockApi(page, { loggedIn: false, callback: 'SIGNUP_REQUIRED' })
   await page.goto('/login')
   await page.getByRole('button', { name: '카카오로 계속하기' }).click()
@@ -54,10 +54,21 @@ test('처음 로그인하면 약관에 동의하고 무호를 정해 들어가�
   const nickname = page.getByRole('textbox', { name: '무호' })
   await expect(nickname).toHaveValue('매화검수')
   await expect(nickname).toBeFocused()
+  await expect(page.locator('.nickname-check')).toHaveText('쓸 수 있어요')
+  await nickname.fill('청연')
+  await expect(page.locator('.nickname-check')).toHaveText('이미 쓰는 무호예요')
   await nickname.fill('검')
-  await page.getByRole('button', { name: '가입하고 입장' }).click()
+  await page.getByRole('button', { name: '다음' }).click()
   await expect(page.getByRole('alert')).toHaveText('무호를 2~12자로 입력해 주세요.')
   await nickname.fill('운해검객')
+  await page.getByRole('button', { name: '다음' }).click()
+
+  // 3단계: 문파
+  await expect(page.getByRole('heading', { name: '문파를 정하다' })).toBeVisible()
+  await expect(page).toHaveURL(/\/signup\/sect$/)
+  await expect(page.getByRole('radio', { name: /화산파/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /무당파/ })).toBeDisabled()
+  await expect(page.getByRole('radio', { name: /아미파/ })).toBeDisabled()
   await page.getByRole('button', { name: '가입하고 입장' }).click()
   await expect(page.locator('.yard-character-identity strong')).toHaveText('운해검객')
 
@@ -69,7 +80,10 @@ test('처음 로그인하면 약관에 동의하고 무호를 정해 들어가�
       { type: 'MARKETING', version: '2026-12-07', agreed: false },
     ],
   })
-  expect(api.calls.at(-1)).toEqual({ type: 'signup', body: { nickname: '운해검객' } })
+  expect(api.calls.at(-1)).toEqual({
+    type: 'signup',
+    body: { nickname: '운해검객', sect: 'HWASAN' },
+  })
 })
 
 test('개인정보 처리방침은 로그인 없이 볼 수 있어요', async ({ page }) => {

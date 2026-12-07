@@ -24,8 +24,8 @@ public class LocalDataSeeder implements ApplicationRunner{ // 서버 시작 직�
 	@Override
 	@Transactional
 	public void run(ApplicationArguments args) {
-		seed(User.signUp("테스트 계정 A"));
-		seed(User.signUp("테스트 계정 B"));
+		seed(User.signUp("테스트 계정 A", User.Sect.HWASAN));
+		seed(User.signUp("테스트 계정 B", User.Sect.HWASAN));
 		seed(User.devAdmin("admin")); 
 	}
 

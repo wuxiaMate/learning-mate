@@ -35,6 +35,16 @@ public class UserService {
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		return toResponse(user);
 	}
+
+	/**
+	 * 무호 사용 가능 여부 (가입 중 확인, 무호 변경에서 재사용)
+	 * 1. 대소문자 무시로 같은 무호가 있는지 조회
+	 * 2. 없으면 true, 있으면 false
+	 * - 조회 뒤 저장 사이 경쟁은 막지 못함 → 저장 시 DB 유니크 제약으로 최종 판단
+	 */
+	public boolean isNicknameAvailable(String nickname) {
+		return !userRepository.existsByNicknameLower(nickname);
+	}
 	
 	// 로그인·/me 응답 생성 (연결된 소셜 로그인 제공자 목록 포함)
 	private UserResponse toResponse(User user) {

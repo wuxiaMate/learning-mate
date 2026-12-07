@@ -12,6 +12,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -36,10 +38,13 @@ import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsType;
+import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.repository.UserRepository;
+import com.wuxiamate.user.service.AccountPurgeService;
 
 /**
- * 가입 약관 동의 검증
- * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 가입 완료
+ * 가입 흐름 검증 (약관 동의, 무호 확인, 문파 선택 후 계정 생성)
+ * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 무호 확인 → 가입 완료(무호·문파)
  * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·PostgreSQL(docker compose) 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -56,6 +61,12 @@ class SignupTermsTest {
 	@Autowired
 	private TermsCatalog termsCatalog;
 
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private AccountPurgeService accountPurgeService;
+
 	@MockitoBean
 	private OAuthClient oauthClient;
 
@@ -65,16 +76,16 @@ class SignupTermsTest {
 	private final String providerUserId = "terms-test-" + UUID.randomUUID();
 	private final List<String> sessionCookies = new ArrayList<>();
 	private String cookie;
+	private UUID existingUserId;
 
 	@AfterEach
 	void cleanUp() {
+		if (existingUserId != null) {
+			userRepository.deleteById(existingUserId);
+		}
 		List<UUID> userIds = jdbc.queryForList(
 				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
-		for (UUID userId : userIds) {
-			jdbc.update("DELETE FROM user_terms_agreements WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM social_accounts WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM users WHERE id = ?", userId);
-		}
+		userIds.forEach(accountPurgeService::purge);
 		// 가입 전 세션은 사용자 색인이 없어 쿠키의 세션 ID로 삭제 (쿠키 값 = Base64 세션 ID)
 		for (String value : sessionCookies) {
 			String sessionId = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
@@ -102,7 +113,7 @@ class SignupTermsTest {
 	@Test
 	void 약관에_동의하지_않고_가입하면_400() throws Exception {
 		startSignup();
-		HttpResponse<String> res = send("POST", "/api/auth/signup", nicknameJson());
+		HttpResponse<String> res = send("POST", "/api/auth/signup", signupJson());
 		assertError(res, 400, "TERMS_AGREEMENT_REQUIRED");
 	}
 
@@ -134,6 +145,70 @@ class SignupTermsTest {
 	}
 
 	@Test
+	void 가입_대기_정보_없이_무호를_확인하면_400() throws Exception {
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", "{\"nickname\":\"청운검객\"}");
+		assertError(res, 400, "SIGNUP_SESSION_EXPIRED");
+	}
+
+	@Test
+	void 아무도_안_쓰는_무호면_사용_가능() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", nicknameJson());
+		assertThat(res.statusCode()).isEqualTo(200);
+		assertThat(res.body()).contains("\"available\":true");
+	}
+
+	@Test
+	void 대소문자만_다른_무호도_이미_쓰는_무호() throws Exception {
+		String suffix = String.valueOf(ThreadLocalRandom.current().nextInt(100_000, 1_000_000));
+		existingUserId = userRepository.save(User.signUp("Hwa" + suffix, User.Sect.HWASAN)).getId();
+		startSignup();
+
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check",
+				"{\"nickname\":\" hWA" + suffix + " \"}");
+		assertThat(res.statusCode()).isEqualTo(200);
+		assertThat(res.body()).contains("\"available\":false");
+	}
+
+	@Test
+	void 무호_확인도_2자_미만이면_400() throws Exception {
+		startSignup();
+		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check", "{\"nickname\":\"청\"}");
+		assertError(res, 400, "VALIDATION_FAILED");
+	}
+
+	@Test
+	void 가입하면_설정_성장_하루_목표가_함께_생긴다() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
+		HttpResponse<String> signup = send("POST", "/api/auth/signup", signupJson());
+		assertThat(signup.statusCode()).isEqualTo(201);
+
+		UUID userId = jdbc.queryForObject(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		assertThat(jdbc.queryForObject("SELECT sect_code FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("HWASAN");
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_settings WHERE user_id = ?", Integer.class, userId))
+				.isEqualTo(1);
+		Map<String, Object> growth = jdbc.queryForMap(
+				"SELECT inner_power, realm_code FROM user_growth WHERE user_id = ?", userId);
+		assertThat(growth).containsEntry("inner_power", 0L).containsEntry("realm_code", "SAMRYU");
+		Map<String, Object> goal = jdbc.queryForMap(
+				"SELECT goal_minutes, effective_from FROM user_daily_goals WHERE user_id = ?", userId);
+		assertThat(((Number) goal.get("goal_minutes")).intValue()).isEqualTo(120);
+		assertThat(goal.get("effective_from").toString())
+				.isEqualTo(LocalDate.now(ZoneId.of("Asia/Seoul")).toString());
+	}
+
+	@Test
+	void 모르는_문파로_가입하면_400() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
+		HttpResponse<String> res = send("POST", "/api/auth/signup", "{\"nickname\":\"무당검객\",\"sect\":\"MUDANG\"}");
+		assertError(res, 400, "VALIDATION_FAILED");
+	}
+
+	@Test
 	void 약관에_동의하고_가입하면_항목별_동의_이력이_남는다() throws Exception {
 		startSignup();
 
@@ -143,7 +218,7 @@ class SignupTermsTest {
 		assertThat(agreed.statusCode()).isEqualTo(204);
 		Instant after = Instant.now();
 
-		HttpResponse<String> signup = send("POST", "/api/auth/signup", nicknameJson());
+		HttpResponse<String> signup = send("POST", "/api/auth/signup", signupJson());
 		assertThat(signup.statusCode()).isEqualTo(201);
 
 		List<Map<String, Object>> rows = jdbc.queryForList("""
@@ -206,6 +281,11 @@ class SignupTermsTest {
 				.findFirst()
 				.orElseThrow()
 				.version();
+	}
+
+	private String signupJson() {
+		return "{\"nickname\":\"약관" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000)
+				+ "\",\"sect\":\"HWASAN\"}";
 	}
 
 	private String nicknameJson() {

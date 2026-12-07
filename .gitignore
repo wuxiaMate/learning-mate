@@ -47,3 +47,5 @@ desktop.ini
 # ---------- 개인 도구 설정 ----------
 # Claude Code 로컬 설정 (사람마다 다름)
 .claude/
+# Claude Code 프로젝트 지침 (개인 작업 규칙)
+CLAUDE.md
