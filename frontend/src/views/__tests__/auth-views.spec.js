@@ -81,6 +81,27 @@ describe('화산 정문 (로그인)', () => {
     wrapper.unmount()
   })
 
+  it('마지막으로 쓴 제공자 버튼에만 최근 사용을 붙이고 초점을 둬요', async () => {
+    let mounted = await mountAt('/login', LoginView)
+    expect(mounted.wrapper.find('.recent-badge').exists()).toBe(false)
+    mounted.wrapper.unmount()
+
+    localStorage.setItem('lm:lastProvider', 'kakao')
+    mounted = await mountAt('/login', LoginView)
+    const badges = mounted.wrapper.findAll('.recent-badge')
+    expect(badges).toHaveLength(1)
+    expect(badges[0].text()).toBe('최근 사용')
+    const kakao = mounted.wrapper.find('[data-provider="kakao"]')
+    expect(kakao.find('.recent-badge').exists()).toBe(true)
+    expect(document.activeElement).toBe(kakao.element)
+    mounted.wrapper.unmount()
+
+    localStorage.setItem('lm:lastProvider', 'instagram')
+    mounted = await mountAt('/login', LoginView)
+    expect(mounted.wrapper.find('.recent-badge').exists()).toBe(false)
+    mounted.wrapper.unmount()
+  })
+
   it('인가 주소를 받지 못하면 안내하고 버튼을 다시 열어요', async () => {
     api.getAuthorizeUrl.mockRejectedValue({
       response: { data: { error: { code: 'UNSUPPORTED_PROVIDER', message: '서버 문구' } } },

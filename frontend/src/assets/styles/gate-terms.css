@@ -11,6 +11,19 @@
   font: 700 13px/1.4 var(--sans);
 }
 
+/* 최근 사용 로그인: 버튼 오른쪽 위 꼬리표 (버튼 격자 밖에 띄움) */
+.gate-login .providers button { position: relative; }
+.gate-login .recent-badge {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.5 var(--sans);
+}
+
 /* 무호 사용 가능 여부 (빈 상태에서도 높이 유지 → 입력 중 아래 버튼이 흔들리지 않음) */
 .gate-login .nickname-check { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .gate-login .nickname-check.available { color: #2f6b45; font-weight: 700; }
