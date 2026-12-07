@@ -4,6 +4,41 @@ import { expect } from '@playwright/test'
 export const NOW = new Date('2026-12-02T13:00:00+09:00')
 export const USER = { id: 41, nickname: '청연', timezone: 'Asia/Seoul', providers: ['GOOGLE'] }
 
+// 가입 약관 목록 응답 (본문은 짧게)
+export const TERMS = [
+  {
+    type: 'SERVICE',
+    title: '서비스 이용약관',
+    required: true,
+    version: '2026-12-07',
+    content: '# 제1조 (목적)\n이 약관은 서비스 이용 조건을 정합니다.',
+  },
+  {
+    type: 'PRIVACY',
+    title: '개인정보 수집·이용',
+    required: true,
+    version: '2026-12-07',
+    summary: '탈퇴 30일 뒤 파기해요.',
+    content: '# 1. 수집 항목\n- 소셜 계정 식별값\n- 무호',
+  },
+  {
+    type: 'AGE_14',
+    title: '만 14세 이상 확인',
+    required: true,
+    version: '2026-12-07',
+    summary: '만 14세 미만은 가입할 수 없어요.',
+    content: '본인은 만 14세 이상입니다.',
+  },
+  {
+    type: 'MARKETING',
+    title: '마케팅 정보 수신',
+    required: false,
+    version: '2026-12-07',
+    summary: '설정에서 언제든 끌 수 있어요.',
+    content: '이메일로 소식을 보냅니다.',
+  },
+]
+
 function ok(data) {
   return { json: { success: true, data, error: null } }
 }
@@ -44,6 +79,21 @@ export async function mockApi(page, { loggedIn = true, user = USER, callback = '
     }
     state.loggedIn = true
     return route.fulfill(ok({ status: 'LOGGED_IN', user: state.user }))
+  })
+  // 약관 조회·동의 (가입 1단계)
+  await page.route('**/api/terms', (route) => route.fulfill(ok(TERMS)))
+  await page.route('**/api/terms/privacy-policy', (route) =>
+    route.fulfill(
+      ok({
+        title: '개인정보 처리방침',
+        version: '2026-12-07',
+        content: '# 1. 개인정보의 처리 목적\n- 회원 관리',
+      }),
+    ),
+  )
+  await page.route('**/api/auth/signup/terms', (route) => {
+    state.calls.push({ type: 'terms', body: route.request().postDataJSON() })
+    return route.fulfill({ status: 204, body: '' })
   })
   await page.route('**/api/auth/signup', (route) => {
     const body = route.request().postDataJSON()

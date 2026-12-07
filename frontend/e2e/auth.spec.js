@@ -25,12 +25,32 @@ test('소셜 로그인으로 콜백을 거쳐 연무장에 들어가요', async 
   ])
 })
 
-test('처음 로그인하면 무호를 정하고 들어가요', async ({ page }) => {
+test('처음 로그인하면 약관에 동의하고 무호를 정해 들어가요', async ({ page }) => {
   const api = await mockApi(page, { loggedIn: false, callback: 'SIGNUP_REQUIRED' })
   await page.goto('/login')
   await page.getByRole('button', { name: '카카오로 계속하기' }).click()
+
+  // 1단계: 약관 동의
+  await expect(page.getByRole('heading', { name: '입문 서약' })).toBeVisible()
+  await expect(page).toHaveURL(/\/signup\/terms$/)
+  const next = page.getByRole('button', { name: '동의하고 계속' })
+  await expect(next).toBeDisabled()
+
+  await page.getByRole('button', { name: '개인정보 수집·이용 보기' }).click()
+  const dialog = page.getByRole('dialog', { name: '개인정보 수집·이용' })
+  await expect(dialog).toContainText('소셜 계정 식별값')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await page.getByRole('checkbox', { name: '필수 서비스 이용약관에 동의' }).check()
+  await page.getByRole('checkbox', { name: '필수 개인정보 수집·이용에 동의' }).check()
+  await expect(next).toBeDisabled()
+  await page.getByRole('checkbox', { name: '필수 만 14세 이상이에요' }).check()
+  await next.click()
+
+  // 2단계: 무호
   await expect(page.getByRole('heading', { name: '무호를 정하다' })).toBeVisible()
-  await expect(page).toHaveURL(/\/auth\/callback\/kakao$/)
+  await expect(page).toHaveURL(/\/signup\/profile$/)
   const nickname = page.getByRole('textbox', { name: '무호' })
   await expect(nickname).toHaveValue('매화검수')
   await expect(nickname).toBeFocused()
@@ -40,7 +60,25 @@ test('처음 로그인하면 무호를 정하고 들어가요', async ({ page })
   await nickname.fill('운해검객')
   await page.getByRole('button', { name: '가입하고 입장' }).click()
   await expect(page.locator('.yard-character-identity strong')).toHaveText('운해검객')
+
+  expect(api.calls.find((call) => call.type === 'terms').body).toEqual({
+    agreements: [
+      { type: 'SERVICE', version: '2026-12-07', agreed: true },
+      { type: 'PRIVACY', version: '2026-12-07', agreed: true },
+      { type: 'AGE_14', version: '2026-12-07', agreed: true },
+      { type: 'MARKETING', version: '2026-12-07', agreed: false },
+    ],
+  })
   expect(api.calls.at(-1)).toEqual({ type: 'signup', body: { nickname: '운해검객' } })
+})
+
+test('개인정보 처리방침은 로그인 없이 볼 수 있어요', async ({ page }) => {
+  await mockApi(page, { loggedIn: false })
+  await page.goto('/policies/privacy')
+  await expect(page.getByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 2, name: '1. 개인정보의 처리 목적' }),
+  ).toBeVisible()
 })
 
 test('제공자에서 취소하고 돌아오면 정문에서 알려 줘요', async ({ page }) => {

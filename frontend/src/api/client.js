@@ -13,7 +13,8 @@ const client = axios.create({
 
 // 401 무시 대상: 로그인 전에 쓰는 API (401이 "로그인 실패" 의미라 화면에서 직접 안내)
 // - /auth/me는 라우터 가드가 사유와 함께 처리
-const PUBLIC_PATHS = ['/auth/', '/dev/']
+// - /terms: 가입 전 약관 조회
+const PUBLIC_PATHS = ['/auth/', '/dev/', '/terms']
 
 let unauthorizedHandler = null
 

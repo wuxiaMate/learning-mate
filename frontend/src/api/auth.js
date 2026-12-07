@@ -15,6 +15,13 @@ export async function completeOAuth(provider, code, state) {
   return res.data.data
 }
 
+// 가입 1단계: 약관 항목별 결정 제출
+// - agreements: [{ type, version, agreed }], version은 조회한 값 그대로
+// - 성공 시 204 (본문 없음), 결정은 서버 가입 대기 세션에 보관
+export async function agreeSignupTerms(agreements) {
+  await client.post('/auth/signup/terms', { agreements })
+}
+
 // 가입 폼에서 입력한 무호를 백엔드에 제출해요.
 export async function signup(nickname) {
   const res = await client.post('/auth/signup', { nickname })

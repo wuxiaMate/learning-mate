@@ -16,6 +16,24 @@ const router = createRouter({
       name: 'auth-callback',
       component: () => import('@/views/OAuthCallbackView.vue'),
     },
+    // 가입 1단계: 약관 동의 (콜백에서 미가입이면 이동)
+    {
+      path: '/signup/terms',
+      name: 'signup-terms',
+      component: () => import('@/views/SignupTermsView.vue'),
+    },
+    // 가입 2단계: 무호 정하기
+    {
+      path: '/signup/profile',
+      name: 'signup-profile',
+      component: () => import('@/views/SignupProfileView.vue'),
+    },
+    // 이용약관·개인정보 처리방침 공개 페이지 (로그인 불필요)
+    {
+      path: '/policies/:doc(terms|privacy)',
+      name: 'policy',
+      component: () => import('@/views/PolicyView.vue'),
+    },
     // 화산문파 수련장 (연무장, 두루마리 기능, 폐관 수련·운기 조식)
     {
       path: '/',
