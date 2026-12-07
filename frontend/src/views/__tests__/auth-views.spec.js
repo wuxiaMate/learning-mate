@@ -36,6 +36,7 @@ function makeRouter() {
         component: OAuthCallbackView,
       },
       { path: '/signup/terms', name: 'signup-terms', component: Stub },
+      { path: '/account/recovery', name: 'account-recovery', component: Stub },
       { path: '/policies/:doc(terms|privacy)', name: 'policy', component: Stub },
       { path: '/', name: 'yard', component: Yard },
     ],
@@ -205,6 +206,16 @@ describe('소셜 로그인 콜백', () => {
     expect(router.currentRoute.value.name).toBe('signup-terms')
     expect(useSignupStore().suggestedNickname).toBe('청연')
     expect(api.signup).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('탈퇴 신청 후 30일 이내 계정이면 복구 화면으로 보내요', async () => {
+    api.completeOAuth.mockResolvedValue({ status: 'RECOVERY_AVAILABLE' })
+    const { wrapper, router } = await mountAt(
+      '/auth/callback/kakao?code=a&state=b',
+      OAuthCallbackView,
+    )
+    expect(router.currentRoute.value.name).toBe('account-recovery')
     wrapper.unmount()
   })
 

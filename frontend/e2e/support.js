@@ -102,7 +102,7 @@ export async function mockApi(page, { loggedIn = true, user = USER, callback = '
   await page.route('**/api/auth/signup', (route) => {
     const body = route.request().postDataJSON()
     state.calls.push({ type: 'signup', body })
-    state.user = { ...state.user, nickname: body.nickname }
+    state.user = { ...state.user, nickname: body.nickname, sect: body.sect }
     state.loggedIn = true
     return route.fulfill(ok(state.user))
   })

@@ -12,6 +12,7 @@ import org.springframework.web.util.WebUtils;
 
 import com.wuxiamate.auth.dto.request.SignupTermsRequest;
 import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
+import com.wuxiamate.auth.dto.response.RecoveryResponse;
 import com.wuxiamate.auth.oauth.OAuthClient;
 import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
@@ -23,6 +24,8 @@ import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dto.response.UserResponse;
+import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.service.AccountPurgeService;
 import com.wuxiamate.user.service.UserService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,12 +33,14 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 소셜 로그인·가입 흐름
- * - 로그인: 인가 URL 발급 → 제공자 로그인 → 콜백(state 검증, 프로필 조회) → 기존 회원이면 로그인
- * - 가입: 콜백에서 미가입 확인 → 약관 동의 → 무호 입력 → 계정 생성 후 로그인
+ * 소셜 로그인·가입·탈퇴 계정 복구 흐름
+ * - 로그인: 인가 URL 발급 → 제공자 로그인 → 콜백(state 검증, 프로필 조회) → 활동 중인 회원이면 로그인
+ * - 가입: 콜백에서 미가입 확인 → 약관 동의 → 무호 → 문파 → 계정 생성 후 로그인
+ * - 복구: 콜백에서 탈퇴 신청 후 30일 이내 확인 → 복구 화면 → [복구] 로그인 / [새로 시작] 옛 계정 삭제 후 가입
  * - 세션 값
  *   - OAUTH_STATE: 인가 URL 발급 시 저장, 콜백에서 1회 사용 후 삭제
  *   - PENDING_SIGNUP: 미가입자의 소셜 계정 정보·약관 결정, 가입 완료 또는 새 로그인 시도 시 삭제
+ *   - PENDING_RECOVERY: 탈퇴 신청 중인 계정과 소셜 프로필, 복구·새로 시작·새 로그인 시도 시 삭제
  */
 @Service
 @RequiredArgsConstructor
@@ -43,10 +48,12 @@ public class AuthService {
 
 	private static final String OAUTH_STATE = "OAUTH_STATE";
 	private static final String PENDING_SIGNUP = "PENDING_SIGNUP";
+	private static final String PENDING_RECOVERY = "PENDING_RECOVERY";
 
 	private final OAuthClient oauthClient;
 	private final UserService userService;
 	private final AuthAccountService authAccountService;
+	private final AccountPurgeService accountPurgeService;
 	private final TermsCatalog termsCatalog;
 	private final AppTime appTime;
 
@@ -58,7 +65,7 @@ public class AuthService {
 	 * 제공자 인가 URL 발급
 	 * 1. 로그인 시도마다 새 state(무작위 UUID) 생성
 	 * 2. state를 담은 제공자 인가 URL 생성
-	 * 3. 세션 잠금 안에서 이전 가입 대기 정보 삭제, 새 state 저장
+	 * 3. 세션 잠금 안에서 이전 가입·복구 대기 정보 삭제, 새 state 저장
 	 *    - 잠금 이유: 같은 세션의 콜백 state 검증과 동시에 실행되지 않게 함
 	 * 4. URL 반환 → 프론트가 브라우저를 제공자 로그인 화면으로 이동
 	 */
@@ -68,6 +75,7 @@ public class AuthService {
 
 		synchronized (WebUtils.getSessionMutex(session)) {
 			session.removeAttribute(PENDING_SIGNUP);
+			session.removeAttribute(PENDING_RECOVERY);
 			session.setAttribute(OAUTH_STATE, new OAuthState(provider, state));
 		}
 		return url;
@@ -81,10 +89,11 @@ public class AuthService {
 	 * 제공자가 돌려보낸 인가 코드 처리
 	 * 1. 세션에 저장한 state와 비교 (consumeState), 다르면 400 INVALID_OAUTH_STATE
 	 * 2. 인가 코드로 제공자 프로필 조회 (제공자 사용자 ID, 이메일, 이름)
-	 * 3. 이미 가입한 소셜 계정이면 로그인 세션 설정 후 LOGGED_IN
-	 * 4. 처음 온 사용자면 계정은 만들지 않고 가입 대기 정보만 세션에 저장
-	 *    - 약관 동의 전이라 terms는 null
-	 *    - 제공자 이름을 추천 무호로 SIGNUP_REQUIRED 응답
+	 * 3. 연결된 계정 상태에 따라 분기
+	 *    - 계정 없음: 가입 대기 정보 저장 후 SIGNUP_REQUIRED (계정은 아직 만들지 않음)
+	 *    - 활동 중: 로그인 기록·세션 설정 후 LOGGED_IN
+	 *    - 탈퇴 신청 후 30일 이내: 로그인하지 않고 복구 대기 정보 저장 후 RECOVERY_AVAILABLE
+	 *    - 탈퇴 신청 후 30일 지남: 옛 계정 영구 삭제 후 처음 온 사용자처럼 SIGNUP_REQUIRED
 	 */
 	public OAuthCallbackResponse callback(OAuthProvider provider, String code, String state,
 			HttpServletRequest request) {
@@ -92,17 +101,27 @@ public class AuthService {
 		consumeState(session, provider, state);
 
 		OAuthProfile profile = oauthClient.fetchProfile(provider, code, state);
-		Optional<UserResponse> existing = authAccountService.loginIfRegistered(provider, profile);
+		Optional<User> registered = authAccountService.findUser(provider, profile.providerUserId());
 
-		if (existing.isPresent()) {
-			UserResponse user = existing.get();
-			logIn(request, session, user.id());
-			return OAuthCallbackResponse.loggedIn(user);
+		if (registered.isEmpty()) {
+			return startSignup(session, provider, profile.providerUserId(), profile.email(), profile.nickname());
 		}
 
-		session.setAttribute(PENDING_SIGNUP,
-				new PendingSignup(provider, profile.providerUserId(), profile.email(), null));
-		return OAuthCallbackResponse.signupRequired(profile.nickname());
+		User user = registered.get();
+		if (user.getStatus() == User.Status.ACTIVE) {
+			UserResponse loggedIn = authAccountService.recordLogin(provider, profile.providerUserId());
+			logIn(request, session, loggedIn.id());
+			return OAuthCallbackResponse.loggedIn(loggedIn);
+		}
+
+		if (user.isRecoverable(appTime.now())) {
+			session.setAttribute(PENDING_RECOVERY, new PendingRecovery(
+					user.getId(), provider, profile.providerUserId(), profile.email(), profile.nickname()));
+			return OAuthCallbackResponse.recoveryAvailable();
+		}
+
+		accountPurgeService.purge(user.getId());
+		return startSignup(session, provider, profile.providerUserId(), profile.email(), profile.nickname());
 	}
 
 	/**
@@ -125,8 +144,19 @@ public class AuthService {
 		}
 	}
 
+	/**
+	 * 가입 대기 시작 (처음 온 사용자, 탈퇴 계정 정리 후 새로 시작)
+	 * 1. 소셜 계정 정보를 가입 대기 정보로 세션에 저장 (약관 동의 전이라 terms는 null)
+	 * 2. 제공자 이름을 추천 무호로 SIGNUP_REQUIRED 응답
+	 */
+	private OAuthCallbackResponse startSignup(HttpSession session, OAuthProvider provider, String providerUserId,
+			String email, String suggestedNickname) {
+		session.setAttribute(PENDING_SIGNUP, new PendingSignup(provider, providerUserId, email, null));
+		return OAuthCallbackResponse.signupRequired(suggestedNickname);
+	}
+
 	// ------------------------------------------------------------
-	// 3. 가입 (약관 동의 → 무호 → 계정 생성)
+	// 3. 가입 (약관 동의 → 무호 확인 → 문파 선택 후 계정 생성)
 	// ------------------------------------------------------------
 
 	/**
@@ -164,19 +194,19 @@ public class AuthService {
 	}
 
 	/**
-	 * 가입 2단계: 무호로 계정 생성 후 로그인
+	 * 가입 3단계: 무호·문파로 계정 생성 후 로그인
 	 * - nickname: 컨트롤러 @Valid에서 공백 제거·2~12자 검사 완료된 값
 	 * 1. 가입 대기 정보 확인, 없으면 400 SIGNUP_SESSION_EXPIRED
 	 * 2. 약관 동의 없으면 400 TERMS_AGREEMENT_REQUIRED
 	 * 3. 동의 후 약관이 바뀌었으면 409 TERMS_VERSION_OUTDATED → 다시 동의
-	 * 4. 사용자·소셜 계정·약관 동의 이력을 한 트랜잭션으로 저장 (AuthAccountService.register)
+	 * 4. 사용자·소셜 계정·약관 동의 이력·설정·성장·하루 목표를 한 트랜잭션으로 저장 (AuthAccountService.register)
 	 * 5. DB 제약 위반은 제약 이름으로 구분
 	 *    - 같은 소셜 계정이 그 사이 가입됨: 가입 대기 정보 삭제, 409 SOCIAL_ACCOUNT_ALREADY_LINKED
 	 *    - 무호 중복(대소문자 무시): 가입 대기 정보 유지, 409 NICKNAME_TAKEN → 다른 무호로 바로 재시도
 	 *    - 그 밖의 제약·이름 없음: 그대로 던짐 (500)
 	 * 6. 기존 회원과 같은 방식으로 로그인 세션 설정
 	 */
-	public UserResponse signup(String nickname, HttpServletRequest request) {
+	public UserResponse signup(String nickname, User.Sect sect, HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
 		PendingSignup pending = pendingSignup(session);
 
@@ -188,7 +218,7 @@ public class AuthService {
 		UserResponse user;
 		try {
 			user = authAccountService.register(
-					pending.provider(), pending.providerUserId(), pending.email(), nickname, pending.terms());
+					pending.provider(), pending.providerUserId(), pending.email(), nickname, sect, pending.terms());
 		}
 		catch (DataIntegrityViolationException ex) {
 			switch (ConstraintViolations.nameOf(ex)) {
@@ -217,19 +247,92 @@ public class AuthService {
 	}
 
 	// ------------------------------------------------------------
-	// 4. 공통: 로그인 세션, 세션 저장 값
+	// 4. 탈퇴 계정 복구 (복구 화면 → 복구 또는 새로 시작)
 	// ------------------------------------------------------------
 
 	/**
-	 * 로그인 세션 설정 (기존 회원 로그인·가입 완료 공통)
+	 * 복구 화면 정보 조회
+	 * 1. 복구 대기 정보 확인, 없으면 400 RECOVERY_SESSION_EXPIRED
+	 * 2. 아직 복구할 수 있는 계정인지 확인 (그 사이 30일이 지났으면 400 RECOVERY_SESSION_EXPIRED)
+	 * 3. 옛 무호와 복구 가능 마지막 시각 반환
+	 */
+	public RecoveryResponse recovery(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		PendingRecovery pending = pendingRecovery(session);
+
+		User user = authAccountService.findRecoverable(pending.userId())
+				.orElseThrow(() -> expireRecovery(session));
+		return new RecoveryResponse(user.getNickname(), user.recoverableUntil());
+	}
+
+	/**
+	 * [복구]: 탈퇴 신청 철회 후 로그인
+	 * 1. 복구 대기 정보 확인, 없으면 400 RECOVERY_SESSION_EXPIRED
+	 * 2. 상태 ACTIVE로 되돌리고 로그인 기록 (그 사이 30일이 지났으면 400 RECOVERY_SESSION_EXPIRED)
+	 * 3. 로그인 세션 설정, 복구 대기 정보 삭제 → 기록·내공·무호 그대로 연무장
+	 */
+	public UserResponse restoreAccount(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		PendingRecovery pending = pendingRecovery(session);
+
+		UserResponse user = authAccountService.restore(pending.userId(), pending.provider(), pending.providerUserId())
+				.orElseThrow(() -> expireRecovery(session));
+		logIn(request, session, user.id());
+		return user;
+	}
+
+	/**
+	 * [새로 시작]: 옛 계정 영구 삭제 후 가입 시작
+	 * 1. 복구 대기 정보 확인, 없으면 400 RECOVERY_SESSION_EXPIRED
+	 * 2. 옛 계정과 모든 기록 삭제 (AccountPurgeService) → 소셜 계정 연결·무호가 풀림
+	 * 3. 복구 대기 정보 삭제, 같은 소셜 프로필로 가입 대기 시작
+	 * 4. SIGNUP_REQUIRED 응답 → 약관 동의부터 새로 가입
+	 */
+	public OAuthCallbackResponse restartAccount(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		PendingRecovery pending = pendingRecovery(session);
+
+		accountPurgeService.purge(pending.userId());
+		session.removeAttribute(PENDING_RECOVERY);
+		return startSignup(session, pending.provider(), pending.providerUserId(), pending.email(),
+				pending.profileNickname());
+	}
+
+	/**
+	 * 콜백에서 저장한 복구 대기 정보 조회
+	 * - 세션이 없거나 복구 대기 정보가 없으면 400 RECOVERY_SESSION_EXPIRED → 로그인부터 다시
+	 */
+	private PendingRecovery pendingRecovery(HttpSession session) {
+		if (session == null || !(session.getAttribute(PENDING_RECOVERY) instanceof PendingRecovery pending)) {
+			throw new BusinessException(ErrorCode.RECOVERY_SESSION_EXPIRED);
+		}
+		return pending;
+	}
+
+	/**
+	 * 복구 기간이 지난 경우 정리
+	 * - 복구 대기 정보 삭제 후 던질 예외 반환 (다음 로그인에서 옛 계정 정리 후 새로 가입)
+	 */
+	private BusinessException expireRecovery(HttpSession session) {
+		session.removeAttribute(PENDING_RECOVERY);
+		return new BusinessException(ErrorCode.RECOVERY_SESSION_EXPIRED);
+	}
+
+	// ------------------------------------------------------------
+	// 5. 공통: 로그인 세션, 세션 저장 값
+	// ------------------------------------------------------------
+
+	/**
+	 * 로그인 세션 설정 (기존 회원 로그인·가입 완료·복구 공통)
 	 * 1. 세션 ID 변경 → 로그인 전 세션 ID를 노린 세션 고정 공격 방지
 	 * 2. 로그인 사용자 ID 저장 → 이후 요청에서 LoginInterceptor·@LoginUser가 사용
-	 * 3. 가입 대기 정보 삭제
+	 * 3. 가입·복구 대기 정보 삭제
 	 */
 	private void logIn(HttpServletRequest request, HttpSession session, UUID userId) {
 		request.changeSessionId();
 		LoginSessions.store(session, userId);
 		session.removeAttribute(PENDING_SIGNUP);
+		session.removeAttribute(PENDING_RECOVERY);
 	}
 
 	/**
@@ -250,5 +353,14 @@ public class AuthService {
 		PendingSignup withTerms(List<TermsDecision> decisions) {
 			return new PendingSignup(provider, providerUserId, email, decisions);
 		}
+	}
+
+	/**
+	 * 탈퇴 신청 중인 계정의 복구 대기 정보
+	 * - userId: 옛 계정
+	 * - provider·providerUserId·email·profileNickname: [새로 시작] 시 같은 소셜 프로필로 가입 대기를 만드는 데 사용
+	 */
+	private record PendingRecovery(UUID userId, OAuthProvider provider, String providerUserId, String email,
+			String profileNickname) implements Serializable {
 	}
 }

@@ -35,7 +35,7 @@ class SocialAccountRepositoryTest {
 	@Test
 	void 제공자와_제공자_사용자ID로_소셜계정을_찾는다() {
 		Instant now = Instant.now();
-		User user = userRepository.save(User.signUp("청운검객"));
+		User user = userRepository.save(User.signUp("청운검객", User.Sect.HWASAN));
 		socialAccountRepository.save(SocialAccount.link(user, OAuthProvider.KAKAO, "123456789", null, now));
 
 		SocialAccount found = socialAccountRepository
@@ -50,7 +50,7 @@ class SocialAccountRepositoryTest {
 	@Test
 	void 사용자ID로_로그인_수단을_찾는다() {
 		Instant now = Instant.now();
-		User user = userRepository.save(User.signUp("청운검객"));
+		User user = userRepository.save(User.signUp("청운검객", User.Sect.HWASAN));
 		socialAccountRepository.save(SocialAccount.link(user, OAuthProvider.GOOGLE, "google-1", "a@example.com", now));
 
 		assertThat(socialAccountRepository.findAllByUserId(user.getId()))
@@ -61,8 +61,8 @@ class SocialAccountRepositoryTest {
 	@Test
 	void 같은_소셜계정을_두_사용자에게_연결할_수_없다() {
 		Instant now = Instant.now();
-		User a = userRepository.save(User.signUp("테스트A"));
-		User b = userRepository.save(User.signUp("테스트B"));
+		User a = userRepository.save(User.signUp("테스트A", User.Sect.HWASAN));
+		User b = userRepository.save(User.signUp("테스트B", User.Sect.HWASAN));
 		socialAccountRepository.saveAndFlush(SocialAccount.link(a, OAuthProvider.KAKAO, "same-id", null, now));
 
 		assertThatThrownBy(() -> socialAccountRepository
@@ -73,7 +73,7 @@ class SocialAccountRepositoryTest {
 	@Test
 	void 한_사용자에게_같은_제공자의_다른_계정을_붙일_수_없다() {
 		Instant now = Instant.now();
-		User user = userRepository.save(User.signUp("청운검객"));
+		User user = userRepository.save(User.signUp("청운검객", User.Sect.HWASAN));
 		socialAccountRepository.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
 
 		assertThatThrownBy(() -> socialAccountRepository
@@ -85,7 +85,7 @@ class SocialAccountRepositoryTest {
 	void 한_사용자에게_다른_제공자를_붙일_수_없다() {
 		// 소셜 계정 하나 = 계정 하나, Google 로그인은 카카오 계정과 다른 사용자
 		Instant now = Instant.now();
-		User user = userRepository.save(User.signUp("청운검객"));
+		User user = userRepository.save(User.signUp("청운검객", User.Sect.HWASAN));
 		socialAccountRepository.saveAndFlush(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
 
 		assertThatThrownBy(() -> socialAccountRepository

@@ -2,24 +2,18 @@
 /**
  * 무호 정하기 — 가입 2단계 /signup/profile
  * - 입력을 멈추면(0.4초) 서버에 무호 사용 가능 여부를 물어 '쓸 수 있어요' / '이미 쓰는 무호예요' 표시
- * - 가입 버튼: 약관 동의를 마친 가입 대기 세션 + 무호로 계정 생성 후 연무장
- * - 확인 결과와 상관없이 최종 판단은 가입 요청의 409 NICKNAME_TAKEN
- * - 약관 동의가 없거나 그 사이 약관이 바뀌면 1단계로 되돌림
+ * - [다음]: 쓸 수 있는 무호면 기억해 두고 3단계(문파)로, 계정은 3단계에서 생성
+ * - 3단계에서 무호가 겹쳐 돌아오면(reason=nickname-taken) 안내
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
-import { checkNickname, signup } from '@/api/auth'
-import { errorCode, errorMessage } from '@/api/errors'
+import { checkNickname } from '@/api/auth'
+import { errorCode, errorMessage, messageFor } from '@/api/errors'
 import { NICKNAME_MAX, NICKNAME_MIN } from '@/lib/inputLimits'
 import { useSignupStore } from '@/stores/signup'
 
 const CHECK_DELAY_MS = 400
-
-const BACK_TO_TERMS = {
-  TERMS_AGREEMENT_REQUIRED: 'terms-required',
-  TERMS_VERSION_OUTDATED: 'terms-changed',
-}
 
 const CHECK_MESSAGES = {
   checking: '확인하는 중…',
@@ -27,13 +21,14 @@ const CHECK_MESSAGES = {
   taken: '이미 쓰는 무호예요',
 }
 
+const route = useRoute()
 const router = useRouter()
 const signupStore = useSignupStore()
 
-const nickname = ref(signupStore.suggestedNickname)
+const nickname = ref(signupStore.nickname || signupStore.suggestedNickname)
 const nicknameInput = ref(null)
 const busy = ref(false)
-const error = ref('')
+const error = ref(route.query.reason === 'nickname-taken' ? messageFor('NICKNAME_TAKEN') : '')
 const check = ref('idle')
 const checkMessage = computed(() => CHECK_MESSAGES[check.value] ?? '')
 let checkTimer = null
@@ -67,7 +62,7 @@ function scheduleCheck(raw) {
  * 1. '확인하는 중…' 표시 후 요청
  * 2. 응답이 왔을 때 입력값이 이미 바뀌었으면 무시 (늦게 온 응답이 새 결과를 덮지 않게)
  * 3. 결과에 따라 쓸 수 있음 / 이미 씀 표시
- * 4. 가입 대기 세션 만료는 안내, 그 밖의 실패는 표시만 지움 (가입 요청에서 다시 판단)
+ * 4. 가입 대기 세션 만료는 안내, 그 밖의 실패는 표시만 지움 ([다음]에서 다시 확인)
  */
 async function runCheck(value) {
   check.value = 'checking'
@@ -88,13 +83,13 @@ onMounted(() => nicknameInput.value?.focus())
 onBeforeUnmount(() => clearTimeout(checkTimer))
 
 /**
- * 가입하고 입장
+ * [다음]: 3단계(문파)로 이동
  * 1. 길이가 맞지 않으면 요청 없이 안내
- * 2. 가입 요청 → 성공하면 추천 무호 비우고 연무장으로
- * 3. 약관 동의 없음·약관 변경이면 1단계로 사유와 함께 이동
- * 4. 무호 중복(409)이면 '이미 쓰는 무호예요' 표시와 오류 안내
+ * 2. 아직 확인 결과가 없으면(입력 직후 등) 바로 확인 요청
+ * 3. 이미 쓰는 무호면 안내하고 멈춤
+ * 4. 쓸 수 있으면 무호를 기억해 두고 문파 정하기로 이동
  */
-async function submit() {
+async function next() {
   if (busy.value) return
   error.value = ''
 
@@ -106,17 +101,18 @@ async function submit() {
 
   busy.value = true
   try {
-    await signup(value)
-    signupStore.$reset()
-    await router.replace({ name: 'yard' })
-  } catch (e) {
-    const code = errorCode(e)
-    const reason = BACK_TO_TERMS[code]
-    if (reason) {
-      await router.replace({ name: 'signup-terms', query: { reason } })
+    if (check.value !== 'available' && check.value !== 'taken') {
+      clearTimeout(checkTimer)
+      const { available } = await checkNickname(value)
+      check.value = available ? 'available' : 'taken'
+    }
+    if (check.value === 'taken') {
+      error.value = messageFor('NICKNAME_TAKEN')
       return
     }
-    if (code === 'NICKNAME_TAKEN') check.value = 'taken'
+    signupStore.nickname = value
+    await router.push({ name: 'signup-sect' })
+  } catch (e) {
     error.value = errorMessage(e)
   } finally {
     busy.value = false
@@ -126,9 +122,9 @@ async function submit() {
 
 <template>
   <GateLayout title="무호를 정하다">
-    <p class="signup-step">가입 2 / 2 · 무호 정하기</p>
-    <p class="intro">강호에서 불릴 이름을 정하면 바로 수련장으로 들어가요.</p>
-    <form class="signup" @submit.prevent="submit">
+    <p class="signup-step">가입 2 / 3 · 무호 정하기</p>
+    <p class="intro">강호에서 불릴 이름을 정해 주세요.</p>
+    <form class="signup" @submit.prevent="next">
       <label for="nickname">무호</label>
       <input
         id="nickname"
@@ -144,7 +140,7 @@ async function submit() {
       </p>
       <p id="nickname-note" class="note">2~12자로 정해 주세요.</p>
       <button class="submit" type="submit" :disabled="busy">
-        {{ busy ? '가입하는 중…' : '가입하고 입장' }}
+        {{ busy ? '확인하는 중…' : '다음' }}
       </button>
     </form>
     <p v-if="error" class="feedback error" role="alert">{{ error }}</p>

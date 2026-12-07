@@ -10,6 +10,7 @@ public enum ErrorCode {
     OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "이 소셜 로그인을 아직 사용할 수 없어요."),
     SIGNUP_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "가입 시간이 만료됐어요. 로그인부터 다시 해 주세요."),
     SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 가입된 계정이에요. 다시 로그인해 주세요."),
+    RECOVERY_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "복구할 수 있는 시간이 지났어요. 로그인부터 다시 해 주세요."),
     TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "약관 동의부터 해 주세요."),
     REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 항목에 모두 동의해 주세요."),
     TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요."),

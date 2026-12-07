@@ -1,5 +1,6 @@
 package com.wuxiamate.user.entity;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -39,6 +40,9 @@ public class User extends BaseTimeEntity {
 	/** WITHDRAWN: 탈퇴 신청 중 (30일 내 복구 가능) */
 	public enum Status { ACTIVE, WITHDRAWN }
 
+	/** 탈퇴 신청 후 복구 가능 기간, 지나면 계정과 모든 기록 정리 대상 */
+	public static final Duration RECOVERY_PERIOD = Duration.ofDays(30);
+
 	/** UUIDv7, 저장 전 앱에서 생성 (시간순 정렬, 주소 노출 시 가입자 수 비노출) */
 	@Id
 	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -69,20 +73,46 @@ public class User extends BaseTimeEntity {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	private User(String nickname, Role role) {
+	private User(String nickname, Sect sect, Role role) {
 		this.nickname = nickname;
-		this.sect = Sect.HWASAN;
+		this.sect = sect;
 		this.role = role;
 		this.status = Status.ACTIVE;
 	}
 
-	/** 신규 가입: 화산파, 일반 사용자, 활동 상태로 시작 */
-	public static User signUp(String nickname) {
-		return new User(nickname, Role.USER);
+	/** 신규 가입: 고른 문파, 일반 사용자, 활동 상태로 시작 */
+	public static User signUp(String nickname, Sect sect) {
+		return new User(nickname, sect, Role.USER);
 	}
 
-	/** 개발용 슈퍼 계정, local 시드 전용 (운영 DB 미생성) */
+	/** 개발용 슈퍼 계정, local 시드 전용 (운영 DB 미생성), 화산파 */
 	public static User devAdmin(String nickname) {
-		return new User(nickname, Role.ADMIN);
+		return new User(nickname, Sect.HWASAN, Role.ADMIN);
+	}
+
+	/**
+	 * 탈퇴 신청
+	 * - 상태 WITHDRAWN, 신청 시각 기록 (복구 기간 계산 기준)
+	 * - 무호·소셜 계정은 그대로 둠 → 복구 시 같은 이름으로 돌아옴
+	 */
+	public void withdraw(Instant now) {
+		this.status = Status.WITHDRAWN;
+		this.withdrawnAt = now;
+	}
+
+	/** 탈퇴 신청 철회: 상태 ACTIVE, 신청 시각 비움 (DB ck_users_withdrawn 짝 유지) */
+	public void restore() {
+		this.status = Status.ACTIVE;
+		this.withdrawnAt = null;
+	}
+
+	/** 탈퇴 신청 중이고 복구 기간(30일)이 아직 남았는지 */
+	public boolean isRecoverable(Instant now) {
+		return status == Status.WITHDRAWN && now.isBefore(recoverableUntil());
+	}
+
+	/** 복구 가능 마지막 시각 = 탈퇴 신청 시각 + 30일 (탈퇴 신청 중일 때만) */
+	public Instant recoverableUntil() {
+		return withdrawnAt == null ? null : withdrawnAt.plus(RECOVERY_PERIOD);
 	}
 }

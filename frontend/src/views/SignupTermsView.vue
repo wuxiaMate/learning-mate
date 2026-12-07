@@ -101,7 +101,7 @@ async function submit() {
 
 <template>
   <GateLayout title="입문 서약">
-    <p class="signup-step">가입 1 / 2 · 약관 동의</p>
+    <p class="signup-step">가입 1 / 3 · 약관 동의</p>
     <p class="intro">화산에 들기 전에 아래 내용을 확인하고 동의해 주세요.</p>
 
     <p v-if="phase === 'loading'" class="feedback" role="status">약관을 불러오고 있어요.</p>
