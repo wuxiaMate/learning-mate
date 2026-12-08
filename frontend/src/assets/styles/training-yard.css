@@ -280,7 +280,6 @@ progress.session-progress {
   font-weight: 700;
 }
 
-.yard.high-contrast .session-bar { --session-ink: #fff9ee; --session-secondary: #f5eadc; --session-accent: #ffdfa4; }
 
 .panel {
   --paper: #39291c;
@@ -546,7 +545,6 @@ progress { width: 100%; height: 9px; accent-color: var(--gold); }
 
 .switch-row > span { display: grid; gap: 3px; }
 .dialog-actions { justify-content: end; }
-.yard.high-contrast { --overlay: #13231f; --line: #e2c18b; }
 
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }

@@ -89,14 +89,12 @@ function replaceObject(target, value) {
   Object.assign(target, value)
 }
 
-const DEVICE_SETTINGS_DEFAULTS = { contrast: false, away: 20, autoResume: true }
-
 export const useJournalStore = defineStore('journal', () => {
   const plans = reactive([])
   const records = reactive([])
   const exams = reactive([])
   const groups = reactive({ subject: [], tag: [] })
-  const settings = reactive({ ...DEVICE_SETTINGS_DEFAULTS })
+  const settings = reactive({})
   const storageKey = ref(JOURNAL_STORAGE_KEY)
   const loadedFor = ref(null)
   const focusDay = ref(zonedDateKey(Date.now(), SERVICE_TIME_ZONE))
@@ -139,16 +137,12 @@ export const useJournalStore = defineStore('journal', () => {
     if (sample && !Object.hasOwn(sample, 'timelapse')) sample.timelapse = SAMPLE_TIMELAPSE
     replaceArray(exams, saved?.exams ?? starterExams(today))
     replaceObject(groups, saved?.groups ?? starterGroups())
-    const {
-      environment,
-      trainingSetup,
-      contrast = DEVICE_SETTINGS_DEFAULTS.contrast,
-      away = DEVICE_SETTINGS_DEFAULTS.away,
-      autoResume = DEVICE_SETTINGS_DEFAULTS.autoResume,
-    } = saved?.settings ?? {}
-    replaceObject(settings, { environment, trainingSetup, contrast, away, autoResume })
-    const legacySettings = Object.hasOwn(saved?.settings ?? {}, 'goal') ||
-      Object.hasOwn(saved?.settings ?? {}, 'timezone')
+    const savedSettings = saved?.settings ?? {}
+    const { environment, trainingSetup } = savedSettings
+    replaceObject(settings, { environment, trainingSetup })
+    const legacySettings = Object.keys(savedSettings).some(
+      (key) => key !== 'environment' && key !== 'trainingSetup',
+    )
     if (!saved?.exams || legacySettings) save()
   }
 
@@ -450,15 +444,6 @@ export const useJournalStore = defineStore('journal', () => {
     return { ok: true }
   }
 
-  /** 설정을 적용해요. 저장하지 못하면 이전 값으로 되돌려요. */
-  function applySettings(changes) {
-    const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, settings[key]]))
-    Object.assign(settings, changes)
-    if (save()) return true
-    Object.assign(settings, previous)
-    return false
-  }
-
   /* ---------- 하루 순공 목표 ---------- */
 
   /**
@@ -608,7 +593,6 @@ export const useJournalStore = defineStore('journal', () => {
     addRecord,
     updateRecord,
     applyCatalog,
-    applySettings,
     refreshDailyGoals,
     saveTodayGoal,
     goalForDate,

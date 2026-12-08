@@ -92,16 +92,15 @@ test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어
   await openFromNav(page, '설정')
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('설정')
-  await expect(dialog.locator('.settings-group h3')).toHaveText([
-    '순공 기준',
-    '자리 이탈',
-    '화면',
-    '내 계정',
-  ])
+  await expect(dialog.locator('.settings-group h3')).toHaveText(['순공 기준', '내 계정'])
   const goal = dialog.getByRole('spinbutton', { name: '하루 순공 목표 (분)' })
   await expect(goal).toHaveValue('120')
   await expect(goal).toHaveAttribute('min', '60')
   await expect(dialog.getByText('집계 시간대')).toHaveCount(0)
+  await expect(dialog.getByText('자리 이탈 기준')).toHaveCount(0)
+  await expect(dialog.getByText('돌아오면 자동 재개')).toHaveCount(0)
+  await expect(dialog.getByText('글자와 버튼을 진하게')).toHaveCount(0)
+  await expect(dialog.getByText('전체 화면')).toHaveCount(0)
   await goal.fill('90')
   await dialog.getByRole('button', { name: '적용' }).click()
   await expect(dialog.locator('#settings-status')).toHaveText('적용했어요.')
@@ -138,31 +137,4 @@ test.describe('브라우저가 다른 시간대인 경우', () => {
     await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
     await expect(page.locator('#status-goal-notice')).toHaveText('목표까지 34분')
   })
-})
-
-test('글자와 버튼을 진하게 하면 연무장에 고대비를 적용해요', async ({ page }) => {
-  await enterYard(page)
-  await openFromNav(page, '설정')
-  const dialog = panel(page)
-  await dialog.getByRole('switch', { name: '글자와 버튼을 진하게' }).check()
-  await expect(page.locator('main.yard')).not.toHaveClass(/high-contrast/)
-  await dialog.getByRole('button', { name: '적용' }).click()
-  await expect(page.locator('main.yard')).toHaveClass(/high-contrast/)
-})
-
-test('전체 화면 버튼은 지금 상태를 보여 주고 바꿔요', async ({ page }) => {
-  await enterYard(page)
-  await openFromNav(page, '설정')
-  const dialog = panel(page)
-  const button = dialog.locator('[data-action="fullscreen"]')
-  await expect(button).toHaveText('켜기')
-  await expect(button).toHaveAttribute('aria-label', '전체 화면 켜기')
-  await button.click()
-  await expect
-    .poll(async () => {
-      const label = (await button.textContent()).trim()
-      const status = (await dialog.locator('#settings-status').textContent()).trim()
-      return label === '끄기' || status === '전체 화면으로 전환할 수 없어요.'
-    })
-    .toBe(true)
 })

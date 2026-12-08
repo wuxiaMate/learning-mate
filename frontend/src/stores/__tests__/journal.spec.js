@@ -47,7 +47,7 @@ describe('불러오기', () => {
     expect(JSON.parse(localStorage.getItem(JOURNAL_STORAGE_KEY + ':7')).plans).toHaveLength(8)
   })
 
-  it('예전 설정을 읽을 때 수련 환경과 기기 설정을 보존해요', () => {
+  it('예전 설정을 읽을 때 마지막 수련 환경을 보존해요', () => {
     const trainingSetup = { prepare: { environment: { place: 'waterfall' } } }
     localStorage.setItem(
       JOURNAL_STORAGE_KEY + ':7',
@@ -60,9 +60,6 @@ describe('불러오기', () => {
     expect(journal.settings.trainingSetup).toEqual(trainingSetup)
     expect(JSON.parse(localStorage.getItem(JOURNAL_STORAGE_KEY + ':7')).settings).toEqual({
       trainingSetup,
-      contrast: true,
-      away: 5,
-      autoResume: true,
     })
   })
 

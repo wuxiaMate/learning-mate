@@ -137,7 +137,6 @@ onBeforeUnmount(() => {
     class="yard"
     :class="{
       'focus-mode': training.sceneActive,
-      'high-contrast': journal.settings.contrast,
       'hide-incense': hideIncense,
     }"
     :aria-label="yardLabel"
