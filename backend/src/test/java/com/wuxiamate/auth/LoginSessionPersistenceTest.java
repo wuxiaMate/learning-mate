@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -82,6 +83,29 @@ class LoginSessionPersistenceTest {
 		assertThat(me(cookie)).isEqualTo(200);
 		// 쿠키가 없으면 401
 		assertThat(me(null)).isEqualTo(401);
+	}
+
+	/**
+	 * 현재 브라우저의 로그아웃 범위 검증
+	 * 1. 같은 계정으로 독립 세션 두 개 생성
+	 * 2. 첫 세션을 로그아웃하고 기존 쿠키로 접근 시 401 확인
+	 * 3. 두 번째 세션은 200으로 계속 접근 가능한지 확인
+	 */
+	@Test
+	void 로그아웃하면_현재_세션만_종료된다() throws Exception {
+		String nickname = "세션" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
+		userId = userRepository.save(User.signUp(nickname, User.Sect.HWASAN)).getId();
+		AuthFlowClient first = new AuthFlowClient(port, new ArrayList<>());
+		AuthFlowClient second = new AuthFlowClient(port, new ArrayList<>());
+		String body = "{\"nickname\":\"" + nickname + "\"}";
+		HttpResponse<String> login = first.send("POST", "/api/dev/login", body);
+		assertThat(login.statusCode()).isEqualTo(200);
+		assertThat(second.send("POST", "/api/dev/login", body).statusCode()).isEqualTo(200);
+		String firstCookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+
+		assertThat(first.send("POST", "/api/auth/logout", null).statusCode()).isEqualTo(204);
+		assertThat(me(firstCookie)).isEqualTo(401);
+		assertThat(second.send("GET", "/api/auth/me", null).statusCode()).isEqualTo(200);
 	}
 
 	private int me(String cookie) throws Exception {

@@ -18,6 +18,10 @@ test('실제 세션으로 연무장에 들어가고, 로그아웃하면 세션�
   await page.locator('#yard-side').getByRole('button', { name: '설정' }).click()
   await expect(page.locator('.settings-identity strong')).toHaveText(user.nickname)
   await page.locator('#yard-panel').getByRole('button', { name: '로그아웃' }).click()
+  await page
+    .getByRole('dialog', { name: '로그아웃할까요?' })
+    .getByRole('button', { name: '로그아웃' })
+    .click()
   await expect(page).toHaveURL(/\/login\?reason=logged-out$/)
 
   const me = await page.request.get('/api/auth/me')
