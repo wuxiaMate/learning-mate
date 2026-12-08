@@ -9,6 +9,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import NicknameChangeForm from './NicknameChangeForm.vue'
 
 defineProps(PANEL_PROPS)
 const auth = useAuthStore()
@@ -189,5 +190,6 @@ async function logout() {
         로그아웃
       </button>
     </div>
+    <NicknameChangeForm />
   </section>
 </template>

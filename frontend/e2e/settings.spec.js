@@ -1,6 +1,92 @@
 import { expect, test } from '@playwright/test'
 import { enterYard, openFromNav, panel, panelTitle } from './support.js'
 
+test('입력을 멈추면 무호를 확인하고 저장한 무호를 설정과 연무장에 반영해요', async ({ page }) => {
+  const api = await enterYard(page, { paused: true })
+  const checked = []
+  const saved = []
+  await page.route('**/api/users/me/nickname-check', (route) => {
+    checked.push([route.request().method(), route.request().postDataJSON()])
+    return route.fulfill({ json: { success: true, data: { available: true }, error: null } })
+  })
+  await page.route('**/api/users/me/nickname', (route) => {
+    const body = route.request().postDataJSON()
+    saved.push([route.request().method(), body])
+    api.user = { ...api.user, nickname: body.nickname }
+    return route.fulfill({ json: { success: true, data: api.user, error: null } })
+  })
+
+  await openFromNav(page, '설정')
+  const dialog = panel(page)
+  const nickname = dialog.getByRole('textbox', { name: '새 무호' })
+  const change = dialog.getByRole('button', { name: '무호 변경' })
+  await nickname.fill('청연')
+  await page.clock.runFor(400)
+  await expect(change).toBeDisabled()
+  expect(checked).toEqual([])
+
+  await nickname.fill('매')
+  await page.clock.runFor(400)
+  await expect(change).toBeDisabled()
+  expect(checked).toEqual([])
+
+  await nickname.fill('매화')
+  await page.clock.runFor(200)
+  await nickname.fill('  매화검수  ')
+  await page.clock.runFor(399)
+  expect(checked).toEqual([])
+  await page.clock.runFor(1)
+  await expect(change).toBeEnabled()
+  expect(checked).toEqual([['POST', { nickname: '매화검수' }]])
+  await change.click()
+  await expect(dialog.getByText('무호를 변경했어요.')).toBeVisible()
+  expect(saved).toEqual([['PATCH', { nickname: '매화검수' }]])
+  await expect(dialog.locator('.settings-identity strong')).toHaveText('매화검수')
+  await expect(page.locator('.yard-character-identity strong')).toHaveText('매화검수')
+
+  await nickname.fill('청운검객')
+  await page.clock.runFor(400)
+  await change.click()
+  await expect(dialog.locator('.settings-identity strong')).toHaveText('청운검객')
+})
+
+test('중복 확인 결과와 저장 중 발생한 무호 충돌을 안내해요', async ({ page }) => {
+  await enterYard(page, { paused: true })
+  await page.route('**/api/users/me/nickname-check', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: { available: route.request().postDataJSON().nickname !== '이미쓴무호' },
+        error: null,
+      },
+    }),
+  )
+  await page.route('**/api/users/me/nickname', (route) =>
+    route.fulfill({
+      status: 409,
+      json: { success: false, data: null, error: { code: 'NICKNAME_TAKEN' } },
+    }),
+  )
+
+  await openFromNav(page, '설정')
+  const dialog = panel(page)
+  const nickname = dialog.getByRole('textbox', { name: '새 무호' })
+  const change = dialog.getByRole('button', { name: '무호 변경' })
+  const duplicate = dialog.getByText('이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요.')
+  await nickname.fill('이미쓴무호')
+  await page.clock.runFor(400)
+  await expect(duplicate).toBeVisible()
+  await expect(change).toBeDisabled()
+
+  await nickname.fill('매화검수')
+  await page.clock.runFor(400)
+  await change.click()
+  await expect(duplicate).toBeVisible()
+  await expect(nickname).toHaveValue('매화검수')
+  await expect(dialog.locator('.settings-identity strong')).toHaveText('청연')
+  await expect(change).toBeDisabled()
+})
+
 test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어와도 남아 있어요', async ({ page }) => {
   await enterYard(page)
   await openFromNav(page, '설정')
