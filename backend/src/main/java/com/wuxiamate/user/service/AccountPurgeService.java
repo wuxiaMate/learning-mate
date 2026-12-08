@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.growth.repository.UserGrowthRepository;
+import com.wuxiamate.subject.repository.SubjectRepository;
 import com.wuxiamate.user.repository.SocialAccountRepository;
 import com.wuxiamate.user.repository.UserDailyGoalRepository;
 import com.wuxiamate.user.repository.UserRepository;
@@ -29,6 +30,7 @@ public class AccountPurgeService {
 	private final UserDailyGoalRepository dailyGoalRepository;
 	private final UserSettingsRepository settingsRepository;
 	private final UserGrowthRepository growthRepository;
+	private final SubjectRepository subjectRepository;
 	private final SocialAccountRepository socialAccountRepository;
 	private final UserRepository userRepository;
 
@@ -37,8 +39,9 @@ public class AccountPurgeService {
 	 * 1. 약관 동의 이력
 	 * 2. 하루 목표 이력
 	 * 3. 설정, 성장 (DB에서도 CASCADE지만 순서를 드러내려고 직접 삭제)
-	 * 4. 소셜 계정 연결 → 같은 소셜 계정으로 새로 가입 가능
-	 * 5. 사용자 → 무호도 풀림
+	 * 4. 과목
+	 * 5. 소셜 계정 연결 → 같은 소셜 계정으로 새로 가입 가능
+	 * 6. 사용자 → 무호도 풀림
 	 */
 	@Transactional
 	public void purge(UUID userId) {
@@ -46,6 +49,7 @@ public class AccountPurgeService {
 		dailyGoalRepository.deleteAllOfUser(userId);
 		settingsRepository.deleteAllOfUser(userId);
 		growthRepository.deleteAllOfUser(userId);
+		subjectRepository.deleteAllOfUser(userId);
 		socialAccountRepository.deleteAllOfUser(userId);
 		userRepository.deleteById(userId);
 	}
