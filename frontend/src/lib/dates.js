@@ -1,5 +1,6 @@
 // 수련장에서 쓰는 날짜·시간 계산이에요. 날짜는 'YYYY-MM-DD' 문자열(dateKey)로 다뤄요.
 export const MINUTE = 60000
+export const SERVICE_TIME_ZONE = 'Asia/Seoul'
 export const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
 
 export const dayFormatter = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
@@ -95,7 +96,7 @@ export function formatElapsed(milliseconds) {
   return minutes + ':' + seconds
 }
 
-/** 기록 시각을 설정한 집계 시간대의 날짜로 바꿔요. */
+/** 기록 시각을 지정한 시간대의 날짜로 변환 */
 export function zonedDateKey(timestamp, timeZone) {
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone,

@@ -10,7 +10,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import GateLayout from '@/components/gate/GateLayout.vue'
 import { checkNickname } from '@/api/auth'
 import { errorCode, errorMessage, messageFor } from '@/api/errors'
-import { NICKNAME_MAX, NICKNAME_MIN } from '@/lib/inputLimits'
+import { NICKNAME_MAX, validNickname } from '@/lib/inputLimits'
 import { useSignupStore } from '@/stores/signup'
 
 const CHECK_DELAY_MS = 400
@@ -32,16 +32,6 @@ const error = ref(route.query.reason === 'nickname-taken' ? messageFor('NICKNAME
 const check = ref('idle')
 const checkMessage = computed(() => CHECK_MESSAGES[check.value] ?? '')
 let checkTimer = null
-
-/**
- * 앞뒤 공백 제거 후 코드 포인트 기준 길이 검사 (백엔드와 같은 기준, 이모지 1자)
- * - 맞으면 다듬은 값, 아니면 null
- */
-function validNickname(raw) {
-  const value = raw.trim()
-  const length = Array.from(value).length
-  return length >= NICKNAME_MIN && length <= NICKNAME_MAX ? value : null
-}
 
 /**
  * 입력이 바뀔 때마다 확인 예약 (디바운스)

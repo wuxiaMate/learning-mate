@@ -91,12 +91,15 @@ async function turn(step) {
     </div>
 
     <div id="journal-overview" class="status-today" :hidden="yard.boardIndex !== 0">
-      <label for="journal-focus-progress">오늘 순공</label>
+      <label v-if="overview.goal !== null" class="status-today-title" for="journal-focus-progress">
+        오늘 순공
+      </label>
+      <span v-else class="status-today-title">오늘 순공</span>
       <div class="status-today-values">
         <strong id="status-today-duration">{{ formatDuration(overview.duration) }}</strong>
         <span id="status-goal-notice">{{ overview.remaining }}</span>
       </div>
-      <div class="status-progress-line">
+      <div v-if="overview.goal !== null" class="status-progress-line">
         <progress
           id="journal-focus-progress"
           :max="overview.goal"

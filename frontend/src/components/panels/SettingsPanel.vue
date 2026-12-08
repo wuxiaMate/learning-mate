@@ -1,6 +1,6 @@
 <script setup>
-// 설정: 순공 기준, 자리 이탈, 화면, 내 계정을 한 화면에 두고 적용 버튼은 한 번만 보여 줘요.
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+// 설정의 하루 목표와 내 계정 관리
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
@@ -9,6 +9,8 @@ import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import MarketingConsentSetting from './MarketingConsentSetting.vue'
+import NicknameChangeForm from './NicknameChangeForm.vue'
 
 defineProps(PANEL_PROPS)
 const auth = useAuthStore()
@@ -18,73 +20,90 @@ const training = useTrainingStore()
 const yard = useYardStore()
 const router = useRouter()
 
-const TIMEZONES = [
-  { value: 'Asia/Seoul', label: '서울' },
-  { value: 'Asia/Tokyo', label: '도쿄' },
-  { value: 'America/Los_Angeles', label: '로스앤젤레스' },
-  { value: 'UTC', label: 'UTC' },
-]
-
-const form = reactive({
-  goal: journal.settings.goal,
-  timezone: journal.settings.timezone,
-  away: journal.settings.away,
-  autoResume: journal.settings.autoResume,
-  contrast: journal.settings.contrast,
-})
+const goal = ref(journal.todayGoalMinutes)
 const status = ref('')
 const signingOut = ref(false)
-const fullscreen = ref(Boolean(document.fullscreenElement))
-const fullscreenEnabled = Boolean(document.fullscreenEnabled)
+const logoutConfirm = ref(null)
+const logoutTrigger = ref(null)
+const logoutError = ref('')
 const nickname = computed(() => auth.user?.nickname || '청연')
-const fullscreenLabel = computed(() => (fullscreen.value ? '끄기' : '켜기'))
 
-function syncFullscreen() {
-  fullscreen.value = Boolean(document.fullscreenElement)
-}
+watch(
+  () => journal.todayGoalMinutes,
+  (minutes) => {
+    goal.value = minutes
+  },
+)
 
-onMounted(() => document.addEventListener('fullscreenchange', syncFullscreen))
-onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFullscreen))
+/**
+ * 하루 순공 목표 적용
+ * 1. 목표를 수정한 경우 서버에 오늘 목표 저장
+ * 2. 성공 시 적용 완료 표시, 실패 시 저장 오류 안내
+ */
+async function apply() {
+  if (journal.dailyGoalStatus !== 'ready' || journal.savingDailyGoal) return
 
-function apply() {
-  const changes = {
-    goal: Number(form.goal),
-    timezone: form.timezone,
-    away: Number(form.away),
-    autoResume: form.autoResume,
-    contrast: form.contrast,
+  status.value = ''
+  if (goal.value !== journal.todayGoalMinutes) {
+    try {
+      await journal.saveTodayGoal(Number(goal.value))
+    } catch (error) {
+      status.value = errorMessage(error, '하루 목표를 저장하지 못했어요. 다시 시도해 주세요.')
+      return
+    }
   }
-  status.value = journal.applySettings(changes)
-    ? '적용했어요.'
-    : '설정을 저장하지 못했어요. 다시 시도해 주세요.'
+
+  status.value = '적용했어요.'
 }
 
-function toggleFullscreen() {
-  const request = document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen()
-  request.catch(() => {
-    status.value = '전체 화면으로 전환할 수 없어요.'
-  })
+/**
+ * 로그아웃 확인 창 열기
+ * 1. 이전 요청의 오류 초기화
+ * 2. 확인 창을 열고 취소 버튼에 초점 이동
+ */
+function requestLogout() {
+  logoutError.value = ''
+  logoutConfirm.value.showModal()
 }
 
-// 백엔드 세션을 끝내고 정문으로 나가요. 하던 수련은 일시정지해 저장해 둬요.
+/**
+ * 확인 창 닫기 제어
+ * 1. 로그아웃 요청 중이면 Esc로 닫기 차단
+ */
+function onLogoutCancel(event) {
+  if (signingOut.value) event.preventDefault()
+}
+
+/**
+ * 확인 창 닫기 후 초점 복귀
+ * 1. 설정 화면의 로그아웃 버튼에 초점 이동
+ */
+function focusLogoutTrigger() {
+  logoutTrigger.value?.focus({ preventScroll: true })
+}
+
+/**
+ * 확인 버튼으로 로그아웃 실행
+ * 1. 현재 세션 종료 요청 (실패 시 확인 창에 오류 표시)
+ * 2. 진행 중 수련 일시정지와 화면 상태 정리
+ * 3. 정문으로 이동
+ */
 async function logout() {
   if (signingOut.value) return
   signingOut.value = true
-  status.value = ''
+  logoutError.value = ''
   try {
     await auth.signOut()
   } catch (error) {
-    status.value = errorMessage(error)
+    logoutError.value = errorMessage(error)
     signingOut.value = false
     return
   }
+  logoutConfirm.value?.close()
   yard.closePanel()
   training.suspend()
   yard.reset()
   rooms.leave()
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
   await router.replace({ name: 'login', query: { reason: 'logged-out' } })
 }
 </script>
@@ -98,79 +117,34 @@ async function logout() {
         <span class="settings-number"
           ><input
             id="daily-goal"
-            v-model="form.goal"
+            v-model="goal"
             type="number"
             name="goal"
-            min="1"
+            min="60"
             max="1440"
+            step="1"
             required
             aria-label="하루 순공 목표 (분)"
+            :disabled="journal.dailyGoalStatus !== 'ready' || journal.savingDailyGoal"
           /><span>분</span></span
         >
       </label>
-      <label class="settings-row">
-        <span>집계 시간대</span>
-        <select v-model="form.timezone" name="timezone">
-          <option v-for="zone in TIMEZONES" :key="zone.value" :value="zone.value">
-            {{ zone.label }}
-          </option>
-        </select>
-      </label>
-    </section>
-    <section class="settings-group" aria-labelledby="settings-away-title">
-      <h3 id="settings-away-title">자리 이탈</h3>
-      <label class="settings-row">
-        <span>자리 이탈 기준</span>
-        <span class="settings-number"
-          ><input
-            v-model="form.away"
-            type="number"
-            name="away"
-            min="1"
-            max="300"
-            required
-            aria-label="자리 이탈 기준 (초)"
-          /><span>초</span></span
-        >
-      </label>
-      <label class="settings-row"
-        ><span>돌아오면 자동 재개</span
-        ><input
-          v-model="form.autoResume"
-          class="settings-toggle"
-          name="autoResume"
-          type="checkbox"
-          role="switch"
-      /></label>
-    </section>
-    <section class="settings-group" aria-labelledby="settings-display-title">
-      <h3 id="settings-display-title">화면</h3>
-      <label class="settings-row"
-        ><span>글자와 버튼을 진하게</span
-        ><input
-          v-model="form.contrast"
-          class="settings-toggle"
-          name="contrast"
-          type="checkbox"
-          role="switch"
-      /></label>
-      <div class="settings-row">
-        <span>전체 화면</span>
-        <button
-          class="side-text-button"
-          type="button"
-          data-action="fullscreen"
-          :disabled="!fullscreenEnabled"
-          :aria-label="'전체 화면 ' + fullscreenLabel"
-          @click="toggleFullscreen"
-        >
-          {{ fullscreenLabel }}
+      <div v-if="journal.dailyGoalStatus === 'error'" class="settings-row">
+        <p class="hint" role="status">하루 목표를 불러오지 못했어요.</p>
+        <button class="side-text-button" type="button" @click="journal.refreshDailyGoals()">
+          다시 불러오기
         </button>
       </div>
     </section>
     <div class="settings-save">
       <p id="settings-status" class="hint" role="status">{{ status }}</p>
-      <button class="primary" type="submit">적용</button>
+      <button
+        class="primary"
+        type="submit"
+        :disabled="journal.dailyGoalStatus !== 'ready' || journal.savingDailyGoal"
+      >
+        {{ journal.savingDailyGoal ? '적용 중…' : '적용' }}
+      </button>
     </div>
   </form>
   <section class="settings-group settings-account" aria-labelledby="settings-account-title">
@@ -180,14 +154,67 @@ async function logout() {
         <strong>{{ nickname }}</strong> <span>화산문파</span>
       </p>
       <button
+        ref="logoutTrigger"
         class="side-text-button"
         type="button"
         data-action="logout"
         :disabled="signingOut"
-        @click="logout"
+        @click="requestLogout"
       >
         로그아웃
       </button>
     </div>
+    <NicknameChangeForm />
+    <MarketingConsentSetting />
   </section>
+
+  <dialog
+    ref="logoutConfirm"
+    class="logout-confirm"
+    aria-labelledby="settings-logout-title"
+    @cancel="onLogoutCancel"
+    @close="focusLogoutTrigger"
+  >
+    <h3 id="settings-logout-title">로그아웃할까요?</h3>
+    <p v-if="logoutError" class="hint" role="alert">{{ logoutError }}</p>
+    <div class="choices dialog-actions">
+      <button
+        class="quiet-button"
+        type="button"
+        autofocus
+        :disabled="signingOut"
+        @click="logoutConfirm.close()"
+      >
+        취소
+      </button>
+      <button class="primary" type="button" :disabled="signingOut" @click="logout">
+        {{ signingOut ? '로그아웃 중…' : '로그아웃' }}
+      </button>
+    </div>
+  </dialog>
 </template>
+
+<style scoped>
+.logout-confirm {
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f8eddb;
+  color: var(--paper);
+}
+
+.logout-confirm::backdrop {
+  background: rgb(27 20 14 / 48%);
+}
+
+.logout-confirm h3 {
+  margin: 0 0 14px;
+  font: 700 19px/1.4 var(--serif);
+}
+
+.logout-confirm .hint {
+  margin-bottom: 12px;
+}
+</style>

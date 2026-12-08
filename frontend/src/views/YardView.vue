@@ -4,6 +4,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
 import { images, staticPlaces } from '@/lib/assets'
+import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
@@ -30,6 +31,7 @@ const yardElement = ref(null)
 const navigation = ref(null)
 const sessionBar = ref(null)
 const prepareButton = ref(null)
+let focusDayTimer
 
 const environment = computed(() => {
   const session = training.session
@@ -111,12 +113,17 @@ function onPageHide() {
 }
 
 onMounted(() => {
+  if (owner) void journal.refreshDailyGoals()
+  focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)
+  document.addEventListener('visibilitychange', journal.syncFocusDay)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
   yardElement.value?.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
+  window.clearInterval(focusDayTimer)
+  document.removeEventListener('visibilitychange', journal.syncFocusDay)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
   stopAmbience?.()
@@ -130,7 +137,6 @@ onBeforeUnmount(() => {
     class="yard"
     :class="{
       'focus-mode': training.sceneActive,
-      'high-contrast': journal.settings.contrast,
       'hide-incense': hideIncense,
     }"
     :aria-label="yardLabel"
@@ -155,7 +161,7 @@ onBeforeUnmount(() => {
       :active="landscapeActive"
       :place="environment?.place ?? 'plum'"
       :sky-time="skyTime"
-      :timezone="journal.settings.timezone"
+      :timezone="SERVICE_TIME_ZONE"
       :progress="goalProgress"
     />
 

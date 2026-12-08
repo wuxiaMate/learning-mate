@@ -201,6 +201,95 @@ class SignupTermsTest {
 	}
 
 	@Test
+	void 하루_목표는_같은_날_덮어쓰고_지난_목표를_보존한다() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
+		assertThat(send("POST", "/api/auth/signup", signupJson()).statusCode()).isEqualTo(201);
+
+		UUID userId = jdbc.queryForObject(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		LocalDate today = jdbc.queryForObject("SELECT effective_from FROM user_daily_goals WHERE user_id = ?",
+				LocalDate.class, userId);
+		LocalDate yesterday = today.minusDays(1);
+		jdbc.update("UPDATE user_daily_goals SET effective_from = ? WHERE user_id = ?", yesterday, userId);
+
+		String path = "/api/users/me/daily-goals/today";
+		assertError(send("PUT", path, "{\"goalMinutes\":59}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{\"goalMinutes\":1441}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{\"goalMinutes\":90.5}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{}"), 400, "VALIDATION_FAILED");
+
+		assertThat(send("PUT", path, "{\"goalMinutes\":60}").statusCode()).isEqualTo(200);
+		HttpResponse<String> updated = send("PUT", path, "{\"goalMinutes\":1440,\"effectiveFrom\":\"" + yesterday + "\"}");
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(updated.body()).contains("\"effectiveFrom\":\"" + today + "\"", "\"goalMinutes\":1440");
+
+		assertThat(jdbc.queryForList("""
+				SELECT goal_minutes FROM user_daily_goals WHERE user_id = ? ORDER BY effective_from
+				""", Integer.class, userId)).containsExactly(120, 1440);
+		HttpResponse<String> history = send("GET", "/api/users/me/daily-goals", null);
+		assertThat(history.statusCode()).isEqualTo(200);
+		assertThat(history.body()).containsSubsequence(
+				"\"effectiveFrom\":\"" + yesterday + "\"", "\"goalMinutes\":120",
+				"\"effectiveFrom\":\"" + today + "\"", "\"goalMinutes\":1440");
+	}
+
+	@Test
+	void 하루_목표_조회와_저장은_로그인이_필요하다() throws Exception {
+		assertError(send("GET", "/api/users/me/daily-goals", null), 401, "UNAUTHENTICATED");
+		assertError(send("PUT", "/api/users/me/daily-goals/today", "{\"goalMinutes\":90}"), 401, "UNAUTHENTICATED");
+	}
+
+	/**
+	 * 마케팅 수신 변화와 중복 요청 검증
+	 * 1. 미동의로 가입한 뒤 조회 상태와 요청 검증 오류 확인
+	 * 2. 동의와 철회를 각각 반복해 최신 상태 반영 확인
+	 * 3. 사용자·약관 종류 기준 세 결정만 이력에 남는지 확인
+	 */
+	@Test
+	void 마케팅_수신_동의와_철회만_이력에_추가한다() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of(TermsType.MARKETING, false)));
+		assertThat(send("POST", "/api/auth/signup", signupJson()).statusCode()).isEqualTo(201);
+		String version = version(TermsType.MARKETING);
+		String path = "/api/users/me/marketing-consent";
+
+		HttpResponse<String> initial = send("GET", path, null);
+		assertThat(initial.statusCode()).isEqualTo(200);
+		assertThat(initial.body()).contains("\"agreed\":false", "\"version\":\"" + version + "\"");
+		assertError(send("PUT", path, "{\"agreed\":true,\"version\":\"2000-01-01\"}"),
+				409, "TERMS_VERSION_OUTDATED");
+		assertError(send("PUT", path, "{\"version\":\"" + version + "\"}"), 400, "VALIDATION_FAILED");
+
+		String optIn = "{\"agreed\":true,\"version\":\"" + version + "\"}";
+		String optOut = "{\"agreed\":false,\"version\":\"" + version + "\"}";
+		assertThat(send("PUT", path, optIn).body()).contains("\"agreed\":true");
+		assertThat(send("PUT", path, optIn).statusCode()).isEqualTo(200);
+		assertThat(send("GET", path, null).body()).contains("\"agreed\":true");
+		assertThat(send("PUT", path, optOut).body()).contains("\"agreed\":false");
+		assertThat(send("PUT", path, optOut).statusCode()).isEqualTo(200);
+
+		assertThat(jdbc.queryForList("""
+				SELECT t.agreed FROM user_terms_agreements t
+				JOIN social_accounts s ON s.user_id = t.user_id
+				WHERE s.provider_user_id = ? AND t.terms_type = 'MARKETING'
+				ORDER BY t.decided_at, t.id
+				""", Boolean.class, providerUserId)).containsExactly(false, true, false);
+	}
+
+	/**
+	 * 미인증 마케팅 수신 설정 접근 검증
+	 * 1. 로그인 세션 없이 조회·변경 요청 전송
+	 * 2. 두 응답 모두 401 UNAUTHENTICATED 확인
+	 */
+	@Test
+	void 마케팅_수신_조회와_변경은_로그인이_필요하다() throws Exception {
+		String path = "/api/users/me/marketing-consent";
+		assertError(send("GET", path, null), 401, "UNAUTHENTICATED");
+		assertError(send("PUT", path, "{\"agreed\":true,\"version\":\"2026-12-07\"}"), 401, "UNAUTHENTICATED");
+	}
+
+	@Test
 	void 모르는_문파로_가입하면_400() throws Exception {
 		startSignup();
 		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 // 시안 캡처를 찍은 날(2026-12-02 수요일)의 오후 1시로 시계를 맞춰요.
 export const NOW = new Date('2026-12-02T13:00:00+09:00')
-export const USER = { id: 41, nickname: '청연', timezone: 'Asia/Seoul', providers: ['GOOGLE'] }
+export const USER = { id: 41, nickname: '청연', providers: ['GOOGLE'] }
 
 // 가입 약관 목록 응답 (본문은 짧게)
 export const TERMS = [
@@ -51,8 +51,27 @@ function fail(status, code, message) {
  * 백엔드 인증 API(docs/backend/01-auth.md)를 흉내 내요.
  * @returns 호출 기록과 상태를 바꾸는 손잡이
  */
-export async function mockApi(page, { loggedIn = true, user = USER, callback = 'LOGGED_IN' } = {}) {
-  const state = { loggedIn, user, callback, calls: [] }
+export async function mockApi(
+  page,
+  { loggedIn = true, user = USER, callback = 'LOGGED_IN', time = NOW } = {},
+) {
+  const effectiveFrom = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul',
+    dateStyle: 'short',
+  }).format(time)
+  const marketingTerms = TERMS.find(({ type }) => type === 'MARKETING')
+  const state = {
+    loggedIn,
+    user,
+    callback,
+    calls: [],
+    marketingConsent: {
+      agreed: false,
+      version: marketingTerms.version,
+      summary: marketingTerms.summary,
+    },
+    dailyGoals: [{ effectiveFrom: '2026-11-01', goalMinutes: 120 }],
+  }
   await page.route('**/api/auth/me', (route) =>
     route.fulfill(
       state.loggedIn ? ok(state.user) : fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'),
@@ -62,6 +81,28 @@ export async function mockApi(page, { loggedIn = true, user = USER, callback = '
     state.calls.push({ type: 'logout' })
     state.loggedIn = false
     return route.fulfill({ status: 204, body: '' })
+  })
+  await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
+  await page.route('**/api/users/me/daily-goals/today', (route) => {
+    const { goalMinutes } = route.request().postDataJSON()
+    const saved = { effectiveFrom, goalMinutes }
+    state.calls.push({ type: 'daily-goal', goalMinutes })
+    state.dailyGoals = [
+      ...state.dailyGoals.filter((goal) => goal.effectiveFrom !== effectiveFrom),
+      saved,
+    ]
+    return route.fulfill(ok(saved))
+  })
+  await page.route('**/api/users/me/marketing-consent', (route) => {
+    if (!state.loggedIn) {
+      return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    }
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON()
+      state.calls.push({ type: 'marketing-consent', body })
+      state.marketingConsent = { ...state.marketingConsent, agreed: body.agreed }
+    }
+    return route.fulfill(ok(state.marketingConsent))
   })
   await page.route('**/api/auth/oauth/*/authorize-url', (route) => {
     const url = new URL(route.request().url())
@@ -120,7 +161,7 @@ export async function enterYard(page, { time = NOW, paused = false, ...options }
   } else {
     await page.clock.install({ time })
   }
-  const api = await mockApi(page, options)
+  const api = await mockApi(page, { ...options, time })
   await page.goto('/')
   await expect(page.locator('main.yard')).toBeVisible()
   return api

@@ -19,9 +19,6 @@
 }
 
 .yard-navigation:has(.side-toggle[aria-expanded="true"])::before { opacity: 1; }
-.yard.high-contrast .yard-navigation::before {
-  background: linear-gradient(90deg, #101e19 0 58%, transparent 100%);
-}
 
 .side-toggle {
   position: absolute;
@@ -307,12 +304,6 @@
   border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
-.stats-guide::before {
-  position: absolute;
-  inset: auto 0 var(--goal-height);
-  border-top: 1px dashed #9c7354;
-  content: '';
-}
 .stats-day-column {
   position: relative;
   display: grid;
@@ -325,12 +316,18 @@
 .stats-day-value { font-variant-numeric: tabular-nums; }
 .stats-day-name { font-weight: 700; }
 .stats-day-plot {
+  position: relative;
   display: flex;
   align-items: flex-end;
   width: min(45%, 33px);
   height: 100%;
 }
 .stats-day-fill { width: 100%; height: var(--day-height); border-radius: 3px 3px 0 0; background: #6a7b61; }
+.stats-day-goal {
+  position: absolute;
+  inset: auto -4px var(--goal-height);
+  border-top: 1px dashed #9c7354;
+}
 .stats-day-column[aria-current="date"] { color: #873a2e; font-weight: 700; }
 .stats-day-column[aria-current="date"] .stats-day-fill { background: #943e33; }
 .stats-day-column[aria-pressed="true"] { background: var(--paper-highlight); }
@@ -430,23 +427,8 @@
   border-bottom: 1px solid var(--line);
 }
 .settings-row > span:first-child { font-weight: 700; }
-.settings-row select { min-width: 134px; min-height: 36px; }
 .settings-number { display: inline-flex; align-items: baseline; gap: 6px; color: var(--soft); }
 .settings-number input[type="number"] { width: 68px; text-align: end; }
-.settings-row .settings-toggle {
-  appearance: none;
-  width: 34px;
-  height: 19px;
-  margin: 0;
-  border: 1px solid #ae9271;
-  border-radius: 12px;
-  background: radial-gradient(circle at 8px 50%, #927559 0 5px, transparent 6px), #e9dbc1;
-  cursor: pointer;
-}
-.settings-row .settings-toggle:checked {
-  border-color: #58674f;
-  background: radial-gradient(circle at calc(100% - 8px) 50%, #fff3de 0 5px, transparent 6px), #728268;
-}
 .settings-row button:disabled { opacity: .6; cursor: default; }
 .settings-save { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .settings-save .hint { margin: 0 auto 0 0; }

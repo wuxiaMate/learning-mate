@@ -9,3 +9,10 @@ export const EXAM_NAME_MAX = 40
 export const PLAN_TITLE_MAX = 100
 export const SESSION_TITLE_MAX = 100
 export const ROOM_NAME_MAX = 40
+
+/** 앞뒤 공백을 제거한 무호가 코드 포인트 기준 2~12자면 반환 */
+export function validNickname(raw) {
+  const value = raw.trim()
+  const length = Array.from(value).length
+  return length >= NICKNAME_MIN && length <= NICKNAME_MAX ? value : null
+}
