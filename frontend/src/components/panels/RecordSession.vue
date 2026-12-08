@@ -1,7 +1,7 @@
 <script setup>
 // 수련록의 한 회차: 시작 시각, 이름, 분량을 한 줄에 두고, 펼치면 구간 띠와 내공을 보여요.
 import { computed } from 'vue'
-import { clockFormatter, formatDuration } from '@/lib/dates'
+import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
 import { recordEvents } from '@/lib/records'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
@@ -20,9 +20,7 @@ const emit = defineEmits(['toggle'])
 const journal = useJournalStore()
 const yard = useYardStore()
 
-const clock = computed(() =>
-  clockFormatter(journal.settings.timezone).format(props.record.startedAt),
-)
+const clock = computed(() => clockFormatter(SERVICE_TIME_ZONE).format(props.record.startedAt))
 const events = computed(() => recordEvents(props.record))
 const note = computed(() => rewardNote(props.record).trim())
 

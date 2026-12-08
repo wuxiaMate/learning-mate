@@ -14,7 +14,7 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
   await expect(board.locator('#status-today-duration')).toHaveText('1시간 26분')
   await expect(board.locator('#status-goal-notice')).toHaveText('목표까지 34분')
-  await expect(board.locator('#status-totals dd')).toHaveText(['2시간 54분', '2일', '2/5 완료'])
+  await expect(board.locator('#status-totals dd')).toHaveText(['2시간 54분', '0일', '2/5 완료'])
   await expect(board.locator('#journal-focus-progress')).toHaveAttribute(
     'value',
     String(86 * 60000),

@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   MINUTE,
+  SERVICE_TIME_ZONE,
   WEEKDAYS,
   dateRange,
   daysBetween,
@@ -41,8 +42,6 @@ const searching = computed(() => state.period === 'range')
 const range = computed(() =>
   searching.value ? state.range : bounds(state.date || today.value, state.period),
 )
-const goal = computed(() => journal.settings.goal * MINUTE)
-
 const collected = computed(() => {
   const { from, to } = range.value
   const entries = []
@@ -56,6 +55,20 @@ const collected = computed(() => {
     daily.set(day, (daily.get(day) ?? 0) + record.duration)
   }
   return { entries, selectedEntries, daily }
+})
+
+const goalNote = computed(() => {
+  const { from, to } = range.value
+  const reference = today.value < from ? from : today.value > to ? to : today.value
+  const day = state.selectedDay || reference
+  const mark = dayMark(day, collected.value.daily.get(day) ?? 0)
+  if (mark.goal === null) return ''
+  const achievement = state.selectedDay
+    ? mark.duration >= mark.goal
+      ? ' · 달성'
+      : ' · 미달성'
+    : ''
+  return '하루 목표 ' + formatDuration(mark.goal) + achievement
 })
 
 const spanLabel = computed(() => intervalLabel(range.value, today.value, state.period))
@@ -79,36 +92,40 @@ const monthNav = computed(() => ({
   nextDisabled: chartMonth.value >= shiftMonth(range.value.to),
 }))
 
+/**
+ * 통계 날짜별 목표와 달성률 표시
+ * 1. 오늘까지 각 날짜에 적용된 목표를 조회
+ * 2. 목표가 있는 날의 순공을 해당 목표와 비교해 달성률 추가
+ */
 function dayMark(day, duration) {
   let label = longDayFormatter.format(localDate(day)) + ', 순공 ' + formatDuration(duration)
   const current = day === today.value
-  if (current) {
-    label += ', 하루 목표의 ' + Math.min(100, Math.round((duration / goal.value) * 100)) + '%'
+  const minutes = day <= today.value ? journal.goalForDate(day) : null
+  const goal = minutes === null ? null : minutes * MINUTE
+  if (goal !== null) {
+    label += ', 하루 목표의 ' + Math.min(100, Math.round((duration / goal) * 100)) + '%'
   }
-  return { day, duration, label, current, pressed: day === state.selectedDay }
+  return { day, duration, goal, label, current, pressed: day === state.selectedDay }
 }
 
 const dailyChart = computed(() => {
   const { daily } = collected.value
-  const dates = dateRange(range.value.from, days.value)
-  const peak = Math.max(1, goal.value, ...daily.values())
+  const marks = dateRange(range.value.from, days.value).map((day) =>
+    dayMark(day, daily.get(day) ?? 0),
+  )
+  const peak = Math.max(1, ...marks.map(({ goal, duration }) => Math.max(goal ?? 0, duration)))
   return {
-    style: {
-      '--day-columns': dates.length,
-      '--goal-height': (100 * goal.value) / peak + '%',
-    },
-    columns: dates.map((day, index) => {
-      const duration = daily.get(day) ?? 0
-      return {
-        ...dayMark(day, duration),
-        value: duration ? formatDuration(duration) : '–',
-        height: (100 * duration) / peak + '%',
-        name:
-          state.period === 'week'
-            ? WEEKDAYS[index]
-            : Number(day.slice(5, 7)) + '/' + Number(day.slice(8)),
-      }
-    }),
+    style: { '--day-columns': marks.length },
+    columns: marks.map((mark, index) => ({
+      ...mark,
+      value: mark.duration ? formatDuration(mark.duration) : '–',
+      height: (100 * mark.duration) / peak + '%',
+      goalHeight: mark.goal === null ? null : (100 * mark.goal) / peak + '%',
+      name:
+        state.period === 'week'
+          ? WEEKDAYS[index]
+          : Number(mark.day.slice(5, 7)) + '/' + Number(mark.day.slice(8)),
+    })),
   }
 })
 
@@ -322,7 +339,7 @@ function submitRange() {
             ›
           </button>
         </div>
-        <span class="stats-goal-note">하루 목표 {{ formatDuration(goal) }}</span>
+        <span v-if="goalNote" class="stats-goal-note" aria-live="polite">{{ goalNote }}</span>
       </header>
       <div class="stats-chart">
         <div v-if="showCalendar" class="stats-calendar">
@@ -372,9 +389,15 @@ function submitRange() {
             @click="selectDay(column.day)"
           >
             <span class="stats-day-value">{{ column.value }}</span>
-            <span class="stats-day-plot"
-              ><span class="stats-day-fill" :style="{ '--day-height': column.height }"></span
-            ></span>
+            <span class="stats-day-plot">
+              <span class="stats-day-fill" :style="{ '--day-height': column.height }"></span>
+              <span
+                v-if="column.goalHeight !== null"
+                class="stats-day-goal"
+                :style="{ '--goal-height': column.goalHeight }"
+                aria-hidden="true"
+              ></span>
+            </span>
             <span class="stats-day-name">{{ column.name }}</span>
           </button>
         </div>
@@ -414,7 +437,7 @@ function submitRange() {
         <section aria-labelledby="stats-time-title">
           <header class="stats-chart-heading">
             <h4 id="stats-time-title">시간대별 순공</h4>
-            <span class="stats-clock-note" :title="journal.settings.timezone">시작 시각 기준</span>
+            <span class="stats-clock-note" :title="SERVICE_TIME_ZONE">시작 시각 기준</span>
           </header>
           <div class="stats-by-time">
             <dl class="stats-rows">

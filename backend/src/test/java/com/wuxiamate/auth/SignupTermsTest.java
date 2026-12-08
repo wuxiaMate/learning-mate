@@ -201,6 +201,46 @@ class SignupTermsTest {
 	}
 
 	@Test
+	void 하루_목표는_같은_날_덮어쓰고_지난_목표를_보존한다() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
+		assertThat(send("POST", "/api/auth/signup", signupJson()).statusCode()).isEqualTo(201);
+
+		UUID userId = jdbc.queryForObject(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		LocalDate today = jdbc.queryForObject("SELECT effective_from FROM user_daily_goals WHERE user_id = ?",
+				LocalDate.class, userId);
+		LocalDate yesterday = today.minusDays(1);
+		jdbc.update("UPDATE user_daily_goals SET effective_from = ? WHERE user_id = ?", yesterday, userId);
+
+		String path = "/api/users/me/daily-goals/today";
+		assertError(send("PUT", path, "{\"goalMinutes\":59}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{\"goalMinutes\":1441}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{\"goalMinutes\":90.5}"), 400, "VALIDATION_FAILED");
+		assertError(send("PUT", path, "{}"), 400, "VALIDATION_FAILED");
+
+		assertThat(send("PUT", path, "{\"goalMinutes\":60}").statusCode()).isEqualTo(200);
+		HttpResponse<String> updated = send("PUT", path, "{\"goalMinutes\":1440,\"effectiveFrom\":\"" + yesterday + "\"}");
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(updated.body()).contains("\"effectiveFrom\":\"" + today + "\"", "\"goalMinutes\":1440");
+
+		assertThat(jdbc.queryForList("""
+				SELECT goal_minutes FROM user_daily_goals WHERE user_id = ? ORDER BY effective_from
+				""", Integer.class, userId)).containsExactly(120, 1440);
+		HttpResponse<String> history = send("GET", "/api/users/me/daily-goals", null);
+		assertThat(history.statusCode()).isEqualTo(200);
+		assertThat(history.body()).containsSubsequence(
+				"\"effectiveFrom\":\"" + yesterday + "\"", "\"goalMinutes\":120",
+				"\"effectiveFrom\":\"" + today + "\"", "\"goalMinutes\":1440");
+	}
+
+	@Test
+	void 하루_목표_조회와_저장은_로그인이_필요하다() throws Exception {
+		assertError(send("GET", "/api/users/me/daily-goals", null), 401, "UNAUTHENTICATED");
+		assertError(send("PUT", "/api/users/me/daily-goals/today", "{\"goalMinutes\":90}"), 401, "UNAUTHENTICATED");
+	}
+
+	@Test
 	void 모르는_문파로_가입하면_400() throws Exception {
 		startSignup();
 		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));

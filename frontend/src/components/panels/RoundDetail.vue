@@ -1,7 +1,7 @@
 <script setup>
 // 한 회차의 상세: 기록 수정, 계획·실제 순공과 내공, 수련 구간, 이벤트 기록, 타임랩스
 import { computed, nextTick, ref } from 'vue'
-import { clockFormatter, formatDuration } from '@/lib/dates'
+import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
 import { hasTimeline, recordEvents } from '@/lib/records'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
@@ -21,18 +21,17 @@ const editButton = ref(null)
 const statusLine = ref(null)
 const formKey = ref(0)
 
-const timezone = computed(() => journal.settings.timezone)
 const started = computed(() => {
   const date = new Intl.DateTimeFormat('ko-KR', {
     month: 'long',
     day: 'numeric',
     weekday: 'short',
-    timeZone: timezone.value,
+    timeZone: SERVICE_TIME_ZONE,
   })
   return (
     date.format(props.record.startedAt) +
     ' ' +
-    clockFormatter(timezone.value).format(props.record.startedAt)
+    clockFormatter(SERVICE_TIME_ZONE).format(props.record.startedAt)
   )
 })
 
@@ -61,7 +60,7 @@ const metrics = computed(() => {
 
 const events = computed(() => recordEvents(props.record))
 const eventRows = computed(() => {
-  const clock = clockFormatter(timezone.value, true)
+  const clock = clockFormatter(SERVICE_TIME_ZONE, true)
   return events.value.map((event, position) => {
     const duration =
       event.label === '목표 달성'

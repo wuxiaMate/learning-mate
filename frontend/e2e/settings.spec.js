@@ -88,7 +88,7 @@ test('중복 확인 결과와 저장 중 발생한 무호 충돌을 안내해요
 })
 
 test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어와도 남아 있어요', async ({ page }) => {
-  await enterYard(page)
+  const api = await enterYard(page)
   await openFromNav(page, '설정')
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('설정')
@@ -100,8 +100,8 @@ test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어
   ])
   const goal = dialog.getByRole('spinbutton', { name: '하루 순공 목표 (분)' })
   await expect(goal).toHaveValue('120')
-  await expect(dialog.getByRole('spinbutton', { name: '자리 이탈 기준 (초)' })).toHaveValue('20')
-  await expect(dialog.getByRole('switch', { name: '돌아오면 자동 재개' })).toBeChecked()
+  await expect(goal).toHaveAttribute('min', '60')
+  await expect(dialog.getByText('집계 시간대')).toHaveCount(0)
   await goal.fill('90')
   await dialog.getByRole('button', { name: '적용' }).click()
   await expect(dialog.locator('#settings-status')).toHaveText('적용했어요.')
@@ -110,10 +110,34 @@ test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어
 
   await openFromNav(page, '순공 통계')
   await expect(dialog.locator('.stats-goal-note')).toHaveText('하루 목표 1시간 30분')
+  const yesterday = dialog.locator('[data-stats-day="2026-12-01"]')
+  await expect(yesterday).toHaveAttribute('aria-label', /하루 목표의 73%/)
+  await yesterday.click()
+  await expect(dialog.locator('.stats-goal-note')).toHaveText('하루 목표 2시간 · 미달성')
+
+  await page.keyboard.press('Escape')
+  await openFromNav(page, '설정')
+  await goal.fill('60')
+  await dialog.getByRole('button', { name: '적용' }).click()
+  await expect(dialog.locator('#settings-status')).toHaveText('적용했어요.')
+  expect(api.calls.filter(({ type }) => type === 'daily-goal')).toEqual([
+    { type: 'daily-goal', goalMinutes: 90 },
+    { type: 'daily-goal', goalMinutes: 60 },
+  ])
 
   await page.reload()
   await openFromNav(page, '설정')
-  await expect(dialog.getByRole('spinbutton', { name: '하루 순공 목표 (분)' })).toHaveValue('90')
+  await expect(goal).toHaveValue('60')
+})
+
+test.describe('브라우저가 다른 시간대인 경우', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('한국 날짜로 오늘 순공을 집계해요', async ({ page }) => {
+    await enterYard(page)
+    await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
+    await expect(page.locator('#status-goal-notice')).toHaveText('목표까지 34분')
+  })
 })
 
 test('글자와 버튼을 진하게 하면 연무장에 고대비를 적용해요', async ({ page }) => {
@@ -124,18 +148,6 @@ test('글자와 버튼을 진하게 하면 연무장에 고대비를 적용해�
   await expect(page.locator('main.yard')).not.toHaveClass(/high-contrast/)
   await dialog.getByRole('button', { name: '적용' }).click()
   await expect(page.locator('main.yard')).toHaveClass(/high-contrast/)
-})
-
-test('집계 시간대를 바꾸면 기록 날짜를 그 시간대로 셈해요', async ({ page }) => {
-  await enterYard(page)
-  await openFromNav(page, '설정')
-  const dialog = panel(page)
-  await dialog.locator('select[name="timezone"]').selectOption('America/Los_Angeles')
-  await dialog.getByRole('button', { name: '적용' }).click()
-  await page.keyboard.press('Escape')
-  // 서울 오후 1시는 로스앤젤레스 전날 밤 8시예요: 12월 1일(현지)의 기록 3건이 오늘이 돼요.
-  await expect(page.locator('#status-today-duration')).toHaveText('2시간 11분')
-  await expect(page.locator('#status-goal-notice')).toHaveText('오늘 목표 달성')
 })
 
 test('전체 화면 버튼은 지금 상태를 보여 주고 바꿔요', async ({ page }) => {

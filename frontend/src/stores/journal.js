@@ -1,7 +1,9 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { getDailyGoals, putTodayDailyGoal } from '@/api/users'
 import {
   MINUTE,
+  SERVICE_TIME_ZONE,
   dateKey,
   endMinutes,
   formatDuration,
@@ -13,13 +15,14 @@ import {
 } from '@/lib/dates'
 
 /**
- * 수련 일정·수련록·시험·과목·설정 (시안 training-journal.js)
- * - 백엔드 계획·기록 API가 생기기 전까지 브라우저(localStorage)에 저장해요.
- * - 저장 키는 시안과 같고, 로그인한 사용자마다 따로 나눠요.
+ * 수련 일정·수련록·시험·과목·하루 목표
+ * - 계획·기록과 수련 환경은 사용자별로 브라우저에 저장
+ * - 하루 목표와 날짜별 적용 이력은 서버에서 관리
  */
 export const JOURNAL_STORAGE_KEY = 'learning-mate-pc-journal-v1'
 export const SAMPLE_TIMELAPSE = 'study-example'
 export const SUBJECT_COLORS = ['청록', '적갈', '황토', '남색']
+const DEFAULT_DAILY_GOAL_MINUTES = 120
 
 function starterPlans(today) {
   return [
@@ -54,7 +57,7 @@ function starterRecords(today) {
   ].map(([name, subject, offset, time, minutes, reward, mode, tag, exam]) => ({
     name,
     subject,
-    startedAt: new Date(shiftDate(today, offset) + 'T' + time).getTime(),
+    startedAt: new Date(shiftDate(today, offset) + 'T' + time + ':00+09:00').getTime(),
     duration: minutes * MINUTE,
     reward,
     mode,
@@ -77,14 +80,6 @@ function starterGroups() {
   }
 }
 
-export const DEFAULT_SETTINGS = {
-  goal: 120,
-  contrast: false,
-  timezone: 'Asia/Seoul',
-  away: 20,
-  autoResume: true,
-}
-
 function replaceArray(target, items) {
   target.splice(0, target.length, ...items)
 }
@@ -94,22 +89,35 @@ function replaceObject(target, value) {
   Object.assign(target, value)
 }
 
+const DEVICE_SETTINGS_DEFAULTS = { contrast: false, away: 20, autoResume: true }
+
 export const useJournalStore = defineStore('journal', () => {
   const plans = reactive([])
   const records = reactive([])
   const exams = reactive([])
   const groups = reactive({ subject: [], tag: [] })
-  const settings = reactive({ ...DEFAULT_SETTINGS })
+  const settings = reactive({ ...DEVICE_SETTINGS_DEFAULTS })
   const storageKey = ref(JOURNAL_STORAGE_KEY)
   const loadedFor = ref(null)
+  const focusDay = ref(zonedDateKey(Date.now(), SERVICE_TIME_ZONE))
+  const dailyGoals = ref([])
+  const dailyGoalStatus = ref('idle')
+  const savingDailyGoal = ref(false)
+  const todayGoalMinutes = computed(() => goalForDate(focusToday()))
+  let goalRequestVersion = 0
   let nextId = Date.now()
 
   /** 사용자별 저장소에서 읽고, 처음이면 시안의 예시 기록으로 시작해요. */
   function load(owner = '') {
+    syncFocusDay()
     const key = owner ? JOURNAL_STORAGE_KEY + ':' + owner : JOURNAL_STORAGE_KEY
     if (loadedFor.value === key) return
     storageKey.value = key
     loadedFor.value = key
+    goalRequestVersion++
+    dailyGoals.value = []
+    dailyGoalStatus.value = 'idle'
+    savingDailyGoal.value = false
     let saved
     try {
       saved = JSON.parse(localStorage.getItem(key))
@@ -118,7 +126,7 @@ export const useJournalStore = defineStore('journal', () => {
     }
     const today = dateKey()
     replaceArray(plans, saved?.plans ?? starterPlans(today))
-    replaceArray(records, saved?.records ?? starterRecords(today))
+    replaceArray(records, saved?.records ?? starterRecords(focusToday()))
     const sample = records.find(
       (record) =>
         record.name === 'DB 기출 풀이' &&
@@ -131,8 +139,17 @@ export const useJournalStore = defineStore('journal', () => {
     if (sample && !Object.hasOwn(sample, 'timelapse')) sample.timelapse = SAMPLE_TIMELAPSE
     replaceArray(exams, saved?.exams ?? starterExams(today))
     replaceObject(groups, saved?.groups ?? starterGroups())
-    replaceObject(settings, { ...DEFAULT_SETTINGS, ...saved?.settings })
-    if (!saved?.exams) save()
+    const {
+      environment,
+      trainingSetup,
+      contrast = DEVICE_SETTINGS_DEFAULTS.contrast,
+      away = DEVICE_SETTINGS_DEFAULTS.away,
+      autoResume = DEVICE_SETTINGS_DEFAULTS.autoResume,
+    } = saved?.settings ?? {}
+    replaceObject(settings, { environment, trainingSetup, contrast, away, autoResume })
+    const legacySettings = Object.hasOwn(saved?.settings ?? {}, 'goal') ||
+      Object.hasOwn(saved?.settings ?? {}, 'timezone')
+    if (!saved?.exams || legacySettings) save()
   }
 
   function save() {
@@ -150,11 +167,15 @@ export const useJournalStore = defineStore('journal', () => {
   /* ---------- 날짜 ---------- */
 
   function recordDate(record) {
-    return zonedDateKey(record.startedAt, settings.timezone)
+    return zonedDateKey(record.startedAt, SERVICE_TIME_ZONE)
+  }
+
+  function syncFocusDay() {
+    focusDay.value = zonedDateKey(Date.now(), SERVICE_TIME_ZONE)
   }
 
   function focusToday() {
-    return recordDate({ startedAt: Date.now() })
+    return focusDay.value
   }
 
   function totalDuration(entries) {
@@ -169,7 +190,7 @@ export const useJournalStore = defineStore('journal', () => {
 
   function timeBuckets(entries = weekRecords()) {
     const hourFormat = new Intl.DateTimeFormat('en-GB', {
-      timeZone: settings.timezone,
+      timeZone: SERVICE_TIME_ZONE,
       hour: 'numeric',
       hourCycle: 'h23',
     })
@@ -438,6 +459,65 @@ export const useJournalStore = defineStore('journal', () => {
     return false
   }
 
+  /* ---------- 하루 순공 목표 ---------- */
+
+  /**
+   * 서버의 적용 시작일 순으로 목표 이력 조회
+   * 1. 요청을 시작한 상태의 버전 보관
+   * 2. 사용자 변경 또는 새 조회 이후 도착한 응답 무시
+   * 3. 성공 시 이력 교체, 실패 시 설정에서 재시도 가능 상태 표시
+   */
+  async function refreshDailyGoals() {
+    const version = ++goalRequestVersion
+    dailyGoalStatus.value = 'loading'
+    try {
+      const goals = await getDailyGoals()
+      if (version !== goalRequestVersion) return
+      dailyGoals.value = goals
+      dailyGoalStatus.value = 'ready'
+    } catch {
+      if (version === goalRequestVersion) dailyGoalStatus.value = 'error'
+    }
+  }
+
+  /**
+   * 오늘 목표 저장
+   * 1. 요청 도중 중복 저장 잠금
+   * 2. 서버가 반환한 적용일의 행을 교체하고 날짜순 유지
+   * 3. 변경된 계정의 목표 이력 보호
+   */
+  async function saveTodayGoal(goalMinutes) {
+    if (savingDailyGoal.value) return
+    const owner = loadedFor.value
+    savingDailyGoal.value = true
+    try {
+      const saved = await putTodayDailyGoal(goalMinutes)
+      if (loadedFor.value !== owner) return
+      const otherDays = dailyGoals.value.filter(
+        (goal) => goal.effectiveFrom !== saved.effectiveFrom,
+      )
+      dailyGoals.value = [...otherDays, saved].sort((a, b) =>
+        a.effectiveFrom.localeCompare(b.effectiveFrom),
+      )
+      syncFocusDay()
+    } finally {
+      if (loadedFor.value === owner) savingDailyGoal.value = false
+    }
+  }
+
+  /**
+   * 날짜에 적용되는 하루 목표 조회
+   * 1. 해당 날짜까지의 이력 중 가장 최근 행의 목표 반환
+   * 2. 오늘 적용될 이력이 없는 계정은 조회 성공 후 기본 120분 표시
+   * 3. 목표 적용 전 날짜나 첫 조회 실패 시 null 반환
+   */
+  function goalForDate(day) {
+    const goal = dailyGoals.value.findLast(({ effectiveFrom }) => effectiveFrom <= day)
+    if (goal) return goal.goalMinutes
+    if (day === focusToday() && dailyGoalStatus.value === 'ready') return DEFAULT_DAILY_GOAL_MINUTES
+    return null
+  }
+
   /* ---------- 수련 현황 ---------- */
 
   /**
@@ -447,27 +527,37 @@ export const useJournalStore = defineStore('journal', () => {
    */
   function overview(session = null, activeElapsed = 0) {
     const today = focusToday()
-    const saved = totalDuration(records.filter((record) => recordDate(record) === today))
+    const dailyDurations = new Map()
+    for (const record of records) {
+      const day = recordDate(record)
+      dailyDurations.set(day, (dailyDurations.get(day) ?? 0) + record.duration)
+    }
+    const saved = dailyDurations.get(today) ?? 0
     const activeDate = session ? recordDate(session) : ''
     const active = session ? Math.min(activeElapsed, session.target ?? Infinity) : 0
     const duration = saved + (activeDate === today ? active : 0)
-    const goal = settings.goal * MINUTE
-    const remainingMinutes = Math.max(0, Math.ceil((goal - duration) / MINUTE))
-    const remaining = remainingMinutes
-      ? '목표까지 ' + formatDuration(remainingMinutes * MINUTE)
-      : '오늘 목표 달성'
-    const goalLabel = '오늘 목표 ' + formatDuration(goal)
+    const goalMinutes = todayGoalMinutes.value
+    const goal = goalMinutes === null ? null : goalMinutes * MINUTE
+    let remaining =
+      dailyGoalStatus.value === 'error' ? '목표를 불러오지 못했어요.' : '목표 불러오는 중…'
+    if (goal !== null) {
+      const minutes = Math.ceil((goal - duration) / MINUTE)
+      remaining = minutes > 0 ? '목표까지 ' + formatDuration(minutes * MINUTE) : '오늘 목표 달성'
+    }
+    const goalLabel = goal === null ? '' : '오늘 목표 ' + formatDuration(goal)
 
     const weekStart = startOfWeek(today)
     const weekEnd = shiftDate(weekStart, 6)
     const weeklyDuration =
       totalDuration(weekRecords(today)) +
       (activeDate >= weekStart && activeDate <= weekEnd ? active : 0)
-    const trainingDays = new Set(records.map(recordDate))
-    if (active >= 1000) trainingDays.add(activeDate)
+    const reachedGoal = (day) => {
+      const minutes = goalForDate(day)
+      return minutes !== null && (dailyDurations.get(day) ?? 0) >= minutes * MINUTE
+    }
     let streak = 0
-    let day = trainingDays.has(today) ? today : shiftDate(today, -1)
-    while (trainingDays.has(day)) {
+    let day = reachedGoal(today) ? today : shiftDate(today, -1)
+    while (reachedGoal(day)) {
       streak++
       day = shiftDate(day, -1)
     }
@@ -492,9 +582,13 @@ export const useJournalStore = defineStore('journal', () => {
     exams,
     groups,
     settings,
+    dailyGoalStatus,
+    savingDailyGoal,
+    todayGoalMinutes,
     load,
     save,
     recordDate,
+    syncFocusDay,
     focusToday,
     totalDuration,
     weekRecords,
@@ -515,6 +609,9 @@ export const useJournalStore = defineStore('journal', () => {
     updateRecord,
     applyCatalog,
     applySettings,
+    refreshDailyGoals,
+    saveTodayGoal,
+    goalForDate,
     overview,
   }
 })

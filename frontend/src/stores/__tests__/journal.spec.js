@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { getDailyGoals, putTodayDailyGoal } from '@/api/users'
 import { JOURNAL_STORAGE_KEY, SAMPLE_TIMELAPSE, useJournalStore } from '../journal'
+
+vi.mock('@/api/users', () => ({ getDailyGoals: vi.fn(), putTodayDailyGoal: vi.fn() }))
 
 const MINUTE = 60_000
 const TODAY = '2026-12-02'
@@ -16,6 +19,7 @@ beforeEach(() => {
   localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-02T13:00:00+09:00'))
+  vi.mocked(getDailyGoals).mockResolvedValue([{ effectiveFrom: '2026-11-30', goalMinutes: 120 }])
 })
 
 afterEach(() => {
@@ -39,8 +43,27 @@ describe('불러오기', () => {
     expect(journal.records.filter((record) => record.timelapse === SAMPLE_TIMELAPSE)).toHaveLength(
       1,
     )
-    expect(journal.settings).toMatchObject({ goal: 120, timezone: 'Asia/Seoul', away: 20 })
+    expect(journal.settings.trainingSetup).toBeUndefined()
     expect(JSON.parse(localStorage.getItem(JOURNAL_STORAGE_KEY + ':7')).plans).toHaveLength(8)
+  })
+
+  it('예전 설정을 읽을 때 수련 환경과 기기 설정을 보존해요', () => {
+    const trainingSetup = { prepare: { environment: { place: 'waterfall' } } }
+    localStorage.setItem(
+      JOURNAL_STORAGE_KEY + ':7',
+      JSON.stringify({
+        exams: [],
+        settings: { goal: 60, timezone: 'UTC', away: 5, contrast: true, trainingSetup },
+      }),
+    )
+    const journal = loadJournal()
+    expect(journal.settings.trainingSetup).toEqual(trainingSetup)
+    expect(JSON.parse(localStorage.getItem(JOURNAL_STORAGE_KEY + ':7')).settings).toEqual({
+      trainingSetup,
+      contrast: true,
+      away: 5,
+      autoResume: true,
+    })
   })
 
   it('사용자마다 따로 저장해요', () => {
@@ -166,8 +189,6 @@ describe('계획', () => {
     expect(result.conflict.message).toBe('계획을 저장하지 못했어요. 다시 시도해 주세요.')
     expect(journal.plans).toHaveLength(8)
     expect(journal.groups.subject).toHaveLength(3)
-    expect(journal.applySettings({ goal: 30 })).toBe(false)
-    expect(journal.settings.goal).toBe(120)
   })
 })
 
@@ -245,26 +266,47 @@ describe('기록', () => {
 })
 
 describe('수련 현황', () => {
-  it('오늘 순공, 남은 목표, 이번 주 누적, 연속 수련, 오늘 계획을 셈해요', () => {
+  it('오늘 순공, 남은 목표, 이번 주 누적, 연속 수련, 오늘 계획을 셈해요', async () => {
     const journal = loadJournal()
+    await journal.refreshDailyGoals()
     const overview = journal.overview()
     expect(overview.duration).toBe(86 * MINUTE)
     expect(overview.remaining).toBe('목표까지 34분')
     expect(overview.goalLabel).toBe('오늘 목표 2시간')
     expect(overview.totals).toEqual([
       ['이번 주 누적', '2시간 54분'],
-      ['연속 수련', '2일'],
+      ['연속 수련', '0일'],
       ['오늘 계획', '2/5 완료'],
     ])
   })
 
-  it('진행 중인 수련은 오늘과 이번 주에 한 번씩 더해요', () => {
+  it('진행 중인 수련은 오늘과 이번 주에 한 번씩 더해요', async () => {
     const journal = loadJournal()
+    await journal.refreshDailyGoals()
     const session = { startedAt: Date.now(), target: 50 * MINUTE }
     const overview = journal.overview(session, 60 * MINUTE)
     expect(overview.duration).toBe(136 * MINUTE)
     expect(overview.remaining).toBe('오늘 목표 달성')
     expect(overview.totals[0]).toEqual(['이번 주 누적', '3시간 44분'])
+  })
+
+  it('서버가 돌려준 날짜의 목표만 덮어쓰고 연속 달성일을 다시 계산해요', async () => {
+    vi.mocked(getDailyGoals).mockResolvedValue([
+      { effectiveFrom: '2026-12-01', goalMinutes: 70 },
+      { effectiveFrom: TODAY, goalMinutes: 120 },
+    ])
+    const journal = loadJournal()
+    await journal.refreshDailyGoals()
+
+    expect(journal.goalForDate('2026-11-30')).toBeNull()
+    expect(journal.overview().totals[1]).toEqual(['연속 수련', '1일'])
+
+    vi.mocked(putTodayDailyGoal).mockResolvedValue({ effectiveFrom: TODAY, goalMinutes: 60 })
+    await journal.saveTodayGoal(60)
+
+    expect(journal.goalForDate('2026-12-01')).toBe(70)
+    expect(journal.todayGoalMinutes).toBe(60)
+    expect(journal.overview().totals[1]).toEqual(['연속 수련', '2일'])
   })
 
   it('시간대별 순공은 집계 시간대의 시작 시각으로 나눠요', () => {
