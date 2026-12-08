@@ -4,10 +4,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.wuxiamate.user.entity.User;
+
+import jakarta.persistence.LockModeType;
 
 /**
  * users 테이블 접근 (DAO 역할)
@@ -59,4 +62,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 	boolean existsByNicknameLowerExcludingUser(
 			@Param("nickname") String nickname,
 			@Param("userId") UUID userId);
+
+	// ------------------------------------------------------------
+	// 3. 사용자 단위 동시 변경 제어
+	// ------------------------------------------------------------
+
+	/**
+	 * 변경 트랜잭션의 사용자 조회
+	 * 1. 사용자 ID로 행을 조회하면서 쓰기 잠금 획득
+	 * 2. 이후 같은 사용자의 변경 요청을 순서대로 처리 (대상이 없으면 빈 Optional 반환)
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from User u where u.id = :userId")
+	Optional<User> findByIdForUpdate(@Param("userId") UUID userId);
 }

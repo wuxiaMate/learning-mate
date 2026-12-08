@@ -19,9 +19,12 @@ import com.wuxiamate.auth.dto.response.NicknameCheckResponse;
 import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.user.dto.request.DailyGoalRequest;
+import com.wuxiamate.user.dto.request.MarketingConsentRequest;
 import com.wuxiamate.user.dto.response.DailyGoalResponse;
+import com.wuxiamate.user.dto.response.MarketingConsentResponse;
 import com.wuxiamate.user.dto.response.UserResponse;
 import com.wuxiamate.user.service.DailyGoalService;
+import com.wuxiamate.user.service.MarketingConsentService;
 import com.wuxiamate.user.service.UserService;
 
 import jakarta.validation.Valid;
@@ -29,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 로그인 사용자 설정 API
- * - 로그인 세션의 사용자 ID를 기준으로 무호와 하루 순공 목표 관리
+ * - 로그인 세션의 사용자 ID를 기준으로 무호, 하루 순공 목표, 마케팅 수신 관리
  * - 응답 캐시 금지
  */
 @RestController
@@ -39,6 +42,7 @@ public class UserController {
 
 	private final UserService userService;
 	private final DailyGoalService dailyGoalService;
+	private final MarketingConsentService marketingConsentService;
 
 	// ------------------------------------------------------------
 	// 1. 무호 확인 및 변경
@@ -109,5 +113,36 @@ public class UserController {
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
 				.body(ApiResponse.ok(goal));
+	}
+
+	// ------------------------------------------------------------
+	// 3. 마케팅 수신 동의 조회 및 변경
+	// ------------------------------------------------------------
+
+	/**
+	 * GET /marketing-consent: 현재 마케팅 수신 여부 조회
+	 * 1. 로그인 세션의 사용자 ID로 조회 (미로그인 401 UNAUTHENTICATED)
+	 * 2. 200 응답에 수신 동의 상태와 시행 약관 정보 반환
+	 */
+	@GetMapping("/marketing-consent")
+	public ResponseEntity<ApiResponse<MarketingConsentResponse>> getMarketingConsent(@LoginUser UUID userId) {
+		return ResponseEntity.ok()
+				.cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(marketingConsentService.getConsent(userId)));
+	}
+
+	/**
+	 * PUT /marketing-consent: 마케팅 수신 동의 또는 철회
+	 * 1. 로그인 세션과 요청 본문 검증 (미로그인 401 UNAUTHENTICATED, 입력 누락 400 VALIDATION_FAILED)
+	 * 2. 약관 버전과 선택을 서비스에 전달 (버전 불일치 409 TERMS_VERSION_OUTDATED, 사용자 없음 404 USER_NOT_FOUND)
+	 * 3. 200 응답에 반영된 수신 상태와 시행 약관 정보 반환
+	 */
+	@PutMapping(path = "/marketing-consent", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ApiResponse<MarketingConsentResponse>> saveMarketingConsent(
+			@LoginUser UUID userId, @Valid @RequestBody MarketingConsentRequest body) {
+		MarketingConsentResponse consent = marketingConsentService.saveConsent(userId, body.agreed(), body.version());
+		return ResponseEntity.ok()
+				.cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(consent));
 	}
 }

@@ -59,11 +59,17 @@ export async function mockApi(
     timeZone: 'Asia/Seoul',
     dateStyle: 'short',
   }).format(time)
+  const marketingTerms = TERMS.find(({ type }) => type === 'MARKETING')
   const state = {
     loggedIn,
     user,
     callback,
     calls: [],
+    marketingConsent: {
+      agreed: false,
+      version: marketingTerms.version,
+      summary: marketingTerms.summary,
+    },
     dailyGoals: [{ effectiveFrom: '2026-11-01', goalMinutes: 120 }],
   }
   await page.route('**/api/auth/me', (route) =>
@@ -86,6 +92,17 @@ export async function mockApi(
       saved,
     ]
     return route.fulfill(ok(saved))
+  })
+  await page.route('**/api/users/me/marketing-consent', (route) => {
+    if (!state.loggedIn) {
+      return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    }
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON()
+      state.calls.push({ type: 'marketing-consent', body })
+      state.marketingConsent = { ...state.marketingConsent, agreed: body.agreed }
+    }
+    return route.fulfill(ok(state.marketingConsent))
   })
   await page.route('**/api/auth/oauth/*/authorize-url', (route) => {
     const url = new URL(route.request().url())

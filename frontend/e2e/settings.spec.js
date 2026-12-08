@@ -1,6 +1,57 @@
 import { expect, test } from '@playwright/test'
 import { enterYard, openFromNav, panel, panelTitle } from './support.js'
 
+test('마케팅 수신을 켜고 끄면 저장되고 설정에 다시 들어와도 유지돼요', async ({ page }) => {
+  const api = await enterYard(page)
+  await openFromNav(page, '설정')
+  const control = panel(page).getByRole('switch', { name: '마케팅 수신 동의' })
+  await expect(control).toBeEnabled()
+  await expect(control).not.toBeChecked()
+  await control.check()
+  await expect(panel(page).getByText('마케팅 수신에 동의했어요.')).toBeVisible()
+  await page.reload()
+  await openFromNav(page, '설정')
+  await expect(control).toBeChecked()
+  await control.uncheck()
+  await expect(panel(page).getByText('마케팅 수신 동의를 철회했어요.')).toBeVisible()
+  expect(api.calls.filter(({ type }) => type === 'marketing-consent')).toEqual([
+    { type: 'marketing-consent', body: { agreed: true, version: '2026-12-07' } },
+    { type: 'marketing-consent', body: { agreed: false, version: '2026-12-07' } },
+  ])
+})
+
+test('마케팅 약관이 바뀌면 선택을 복원하고 새 약관으로 다시 요청해요', async ({ page }) => {
+  const api = await enterYard(page)
+  await openFromNav(page, '설정')
+  const control = panel(page).getByRole('switch', { name: '마케팅 수신 동의' })
+  await expect(control).toBeEnabled()
+
+  await page.route(
+    '**/api/users/me/marketing-consent',
+    (route) => {
+      api.marketingConsent = { ...api.marketingConsent, version: '2026-12-08' }
+      return route.fulfill({
+        status: 409,
+        json: { success: false, data: null, error: { code: 'TERMS_VERSION_OUTDATED' } },
+      })
+    },
+    { times: 1 },
+  )
+  await control.check()
+  await expect(
+    panel(page).getByText('약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요.'),
+  ).toBeVisible()
+  await expect(control).not.toBeChecked()
+  await expect(control).toBeEnabled()
+
+  await control.check()
+  await expect(panel(page).getByText('마케팅 수신에 동의했어요.')).toBeVisible()
+  expect(api.calls.at(-1)).toEqual({
+    type: 'marketing-consent',
+    body: { agreed: true, version: '2026-12-08' },
+  })
+})
+
 test('입력을 멈추면 무호를 확인하고 저장한 무호를 설정과 연무장에 반영해요', async ({ page }) => {
   const api = await enterYard(page, { paused: true })
   const checked = []

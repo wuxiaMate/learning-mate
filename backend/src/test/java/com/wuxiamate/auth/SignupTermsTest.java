@@ -240,6 +240,55 @@ class SignupTermsTest {
 		assertError(send("PUT", "/api/users/me/daily-goals/today", "{\"goalMinutes\":90}"), 401, "UNAUTHENTICATED");
 	}
 
+	/**
+	 * 마케팅 수신 변화와 중복 요청 검증
+	 * 1. 미동의로 가입한 뒤 조회 상태와 요청 검증 오류 확인
+	 * 2. 동의와 철회를 각각 반복해 최신 상태 반영 확인
+	 * 3. 사용자·약관 종류 기준 세 결정만 이력에 남는지 확인
+	 */
+	@Test
+	void 마케팅_수신_동의와_철회만_이력에_추가한다() throws Exception {
+		startSignup();
+		send("POST", "/api/auth/signup/terms", termsJson(Map.of(TermsType.MARKETING, false)));
+		assertThat(send("POST", "/api/auth/signup", signupJson()).statusCode()).isEqualTo(201);
+		String version = version(TermsType.MARKETING);
+		String path = "/api/users/me/marketing-consent";
+
+		HttpResponse<String> initial = send("GET", path, null);
+		assertThat(initial.statusCode()).isEqualTo(200);
+		assertThat(initial.body()).contains("\"agreed\":false", "\"version\":\"" + version + "\"");
+		assertError(send("PUT", path, "{\"agreed\":true,\"version\":\"2000-01-01\"}"),
+				409, "TERMS_VERSION_OUTDATED");
+		assertError(send("PUT", path, "{\"version\":\"" + version + "\"}"), 400, "VALIDATION_FAILED");
+
+		String optIn = "{\"agreed\":true,\"version\":\"" + version + "\"}";
+		String optOut = "{\"agreed\":false,\"version\":\"" + version + "\"}";
+		assertThat(send("PUT", path, optIn).body()).contains("\"agreed\":true");
+		assertThat(send("PUT", path, optIn).statusCode()).isEqualTo(200);
+		assertThat(send("GET", path, null).body()).contains("\"agreed\":true");
+		assertThat(send("PUT", path, optOut).body()).contains("\"agreed\":false");
+		assertThat(send("PUT", path, optOut).statusCode()).isEqualTo(200);
+
+		assertThat(jdbc.queryForList("""
+				SELECT t.agreed FROM user_terms_agreements t
+				JOIN social_accounts s ON s.user_id = t.user_id
+				WHERE s.provider_user_id = ? AND t.terms_type = 'MARKETING'
+				ORDER BY t.decided_at, t.id
+				""", Boolean.class, providerUserId)).containsExactly(false, true, false);
+	}
+
+	/**
+	 * 미인증 마케팅 수신 설정 접근 검증
+	 * 1. 로그인 세션 없이 조회·변경 요청 전송
+	 * 2. 두 응답 모두 401 UNAUTHENTICATED 확인
+	 */
+	@Test
+	void 마케팅_수신_조회와_변경은_로그인이_필요하다() throws Exception {
+		String path = "/api/users/me/marketing-consent";
+		assertError(send("GET", path, null), 401, "UNAUTHENTICATED");
+		assertError(send("PUT", path, "{\"agreed\":true,\"version\":\"2026-12-07\"}"), 401, "UNAUTHENTICATED");
+	}
+
 	@Test
 	void 모르는_문파로_가입하면_400() throws Exception {
 		startSignup();
