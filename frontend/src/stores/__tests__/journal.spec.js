@@ -190,32 +190,26 @@ describe('계획', () => {
 })
 
 describe('과목', () => {
-  it('이름을 바꾸면 계획과 기록도 함께 바꾸고, 삭제하면 계획에서만 비워요', () => {
+  it('기존 과목 연결을 ID로 저장하고 이름 변경과 삭제를 반영해요', () => {
     const journal = loadJournal()
-    expect(journal.applyCatalog({ index: '0', name: 'DB', color: '남색' })).toEqual({ ok: true })
-    expect(journal.groups.subject[0]).toEqual({ name: 'DB', color: '남색' })
-    expect(journal.plans.filter((plan) => plan.subject === 'DB')).toHaveLength(4)
-    expect(journal.records.filter((record) => record.subject === 'DB')).toHaveLength(4)
+    const old = { ...journal.records[0] }
+    journal.syncSubjectLinks(
+      (id) => (id === 'db-id' ? '데이터베이스' : undefined),
+      (name) => (name === '데이터베이스' ? 'db-id' : undefined),
+    )
+    expect(journal.records[0].subjectId).toBe('db-id')
+    journal.syncSubjectLinks((id) => (id === 'db-id' ? 'DB' : undefined))
+    expect(journal.plans.filter(({ subject }) => subject === 'DB')).toHaveLength(4)
+    expect(journal.records.filter(({ subject }) => subject === 'DB')).toHaveLength(4)
 
-    expect(journal.applyCatalog({ index: '1', name: 'DB' })).toEqual({
-      ok: false,
-      error: '같은 이름이 있어요.',
-    })
-    expect(journal.applyCatalog({ index: '', name: ' ' })).toEqual({
-      ok: false,
-      error: '과목 이름을 적어 주세요.',
-    })
-
-    expect(journal.applyCatalog({ index: '0' }, true)).toEqual({ ok: true })
-    expect(journal.groups.subject.map((item) => item.name)).toEqual(['알고리즘', '영어'])
-    expect(journal.plans.filter((plan) => plan.subject === 'DB')).toHaveLength(0)
-    expect(journal.records.filter((record) => record.subject === 'DB')).toHaveLength(4)
-  })
-
-  it('새 과목을 추가해요', () => {
-    const journal = loadJournal()
-    expect(journal.applyCatalog({ name: '운영체제', color: '황토' }).ok).toBe(true)
-    expect(journal.groups.subject.at(-1)).toEqual({ name: '운영체제', color: '황토' })
+    journal.syncSubjectLinks((id) => (id === 'db-id' ? null : undefined))
+    journal.syncSubjectLinks(
+      (id) => (id === 'new-db-id' ? 'DB' : undefined),
+      (name) => (name === 'DB' ? 'new-db-id' : undefined),
+    )
+    expect(journal.records[0]).toMatchObject({ ...old, subject: '', subjectId: null })
+    expect(journal.plans.filter(({ subjectId }) => subjectId === null)).toHaveLength(4)
+    expect(journal.records[1].subject).toBe('알고리즘')
   })
 })
 

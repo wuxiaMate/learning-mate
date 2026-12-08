@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
+import { reconcileSubjectLink } from '@/lib/subjectLinks'
 import { useJournalStore } from './journal'
 
 /**
@@ -102,6 +103,7 @@ export const useTrainingStore = defineStore('training', () => {
   function start({
     name,
     subject = '',
+    subjectId,
     tag = '',
     exam = '',
     planId = '',
@@ -113,6 +115,7 @@ export const useTrainingStore = defineStore('training', () => {
     session.value = {
       name,
       subject,
+      ...(subjectId === undefined ? {} : { subjectId }),
       tag: tag ?? '',
       exam: exam ?? '',
       planId: planId ?? '',
@@ -158,13 +161,14 @@ export const useTrainingStore = defineStore('training', () => {
     if (!current) return null
     const journal = useJournalStore()
     const duration = currentElapsed()
-    const { name, subject, startedAt, tag, exam, target, mode, planId, events } = current
+    const { name, subject, subjectId, startedAt, tag, exam, target, mode, planId, events } = current
     stopTimer()
     session.value = null
     const { reward, bonus, penalized } = trainingReward(duration, target)
     const entry = {
       name,
       subject,
+      ...(subjectId === undefined ? {} : { subjectId }),
       startedAt,
       duration,
       tag,
@@ -229,6 +233,16 @@ export const useTrainingStore = defineStore('training', () => {
     result.value = null
   }
 
+  /**
+   * 수련 화면의 과목 연결 갱신
+   * 1. 진행 중 수련의 표시를 갱신하고 저장
+   * 2. 아직 브라우저에 저장되지 않은 출관 결과에도 변경 반영
+   */
+  function syncSubjectLinks(lookup, findId) {
+    if (reconcileSubjectLink(session.value, lookup, findId)) save()
+    reconcileSubjectLink(result.value?.entry, lookup, findId)
+  }
+
   return {
     session,
     tick,
@@ -247,6 +261,7 @@ export const useTrainingStore = defineStore('training', () => {
     markPlanCompleted,
     restore,
     suspend,
+    syncSubjectLinks,
     save,
   }
 })

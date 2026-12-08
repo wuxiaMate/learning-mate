@@ -65,6 +65,7 @@ export async function mockApi(
     user,
     callback,
     calls: [],
+    subjects: [],
     marketingConsent: {
       agreed: false,
       version: marketingTerms.version,
@@ -81,6 +82,52 @@ export async function mockApi(
     state.calls.push({ type: 'logout' })
     state.loggedIn = false
     return route.fulfill({ status: 204, body: '' })
+  })
+  let nextSubjectId = 1
+  function addSubject(name, colorKey) {
+    const item = {
+      id: `subject-${nextSubjectId++}`,
+      name,
+      colorKey,
+      sortOrder: state.subjects.length,
+    }
+    state.subjects.push(item)
+    return item
+  }
+  await page.route('**/api/subjects', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    if (route.request().method() === 'GET') return route.fulfill(ok(state.subjects))
+    const { name, colorKey } = route.request().postDataJSON()
+    if (state.subjects.some((item) => item.name === name)) {
+      return route.fulfill(fail(409, 'SUBJECT_NAME_TAKEN', '같은 이름의 과목이 있어요.'))
+    }
+    return route.fulfill({ status: 201, ...ok(addSubject(name, colorKey)) })
+  })
+  await page.route('**/api/subjects/*', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)
+    const index = state.subjects.findIndex((item) => item.id === id)
+    if (index === -1) return route.fulfill(fail(404, 'SUBJECT_NOT_FOUND', '과목을 찾을 수 없어요.'))
+    if (route.request().method() === 'DELETE') {
+      state.subjects.splice(index, 1)
+      return route.fulfill({ status: 204, body: '' })
+    }
+    const { name, colorKey, position } = route.request().postDataJSON()
+    if (state.subjects.some((item) => item.id !== id && item.name === name)) {
+      return route.fulfill(fail(409, 'SUBJECT_NAME_TAKEN', '같은 이름의 과목이 있어요.'))
+    }
+    const [item] = state.subjects.splice(index, 1)
+    Object.assign(item, { name, colorKey })
+    state.subjects.splice(position - 1, 0, item)
+    state.subjects.forEach((subject, index) => (subject.sortOrder = index))
+    return route.fulfill(ok(item))
+  })
+  await page.route('**/api/subjects/resolve', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    const name = route.request().postDataJSON().name.trim()
+    const item = state.subjects.find((subject) => subject.name === name) ?? addSubject(name, 'PINE')
+    state.calls.push({ type: 'resolve-subject', name, id: item.id })
+    return route.fulfill(ok(item))
   })
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {
@@ -207,7 +254,7 @@ export async function startTraining(page, { kind = 'prepare', place, subject, mi
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
   if (place) await dialog.getByLabel(place).check()
-  if (subject) await dialog.locator('select[name="subject"]').selectOption(subject)
+  if (subject) await dialog.locator('input[name="subject"]').fill(subject)
   if (minutes) await dialog.locator('#minutes').fill(String(minutes))
   await dialog.getByRole('button', { name: '다음' }).click()
   await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeVisible()

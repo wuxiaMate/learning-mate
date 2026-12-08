@@ -19,6 +19,7 @@ import {
   weekBounds,
 } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
+import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
@@ -150,7 +151,7 @@ const breakdown = computed(() => {
   const entries = state.selectedDay ? collected.value.selectedEntries : collected.value.entries
   const subjects = new Map()
   for (const record of entries) {
-    const subject = record.subject || '자유 수련'
+    const subject = record.subject || FREE_TRAINING
     subjects.set(subject, (subjects.get(subject) ?? 0) + record.duration)
   }
   const sum = journal.totalDuration(entries)

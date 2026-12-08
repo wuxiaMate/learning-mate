@@ -1,14 +1,18 @@
 <script setup>
 // 수련 기록 정리: 이름·과목·태그·준비한 시험을 고쳐요.
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { errorMessage } from '@/api/errors'
+import SubjectField from '@/components/panels/SubjectField.vue'
 import { useJournalStore } from '@/stores/journal'
-import { SESSION_TITLE_MAX, SUBJECT_NAME_MAX } from '@/lib/inputLimits'
+import { useSubjectStore } from '@/stores/subjects'
+import { SESSION_TITLE_MAX } from '@/lib/inputLimits'
 
 const props = defineProps({
   index: { type: Number, required: true },
 })
 const emit = defineEmits(['cancel', 'saved'])
 const journal = useJournalStore()
+const subjects = useSubjectStore()
 
 const record = computed(() => journal.records[props.index])
 const form = reactive({
@@ -22,25 +26,45 @@ const legacyExam = computed(
 )
 const error = ref('')
 const nameInput = ref(null)
+const saving = ref(false)
+let active = true
 
 onMounted(() => nameInput.value?.focus())
+onBeforeUnmount(() => (active = false))
 
 function onInput(event) {
   if (event.target.name === 'name') event.target.setCustomValidity('')
 }
 
-function submit() {
-  const result = journal.updateRecord(props.index, form)
-  if (result.nameError) {
-    nameInput.value.setCustomValidity(result.nameError)
+async function submit() {
+  if (saving.value) return
+  const current = record.value
+  if (!current) {
+    error.value = '수련 기록을 찾을 수 없어요.'
+    return
+  }
+  if (!form.name.trim()) {
+    nameInput.value.setCustomValidity('수련 이름을 적어 주세요.')
     nameInput.value.reportValidity()
     return
   }
-  if (!result.ok) {
-    error.value = result.error
-    return
+  const draft = { ...form }
+  saving.value = true
+  error.value = ''
+  try {
+    const linked = await subjects.link(draft.subject)
+    if (!active || record.value !== current) return
+    const result = journal.updateRecord(props.index, { ...draft, ...linked })
+    if (!result.ok) {
+      error.value = result.error
+      return
+    }
+    emit('saved')
+  } catch (cause) {
+    error.value = errorMessage(cause, '과목을 연결하지 못했어요.')
+  } finally {
+    saving.value = false
   }
-  emit('saved')
 }
 </script>
 
@@ -61,14 +85,7 @@ function submit() {
         required
     /></label>
     <div class="side-form-line two">
-      <label class="schedule-field"
-        >과목<input
-          v-model="form.subject"
-          name="subject"
-          list="record-edit-subjects"
-          :maxlength="SUBJECT_NAME_MAX"
-          placeholder="선택하거나 새로 입력"
-      /></label>
+      <SubjectField v-model="form.subject" :disabled="saving" />
       <label class="schedule-field"
         >태그 (선택)<input
           v-model="form.tag"
@@ -78,11 +95,7 @@ function submit() {
           placeholder="예) 기출 풀이, 오답 정리"
       /></label>
     </div>
-    <datalist id="record-edit-subjects">
-      <option v-for="item in journal.groups.subject" :key="item.name" :value="item.name">
-        {{ item.name }}
-      </option></datalist
-    ><datalist id="record-edit-tags">
+    <datalist id="record-edit-tags">
       <option v-for="item in journal.groups.tag" :key="item.name" :value="item.name">
         {{ item.name }}
       </option>
@@ -101,7 +114,7 @@ function submit() {
       <button class="quiet-button" type="button" data-record-back @click="emit('cancel')">
         취소
       </button>
-      <button class="primary" type="submit">저장</button>
+      <button class="primary" type="submit" :disabled="saving">저장</button>
     </div>
   </form>
 </template>
