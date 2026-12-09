@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.growth.dao.UserGrowthDao">
+	<resultMap id="userGrowth" type="com.wuxiamate.growth.entity.UserGrowth">
+		<id column="user_id" property="userId"/>
+		<result column="inner_power" property="innerPower"/>
+		<result column="realm_code" property="realm"/>
+		<result column="version" property="version"/>
+		<result column="updated_at" property="updatedAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		user_id, inner_power, realm_code, version, updated_at
+	</sql>
+
+	<select id="findById" resultMap="userGrowth">
+		SELECT <include refid="columns"/>
+		FROM user_growth
+		WHERE user_id = #{userId}
+	</select>
+
+	<insert id="insert" parameterType="com.wuxiamate.growth.entity.UserGrowth">
+		INSERT INTO user_growth (<include refid="columns"/>)
+		VALUES (
+			#{userId}, #{innerPower}, #{realm}, #{version}, #{updatedAt}
+		)
+	</insert>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM user_growth WHERE user_id = #{userId}
+	</delete>
+</mapper>

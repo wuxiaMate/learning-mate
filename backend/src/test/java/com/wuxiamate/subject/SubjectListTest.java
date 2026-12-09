@@ -6,9 +6,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,22 +18,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.wuxiamate.user.entity.User;
-import com.wuxiamate.user.repository.UserRepository;
+import com.wuxiamate.user.dao.UserDao;
 
 /**
  * 과목 조회, 선택, 수정 및 삭제 API 검증
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"local", "test"})
 class SubjectListTest {
 
 	@LocalServerPort
 	private int port;
 
 	@Autowired
-	private UserRepository userRepository;
+	private UserDao userDao;
 
 	@Autowired
 	private JdbcTemplate jdbc;
@@ -47,12 +51,12 @@ class SubjectListTest {
 	@AfterEach
 	void cleanUp() {
 		for (UUID userId : userIds) {
-			jdbc.update("DELETE FROM session_rewards WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM focus_sessions WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM exams WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM subjects WHERE user_id = ?", userId);
-			jdbc.update("DELETE FROM spring_session WHERE principal_name = ?", userId.toString());
-			userRepository.deleteById(userId);
+			jdbc.update("DELETE FROM session_rewards WHERE user_id = ?", userId.toString());
+			jdbc.update("DELETE FROM focus_sessions WHERE user_id = ?", userId.toString());
+			jdbc.update("DELETE FROM exams WHERE user_id = ?", userId.toString());
+			jdbc.update("DELETE FROM subjects WHERE user_id = ?", userId.toString());
+			jdbc.update("DELETE FROM SPRING_SESSION WHERE principal_name = ?", userId.toString());
+			userDao.deleteById(userId);
 		}
 	}
 
@@ -73,9 +77,10 @@ class SubjectListTest {
 
 		User other = createUser();
 		jdbc.update("""
-				INSERT INTO subjects (user_id, name, color_key, sort_order) VALUES (?, ?, ?, ?), (?, ?, ?, ?), (?, ?, ?, ?)
-				""", owner.getId(), "자료구조", "SAND", 5, owner.getId(), "운영체제", "INK", 2,
-				other.getId(), "다른 사용자 과목", "PINE", 0);
+				INSERT INTO subjects (id, user_id, name, color_key, sort_order) VALUES
+				    (?, ?, '자료구조', 'SAND', 5), (?, ?, '운영체제', 'INK', 2), (?, ?, '다른 사용자 과목', 'PINE', 0)
+				""", UUID.randomUUID().toString(), owner.getId().toString(),
+				UUID.randomUUID().toString(), owner.getId().toString(), UUID.randomUUID().toString(), other.getId().toString());
 
 		HttpResponse<String> list = send("GET", "/api/subjects", cookie, null);
 		assertThat(list.statusCode()).isEqualTo(200);
@@ -91,7 +96,8 @@ class SubjectListTest {
 	 */
 	private User createUser() {
 		String nickname = "과목" + UUID.randomUUID().toString().substring(0, 8);
-		User user = userRepository.save(User.signUp(nickname, User.Sect.HWASAN));
+		User user = User.signUp(nickname, User.Sect.HWASAN, Instant.now());
+		userDao.insert(user);
 		userIds.add(user.getId());
 		return user;
 	}
@@ -125,7 +131,7 @@ class SubjectListTest {
 		assertThat(send("POST", "/api/subjects/resolve", cookie, "{\"name\":\"db\"}").statusCode())
 				.isEqualTo(200);
 		assertThat(jdbc.queryForList("SELECT name FROM subjects WHERE user_id = ? ORDER BY sort_order",
-				String.class, user.getId())).containsExactly("DB", "db");
+				String.class, user.getId().toString())).containsExactly("DB", "db");
 	}
 
 	/**
@@ -138,10 +144,10 @@ class SubjectListTest {
 	void 한도에_도달해도_기존_이름을_선택할_수_있다() throws Exception {
 		User user = createUser();
 		String cookie = login(user);
-		jdbc.update("""
-				INSERT INTO subjects (user_id, name, color_key, sort_order)
-				SELECT ?, '과목 ' || n, 'PINE', n FROM generate_series(1, 999) AS n
-				""", user.getId());
+		jdbc.batchUpdate("INSERT INTO subjects (id, user_id, name, color_key, sort_order) VALUES (?, ?, ?, 'PINE', ?)",
+				IntStream.rangeClosed(1, 999)
+						.mapToObj(index -> new Object[] {UUID.randomUUID().toString(), user.getId().toString(), "과목 " + index, index})
+						.toList());
 		String path = "/api/subjects/resolve";
 		String longestName = "📚".repeat(40);
 		assertThat(send("POST", path, cookie, "{\"name\":\"" + longestName + "📚\"}").statusCode()).isEqualTo(400);
@@ -167,24 +173,26 @@ class SubjectListTest {
 				.isEqualTo(201);
 		assertThat(send("POST", "/api/subjects", cookie, "{\"name\":\"영어\",\"colorKey\":\"INK\"}").statusCode())
 				.isEqualTo(201);
-		UUID subjectId = jdbc.queryForObject("SELECT id FROM subjects WHERE user_id = ? AND name = '영어'",
-				UUID.class, user.getId());
-		UUID examId = jdbc.queryForObject("""
-				INSERT INTO exams (user_id, name, exam_date) VALUES (?, '시험', CURRENT_DATE) RETURNING id
-				""", UUID.class, user.getId());
+		String userId = user.getId().toString();
+		String subjectId = jdbc.queryForObject("SELECT id FROM subjects WHERE user_id = ? AND name = '영어'",
+				String.class, userId);
+		String examId = UUID.randomUUID().toString();
+		jdbc.update("INSERT INTO exams (id, user_id, name, exam_date) VALUES (?, ?, '시험', CURRENT_DATE)", examId, userId);
 		jdbc.update("INSERT INTO exam_subjects (exam_id, subject_id) VALUES (?, ?)", examId, subjectId);
-		UUID sessionId = jdbc.queryForObject("""
-				INSERT INTO focus_sessions (user_id, round_no, client_key, kind, title, subject_id, place_code,
+		String sessionId = UUID.randomUUID().toString();
+		jdbc.update("""
+				INSERT INTO focus_sessions (id, user_id, round_no, client_key, kind, title, subject_id, place_code,
 				    current_state, state_changed_at, status, end_reason, client_device_id, started_at, ended_at,
 				    last_seen_at, focus_seconds, calc_version)
-				VALUES (?, 1, uuidv7(), 'BREATHING', '영어 수련', ?, 'PLUM', 'FOCUS', now(), 'ENDED', 'USER', 'test',
-				    now() - interval '10 minutes', now(), now(), 600, 1) RETURNING id
-				""", UUID.class, user.getId(), subjectId);
+				VALUES (?, ?, 1, ?, 'BREATHING', '영어 수련', ?, 'PLUM', 'FOCUS', CURRENT_TIMESTAMP(6),
+				    'ENDED', 'USER', 'test', TIMESTAMPADD(MINUTE, -10, CURRENT_TIMESTAMP(6)), CURRENT_TIMESTAMP(6),
+				    CURRENT_TIMESTAMP(6), 600, 1)
+				""", sessionId, userId, UUID.randomUUID().toString(), subjectId);
 		jdbc.update("""
-				INSERT INTO session_rewards (session_id, user_id, status, amount, base_minutes, multiplier, rule_version,
-				    calc_input)
-				VALUES (?, ?, 'GRANTED', 10, 10, 1, 'test', '{}'::jsonb)
-				""", sessionId, user.getId());
+				INSERT INTO session_rewards (id, session_id, user_id, status, amount, base_minutes, multiplier,
+				    rule_version, calc_input)
+				VALUES (?, ?, ?, 'GRANTED', 10, 10, 1, 'test', JSON_OBJECT())
+				""", UUID.randomUUID().toString(), sessionId, userId);
 		String path = "/api/subjects/" + subjectId;
 		assertThat(send("PUT", path, cookie, "{\"name\":\"물리\",\"colorKey\":\"INK\",\"position\":1}").statusCode())
 				.isEqualTo(409);
@@ -201,7 +209,7 @@ class SubjectListTest {
 		assertThat(jdbc.queryForObject("SELECT amount FROM session_rewards WHERE session_id = ?", Integer.class, sessionId))
 				.isEqualTo(10);
 		assertThat(send("POST", "/api/subjects/resolve", cookie, "{\"name\":\"영문법\"}").body())
-				.doesNotContain(subjectId.toString())
+				.doesNotContain(subjectId)
 				.contains("\"name\":\"영문법\"");
 	}
 

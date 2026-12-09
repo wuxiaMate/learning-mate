@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.user.dao.UserDailyGoalDao">
+	<resultMap id="userDailyGoal" type="com.wuxiamate.user.entity.UserDailyGoal">
+		<id column="id" property="id"/>
+		<result column="user_id" property="userId"/>
+		<result column="goal_minutes" property="goalMinutes"/>
+		<result column="effective_from" property="effectiveFrom"/>
+		<result column="created_at" property="createdAt"/>
+		<result column="updated_at" property="updatedAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		id, user_id, goal_minutes, effective_from, created_at, updated_at
+	</sql>
+
+	<sql id="insertGoal">
+		INSERT INTO user_daily_goals (<include refid="columns"/>)
+		VALUES (
+			#{id}, #{userId}, #{goalMinutes}, #{effectiveFrom}, #{createdAt}, #{updatedAt}
+		)
+	</sql>
+
+	<select id="findAllByUserIdOrderByEffectiveFromAsc" resultMap="userDailyGoal">
+		SELECT <include refid="columns"/>
+		FROM user_daily_goals
+		WHERE user_id = #{userId}
+		ORDER BY effective_from
+	</select>
+
+	<insert id="upsert" parameterType="com.wuxiamate.user.entity.UserDailyGoal">
+		<include refid="insertGoal"/>
+		ON DUPLICATE KEY UPDATE
+			goal_minutes = #{goalMinutes}, updated_at = #{updatedAt}
+	</insert>
+
+	<insert id="insert" parameterType="com.wuxiamate.user.entity.UserDailyGoal">
+		<include refid="insertGoal"/>
+	</insert>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM user_daily_goals WHERE user_id = #{userId}
+	</delete>
+</mapper>

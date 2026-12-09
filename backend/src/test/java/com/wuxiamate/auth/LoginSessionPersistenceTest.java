@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -16,17 +17,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.wuxiamate.user.entity.User;
-import com.wuxiamate.user.repository.UserRepository;
+import com.wuxiamate.user.dao.UserDao;
 
 /**
  * 로그인 유지 검증
  * - 세션이 DB에 30일 유효로 저장, 쿠키만으로 다른 탭·서버 재시작 후에도 같은 사용자 인증
- * - 쿠키 설정은 내장 서버에서만 적용 → RANDOM_PORT, 실제 PostgreSQL(docker compose) 사용
+ * - 쿠키 설정은 내장 서버에서만 적용 → RANDOM_PORT, 실제 MySQL 테스트 DB 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"local", "test"})
 class LoginSessionPersistenceTest {
 
 	private static final long THIRTY_DAYS_SECONDS = 30L * 24 * 60 * 60;
@@ -35,7 +38,7 @@ class LoginSessionPersistenceTest {
 	private int port;
 
 	@Autowired
-	private UserRepository userRepository;
+	private UserDao userDao;
 
 	@Autowired
 	private JdbcTemplate jdbc;
@@ -48,15 +51,17 @@ class LoginSessionPersistenceTest {
 	@AfterEach
 	void cleanUp() {
 		if (userId != null) {
-			jdbc.update("DELETE FROM spring_session WHERE principal_name = ?", String.valueOf(userId));
-			userRepository.deleteById(userId);
+			jdbc.update("DELETE FROM SPRING_SESSION WHERE principal_name = ?", String.valueOf(userId));
+			userDao.deleteById(userId);
 		}
 	}
 
 	@Test
 	void 로그인_세션은_DB에_30일로_저장되고_쿠키로_다시_들어온다() throws Exception {
 		String nickname = "세션" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
-		userId = userRepository.save(User.signUp(nickname, User.Sect.HWASAN)).getId();
+		User user = User.signUp(nickname, User.Sect.HWASAN, Instant.now());
+		userDao.insert(user);
+		userId = user.getId();
 
 		HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/api/dev/login"))
 				.header("Content-Type", "application/json")
@@ -75,7 +80,7 @@ class LoginSessionPersistenceTest {
 
 		// DB 세션의 사용자 색인·30일 유효 기간 확인
 		Long maxInactive = jdbc.queryForObject(
-			"SELECT max_inactive_interval FROM spring_session WHERE principal_name = ?",
+			"SELECT max_inactive_interval FROM SPRING_SESSION WHERE principal_name = ?",
 			Long.class, String.valueOf(userId));
 		assertThat(maxInactive).isEqualTo(THIRTY_DAYS_SECONDS);
 
@@ -94,7 +99,9 @@ class LoginSessionPersistenceTest {
 	@Test
 	void 로그아웃하면_현재_세션만_종료된다() throws Exception {
 		String nickname = "세션" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
-		userId = userRepository.save(User.signUp(nickname, User.Sect.HWASAN)).getId();
+		User user = User.signUp(nickname, User.Sect.HWASAN, Instant.now());
+		userDao.insert(user);
+		userId = user.getId();
 		AuthFlowClient first = new AuthFlowClient(port, new ArrayList<>());
 		AuthFlowClient second = new AuthFlowClient(port, new ArrayList<>());
 		String body = "{\"nickname\":\"" + nickname + "\"}";

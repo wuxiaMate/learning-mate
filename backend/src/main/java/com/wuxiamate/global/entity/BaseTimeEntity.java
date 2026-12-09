@@ -2,25 +2,20 @@ package com.wuxiamate.global.entity;
 
 import java.time.Instant;
 
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.EntityListeners;
-import jakarta.persistence.MappedSuperclass;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
- * 공통 created_at 관리용 부모 클래스
- * - 상속한 엔티티에 created_at 매핑 (이 클래스 자체는 테이블 아님)
- * - 시각 타입: {@link Instant}(UTC 기준 시점), DB 컬럼은 TIMESTAMPTZ
+ * 생성 시각을 보관하는 엔티티의 공통 부모 클래스
  */
 @Getter
-@MappedSuperclass
-@EntityListeners(AuditingEntityListener.class)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public abstract class BaseTimeEntity {
 
-	@CreatedDate
-	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	protected BaseTimeEntity(Instant createdAt) {
+		this.createdAt = createdAt;
+	}
 }

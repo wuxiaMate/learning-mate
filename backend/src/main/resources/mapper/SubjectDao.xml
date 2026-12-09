@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.subject.dao.SubjectDao">
+	<resultMap id="subject" type="com.wuxiamate.subject.entity.Subject">
+		<id column="id" property="id"/>
+		<result column="user_id" property="userId"/>
+		<result column="name" property="name"/>
+		<result column="color_key" property="colorKey"/>
+		<result column="sort_order" property="sortOrder"/>
+		<result column="created_at" property="createdAt"/>
+		<result column="updated_at" property="updatedAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		id, user_id, name, color_key, sort_order, created_at, updated_at
+	</sql>
+
+	<select id="findAllByUserIdOrderBySortOrderAscIdAsc" resultMap="subject">
+		SELECT <include refid="columns"/>
+		FROM subjects
+		WHERE user_id = #{userId}
+		ORDER BY sort_order, id
+	</select>
+
+	<select id="findByUserIdAndName" resultMap="subject">
+		SELECT <include refid="columns"/>
+		FROM subjects
+		WHERE user_id = #{userId} AND name = #{name}
+	</select>
+
+	<select id="findByIdAndUserId" resultMap="subject">
+		SELECT <include refid="columns"/>
+		FROM subjects
+		WHERE id = #{subjectId} AND user_id = #{userId}
+	</select>
+
+	<select id="countByUserId" resultType="long">
+		SELECT COUNT(*) FROM subjects WHERE user_id = #{userId}
+	</select>
+
+	<select id="nextSortOrder" resultType="int">
+		SELECT COALESCE(MAX(sort_order), -1) + 1 FROM subjects WHERE user_id = #{userId}
+	</select>
+
+	<update id="update">
+		UPDATE subjects
+		SET name = #{subject.name}, color_key = #{subject.colorKey}, sort_order = #{subject.sortOrder},
+			updated_at = #{now}
+		WHERE id = #{subject.id} AND user_id = #{subject.userId}
+	</update>
+
+	<delete id="deleteByIdAndUserId">
+		DELETE FROM subjects WHERE id = #{subjectId} AND user_id = #{userId}
+	</delete>
+
+	<insert id="insert" parameterType="com.wuxiamate.subject.entity.Subject">
+		INSERT INTO subjects (<include refid="columns"/>)
+		VALUES (
+			#{id}, #{userId}, #{name}, #{colorKey}, #{sortOrder}, #{createdAt}, #{updatedAt}
+		)
+	</insert>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM subjects WHERE user_id = #{userId}
+	</delete>
+</mapper>

@@ -4,17 +4,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.LastModifiedDate;
-
 import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.persistence.UuidV7;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,14 +14,12 @@ import lombok.NoArgsConstructor;
 /**
  * 서비스 사용자 (users)
  * - 비밀번호 미저장, 로그인 수단은 {@link SocialAccount}
- * - 사용자 ID는 저장 시 시간순으로 정렬 가능한 UUIDv7로 생성
+ * - 사용자 ID는 생성 시 시간순으로 정렬 가능한 UUIDv7로 생성
  * - DB 제약으로 보장: 무호 2~12자, 대소문자 무시 중복 불가(uk_users_nickname_lower),
  *   탈퇴 상태·탈퇴 시각 짝(ck_users_withdrawn)
  * - 탈퇴 신청 시각으로 30일 복구 기간 계산, 복구 시 신청 시각 초기화
- * - 마지막 변경 시각은 최초 저장 및 수정 시 JPA Auditing으로 기록
+ * - 최초 저장 및 수정 시각은 SQL에 명시적으로 전달
  */
-@Entity
-@Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
@@ -45,30 +35,18 @@ public class User extends BaseTimeEntity {
 
 	public static final Duration RECOVERY_PERIOD = Duration.ofDays(30);
 
-	@Id
-	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
 	private UUID id;
 
-	@Column(nullable = false, length = 12)
 	private String nickname;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "sect_code", nullable = false, length = 20)
 	private Sect sect;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 10)
 	private Role role;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 12)
 	private Status status;
 
-	@Column(name = "withdrawn_at")
 	private Instant withdrawnAt;
 
-	@LastModifiedDate
-	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
 	// ------------------------------------------------------------
@@ -80,7 +58,10 @@ public class User extends BaseTimeEntity {
 	 * 1. 무호, 소속 문파, 권한 저장
 	 * 2. 활성 상태로 초기화
 	 */
-	private User(String nickname, Sect sect, Role role) {
+	private User(String nickname, Sect sect, Role role, Instant now) {
+		super(now);
+		this.id = UuidV7.next();
+		this.updatedAt = now;
 		this.nickname = nickname;
 		this.sect = sect;
 		this.role = role;
@@ -91,16 +72,16 @@ public class User extends BaseTimeEntity {
 	 * 신규 가입 사용자 생성
 	 * 1. 선택한 무호와 문파로 일반 사용자 생성
 	 */
-	public static User signUp(String nickname, Sect sect) {
-		return new User(nickname, sect, Role.USER);
+	public static User signUp(String nickname, Sect sect, Instant now) {
+		return new User(nickname, sect, Role.USER, now);
 	}
 
 	/**
 	 * 로컬 개발용 관리자 생성
 	 * 1. 지정한 무호와 화산파 소속으로 관리자 생성
 	 */
-	public static User devAdmin(String nickname) {
-		return new User(nickname, Sect.HWASAN, Role.ADMIN);
+	public static User devAdmin(String nickname, Instant now) {
+		return new User(nickname, Sect.HWASAN, Role.ADMIN, now);
 	}
 
 	// ------------------------------------------------------------

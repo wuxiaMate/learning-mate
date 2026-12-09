@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.user.dao.SocialAccountDao">
+	<resultMap id="socialAccount" type="com.wuxiamate.user.entity.SocialAccount">
+		<id column="id" property="id"/>
+		<result column="user_id" property="userId"/>
+		<result column="provider" property="provider"/>
+		<result column="provider_user_id" property="providerUserId"/>
+		<result column="email" property="email"/>
+		<result column="last_login_at" property="lastLoginAt"/>
+		<result column="created_at" property="createdAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		id, user_id, provider, provider_user_id, email, last_login_at, created_at
+	</sql>
+
+	<select id="findByProviderAndProviderUserId" resultMap="socialAccount">
+		SELECT <include refid="columns"/>
+		FROM social_accounts
+		WHERE provider = #{provider} AND provider_user_id = #{providerUserId}
+	</select>
+
+	<select id="findAllByUserId" resultMap="socialAccount">
+		SELECT <include refid="columns"/>
+		FROM social_accounts
+		WHERE user_id = #{userId}
+	</select>
+
+	<update id="updateLastLogin" parameterType="com.wuxiamate.user.entity.SocialAccount">
+		UPDATE social_accounts
+		SET last_login_at = #{lastLoginAt}
+		WHERE id = #{id}
+	</update>
+
+	<insert id="insert" parameterType="com.wuxiamate.user.entity.SocialAccount">
+		INSERT INTO social_accounts (<include refid="columns"/>)
+		VALUES (
+			#{id}, #{userId}, #{provider}, #{providerUserId}, #{email,jdbcType=VARCHAR},
+			#{lastLoginAt}, #{createdAt}
+		)
+	</insert>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM social_accounts WHERE user_id = #{userId}
+	</delete>
+</mapper>

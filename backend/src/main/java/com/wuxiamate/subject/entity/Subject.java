@@ -3,18 +3,10 @@ package com.wuxiamate.subject.entity;
 import java.time.Instant;
 import java.util.UUID;
 
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.LastModifiedDate;
-
 import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.persistence.UuidV7;
 import com.wuxiamate.subject.enums.SubjectColor;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -23,32 +15,35 @@ import lombok.NoArgsConstructor;
  * 사용자 과목
  * - 사용자별 이름, 표시 색상, 목록 정렬 순서 보관
  */
-@Entity
-@Table(name = "subjects")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Subject extends BaseTimeEntity {
 
-	@Id
-	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
 	private UUID id;
 
-	@Column(name = "user_id", nullable = false, updatable = false)
 	private UUID userId;
 
-	@Column(nullable = false, length = 40)
 	private String name;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "color_key", nullable = false, length = 10)
 	private SubjectColor colorKey;
 
-	@Column(name = "sort_order", nullable = false)
 	private int sortOrder;
 
-	@LastModifiedDate
-	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
+
+	private Subject(UUID userId, String name, SubjectColor colorKey, int sortOrder, Instant now) {
+		super(now);
+		this.id = UuidV7.next();
+		this.userId = userId;
+		this.name = name;
+		this.colorKey = colorKey;
+		this.sortOrder = sortOrder;
+		this.updatedAt = now;
+	}
+
+	public static Subject create(UUID userId, String name, SubjectColor colorKey, int sortOrder, Instant now) {
+		return new Subject(userId, name, colorKey, sortOrder, now);
+	}
 
 	// ------------------------------------------------------------
 	// 1. 과목 표시 정보와 순서

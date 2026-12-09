@@ -14,7 +14,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.wuxiamate.global.response.ApiResponse;
 
-import jakarta.persistence.OptimisticLockException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -62,10 +61,7 @@ public class GlobalExceptionHandler {
     }
 
     // 동시 수정 충돌 → 409
-    // - OptimisticLockingFailureException: @Version 불일치 (같은 행을 두 요청이 동시에 수정, 나중 커밋이 실패)
-    //   Spring이 JPA·Hibernate 예외를 이 타입으로 변환 (ObjectOptimisticLockingFailureException)
-    // - OptimisticLockException: 변환 전 JPA 원본 예외가 그대로 올라오는 경우 대비
-    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ApiResponse<Void>> handleConcurrentModification() {
         return failure(ErrorCode.CONCURRENT_MODIFICATION);
     }
