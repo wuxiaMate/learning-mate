@@ -23,6 +23,7 @@ public enum ErrorCode {
     SUBJECT_LIMIT(HttpStatus.UNPROCESSABLE_CONTENT, "과목이 너무 많아요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요.");
 
