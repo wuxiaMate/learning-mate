@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.user.dao.UserDailyGoalDao;
 import com.wuxiamate.user.dto.response.DailyGoalResponse;
-import com.wuxiamate.user.entity.UserDailyGoal;
+import com.wuxiamate.user.dto.UserDailyGoal;
 
 import lombok.RequiredArgsConstructor;
 

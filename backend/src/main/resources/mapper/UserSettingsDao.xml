@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.user.dao.UserSettingsDao">
-	<resultMap id="userSettings" type="com.wuxiamate.user.entity.UserSettings">
+	<resultMap id="userSettings" type="com.wuxiamate.user.dto.UserSettings">
 		<id column="user_id" property="userId"/>
 		<result column="version" property="version"/>
 		<result column="updated_at" property="updatedAt"/>
@@ -17,7 +17,7 @@
 		WHERE user_id = #{userId}
 	</select>
 
-	<insert id="insert" parameterType="com.wuxiamate.user.entity.UserSettings">
+	<insert id="insert" parameterType="com.wuxiamate.user.dto.UserSettings">
 		INSERT INTO user_settings (<include refid="columns"/>)
 		VALUES (
 			#{userId}, #{version}, #{updatedAt}

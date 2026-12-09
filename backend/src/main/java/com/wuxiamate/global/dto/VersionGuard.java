@@ -1,4 +1,4 @@
-package com.wuxiamate.global.entity;
+package com.wuxiamate.global.dto;
 
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;

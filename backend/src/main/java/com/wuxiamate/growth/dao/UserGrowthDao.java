@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.wuxiamate.growth.entity.UserGrowth;
+import com.wuxiamate.growth.dto.UserGrowth;
 
 @Mapper
 public interface UserGrowthDao {

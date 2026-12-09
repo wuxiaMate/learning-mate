@@ -8,7 +8,7 @@ import java.util.UUID;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dto.response.UserResponse;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 public interface AuthAccountService {
 

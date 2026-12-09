@@ -20,7 +20,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.dao.UserDao;
 
 /**

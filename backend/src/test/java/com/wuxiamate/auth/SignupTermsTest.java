@@ -41,7 +41,7 @@ import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsType;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.service.AccountPurgeService;
 

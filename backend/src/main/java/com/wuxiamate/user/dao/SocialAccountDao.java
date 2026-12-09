@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
-import com.wuxiamate.user.entity.SocialAccount;
+import com.wuxiamate.user.dto.SocialAccount;
 
 @Mapper
 public interface SocialAccountDao {

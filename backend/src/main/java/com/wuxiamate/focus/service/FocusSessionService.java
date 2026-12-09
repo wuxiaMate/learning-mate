@@ -3,7 +3,7 @@ package com.wuxiamate.focus.service;
 import java.util.UUID;
 
 import com.wuxiamate.focus.dto.request.StartFocusSessionRequest;
-import com.wuxiamate.focus.entity.FocusSession;
+import com.wuxiamate.focus.dto.FocusSession;
 
 public interface FocusSessionService {
 

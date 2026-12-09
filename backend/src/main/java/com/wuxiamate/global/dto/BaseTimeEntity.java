@@ -1,4 +1,4 @@
-package com.wuxiamate.global.entity;
+package com.wuxiamate.global.dto;
 
 import java.time.Instant;
 

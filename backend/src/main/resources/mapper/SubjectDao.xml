@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.subject.dao.SubjectDao">
-	<resultMap id="subject" type="com.wuxiamate.subject.entity.Subject">
+	<resultMap id="subject" type="com.wuxiamate.subject.dto.Subject">
 		<id column="id" property="id"/>
 		<result column="user_id" property="userId"/>
 		<result column="name" property="name"/>
@@ -53,7 +53,7 @@
 		DELETE FROM subjects WHERE id = #{subjectId} AND user_id = #{userId}
 	</delete>
 
-	<insert id="insert" parameterType="com.wuxiamate.subject.entity.Subject">
+	<insert id="insert" parameterType="com.wuxiamate.subject.dto.Subject">
 		INSERT INTO subjects (<include refid="columns"/>)
 		VALUES (
 			#{id}, #{userId}, #{name}, #{colorKey}, #{sortOrder}, #{createdAt}, #{updatedAt}

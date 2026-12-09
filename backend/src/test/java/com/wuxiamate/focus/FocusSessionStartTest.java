@@ -26,7 +26,7 @@ import com.wuxiamate.focus.service.FocusSessionService;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.user.dao.UserDao;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.service.AccountPurgeService;
 
 @SpringBootTest

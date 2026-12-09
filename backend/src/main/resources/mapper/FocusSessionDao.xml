@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.focus.dao.FocusSessionDao">
-	<resultMap id="focusSession" type="com.wuxiamate.focus.entity.FocusSession">
+	<resultMap id="focusSession" type="com.wuxiamate.focus.dto.FocusSession">
 		<id column="id" property="id"/>
 		<result column="user_id" property="userId"/>
 		<result column="round_no" property="roundNo"/>
@@ -46,7 +46,7 @@
 		SELECT COALESCE(MAX(round_no), 0) FROM focus_sessions WHERE user_id = #{userId}
 	</select>
 
-	<insert id="insert" parameterType="com.wuxiamate.focus.entity.FocusSession">
+	<insert id="insert" parameterType="com.wuxiamate.focus.dto.FocusSession">
 		INSERT INTO focus_sessions (<include refid="columns"/>)
 		VALUES (
 			#{id}, #{userId}, #{roundNo}, #{clientKey}, #{kind}, #{title},

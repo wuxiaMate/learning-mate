@@ -1,9 +1,9 @@
-package com.wuxiamate.subject.entity;
+package com.wuxiamate.subject.dto;
 
 import java.time.Instant;
 import java.util.UUID;
 
-import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.dto.BaseTimeEntity;
 import com.wuxiamate.global.persistence.UuidV7;
 import com.wuxiamate.subject.enums.SubjectColor;
 

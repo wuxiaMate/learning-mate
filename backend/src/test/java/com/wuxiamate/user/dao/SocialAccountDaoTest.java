@@ -13,8 +13,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
-import com.wuxiamate.user.entity.SocialAccount;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.SocialAccount;
+import com.wuxiamate.user.dto.User;
 
 /**
  * User·SocialAccount 매핑과 UNIQUE 제약 검증 (실제 MySQL)

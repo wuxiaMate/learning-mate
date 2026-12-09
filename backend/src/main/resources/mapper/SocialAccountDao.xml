@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.user.dao.SocialAccountDao">
-	<resultMap id="socialAccount" type="com.wuxiamate.user.entity.SocialAccount">
+	<resultMap id="socialAccount" type="com.wuxiamate.user.dto.SocialAccount">
 		<id column="id" property="id"/>
 		<result column="user_id" property="userId"/>
 		<result column="provider" property="provider"/>
@@ -27,13 +27,13 @@
 		WHERE user_id = #{userId}
 	</select>
 
-	<update id="updateLastLogin" parameterType="com.wuxiamate.user.entity.SocialAccount">
+	<update id="updateLastLogin" parameterType="com.wuxiamate.user.dto.SocialAccount">
 		UPDATE social_accounts
 		SET last_login_at = #{lastLoginAt}
 		WHERE id = #{id}
 	</update>
 
-	<insert id="insert" parameterType="com.wuxiamate.user.entity.SocialAccount">
+	<insert id="insert" parameterType="com.wuxiamate.user.dto.SocialAccount">
 		INSERT INTO social_accounts (<include refid="columns"/>)
 		VALUES (
 			#{id}, #{userId}, #{provider}, #{providerUserId}, #{email,jdbcType=VARCHAR},

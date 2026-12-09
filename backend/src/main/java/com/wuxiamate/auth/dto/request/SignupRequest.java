@@ -4,7 +4,7 @@ import static com.wuxiamate.global.validation.InputLimits.NICKNAME_MAX;
 import static com.wuxiamate.global.validation.InputLimits.NICKNAME_MIN;
 
 import com.wuxiamate.global.validation.TextLength;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import jakarta.validation.constraints.NotNull;
 

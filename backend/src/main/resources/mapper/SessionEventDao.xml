@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.focus.dao.SessionEventDao">
-	<resultMap id="sessionEvent" type="com.wuxiamate.focus.entity.SessionEvent">
+	<resultMap id="sessionEvent" type="com.wuxiamate.focus.dto.SessionEvent">
 		<id column="id" property="id"/>
 		<result column="session_id" property="sessionId"/>
 		<result column="event_id" property="eventId"/>
@@ -24,7 +24,7 @@
 		ORDER BY seq
 	</select>
 
-	<insert id="insert" parameterType="com.wuxiamate.focus.entity.SessionEvent">
+	<insert id="insert" parameterType="com.wuxiamate.focus.dto.SessionEvent">
 		INSERT INTO session_events (<include refid="columns"/>)
 		VALUES (
 			#{id}, #{sessionId}, #{eventId}, #{seq}, #{type}, #{source}, #{reason,jdbcType=VARCHAR},

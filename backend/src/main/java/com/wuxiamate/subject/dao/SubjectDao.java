@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.wuxiamate.subject.entity.Subject;
+import com.wuxiamate.subject.dto.Subject;
 
 @Mapper
 public interface SubjectDao {

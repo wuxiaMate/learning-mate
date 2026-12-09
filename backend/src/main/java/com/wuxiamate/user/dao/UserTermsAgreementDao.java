@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.wuxiamate.terms.TermsType;
-import com.wuxiamate.user.entity.UserTermsAgreement;
+import com.wuxiamate.user.dto.UserTermsAgreement;
 
 @Mapper
 public interface UserTermsAgreementDao {

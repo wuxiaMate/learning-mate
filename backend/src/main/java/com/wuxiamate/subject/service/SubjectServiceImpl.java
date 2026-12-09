@@ -16,7 +16,7 @@ import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.subject.dto.response.SubjectResponse;
-import com.wuxiamate.subject.entity.Subject;
+import com.wuxiamate.subject.dto.Subject;
 import com.wuxiamate.subject.enums.SubjectColor;
 import com.wuxiamate.user.dao.UserDao;
 

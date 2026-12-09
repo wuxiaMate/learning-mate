@@ -1,4 +1,4 @@
-package com.wuxiamate.focus.entity;
+package com.wuxiamate.focus.dto;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -8,9 +8,9 @@ import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.focus.enums.SessionPlace;
 import com.wuxiamate.focus.enums.SessionState;
 import com.wuxiamate.focus.enums.SessionStatus;
-import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.dto.BaseTimeEntity;
 import com.wuxiamate.global.persistence.UuidV7;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import lombok.AccessLevel;
 import lombok.Getter;

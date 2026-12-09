@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.wuxiamate.user.entity.UserDailyGoal;
+import com.wuxiamate.user.dto.UserDailyGoal;
 
 @Mapper
 public interface UserDailyGoalDao {

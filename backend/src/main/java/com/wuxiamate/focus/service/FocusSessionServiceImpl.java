@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.focus.dao.SessionEventDao;
 import com.wuxiamate.focus.dto.request.StartFocusSessionRequest;
-import com.wuxiamate.focus.entity.FocusSession;
-import com.wuxiamate.focus.entity.SessionEvent;
+import com.wuxiamate.focus.dto.FocusSession;
+import com.wuxiamate.focus.dto.SessionEvent;
 import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.focus.enums.SessionStatus;
 import com.wuxiamate.global.exception.BusinessException;
@@ -19,7 +19,7 @@ import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.user.dao.UserDao;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
 

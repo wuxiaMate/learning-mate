@@ -15,7 +15,7 @@ import com.wuxiamate.user.dao.UserDailyGoalDao;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dao.UserSettingsDao;
 import com.wuxiamate.user.dao.UserTermsAgreementDao;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
 

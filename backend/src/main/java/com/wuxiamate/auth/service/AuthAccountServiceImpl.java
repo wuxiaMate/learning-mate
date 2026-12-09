@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.growth.dao.UserGrowthDao;
-import com.wuxiamate.growth.entity.UserGrowth;
+import com.wuxiamate.growth.dto.UserGrowth;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDailyGoalDao;
@@ -19,11 +19,11 @@ import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dao.UserSettingsDao;
 import com.wuxiamate.user.dao.UserTermsAgreementDao;
 import com.wuxiamate.user.dto.response.UserResponse;
-import com.wuxiamate.user.entity.SocialAccount;
-import com.wuxiamate.user.entity.User;
-import com.wuxiamate.user.entity.UserDailyGoal;
-import com.wuxiamate.user.entity.UserSettings;
-import com.wuxiamate.user.entity.UserTermsAgreement;
+import com.wuxiamate.user.dto.SocialAccount;
+import com.wuxiamate.user.dto.User;
+import com.wuxiamate.user.dto.UserDailyGoal;
+import com.wuxiamate.user.dto.UserSettings;
+import com.wuxiamate.user.dto.UserTermsAgreement;
 
 import lombok.RequiredArgsConstructor;
 

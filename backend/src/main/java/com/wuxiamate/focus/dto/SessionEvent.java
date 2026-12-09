@@ -1,4 +1,4 @@
-package com.wuxiamate.focus.entity;
+package com.wuxiamate.focus.dto;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -6,7 +6,7 @@ import java.util.UUID;
 import com.wuxiamate.focus.enums.EventReason;
 import com.wuxiamate.focus.enums.EventSource;
 import com.wuxiamate.focus.enums.EventType;
-import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.dto.BaseTimeEntity;
 import com.wuxiamate.global.persistence.UuidV7;
 
 import lombok.AccessLevel;

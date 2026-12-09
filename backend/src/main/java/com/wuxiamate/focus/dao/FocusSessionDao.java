@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.wuxiamate.focus.entity.FocusSession;
+import com.wuxiamate.focus.dto.FocusSession;
 import com.wuxiamate.focus.enums.SessionStatus;
 
 @Mapper

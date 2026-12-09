@@ -24,7 +24,7 @@ import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dto.response.UserResponse;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.service.AccountPurgeService;
 import com.wuxiamate.user.service.UserService;
 

@@ -1,4 +1,4 @@
-package com.wuxiamate.global.entity;
+package com.wuxiamate.global.dto;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

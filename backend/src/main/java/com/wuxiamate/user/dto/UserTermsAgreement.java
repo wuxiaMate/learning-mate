@@ -1,4 +1,4 @@
-package com.wuxiamate.user.entity;
+package com.wuxiamate.user.dto;
 
 import java.time.Instant;
 import java.util.UUID;

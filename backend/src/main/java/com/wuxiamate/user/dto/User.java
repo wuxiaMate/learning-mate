@@ -1,10 +1,10 @@
-package com.wuxiamate.user.entity;
+package com.wuxiamate.user.dto;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.wuxiamate.global.entity.BaseTimeEntity;
+import com.wuxiamate.global.dto.BaseTimeEntity;
 import com.wuxiamate.global.persistence.UuidV7;
 
 import lombok.AccessLevel;

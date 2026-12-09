@@ -1,4 +1,4 @@
-package com.wuxiamate.growth.entity;
+package com.wuxiamate.growth.dto;
 
 import java.time.Instant;
 import java.util.UUID;

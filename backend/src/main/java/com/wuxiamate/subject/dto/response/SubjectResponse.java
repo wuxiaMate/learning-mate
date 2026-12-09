@@ -2,7 +2,7 @@ package com.wuxiamate.subject.dto.response;
 
 import java.util.UUID;
 
-import com.wuxiamate.subject.entity.Subject;
+import com.wuxiamate.subject.dto.Subject;
 import com.wuxiamate.subject.enums.SubjectColor;
 
 /** 과목 목록과 편집에 필요한 식별자, 이름, 색상, 정렬 순서 */

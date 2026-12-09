@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.user.dao.UserDao;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

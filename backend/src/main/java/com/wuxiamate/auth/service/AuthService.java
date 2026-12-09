@@ -7,7 +7,7 @@ import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
 import com.wuxiamate.auth.dto.response.RecoveryResponse;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.user.dto.response.UserResponse;
-import com.wuxiamate.user.entity.User;
+import com.wuxiamate.user.dto.User;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
