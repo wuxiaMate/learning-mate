@@ -109,7 +109,7 @@ async function startWaterfall(page) {
   await page.locator('#yard-panel [data-setup-camera]').click()
   await expect(page.locator('#yard-panel .prepare-start')).toBeEnabled()
   await page.locator('#yard-panel input[value="waterfall"]').check()
-  await page.locator('#yard-panel select[name="subject"]').selectOption('알고리즘')
+  await page.locator('#yard-panel input[name="subject"]').fill('알고리즘')
   await page.locator('#yard-panel .prepare-start').click()
   await page.locator('#yard-panel .prepare-start').click()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)

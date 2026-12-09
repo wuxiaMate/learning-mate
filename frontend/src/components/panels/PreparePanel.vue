@@ -2,6 +2,8 @@
 // 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 장소, 배경음, 과목, 집중 시간) → 카메라 배치 안내
 // 카메라가 연결되어야 다음 단계로 넘어가고 수련을 시작할 수 있어요. (시안 training-setup.js)
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { errorMessage } from '@/api/errors'
+import SubjectField from '@/components/panels/SubjectField.vue'
 import { placeImages } from '@/lib/assets'
 import { PANEL_PROPS } from '@/lib/panel'
 import {
@@ -14,11 +16,14 @@ import {
   resolveEnvironment,
   validMinutes,
 } from '@/lib/setup'
+import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useJournalStore } from '@/stores/journal'
+import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
 const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
+const subjects = useSubjectStore()
 const yard = useYardStore()
 
 const kind = props.name === 'breathing' ? 'breathing' : 'prepare'
@@ -31,6 +36,8 @@ const places = PLACE_ORDER.filter((place) => PLACES_BY_MODE[kind].includes(place
 const formElement = ref(null)
 const preview = ref(null)
 const step = ref(0)
+const starting = ref(false)
+const subjectError = ref('')
 const STEPS = ['intro', 'environment', 'guide']
 const configuring = computed(() => STEPS[step.value] === 'environment')
 
@@ -40,20 +47,10 @@ const form = reactive({
   volume: initial.volume,
   skyTime: breathing && initial.skyTime === 'target' ? 'cycle' : initial.skyTime,
   incense: initial.incense,
-  subject: plan?.subject || previous?.subject || '',
+  subject: plan
+    ? plan.subject || FREE_TRAINING
+    : previous?.subject || (previous ? FREE_TRAINING : ''),
   minutes: validMinutes(plan?.minutes) ?? validMinutes(previous?.minutes) ?? 50,
-})
-
-// 과목 선택지: 자유 수련, 과목 관리의 과목, 계획·이전 수련의 과목
-const subjectOptions = computed(() => {
-  const names = journal.groups.subject
-    .map((item) => item.name)
-    .filter((name) => name !== '자유 수련')
-  const options = [...new Set(names)]
-  if (form.subject && form.subject !== '자유 수련' && !options.includes(form.subject)) {
-    options.push(form.subject)
-  }
-  return options
 })
 
 /* ---------- 카메라 ---------- */
@@ -187,6 +184,7 @@ async function showStep(index, focus = true) {
 }
 
 async function submit() {
+  if (starting.value) return
   if (step.value > 0 && !hasLiveCamera()) {
     cameraTick.value += 1
     return
@@ -196,11 +194,27 @@ async function submit() {
     return
   }
   const duration = breathing ? null : validMinutes(form.minutes)
-  if (!form.subject || (!breathing && duration === null)) {
+  if (!form.subject.trim() || (!breathing && duration === null)) {
+    if (!form.subject.trim()) subjectError.value = '과목을 입력하거나 자유 수련을 선택해 주세요.'
     await showStep(1)
-    formElement.value.reportValidity()
+    formElement.value?.reportValidity()
     return
   }
+  subjectError.value = ''
+  starting.value = true
+  let linked
+  try {
+    linked = await subjects.link(form.subject)
+  } catch (cause) {
+    if (active) {
+      subjectError.value = errorMessage(cause, '과목을 연결하지 못했어요.')
+      await showStep(1)
+    }
+    return
+  } finally {
+    starting.value = false
+  }
+  if (!active || !hasLiveCamera()) return
   const selected = {
     place: form.place,
     sound: form.sound,
@@ -210,12 +224,12 @@ async function submit() {
   }
   journal.settings.trainingSetup = {
     ...journal.settings.trainingSetup,
-    [kind]: { minutes: duration, subject: form.subject, deviceId, environment: selected },
+    [kind]: { minutes: duration, ...linked, deviceId, environment: selected },
   }
   journal.save()
   yard.startSession({
     name: plan?.name ?? (breathing ? '운기 조식' : '폐관 수련'),
-    subject: form.subject,
+    ...linked,
     tag: plan?.tag,
     exam: plan?.exam,
     planId: plan?.id,
@@ -332,16 +346,13 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="prepare-environment-row">
-        <label class="schedule-field"
-          >과목
-          <select v-model="form.subject" name="subject" required :disabled="!configuring">
-            <option value="">과목 선택</option>
-            <option value="자유 수련">자유 수련</option>
-            <option v-for="subject in subjectOptions" :key="subject" :value="subject">
-              {{ subject }}
-            </option>
-          </select>
-        </label>
+        <SubjectField
+          v-model="form.subject"
+          required
+          allow-free-training
+          :disabled="!configuring || starting"
+          @update:model-value="subjectError = ''"
+        />
         <label class="schedule-field" :hidden="!breathing"
           >풍경 시간
           <select v-model="form.skyTime" name="skyTime" :disabled="form.place !== 'plum'">
@@ -356,6 +367,7 @@ onBeforeUnmount(() => {
           </select>
         </label>
       </div>
+      <p v-if="subjectError" class="hint" role="alert">{{ subjectError }}</p>
       <label class="prepare-incense" :hidden="breathing"
         >일주향 표시<input v-model="form.incense" type="checkbox" name="incense"
       /></label>
@@ -421,11 +433,16 @@ onBeforeUnmount(() => {
         type="button"
         data-setup-back
         :hidden="step === 0"
+        :disabled="starting"
         @click="showStep(step - 1)"
       >
         이전
       </button>
-      <button class="primary prepare-start" type="submit" :disabled="step > 0 && !connected">
+      <button
+        class="primary prepare-start"
+        type="submit"
+        :disabled="starting || (step > 0 && !connected)"
+      >
         {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
       </button>
     </div>

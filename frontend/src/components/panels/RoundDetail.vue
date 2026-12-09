@@ -3,6 +3,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
 import { hasTimeline, recordEvents } from '@/lib/records'
+import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
 import RecordEditForm from './RecordEditForm.vue'
@@ -39,7 +40,7 @@ const labels = computed(() => {
   const record = props.record
   const exam = journal.exams.find((item) => item.id === record.exam)
   return [
-    record.subject,
+    record.subject || `과목 없음 (${FREE_TRAINING})`,
     record.tag,
     exam?.name || (record.exam && '이전에 연결한 시험'),
     record.mode === 'camera' ? 'AI 카메라' : record.mode === 'manual' ? '직접 재기' : '',

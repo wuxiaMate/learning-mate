@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://127.0.0.1:3306/wuxiamate_test}
+    username: ${TEST_DB_USERNAME:wuxiamate}
+    password: ${TEST_DB_PASSWORD:wuxiamate}

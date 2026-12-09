@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.user.dao.UserTermsAgreementDao">
+	<resultMap id="userTermsAgreement" type="com.wuxiamate.user.dto.UserTermsAgreement">
+		<id column="id" property="id"/>
+		<result column="user_id" property="userId"/>
+		<result column="terms_type" property="termsType"/>
+		<result column="terms_version" property="termsVersion"/>
+		<result column="agreed" property="agreed"/>
+		<result column="decided_at" property="decidedAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		id, user_id, terms_type, terms_version, agreed, decided_at
+	</sql>
+
+	<select id="findAllByUserIdOrderByDecidedAtAsc" resultMap="userTermsAgreement">
+		SELECT <include refid="columns"/>
+		FROM user_terms_agreements
+		WHERE user_id = #{userId}
+		ORDER BY decided_at, id
+	</select>
+
+	<select id="findFirstByUserIdAndTermsTypeOrderByDecidedAtDescIdDesc" resultMap="userTermsAgreement">
+		SELECT <include refid="columns"/>
+		FROM user_terms_agreements
+		WHERE user_id = #{userId} AND terms_type = #{termsType}
+		ORDER BY decided_at DESC, id DESC
+		LIMIT 1
+	</select>
+
+	<insert id="insert" parameterType="com.wuxiamate.user.dto.UserTermsAgreement">
+		INSERT INTO user_terms_agreements (<include refid="columns"/>)
+		VALUES (
+			#{id}, #{userId}, #{termsType}, #{termsVersion}, #{agreed}, #{decidedAt}
+		)
+	</insert>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM user_terms_agreements WHERE user_id = #{userId}
+	</delete>
+</mapper>

@@ -41,7 +41,7 @@ test('주간표와 선택한 날의 일정을 나란히 보여 줘요', async ({
 })
 
 test('빈칸의 +로 계획을 추가하고, 겹치면 비어 있는 시각을 제안받아요', async ({ page }) => {
-  await enterYard(page)
+  const api = await enterYard(page)
   await openFromNav(page, '수련 일정')
   const dialog = panel(page)
   const add = dialog.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]')
@@ -66,6 +66,7 @@ test('빈칸의 +로 계획을 추가하고, 겹치면 비어 있는 시각을 �
   await expect(form.locator('.schedule-conflict [role="alert"]')).toHaveText(
     '‘정규화 개념 정리’ (14:00–14:50)과 시간이 겹쳐요.',
   )
+  expect(api.subjects).toEqual([])
   await form.getByRole('button', { name: '14:50으로 변경' }).click()
   await expect(form.locator('input[name="time"]')).toHaveValue('14:50')
   await expect(form.locator('input[name="end"]')).toHaveValue('15:40')
@@ -79,6 +80,7 @@ test('빈칸의 +로 계획을 추가하고, 겹치면 비어 있는 시각을 �
   )
   await expect(dialog.locator('#journal-schedule-list')).toContainText('알고리즘 / 정보처리기사')
   await expect(dialog.locator('.side-week-plan', { hasText: '자료구조 정리' })).toHaveCount(1)
+  expect(api.subjects).toEqual([expect.objectContaining({ name: '알고리즘' })])
 })
 
 test('시간이 맞지 않는 계획과 빈 이름은 저장하지 않아요', async ({ page }) => {
@@ -150,6 +152,6 @@ test('계획에서 폐관 준비를 열면 계획 이름과 과목을 가져와�
   await expect(panelTitle(page)).toHaveText('폐관 수련')
   await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
   await dialog.getByRole('button', { name: '다음' }).click()
-  await expect(dialog.locator('select[name="subject"]')).toHaveValue('데이터베이스')
+  await expect(dialog.locator('input[name="subject"]')).toHaveValue('데이터베이스')
   await expect(dialog.locator('#minutes')).toHaveValue('50')
 })

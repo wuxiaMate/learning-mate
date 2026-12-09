@@ -1,34 +1,28 @@
-# 로컬 개발용 PostgreSQL
-#   실행:  docker compose up -d
-#   중지:  docker compose stop
-#   초기화(데이터 전부 삭제): docker compose down -v
-#
-# 스키마: 빈 DB만 생성, 테이블은 백엔드 서버 시작 시 Flyway가 생성
-#   마이그레이션 파일: backend/src/main/resources/db/migration/V*.sql
-#   스키마 변경 시 볼륨 삭제 불필요, 서버 재시작 시 새 파일만 실행
-#
-# 접속 정보는 backend/src/main/resources/application-local.yml과 일치
-# 로컬 전용 비밀번호, 포트는 이 PC(127.0.0.1)에서만 개방
-
+# MySQL 8.4 로컬 개발 환경. Flyway가 애플리케이션 기동 시 스키마를 적용합니다.
 services:
-  postgres:
-    image: postgres:18
-    container_name: wuxiamate-postgres
+  mysql:
+    image: mysql:8.4
+    container_name: wuxiamate-mysql
     restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_bin
+      - --default-time-zone=+00:00
     environment:
-      POSTGRES_DB: wuxiamate
-      POSTGRES_USER: wuxiamate
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-wuxiamate}
-      TZ: UTC
+      MYSQL_DATABASE: wuxiamate
+      MYSQL_USER: wuxiamate
+      MYSQL_PASSWORD: ${DB_PASSWORD:-wuxiamate}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-wuxiamate-root}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
-      - wuxiamate-pgdata:/var/lib/postgresql
+      - wuxiamate-mysqldata:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wuxiamate -d wuxiamate"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 15
+      start_period: 20s
 
 volumes:
-  wuxiamate-pgdata:
+  wuxiamate-mysqldata:

@@ -4,7 +4,7 @@ import { enterYard, openFromNav, panel, panelTitle, startTraining } from './supp
 test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → 수련 → 연무장 → 복구 → 목표 달성 → 출관 → 상세', async ({
   page,
 }) => {
-  await enterYard(page, { paused: true })
+  const api = await enterYard(page, { paused: true })
   const dialog = panel(page)
   const yard = page.locator('main.yard')
   const actions = page.locator('.training-actions')
@@ -44,7 +44,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await dialog.getByLabel('폭포 석굴').check()
   await dialog.locator('select[name="sound"]').selectOption('없음')
   await expect(dialog.locator('#prepare-volume')).toBeDisabled()
-  await dialog.locator('select[name="subject"]').selectOption('알고리즘')
+  await dialog.locator('input[name="subject"]').fill('알고리즘')
   await dialog.getByRole('button', { name: '25분' }).click()
   await expect(dialog.locator('#minutes')).toHaveValue('25')
   await expect(dialog.getByRole('button', { name: '25분' })).toHaveAttribute('aria-pressed', 'true')
@@ -56,6 +56,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await dialog.getByRole('button', { name: '시작' }).click()
 
   await expect(yard).toHaveClass(/focus-mode/)
+  expect(api.subjects).toEqual([expect.objectContaining({ name: '알고리즘' })])
   await expect(yard).toHaveAttribute('aria-label', '폐관 수련')
   await expect(page.locator('[data-static-place="waterfall"]')).toBeVisible()
   await expect(page.locator('.yard-top')).toBeHidden()
@@ -161,7 +162,7 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   await dialog.getByRole('button', { name: '폐관 준비' }).click()
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
-  await expect(dialog.locator('select[name="subject"]')).toHaveValue('데이터베이스')
+  await expect(dialog.locator('input[name="subject"]')).toHaveValue('데이터베이스')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '시작' }).click()
 
@@ -235,7 +236,7 @@ test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마�
   await expect(dialog.locator('.prepare-line')).toBeHidden()
   await expect(dialog.locator('.prepare-incense')).toBeHidden()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
-  await dialog.locator('select[name="subject"]').selectOption('자유 수련')
+  await dialog.locator('input[name="subject"]').fill('자유 수련')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '시작' }).click()
 
@@ -317,7 +318,7 @@ test('카메라를 끄면 다시 켤 때까지 시작할 수 없어요', async (
   await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
-  await dialog.locator('select[name="subject"]').selectOption('영어')
+  await dialog.locator('input[name="subject"]').fill('영어')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '이전' }).click()
   await dialog.getByRole('button', { name: '카메라 끄기' }).click()
@@ -337,8 +338,6 @@ test('과목을 고르지 않으면 수련 환경에서 멈춰요', async ({ pag
   await dialog.getByRole('button', { name: '다음' }).click()
   await expect(dialog.getByRole('heading', { name: '수련 환경' })).toBeVisible()
   expect(
-    await dialog
-      .locator('select[name="subject"]')
-      .evaluate((select) => select.validity.valueMissing),
+    await dialog.locator('input[name="subject"]').evaluate((input) => input.validity.valueMissing),
   ).toBe(true)
 })

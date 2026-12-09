@@ -11,30 +11,27 @@ spring:
     default: local
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/wuxiamate}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/wuxiamate}
     username: ${DB_USERNAME:wuxiamate}
     password: ${DB_PASSWORD:}
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
 
   # 테이블 생성·변경은 Flyway 담당 (기본 위치 db/migration)
   flyway:
     enabled: true
 
-  jpa:
-    # 컨트롤러까지 DB 연결 유지 안 함 (지연 로딩은 서비스 안에서 완료)
-    open-in-view: false
-    hibernate:
-      # Hibernate는 테이블 검사만, 엔티티와 테이블 불일치 시 서버 시작 실패
-      ddl-auto: validate
-    properties:
-      hibernate:
-        jdbc:
-          # 시각은 UTC로 저장
-          time_zone: UTC
-
   session:
     jdbc:
-      # spring_session, spring_session_attributes 테이블은 Flyway V1에서 생성
+      # Spring Session 테이블은 Flyway 마이그레이션으로 관리
       initialize-schema: never
+      table-name: SPRING_SESSION
+
+mybatis:
+  mapper-locations: classpath*:/mapper/*.xml
+  type-handlers-package: com.wuxiamate.global.persistence
+  configuration:
+    map-underscore-to-camel-case: true
 
 server:
   port: 8080
@@ -77,11 +74,6 @@ spring:
   config:
     activate:
       on-profile: local
-  jpa:
-    show-sql: true
-    properties:
-      hibernate:
-        format_sql: true
 
 # 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
 server:

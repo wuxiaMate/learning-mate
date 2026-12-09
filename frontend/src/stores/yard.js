@@ -120,8 +120,10 @@ export const useYardStore = defineStore('yard', () => {
   }
 
   /**
-   * 두루마리를 열어요. 이미 열려 있으면 내용만 바꿔요.
-   * options: plan(계획 id), recordDate, key(방·과목·장면), record(기록 위치), origin(어디서 왔는지)
+   * 두루마리에서 요청한 화면 열기
+   * 1. 진행 중 수련이 있고 새 수련을 요청하면 복구 화면으로 전환
+   * 2. 등록된 화면일 때 수련록 보기 상태와 화면별 옵션 설정
+   * 3. 편집 과목을 포함한 옵션을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
     const training = useTrainingStore()
@@ -132,7 +134,7 @@ export const useYardStore = defineStore('yard', () => {
       return
     }
     if (!isKnown(name)) return
-    const { plan, recordDate, key, record, origin } = options
+    const { plan, recordDate, key, record, origin, subject } = options
     if (RECORD_PANELS.has(name)) {
       const current = recordView.value
       if (current?.name !== name || origin !== name) {
@@ -148,7 +150,14 @@ export const useYardStore = defineStore('yard', () => {
       }
     }
     panel.name = name
-    panel.options = { plan, recordDate, key, record, origin }
+    panel.options = {
+      plan,
+      recordDate,
+      key,
+      record,
+      origin,
+      ...(subject === undefined ? {} : { subject }),
+    }
     panel.key += 1
     panel.open = true
     setCurrent(name, origin)

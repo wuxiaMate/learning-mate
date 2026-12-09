@@ -73,7 +73,6 @@ class GlobalExceptionHandlerTest {
     @Test
     void 동시_수정_충돌이면_409() throws Exception {
         expectError(mockMvc.perform(get("/test/stale")), 409, "CONCURRENT_MODIFICATION");
-        expectError(mockMvc.perform(get("/test/stale-jpa")), 409, "CONCURRENT_MODIFICATION");
     }
 
     @Test
@@ -119,14 +118,9 @@ class GlobalExceptionHandlerTest {
         // Spring이 변환한 예외 (실제 서비스에서 주로 발생하는 형태)
         @GetMapping("/test/stale")
         void stale() {
-            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Object.class, 1);
+            throw new org.springframework.dao.OptimisticLockingFailureException("stale");
         }
 
-        // 변환 전 JPA 원본 예외
-        @GetMapping("/test/stale-jpa")
-        void staleJpa() {
-            throw new jakarta.persistence.OptimisticLockException();
-        }
 
         record Payload(String name) {
         }

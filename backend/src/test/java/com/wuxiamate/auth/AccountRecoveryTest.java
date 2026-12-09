@@ -8,9 +8,10 @@ import static org.mockito.Mockito.when;
 
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -25,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -38,9 +40,10 @@ import com.wuxiamate.user.service.AccountPurgeService;
  * 탈퇴 계정 복구 검증
  * - 준비: 정상 가입 후 DB에서 탈퇴 신청 상태로 바꿈 (탈퇴 기능은 아직 없음)
  * - 흐름: 같은 소셜 계정으로 다시 로그인 → 복구 화면 → [복구] 또는 [새로 시작]
- * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·PostgreSQL(docker compose) 사용
+ * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·MySQL 테스트 DB 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"local", "test"})
 class AccountRecoveryTest {
 
 	@LocalServerPort
@@ -71,11 +74,11 @@ class AccountRecoveryTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.queryForList("SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId)
-				.forEach(accountPurgeService::purge);
+		jdbc.queryForList("SELECT user_id FROM social_accounts WHERE provider_user_id = ?", String.class, providerUserId)
+				.stream().map(UUID::fromString).forEach(accountPurgeService::purge);
 		for (String value : sessionCookies) {
 			String sessionId = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
-			jdbc.update("DELETE FROM spring_session WHERE session_id = ?", sessionId);
+			jdbc.update("DELETE FROM SPRING_SESSION WHERE session_id = ?", sessionId);
 		}
 	}
 
@@ -111,9 +114,26 @@ class AccountRecoveryTest {
 	}
 
 	@Test
+	void 다른_브라우저에서_이미_복구한_계정은_새로_시작할_수_없다() throws Exception {
+		signUpThenWithdraw(Duration.ofDays(3));
+		String originalUserId = userId();
+		AuthFlowClient restoredBrowser = newBrowser();
+		AuthFlowClient staleBrowser = newBrowser();
+		assertThat(restoredBrowser.login().body()).contains("RECOVERY_AVAILABLE");
+		assertThat(staleBrowser.login().body()).contains("RECOVERY_AVAILABLE");
+		assertThat(restoredBrowser.send("POST", "/api/auth/recovery/restore", null).statusCode()).isEqualTo(200);
+
+		var restart = staleBrowser.send("POST", "/api/auth/recovery/restart", null);
+		assertThat(restart.statusCode()).isEqualTo(400);
+		assertThat(restart.body()).contains("RECOVERY_SESSION_EXPIRED");
+		assertThat(userId()).isEqualTo(originalUserId);
+		assertThat(restoredBrowser.send("GET", "/api/auth/me", null).statusCode()).isEqualTo(200);
+	}
+
+	@Test
 	void 새로_시작하면_옛_계정과_기록을_지우고_가입부터_다시_한다() throws Exception {
 		signUpThenWithdraw(Duration.ofDays(3));
-		UUID oldUserId = userId();
+		String oldUserId = userId();
 		AuthFlowClient browser = newBrowser();
 		browser.login();
 
@@ -135,7 +155,7 @@ class AccountRecoveryTest {
 	@Test
 	void 탈퇴_30일이_지났으면_옛_계정을_지우고_가입부터_한다() throws Exception {
 		signUpThenWithdraw(Duration.ofDays(31));
-		UUID oldUserId = userId();
+		String oldUserId = userId();
 
 		HttpResponse<String> callback = newBrowser().login();
 		assertThat(callback.body()).contains("SIGNUP_REQUIRED");
@@ -172,13 +192,13 @@ class AccountRecoveryTest {
 		assertThat(browser.send("POST", "/api/auth/signup", signupJson(nickname)).statusCode()).isEqualTo(201);
 
 		jdbc.update("UPDATE users SET status = 'WITHDRAWN', withdrawn_at = ? WHERE id = ?",
-				Timestamp.from(Instant.now().minus(ago)), userId());
+				LocalDateTime.ofInstant(Instant.now().minus(ago), ZoneOffset.UTC), userId());
 		return nickname;
 	}
 
-	private UUID userId() {
+	private String userId() {
 		return jdbc.queryForObject(
-				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", String.class, providerUserId);
 	}
 
 	private String termsJson() {

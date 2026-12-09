@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.user.dao.UserDao">
+	<resultMap id="user" type="com.wuxiamate.user.dto.User">
+		<id column="id" property="id"/>
+		<result column="nickname" property="nickname"/>
+		<result column="sect_code" property="sect"/>
+		<result column="role" property="role"/>
+		<result column="status" property="status"/>
+		<result column="withdrawn_at" property="withdrawnAt"/>
+		<result column="created_at" property="createdAt"/>
+		<result column="updated_at" property="updatedAt"/>
+	</resultMap>
+
+	<sql id="columns">
+		id, nickname, sect_code, role, status, withdrawn_at, created_at, updated_at
+	</sql>
+
+	<select id="findById" resultMap="user">
+		SELECT <include refid="columns"/>
+		FROM users
+		WHERE id = #{userId}
+	</select>
+
+	<select id="findByIdForUpdate" resultMap="user">
+		SELECT <include refid="columns"/>
+		FROM users
+		WHERE id = #{userId}
+		FOR UPDATE
+	</select>
+
+	<select id="findByNickname" resultMap="user">
+		SELECT <include refid="columns"/>
+		FROM users
+		WHERE nickname = #{nickname}
+	</select>
+
+	<select id="existsByNickname" resultType="boolean">
+		SELECT EXISTS(SELECT 1 FROM users WHERE nickname = #{nickname})
+	</select>
+
+	<select id="existsByNicknameLower" resultType="boolean">
+		SELECT EXISTS(SELECT 1 FROM users WHERE nickname_lower = LOWER(#{nickname}))
+	</select>
+
+	<select id="existsByNicknameLowerExcludingUser" resultType="boolean">
+		SELECT EXISTS(
+			SELECT 1 FROM users WHERE nickname_lower = LOWER(#{nickname}) AND id &lt;&gt; #{userId}
+		)
+	</select>
+
+	<update id="updateNickname">
+		UPDATE users
+		SET nickname = #{user.nickname}, updated_at = #{now}
+		WHERE id = #{user.id}
+	</update>
+
+	<update id="updateStatus">
+		UPDATE users
+		SET status = #{user.status}, withdrawn_at = #{user.withdrawnAt,jdbcType=TIMESTAMP}, updated_at = #{now}
+		WHERE id = #{user.id}
+	</update>
+
+	<delete id="deleteById">
+		DELETE FROM users WHERE id = #{userId}
+	</delete>
+
+	<insert id="insert" parameterType="com.wuxiamate.user.dto.User">
+		INSERT INTO users (<include refid="columns"/>)
+		VALUES (
+			#{id}, #{nickname}, #{sect}, #{role}, #{status}, #{withdrawnAt,jdbcType=TIMESTAMP},
+			#{createdAt}, #{updatedAt}
+		)
+	</insert>
+</mapper>

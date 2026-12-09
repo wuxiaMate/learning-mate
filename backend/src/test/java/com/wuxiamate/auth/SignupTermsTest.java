@@ -12,6 +12,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -30,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -38,16 +41,17 @@ import com.wuxiamate.auth.oauth.OAuthProfile;
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsType;
-import com.wuxiamate.user.entity.User;
-import com.wuxiamate.user.repository.UserRepository;
+import com.wuxiamate.user.dto.User;
+import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.service.AccountPurgeService;
 
 /**
  * 가입 흐름 검증 (약관 동의, 무호 확인, 문파 선택 후 계정 생성)
  * - 흐름: 인가 URL → 콜백(가입 필요) → 약관 동의 → 무호 확인 → 가입 완료(무호·문파)
- * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·PostgreSQL(docker compose) 사용
+ * - 소셜 제공자 호출(OAuthClient)만 가짜로 대체, 나머지는 실제 서버·MySQL 테스트 DB 사용
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"local", "test"})
 class SignupTermsTest {
 
 	private static final Pattern STATE = Pattern.compile("state=([0-9a-f-]+)");
@@ -62,7 +66,7 @@ class SignupTermsTest {
 	private TermsCatalog termsCatalog;
 
 	@Autowired
-	private UserRepository userRepository;
+	private UserDao userDao;
 
 	@Autowired
 	private AccountPurgeService accountPurgeService;
@@ -81,15 +85,15 @@ class SignupTermsTest {
 	@AfterEach
 	void cleanUp() {
 		if (existingUserId != null) {
-			userRepository.deleteById(existingUserId);
+			userDao.deleteById(existingUserId);
 		}
-		List<UUID> userIds = jdbc.queryForList(
-				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
-		userIds.forEach(accountPurgeService::purge);
+		List<String> userIds = jdbc.queryForList(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", String.class, providerUserId);
+		userIds.stream().map(UUID::fromString).forEach(accountPurgeService::purge);
 		// 가입 전 세션은 사용자 색인이 없어 쿠키의 세션 ID로 삭제 (쿠키 값 = Base64 세션 ID)
 		for (String value : sessionCookies) {
 			String sessionId = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
-			jdbc.update("DELETE FROM spring_session WHERE session_id = ?", sessionId);
+			jdbc.update("DELETE FROM SPRING_SESSION WHERE session_id = ?", sessionId);
 		}
 	}
 
@@ -161,7 +165,9 @@ class SignupTermsTest {
 	@Test
 	void 대소문자만_다른_무호도_이미_쓰는_무호() throws Exception {
 		String suffix = String.valueOf(ThreadLocalRandom.current().nextInt(100_000, 1_000_000));
-		existingUserId = userRepository.save(User.signUp("Hwa" + suffix, User.Sect.HWASAN)).getId();
+		User existing = User.signUp("Hwa" + suffix, User.Sect.HWASAN, Instant.now());
+		userDao.insert(existing);
+		existingUserId = existing.getId();
 		startSignup();
 
 		HttpResponse<String> res = send("POST", "/api/auth/signup/nickname-check",
@@ -184,8 +190,8 @@ class SignupTermsTest {
 		HttpResponse<String> signup = send("POST", "/api/auth/signup", signupJson());
 		assertThat(signup.statusCode()).isEqualTo(201);
 
-		UUID userId = jdbc.queryForObject(
-				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		String userId = jdbc.queryForObject(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", String.class, providerUserId);
 		assertThat(jdbc.queryForObject("SELECT sect_code FROM users WHERE id = ?", String.class, userId))
 				.isEqualTo("HWASAN");
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_settings WHERE user_id = ?", Integer.class, userId))
@@ -206,8 +212,8 @@ class SignupTermsTest {
 		send("POST", "/api/auth/signup/terms", termsJson(Map.of()));
 		assertThat(send("POST", "/api/auth/signup", signupJson()).statusCode()).isEqualTo(201);
 
-		UUID userId = jdbc.queryForObject(
-				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", UUID.class, providerUserId);
+		String userId = jdbc.queryForObject(
+				"SELECT user_id FROM social_accounts WHERE provider_user_id = ?", String.class, providerUserId);
 		LocalDate today = jdbc.queryForObject("SELECT effective_from FROM user_daily_goals WHERE user_id = ?",
 				LocalDate.class, userId);
 		LocalDate yesterday = today.minusDays(1);
@@ -326,12 +332,12 @@ class SignupTermsTest {
 			assertThat(byType.get(type.name()).get("agreed")).isEqualTo(type != TermsType.MARKETING);
 		}
 		// 동의 시각 = 약관 동의 요청 시각 (가입 완료 시각 아님)
-		Instant decidedAt = jdbc.queryForObject("""
+		LocalDateTime decidedAt = jdbc.queryForObject("""
 				SELECT MIN(t.decided_at) FROM user_terms_agreements t
 				JOIN social_accounts s ON s.user_id = t.user_id
 				WHERE s.provider_user_id = ?
-				""", Instant.class, providerUserId);
-		assertThat(decidedAt).isBetween(before.minusMillis(1), after.plusMillis(1));
+				""", LocalDateTime.class, providerUserId);
+		assertThat(decidedAt.toInstant(ZoneOffset.UTC)).isBetween(before.minusMillis(1), after.plusMillis(1));
 	}
 
 	// 인가 URL 발급 → 콜백까지 진행, 가입 대기 상태로 만듦

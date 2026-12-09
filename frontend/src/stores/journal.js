@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { getDailyGoals, putTodayDailyGoal } from '@/api/users'
+import { reconcileSubjectLink } from '@/lib/subjectLinks'
 import {
   MINUTE,
   SERVICE_TIME_ZONE,
@@ -21,7 +22,6 @@ import {
  */
 export const JOURNAL_STORAGE_KEY = 'learning-mate-pc-journal-v1'
 export const SAMPLE_TIMELAPSE = 'study-example'
-export const SUBJECT_COLORS = ['청록', '적갈', '황토', '남색']
 const DEFAULT_DAILY_GOAL_MINUTES = 120
 
 function starterPlans(today) {
@@ -257,34 +257,21 @@ export const useJournalStore = defineStore('journal', () => {
   }
 
   /**
-   * 계획을 저장해요. 겹치거나 시간이 맞지 않으면 conflict에 안내 문구와 비어 있는 시각을 담아요.
-   * @returns {{ ok: true, plan } | { ok: false, nameError?: string, conflict?: { message, suggestion } }}
+   * 일정 저장에 필요한 이름, 기간, 겹침 검사
+   * 1. 이름 확인 후 수정 대상 외의 일정과 비교
+   * 2. 시간이 겹치면 비어 있는 시작 시각을 포함해 반환
    */
-  function submitPlan(data, id = '') {
-    const existing = getPlan(id)
-    const plan = {
-      ...existing,
-      id: existing?.id ?? 'plan-' + ++nextId,
-      name: data.name.trim(),
-      subject: (data.subject ?? '').trim(),
-      date: data.date,
-      time: data.time,
-      end: data.end,
-      minutes: Number(data.minutes),
-      exam: data.exam ?? '',
-      completed: existing?.completed ?? false,
-    }
-    if (!plan.name) return { ok: false, nameError: '할 일을 적어 주세요.' }
-
-    const others = dayPlans(plan.date).filter((entry) => entry.id !== plan.id)
-    const start = timeMinutes(plan.time)
-    const end = endMinutes(plan.end)
+  function validatePlan(data, id = '') {
+    if (!data.name.trim()) return { ok: false, nameError: '할 일을 적어 주세요.' }
+    const others = dayPlans(data.date).filter((entry) => entry.id !== id)
+    const start = timeMinutes(data.time)
+    const end = endMinutes(data.end)
     const length = end - start
     const overlaps = others.find(
       (entry) => start < endMinutes(planEnd(entry)) && end > timeMinutes(entry.time),
     )
-    if (overlaps || length <= 0 || plan.minutes > length) {
-      const invalidLength = length <= 0 || plan.minutes > length
+    if (overlaps || length <= 0 || Number(data.minutes) > length) {
+      const invalidLength = length <= 0 || Number(data.minutes) > length
       const free = invalidLength
         ? null
         : (findFreeTime(others, start, length) ?? findFreeTime(others, 0, length))
@@ -305,7 +292,32 @@ export const useJournalStore = defineStore('journal', () => {
         conflict: { message, suggestion: free === null ? null : formatTime(free) },
       }
     }
+    return { ok: true }
+  }
 
+  /**
+   * 계획 저장
+   * 1. 이름과 일정 검증 후 과목 ID와 변경 사항 적용
+   * 2. 브라우저 저장 실패 시 이전 일정과 선택지 복원
+   */
+  function submitPlan(data, id = '') {
+    const validation = validatePlan(data, id)
+    if (!validation.ok) return validation
+
+    const existing = getPlan(id)
+    const plan = {
+      ...existing,
+      ...(Object.hasOwn(data, 'subjectId') ? { subjectId: data.subjectId } : {}),
+      id: existing?.id ?? 'plan-' + ++nextId,
+      name: data.name.trim(),
+      subject: (data.subject ?? '').trim(),
+      date: data.date,
+      time: data.time,
+      end: data.end,
+      minutes: Number(data.minutes),
+      exam: data.exam ?? '',
+      completed: existing?.completed ?? false,
+    }
     const index = plans.findIndex((entry) => entry.id === plan.id)
     const previous = plans[index]
     const subjectCount = groups.subject.length
@@ -396,6 +408,7 @@ export const useJournalStore = defineStore('journal', () => {
       ['name', 'subject', 'tag', 'exam'].map((key) => [key, String(data[key] ?? '').trim()]),
     )
     if (!changes.name) return { ok: false, nameError: '수련 이름을 적어 주세요.' }
+    if (Object.hasOwn(data, 'subjectId')) changes.subjectId = data.subjectId
     const previous = { ...record }
     const subjectCount = groups.subject.length
     const tagCount = groups.tag.length
@@ -403,6 +416,7 @@ export const useJournalStore = defineStore('journal', () => {
     registerGroups(record)
     if (!save()) {
       Object.assign(record, previous)
+      if (!Object.hasOwn(previous, 'subjectId')) delete record.subjectId
       groups.subject.length = subjectCount
       groups.tag.length = tagCount
       return { ok: false, error: '변경 내용을 저장하지 못했어요. 다시 시도해 주세요.' }
@@ -413,35 +427,16 @@ export const useJournalStore = defineStore('journal', () => {
   /* ---------- 과목 ---------- */
 
   /**
-   * 과목을 추가·수정·삭제해요. 이름이 바뀌면 같은 과목을 쓰던 계획과 기록도 함께 바꾸고,
-   * 삭제하면 계획에서만 과목을 비워요(저장된 수련 기록은 그대로 남아요).
-   * @returns {{ ok: true } | { ok: false, error: string }}
+   * 서버 과목의 변경을 현재 기기의 연결에 반영
+   * 1. 과목 ID를 가진 계획, 기록, 최근 수련 설정의 표시 갱신
+   * 2. 변경이 있으면 브라우저에 저장
    */
-  function applyCatalog({ index, name: rawName = '', color = '청록' }, remove = false) {
-    const name = rawName.trim()
-    const items = groups.subject
-    const key = index === undefined || index === null || index === '' ? '' : String(index)
-    const existing = key === '' ? undefined : items[key]
-    if (remove && !existing) return { ok: true }
-    if (!remove && !name) return { ok: false, error: '과목 이름을 적어 주세요.' }
-    if (!remove && items.some((item, position) => item.name === name && String(position) !== key)) {
-      return { ok: false, error: '같은 이름이 있어요.' }
+  function syncSubjectLinks(lookup, findId) {
+    let changed = false
+    for (const entry of [...plans, ...records, ...Object.values(settings.trainingSetup ?? {})]) {
+      if (reconcileSubjectLink(entry, lookup, findId)) changed = true
     }
-    const changed = existing
-      ? (remove ? plans : [...plans, ...records]).filter((entry) => entry.subject === existing.name)
-      : []
-    if (remove) items.splice(Number(key), 1)
-    else if (existing) items[key] = { name, color }
-    else items.push({ name, color })
-    for (const entry of changed) entry.subject = remove ? '' : name
-    if (!save()) {
-      if (remove) items.splice(Number(key), 0, existing)
-      else if (existing) items[key] = existing
-      else items.pop()
-      for (const entry of changed) entry.subject = existing.name
-      return { ok: false, error: '과목을 저장하지 못했어요. 다시 시도해 주세요.' }
-    }
-    return { ok: true }
+    if (changed) save()
   }
 
   /* ---------- 하루 순공 목표 ---------- */
@@ -584,6 +579,7 @@ export const useJournalStore = defineStore('journal', () => {
     planStatus,
     examName,
     findFreeTime,
+    validatePlan,
     submitPlan,
     removePlan,
     completePlan,
@@ -592,7 +588,7 @@ export const useJournalStore = defineStore('journal', () => {
     removeRecordVideo,
     addRecord,
     updateRecord,
-    applyCatalog,
+    syncSubjectLinks,
     refreshDailyGoals,
     saveTodayGoal,
     goalForDate,

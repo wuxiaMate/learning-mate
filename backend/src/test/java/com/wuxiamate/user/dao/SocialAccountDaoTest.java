@@ -1,0 +1,99 @@
+package com.wuxiamate.user.dao;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.wuxiamate.auth.oauth.OAuthProvider;
+import com.wuxiamate.user.dto.SocialAccount;
+import com.wuxiamate.user.dto.User;
+
+/**
+ * User·SocialAccount 매핑과 UNIQUE 제약 검증 (실제 MySQL)
+ * - 테스트마다 롤백, DB에 데이터 남지 않음
+ */
+@SpringBootTest
+@ActiveProfiles({"local", "test"})
+@Transactional
+class SocialAccountDaoTest {
+
+	@Autowired
+	private UserDao userDao;
+
+	@Autowired
+	private SocialAccountDao socialAccountDao;
+
+	@Test
+	void 제공자와_제공자_사용자ID로_소셜계정을_찾는다() {
+		Instant now = Instant.now();
+		User user = createUser("청운검객", now);
+		socialAccountDao.insert(SocialAccount.link(user, OAuthProvider.KAKAO, "123456789", null, now));
+
+		SocialAccount found = socialAccountDao
+			.findByProviderAndProviderUserId(OAuthProvider.KAKAO, "123456789")
+			.orElseThrow();
+
+		assertThat(found.getUserId()).isEqualTo(user.getId());
+		assertThat(found.getEmail()).isNull(); // 이메일 없이도 가입 가능
+		assertThat(found.getCreatedAt()).isBetween(now.minusMillis(1), now.plusMillis(1));
+	}
+
+	@Test
+	void 사용자ID로_로그인_수단을_찾는다() {
+		Instant now = Instant.now();
+		User user = createUser("청운검객", now);
+		socialAccountDao.insert(SocialAccount.link(user, OAuthProvider.GOOGLE, "google-1", "a@example.com", now));
+
+		assertThat(socialAccountDao.findAllByUserId(user.getId()))
+			.extracting(SocialAccount::getProvider)
+			.containsExactly(OAuthProvider.GOOGLE);
+	}
+
+	@Test
+	void 같은_소셜계정을_두_사용자에게_연결할_수_없다() {
+		Instant now = Instant.now();
+		User a = createUser("테스트A", now);
+		User b = createUser("테스트B", now);
+		socialAccountDao.insert(SocialAccount.link(a, OAuthProvider.KAKAO, "same-id", null, now));
+
+		assertThatThrownBy(() -> socialAccountDao
+			.insert(SocialAccount.link(b, OAuthProvider.KAKAO, "same-id", null, now)))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 한_사용자에게_같은_제공자의_다른_계정을_붙일_수_없다() {
+		Instant now = Instant.now();
+		User user = createUser("청운검객", now);
+		socialAccountDao.insert(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
+
+		assertThatThrownBy(() -> socialAccountDao
+			.insert(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-2", null, now)))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 한_사용자에게_다른_제공자를_붙일_수_없다() {
+		// 소셜 계정 하나 = 계정 하나, Google 로그인은 카카오 계정과 다른 사용자
+		Instant now = Instant.now();
+		User user = createUser("청운검객", now);
+		socialAccountDao.insert(SocialAccount.link(user, OAuthProvider.KAKAO, "kakao-1", null, now));
+
+		assertThatThrownBy(() -> socialAccountDao
+			.insert(SocialAccount.link(user, OAuthProvider.GOOGLE, "google-1", null, now)))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+	private User createUser(String nickname, Instant now) {
+		User user = User.signUp(nickname, User.Sect.HWASAN, now);
+		userDao.insert(user);
+		return user;
+	}
+}

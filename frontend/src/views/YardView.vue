@@ -8,6 +8,7 @@ import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
+import { useSubjectStore } from '@/stores/subjects'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
@@ -19,6 +20,7 @@ import YardNavigation from '@/components/yard/YardNavigation.vue'
 
 const auth = useAuthStore()
 const journal = useJournalStore()
+const subjects = useSubjectStore()
 const training = useTrainingStore()
 const yard = useYardStore()
 
@@ -113,6 +115,7 @@ function onPageHide() {
 }
 
 onMounted(() => {
+  if (owner) void subjects.refresh()
   if (owner) void journal.refreshDailyGoals()
   focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)
   document.addEventListener('visibilitychange', journal.syncFocusDay)

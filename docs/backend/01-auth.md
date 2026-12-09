@@ -5,8 +5,8 @@
 
 ## 한눈에 보기
 
-- 로그인은 **Google·카카오·네이버 소셜 로그인만** 있어요. 서비스 자체 아이디·비밀번호, 회원가입 폼, 비밀번호 찾기는 없고, **비밀번호를 저장하지 않아요.**
-- 사용자는 **(제공자, 제공자 사용자 ID)** 로 알아봐요. 처음 들어온 계정이면 무호(닉네임)만 받고 가입시켜요.
+- 로그인은 **Google·카카오·네이버 소셜 로그인만** 있어요. 소셜 제공자가 인증하고, 서비스는 **비밀번호를 저장하지 않아요.**
+- 사용자는 **(제공자, 제공자 사용자 ID)** 로 알아봐요. 처음 들어온 계정이면 약관에 동의하고 무호(닉네임)와 문파를 정해요.
 - 로그인이 끝나면 서버가 **세션 쿠키(SESSION)** 를 발급해요. 세션은 DB에 저장돼서 30일 동안, 서버를 다시 띄워도 유지돼요.
 - 제공자의 액세스 토큰은 **프로필을 한 번 읽는 데만 쓰고 버려요.** 저장하지 않아요.
 
@@ -39,10 +39,10 @@
                           ② code → 액세스 토큰 ────────────▶ 토큰 API
                           ③ 토큰 → 프로필 ─────────────────▶ 사용자 API
                           ④ (KAKAO, 12345) 계정 찾기
-    ◀─ 있으면 LOGGED_IN (세션 쿠키 발급)
-    ◀─ 없으면 SIGNUP_REQUIRED
- 5. (처음이면) 무호 입력
-    ─ POST /api/auth/signup {nickname} ─▶ 가입 + 로그인
+    ◀─ 활동 중이면 LOGGED_IN (세션 쿠키 발급)
+    ◀─ 없으면 SIGNUP_REQUIRED, 탈퇴 신청 중이면 RECOVERY_AVAILABLE
+ 5. (처음이면) 약관 동의 → 무호·문파 정하기
+    ─ POST /api/auth/signup {nickname, sect} ─▶ 가입 + 로그인
 ```
 
 - **state**는 CSRF 방지용 일회용 난수예요. 서버가 만들어 세션에 저장하고, 돌아왔을 때 같은지 확인한 뒤 바로 지워요.
@@ -87,10 +87,10 @@ oauth:
 
 ## 5. DB
 
-테이블 정의의 기준은 **`00-erd.md` 4-1장**과 **`backend/src/main/resources/db/migration/V1__init.sql`**이에요. 이 문서의 v0.2 초안과 달라진 점만 적어요.
+테이블 정의는 [ERD 4-1장](00-erd.md)과 [MySQL 8.4 Flyway V1](../../backend/src/main/resources/db/migration/V1__init.sql)을 따라요.
 
-- `users.id`, `social_accounts.id`는 **UUID(v7)**예요 (v0.2는 BIGSERIAL).
-- `users`: 무호 2~12자, **대소문자 무시 중복 불가** (`uk_users_nickname_lower`). `sect_code`·`role`·`status`·`withdrawn_at`·`updated_at`이 생겼고, `timezone`·`terms_agreed_at`은 빠졌어요 (시간대는 Asia/Seoul 고정, 약관 동의는 `user_terms_agreements`).
+- `users.id`, `social_accounts.id`는 Java에서 생성한 **UUIDv7**이에요. MySQL에는 `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`으로 저장하고, API에는 UUID 문자열을 보내요. 시각은 UTC `DATETIME(6)`이고 날짜는 한국 시간 기준 `DATE`예요.
+- `users`: 무호 2~12자, **대소문자 무시 중복 불가** (생성 컬럼 `nickname_lower = LOWER(nickname)`의 UNIQUE 인덱스 `uk_users_nickname_lower`). `sect_code`·`role`·`status`·`withdrawn_at`·`updated_at`이 생겼고, `timezone`·`terms_agreed_at`은 빠졌어요 (시간대는 Asia/Seoul 고정, 약관 동의는 `user_terms_agreements`).
 - `social_accounts`: **UNIQUE (provider, provider_user_id)** 같은 소셜 계정으로 두 계정 불가, **UNIQUE (user_id)** 사용자당 로그인 수단 하나.
 - 테이블을 나눠 두는 이유: `users`는 "누구인가"만, `social_accounts`는 "어떻게 들어오는가"만 맡아요.
 
@@ -99,9 +99,16 @@ oauth:
 | 메서드 | 경로 | 설명 | 로그인 필요 |
 |---|---|---|---|
 | GET | `/api/auth/oauth/{provider}/authorize-url` | 제공자 동의 화면 주소 받기 | X |
-| POST | `/api/auth/oauth/{provider}/callback` | code 교환 → 로그인 또는 가입 필요 | X |
-| POST | `/api/auth/signup` | 처음 온 사용자 무호 입력·가입 | X (대기 중인 가입 정보 필요) |
-| POST | `/api/auth/logout` | 로그아웃 | O |
+| POST | `/api/auth/oauth/{provider}/callback` | code 교환 후 로그인·가입·복구 분기 | X |
+| POST | `/api/auth/signup/terms` | 약관 결정 등록 | X (가입 대기 세션 필요) |
+| POST | `/api/auth/signup/nickname-check` | 무호 사용 가능 여부 확인 | X (가입 대기 세션 필요) |
+| POST | `/api/auth/signup` | 무호·문파 확정 및 가입 | X (가입 대기 세션 필요) |
+| GET | `/api/auth/recovery` | 복구 기간과 이전 무호 조회 | X (복구 대기 세션 필요) |
+| POST | `/api/auth/recovery/restore` | 계정 복구 후 로그인 | X (복구 대기 세션 필요) |
+| POST | `/api/auth/recovery/restart` | 이전 계정 영구 삭제 후 신규 가입 준비 | X (복구 대기 세션 필요) |
+
+복구와 새로 시작 요청은 같은 탈퇴 신청 건을 대상으로 처리해요. 다른 브라우저에서 이미 계정을 복구했거나 탈퇴 신청 상태가 바뀌면 기존 복구 대기 요청은 `400 RECOVERY_SESSION_EXPIRED`를 반환해요.
+| POST | `/api/auth/logout` | 로그아웃 | X |
 | GET | `/api/auth/me` | 내 정보 | O |
 | POST | `/api/dev/login` | **로컬 전용** 테스트 로그인 | X |
 
@@ -141,41 +148,45 @@ oauth:
 
 4번 결과에 따라:
 
-**있으면 → 로그인**: `request.changeSessionId()`(세션 고정 공격 방지) → 세션에 `LOGIN_USER_ID` 저장 → `last_login_at` 갱신
+**활동 중이면 → 로그인**: `last_login_at` 갱신 → `request.changeSessionId()`(세션 고정 방지) → 세션에 `LOGIN_USER_ID` 저장
 ```json
 { "success": true, "error": null,
   "data": { "status": "LOGGED_IN",
-            "user": { "id": 1, "nickname": "청운검객", "timezone": "Asia/Seoul", "providers": ["KAKAO"] } } }
+            "user": { "id": "019abfb9-0000-7000-8000-123456789abc", "nickname": "청운검객", "providers": ["KAKAO"] } } }
 ```
 
-**없으면 → 가입 대기**: 세션에 `PENDING_SIGNUP = { provider, providerUserId, email }`을 저장하고, 아직 users에는 **아무것도 만들지 않아요.**
+**없으면 → 가입 대기**: 세션에 `PENDING_SIGNUP = { provider, providerUserId, email, terms }`을 저장하고, 아직 users에는 **아무것도 만들지 않아요.**
 ```json
 { "success": true, "error": null,
   "data": { "status": "SIGNUP_REQUIRED", "suggestedNickname": "김싸피" } }
 ```
-프론트는 무호 입력 화면을 띄워요. 입력칸의 기본값이 `suggestedNickname`이에요.
+프론트는 약관 화면으로 이동해요. `suggestedNickname`은 뒤이어 표시되는 무호 입력칸의 기본값이에요.
 
-> 두 경우 모두 HTTP 200이에요. "처음 온 사용자"는 오류가 아니라 정상 흐름이라서, `status` 값으로 구분해요.
+**탈퇴 신청 중이면 → 복구 확인**. 30일 내 복구 가능한 계정은 `RECOVERY_AVAILABLE`을 반환해요. 30일이 지났으면 옛 계정을 정리하고 `SIGNUP_REQUIRED`를 반환해요.
+
+> 각 분기의 HTTP 상태는 200이고, 브라우저는 응답의 `status`로 다음 화면을 결정해요.
 
 ### 7-3. `POST /api/auth/signup`
 
 요청:
 ```json
-{ "nickname": "청운검객" }
+{ "nickname": "청운검객", "sect": "HWASAN" }
 ```
-- nickname: 필수, 앞뒤 공백 제거 후 2~12자
-- 약관은 PC01 문구("계속하면 동의하게 돼요")대로 이 요청을 동의로 보고, `terms_agreed_at`을 기록해요.
+- `nickname`은 앞뒤 공백을 제거한 뒤 2~12자예요. `sect`는 현재 `HWASAN`을 받아요.
+- 앞 단계에서 `/api/auth/signup/terms`로 항목별 약관 결정을 제출하고 `/api/auth/signup/nickname-check`로 무호를 확인해요.
 
 서버 동작:
-1. 세션의 `PENDING_SIGNUP`을 꺼내요. 없으면 400이에요.
-2. 같은 트랜잭션에서 `users`와 `social_accounts`를 저장해요.
-3. `PENDING_SIGNUP`을 지우고, 7-2와 같은 방식으로 로그인 처리해요.
+1. 세션의 `PENDING_SIGNUP`을 꺼내 약관을 확인해요.
+2. 한 트랜잭션에서 사용자, 소셜 계정, 약관 결정, 기본 설정, 성장 정보, 하루 목표를 저장해요.
+3. 가입 트랜잭션 성공 후 7-2와 같은 방식으로 로그인하고 `PENDING_SIGNUP`을 지워요.
 
 응답 `201`: 7-2의 `user` 객체
 
 | 상황 | 상태 | code |
 |---|---|---|
-| nickname 형식 오류 | 400 | `VALIDATION_FAILED` |
+| 무호·문파 형식 오류 | 400 | `VALIDATION_FAILED` |
+| 약관 결정 미제출 | 400 | `TERMS_AGREEMENT_REQUIRED` |
+| 무호 중복 | 409 | `NICKNAME_TAKEN` |
 | 대기 중인 가입 정보 없음 (세션 만료, 직접 호출) | 400 | `SIGNUP_SESSION_EXPIRED` |
 | 그 사이 같은 소셜 계정이 이미 가입됨 (탭 두 개) | 409 | `SOCIAL_ACCOUNT_ALREADY_LINKED` |
 
@@ -193,7 +204,7 @@ oauth:
 
 요청:
 ```json
-{ "userId": 1 }
+{ "nickname": "테스트 계정 A" }
 ```
 - **`local` 프로필에서만 등록되는 컨트롤러예요** (`@Profile("local")`). 다른 프로필에서는 주소 자체가 없어서 404가 나요.
 - 용도: Postman에서 OAuth 없이 로그인해서 02 세션 API 등을 테스트해요. OAuth가 완성되기 전에도 다른 기능 개발을 막지 않아요.
@@ -202,38 +213,37 @@ oauth:
 
 ## 8. 로그인 확인 규칙 (인터셉터 — v0.1과 같아요)
 
-- `/api/**` 중 `/api/auth/oauth/**`, `/api/auth/signup`, `/api/auth/logout`, `/api/dev/**`를 뺀 모든 요청은 로그인이 필요해요 (`WebConfig`).
+- `/api/**` 중 `/api/auth/oauth/**`, `/api/auth/signup/**`, `/api/auth/recovery/**`, `/api/auth/logout`, `/api/terms/**`, `/api/dev/**`를 뺀 모든 요청은 로그인이 필요해요 (`WebConfig`).
 - 세션에 `LOGIN_USER_ID`가 없으면 `401 UNAUTHENTICATED`예요. 로그인 전에는 없는 주소도 404가 아니라 401이에요.
 - 컨트롤러에서는 `@LoginUser UUID userId`로 현재 사용자를 받아요.
-- 세션은 **Spring Session JDBC**로 DB에 저장하고, **마지막 요청부터 30일** 유지해요 (`server.servlet.session.timeout=30d`). 쿠키 `SESSION`은 HttpOnly · SameSite=Lax · Max-Age 1년이고, local을 뺀 환경에서는 Secure예요.
+- 세션은 **Spring Session JDBC**로 MySQL의 `SPRING_SESSION`과 `SPRING_SESSION_ATTRIBUTES`에 저장하고, **마지막 요청부터 30일** 유지해요 (`server.servlet.session.timeout=30d`). 쿠키 `SESSION`은 HttpOnly · SameSite=Lax · Max-Age 1년이고, local을 뺀 환경에서는 Secure예요. 세션 속성은 `BLOB`에 저장해요.
 - 프론트: 사용 중 API가 401이면 로그인 화면으로 보내요 (`api/client.js`). 로그인 전 API(`/auth/**`, `/dev/**`)의 401은 화면이 직접 안내해요.
 
-## 9. 코드 구조 제안
+## 9. 코드 구조
 
-제공자마다 다른 부분은 **인터페이스 하나로 감싸요.** Instagram을 붙이게 되면 구현 클래스 하나만 추가하면 돼요.
-
-```
+```text
 auth/
-  AuthController, AuthService, LoginInterceptor, LoginUser(어노테이션), LoginUserArgumentResolver
-  DevAuthController            (@Profile("local"))
-  oauth/
-    OAuthProvider (enum: GOOGLE, KAKAO, NAVER)
-    OAuthClient   (interface)
-      ├─ String authorizeUrl(String state)
-      └─ OAuthProfile fetchProfile(String code, String state)   // 토큰 교환 + 프로필 조회
-    GoogleOAuthClient / KakaoOAuthClient / NaverOAuthClient
-    OAuthProfile  (record: provider, providerUserId, email, nickname)
-    OAuthProperties (@ConfigurationProperties("oauth"))
+  controller/AuthController
+  service/AuthService, AuthServiceImpl, AuthAccountService, AuthAccountServiceImpl
+  oauth/OAuthProvider, OAuthClient, OAuthProfile, OAuthProperties
 user/
-  User, SocialAccount, UserRepository, SocialAccountRepository
+  dto/User, SocialAccount, UserTermsAgreement, UserSettings, UserDailyGoal
+  dao/UserDao, SocialAccountDao, UserTermsAgreementDao, UserSettingsDao, UserDailyGoalDao
+  service/UserService, UserServiceImpl
+growth/
+  dao/UserGrowthDao
+resources/mapper/
+  DAO 인터페이스와 같은 이름의 XML 매퍼
 ```
-- `AuthService`는 `Map<OAuthProvider, OAuthClient>`를 주입받아 provider로 골라 써요. `AuthService` 안에 `if (kakao) ... else if (naver)`를 쓰지 않는 게 목표예요.
-- 제공자 HTTP 호출은 Spring의 `RestClient`를 써요. 카카오와 네이버의 토큰 요청은 JSON이 아니라 **form(`application/x-www-form-urlencoded`)** 이에요.
+
+- `AuthServiceImpl`은 콜백, 가입, 복구 흐름과 세션을 맡아요. `AuthAccountServiceImpl`이 트랜잭션 안에서 `@Mapper` DAO로 계정·약관·기본 설정을 저장해요. [인증 코드 따라 읽기](01-auth-code-walkthrough.md)
+- `SocialAccountDao`는 제공자와 제공자 사용자 ID로 소셜 계정을 찾아요. 해당 SQL은 [SocialAccountDao.xml](../../backend/src/main/resources/mapper/SocialAccountDao.xml)에 있어요.
+- 제공자 HTTP 호출은 Spring의 `RestClient`를 써요. 카카오와 네이버의 토큰 요청 본문은 **form(`application/x-www-form-urlencoded`)**이에요.
 
 ## 10. 구현 순서 (한 단계씩 확인하며)
 
-1. **의존성:** `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `postgresql`. 비밀번호가 없어서 `spring-security-crypto`는 빠졌어요.
-2. **엔티티와 Repository:** `User`, `SocialAccount`. `findByProviderAndProviderUserId`
+1. **의존성:** Spring MVC·Validation, MyBatis, MySQL Connector/J, Flyway MySQL, Spring Session JDBC를 사용해요.
+2. **계정 저장:** Java 모델과 `UserDao`·`SocialAccountDao`의 XML SQL을 연결하고 실제 MySQL에서 중복 제약과 시간 매핑을 확인해요.
 3. **공통 응답과 예외 처리:** `ApiResponse<T>`, `ErrorCode`, `BusinessException`, `@RestControllerAdvice`
 4. **인터셉터 + `@LoginUser` + dev login + me/logout.** 여기까지 되면 **02 세션 개발을 병행할 수 있어요.**
 5. **제공자 앱 하나만 먼저 등록해요 (카카오 추천).** 리디렉션 URI와 비밀값을 설정해요.
@@ -247,7 +257,7 @@ user/
 
 ## 11. 완료 체크 (기획서 v0.2 7장 "소셜 로그인과 계정 연결" 포함)
 
-- [ ] 카카오 첫 로그인 → `SIGNUP_REQUIRED` → 무호 입력 → `/me` 200
+- [ ] 카카오 첫 로그인 → `SIGNUP_REQUIRED` → 약관 동의 → 무호·문파 입력 → `/me` 200
 - [ ] 같은 카카오 계정으로 다시 로그인 → `LOGGED_IN`, **같은 user id**
 - [ ] Google, 네이버로 각각 가입하면 각각 다른 사용자 (같은 이메일이어도 합쳐지지 않음)
 - [ ] 카카오 이메일 동의를 거부해도 가입 가능
@@ -262,7 +272,6 @@ user/
 ## 12. 나중에 (이번 범위 아님)
 
 - ~~계정 연결~~: 만들지 않아요. 소셜 계정마다 다른 계정이에요 (00 ERD v0.5).
-- **로그인 유지 (00 ERD v0.5 8장):** Spring Session JDBC, 마지막 사용부터 30일, 탈퇴하면 그 사용자의 모든 세션 삭제.
 - **Instagram:** 팀 결정 후 `InstagramOAuthClient`를 추가해요.
 - **JWT 전환:** 팀이 JWT로 정하면 7-2·7-3 응답에 토큰을 추가하고 8장을 헤더 검사로 바꿔요. state 저장 위치도 다시 정해야 해요.
 - **회원 탈퇴:** 카카오 등은 탈퇴 시 제공자 연결 끊기(unlink) API 호출이 권장돼요.

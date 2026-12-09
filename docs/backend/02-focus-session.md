@@ -2,6 +2,7 @@
 
 > 관련 화면: PC05 폐관 준비 · PC06 폐관 수련 · PC07 상태 정의 · PC08 수련 결과
 > 관련 기능: M01 순공 타이머 · M05 카메라 상태 감지
+> 입관 API는 구현됐어요. 이어하기·측정 이벤트·출관·상세 조회는 이 문서에서 후속 설계로 다뤄요. 저장 구조와 최신 제품 결정은 [ERD 4-4장](00-erd.md)을 따라요.
 > 처음 읽을 때는 **한눈에 보기 → 2. 상태 → 4. 시간 계산 → 6. API 목록**만 보면 돼요.
 
 ## 한눈에 보기
@@ -21,11 +22,9 @@
 
 ---
 
-## 2. 모드와 상태 (PC07)
+## 2. 수련 방식과 상태 (PC07)
 
-**모드(mode)** 는 측정 방식이에요: `AI`(카메라 감지) 또는 `MANUAL`(수동). 세션 중에도 바뀔 수 있어요.
-
-**상태(state)** 는 지금 무엇을 하고 있는지예요:
+`kind`는 목표가 있는 폐관 수련(`SECLUSION`)과 목표 없이 하는 운기 조식(`BREATHING`)을 구분해요. 두 방식 모두 브라우저 카메라로 집중 상태를 판정해요.
 
 | 화면 | state | 언제 | 순공에 합산 |
 |---|---|---|---|
@@ -34,24 +33,21 @@
 | 판정 불가 | `UNKNOWN` | AI: 저조도·가림·카메라 끊김 | X |
 | 일시정지 | `PAUSED` | 사용자가 일시정지 (Space) | X |
 
-- PC07의 "수동 수련"은 **mode=MANUAL, state=FOCUS** 인 상태예요.
 - **규칙은 하나예요: 순공 = FOCUS였던 시간의 합.**
 
 ## 3. 이벤트
 
-| type | 바뀌는 상태 | 보내는 곳 | 허용 모드 |
-|---|---|---|---|
-| `START` | FOCUS | 서버가 시작 API에서 자동 기록 | 모두 |
-| `FOCUS` | FOCUS | 재개 버튼, AI 재실 판정, "수동으로 계속" | 모두 |
-| `AWAY` | AWAY | AI 판정 | AI만 |
-| `UNKNOWN` | UNKNOWN | AI 판정 (`reason` 필수) | AI만 |
-| `PAUSE` | PAUSED | 일시정지 버튼 | 모두 |
-| `MODE_CHANGE` | 상태는 그대로, mode만 바뀜 (`mode` 필수) | 카메라 켜기/끄기, 수동 전환 | 모두 |
-| `END` | — | 서버가 종료 API에서 자동 기록 | 모두 |
+| type | 바뀌는 상태 | 보내는 곳 |
+|---|---|---|
+| `START` | FOCUS | 서버가 입관 API에서 자동 기록 |
+| `FOCUS` | FOCUS | 재개 또는 AI 재실 판정 |
+| `AWAY` | AWAY | AI 판정 |
+| `UNKNOWN` | UNKNOWN | AI 판정 (`reason` 필수) |
+| `PAUSE` | PAUSED | 일시정지 버튼, 화면 숨김, 연결 끊김 |
+| `GOAL_REACHED` | — | 폐관 목표 도달 시 안내 |
+| `END` | — | 서버가 출관 시 기록 |
 
-`UNKNOWN`의 `reason`: `LOW_LIGHT`(저조도) · `OCCLUDED`(가림) · `CAMERA_LOST`(카메라 끊김) · `OTHER`
-
-예) 판정 불가 화면에서 "수동으로 계속"을 누르면 `MODE_CHANGE(MANUAL)` → `FOCUS` 이렇게 **이벤트 두 개**를 보내요.
+`UNKNOWN`의 `reason`에는 `LOW_LIGHT`(저조도), `OCCLUDED`(가림), `CAMERA_LOST`(카메라 끊김) 등이 있어요. 코드 목록은 [ERD 5장](00-erd.md)을 따라요.
 
 ### 프론트·AI 파트와 합의할 것
 
@@ -59,15 +55,15 @@
 - `AWAY`의 `occurredAt`은 **얼굴이 처음 안 보인 시각**이에요. 이탈 확정은 30초 뒤에 되지만, 이탈 구간은 사라진 순간부터 계산해요.
 - 복귀는 얼굴이 2초 연속 검출되면 `FOCUS`로 보내요. `occurredAt`은 다시 보인 시각이에요.
 - `eventId`는 프론트가 `crypto.randomUUID()`로 만들어요. 응답을 못 받으면 **같은 eventId로 재시도**해요.
-- 이벤트는 **순서대로 하나씩** 보내요. 앞 요청의 응답을 받은 뒤에 다음 요청을 보내요.
+- 후속 이벤트 전송은 30초 묶음과 하트비트로 보내요. 일시정지·재개·출관·화면 숨김은 바로 보내요. [ERD 4-4장](00-erd.md)
 - 시각은 오프셋을 포함한 ISO-8601로 보내요. 예: `2026-11-24T14:00:00+09:00`
 - **모든 시각은 프론트 시계 기준이에요.** 한 세션 안에서는 같은 시계를 써야 구간 계산이 맞아요. 서버는 "지금보다 1분 넘게 미래인 시각"만 막아요.
 
 ## 4. 시간 계산 (서버의 핵심 로직)
 
-1. 세션의 이벤트를 `occurredAt` 순서로 정렬해요.
+1. 세션 이벤트를 `occurredAt`과 `seq` 순서로 정렬해요.
 2. 각 이벤트부터 **다음 상태 변경 이벤트**(또는 종료 시각)까지를 한 구간으로 봐요.
-3. 구간의 상태별로 초를 더해요. `MODE_CHANGE`는 상태를 바꾸지 않으므로 구간을 나누지 않고 건너뛰어요.
+3. 구간의 상태별로 초를 더해요. `GOAL_REACHED`는 안내 이벤트라 같은 상태 구간을 나누지 않아요.
 4. `awayCount` = AWAY 구간 수
 
 **예시 1 — M01 완료 기준**
@@ -94,39 +90,17 @@
 
 ## 5. DB
 
-### `focus_sessions`
+MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../../backend/src/main/resources/db/migration/V1__init.sql)에 있어요.
 
-| 컬럼 | 타입 | 설명 |
-|---|---|---|
-| id | BIGSERIAL PK | |
-| user_id | BIGINT FK → users, NOT NULL | |
-| status | VARCHAR(10) | `ACTIVE` / `ENDED` |
-| mode | VARCHAR(10) | 현재 모드 `AI` / `MANUAL` |
-| current_state | VARCHAR(10) | 현재 상태 (새로고침 복구용) |
-| goal | VARCHAR(100) NULL | 목표 |
-| started_at | TIMESTAMPTZ NOT NULL | |
-| ended_at | TIMESTAMPTZ NULL | |
-| focus_seconds / away_seconds / unknown_seconds / paused_seconds | INT NULL | 종료 시 확정 |
-| away_count | INT NULL | 종료 시 확정 |
-| created_at | TIMESTAMPTZ | |
+| 테이블 | 입관에서 사용하는 데이터 |
+|---|---|
+| `focus_sessions` | Java가 생성한 UUIDv7 식별자, 사용자, 회차, 입관 멱등 키(`client_key`), 기기, 수련 방식·이름·목표 시간·장소, `ACTIVE`/`FOCUS` 상태, 입관 시각 |
+| `session_events` | Java가 생성한 UUIDv7 식별자, 세션, 이벤트 키(`event_id`), 순번(`seq`), `START` 종류, `USER` 출처, 발생·수신 시각 |
 
-인덱스: `(user_id, status)` — 진행 중인 세션 조회용
-
-### `session_events`
-
-| 컬럼 | 타입 | 설명 |
-|---|---|---|
-| id | BIGSERIAL PK | |
-| session_id | BIGINT FK → focus_sessions | |
-| event_id | UUID **UNIQUE** NOT NULL | 프론트가 만든 ID (중복 방지) |
-| type | VARCHAR(20) | 3장의 type |
-| mode | VARCHAR(10) NULL | MODE_CHANGE일 때만 |
-| reason | VARCHAR(20) NULL | UNKNOWN일 때만 |
-| occurred_at | TIMESTAMPTZ NOT NULL | 상태가 바뀐 시각 (프론트 기준) |
-| created_at | TIMESTAMPTZ | 서버가 받은 시각 |
-
-> 이미지·영상 컬럼은 **만들지 않아요** (기획서 M05: 프레임은 저장 대상에서 제외).
-> Java에서는 `Instant`(또는 `OffsetDateTime`)를 쓰고, `spring.jpa.properties.hibernate.jdbc.time_zone=UTC`로 설정해요.
+- UUID 컬럼은 `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`이고 API는 UUID 문자열을 사용해요.
+- MyBatis는 Java `Instant`를 UTC `LocalDateTime`으로 변환해 `DATETIME(6)`에 저장해요. 달력 날짜에는 한국 시간 기준 `DATE`를 사용해요.
+- 한 사용자에 하나의 진행 중 세션은 생성 컬럼 `active_user_id`의 UNIQUE로 보장해요. `(user_id, client_key)`의 UNIQUE는 입관 재시도를, `(session_id, event_id)`와 `(session_id, seq)`의 UNIQUE는 이벤트 중복과 순번 충돌을 막아요.
+- 이벤트의 `payload`는 카메라 신뢰도 같은 진단값을 담는 JSON이에요. 영상과 이미지 데이터는 브라우저에서만 처리해요.
 
 ## 6. API 목록
 
@@ -135,36 +109,55 @@
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | POST | `/api/sessions` | 입관 (시작) |
-| GET | `/api/sessions/active` | 진행 중인 세션 (새로고침·로그인 직후 복구) |
-| POST | `/api/sessions/{id}/events` | 상태 변화 기록 |
-| POST | `/api/sessions/{id}/end` | 출관 (종료, 순공 확정) |
-| GET | `/api/sessions/{id}` | 결과 + 수련 일지 |
+| GET | `/api/sessions/active` | 진행 중인 세션 (새로고침·로그인 직후 복구) · 후속 설계 |
+| POST | `/api/sessions/{id}/events` | 상태 변화 기록 · 후속 설계 |
+| POST | `/api/sessions/{id}/end` | 출관 (종료, 순공 확정) · 후속 설계 |
+| GET | `/api/sessions/{id}` | 결과 + 수련 일지 · 후속 설계 |
 
 ## 7. API 상세
 
-### 7-1. `POST /api/sessions` — 입관
+### 7-1. `POST /api/sessions` — 입관 (구현)
 
 요청:
+
 ```json
-{ "mode": "AI", "goal": "정규화 개념 정리 (1NF~BCNF)", "startedAt": "2026-11-24T14:00:00+09:00" }
+{
+  "clientKey": "f4583f66-830e-4f82-a884-91034311ac40",
+  "clientDeviceId": "0c9f905e-0718-414a-8b68-6b9940c8d9e1",
+  "kind": "SECLUSION",
+  "title": "정규화 개념 정리 (1NF~BCNF)",
+  "targetSeconds": 1800,
+  "placeCode": "CAVE",
+  "startedAt": "2026-11-24T14:00:00+09:00"
+}
 ```
-- 과목·계획(`subjectId`, `planId`)은 M03·M06 명세에서 추가해요.
 
-서버 동작:
-1. 진행 중인 세션이 있으면 409를 줘요.
-2. 세션을 저장해요 (`ACTIVE`, `current_state=FOCUS`).
-3. `START` 이벤트를 저장해요 (`occurredAt = startedAt`).
+`targetSeconds`는 폐관 수련에서 60~10800초이고, 운기 조식에서는 `null`이에요. `placeCode`는 수련 방식에 맞춰 선택해요 (`CAVE`·`CHAMBER`·`WATERFALL` / `PLUM`·`YARD`·`PAVILION`).
 
-응답 `201`:
+1. 트랜잭션에서 사용자 행을 잠그고, 동일 사용자와 `clientKey`로 입관 기록을 찾아요. 같은 기기의 재시도면 기존 세션을 `200`으로 반환해요.
+2. 진행 중인 다른 세션이 있는지 확인하고, 없으면 사용자별 회차를 정해 `ACTIVE`/`FOCUS` 세션과 `START` 이벤트를 함께 저장해요.
+3. 새로 저장되면 `201`을 반환해요. 다음 예시는 공통 응답의 `data`예요.
+
 ```json
-{ "id": 2482, "status": "ACTIVE", "mode": "AI", "currentState": "FOCUS",
-  "goal": "정규화 개념 정리 (1NF~BCNF)", "startedAt": "2026-11-24T14:00:00+09:00" }
+{
+  "id": "019abfb9-0000-7000-8000-123456789abc",
+  "roundNo": 1,
+  "kind": "SECLUSION",
+  "status": "ACTIVE",
+  "currentState": "FOCUS",
+  "title": "정규화 개념 정리 (1NF~BCNF)",
+  "targetSeconds": 1800,
+  "placeCode": "CAVE",
+  "startedAt": "2026-11-24T05:00:00Z"
+}
 ```
 
 | 상황 | 상태 | code |
 |---|---|---|
-| mode 누락, startedAt이 1분 넘게 미래 | 400 | `VALIDATION_FAILED` |
-| 이미 진행 중인 세션 있음 | 409 | `SESSION_ALREADY_ACTIVE` |
+| 필수 값 누락, 잘못된 수련 방식·장소·목표 조합, `startedAt`이 서버 시각보다 1분 넘게 미래 | 400 | `VALIDATION_FAILED` |
+| 진행 중인 세션이 있거나, 같은 `clientKey`를 다른 기기에서 재시도 | 409 | `SESSION_ALREADY_ACTIVE` |
+
+입관 트랜잭션과 SQL을 따라볼 수 있어요. [FocusSessionServiceImpl](../../backend/src/main/java/com/wuxiamate/focus/service/FocusSessionServiceImpl.java) · [FocusSessionDao.xml](../../backend/src/main/resources/mapper/FocusSessionDao.xml) · [SessionEventDao.xml](../../backend/src/main/resources/mapper/SessionEventDao.xml)
 
 ### 7-2. `GET /api/sessions/active` — 진행 중인 세션
 
@@ -177,7 +170,7 @@
 ```json
 { "eventId": "6f1c2a9e-0d3b-4a7e-9c55-2b1f0e8d7a10", "type": "AWAY", "occurredAt": "2026-11-24T14:10:00+09:00" }
 ```
-- UNKNOWN이면 `"reason": "LOW_LIGHT"`를, MODE_CHANGE면 `"mode": "MANUAL"`을 추가해요.
+- `UNKNOWN`이면 `"reason": "LOW_LIGHT"`처럼 판정 불가 사유를 추가해요.
 
 **검증 순서** (위에서부터 하나씩 구현하면 돼요):
 
@@ -186,15 +179,14 @@
 | 1 | 내 세션인가 | 404 `SESSION_NOT_FOUND` |
 | 2 | 이미 저장된 eventId인가 | 저장하지 않고 **200 그대로** (재시도 허용) |
 | 3 | ACTIVE인가 | 409 `SESSION_ALREADY_ENDED` |
-| 4 | type에 맞는 필드가 있나 (reason / mode) | 400 `VALIDATION_FAILED` |
+| 4 | type에 맞는 reason 값이 있나 | 400 `VALIDATION_FAILED` |
 | 5 | 마지막 이벤트 시각 ≤ occurredAt ≤ 지금 + 1분 | 400 `INVALID_EVENT_TIME` |
-| 6 | AWAY·UNKNOWN인데 현재 mode가 MANUAL | 400 `EVENT_NOT_ALLOWED_IN_MODE` |
 
-저장한 뒤에는 세션의 `current_state`와 `mode`를 갱신해요.
+저장한 뒤에는 세션의 `current_state`와 마지막 수신 시각을 갱신해요.
 
 응답 `200`:
 ```json
-{ "eventId": "6f1c2a9e-...", "currentState": "AWAY", "mode": "AI" }
+{ "eventId": "6f1c2a9e-...", "currentState": "AWAY" }
 ```
 
 ### 7-4. `POST /api/sessions/{id}/end` — 출관
@@ -211,7 +203,7 @@
 
 응답 `200`:
 ```json
-{ "id": 2482, "status": "ENDED",
+{ "id": "019abfb9-0000-7000-8000-123456789abc", "status": "ENDED",
   "startedAt": "2026-11-24T14:00:00+09:00", "endedAt": "2026-11-24T14:39:12+09:00",
   "focusSeconds": 2232, "awaySeconds": 120, "unknownSeconds": 0, "pausedSeconds": 0, "awayCount": 1 }
 ```
@@ -224,21 +216,21 @@
 
 ### 7-5. `GET /api/sessions/{id}` — 결과 + 수련 일지
 
-- 7-4 응답에 `"events": [ { "eventId", "type", "mode", "reason", "occurredAt" }, ... ]`를 더해서 줘요.
+- 7-4 응답에 `"events": [ { "eventId", "type", "reason", "occurredAt" }, ... ]`를 더해서 줘요.
 - 진행 중인 세션도 조회할 수 있어요 (PC06 ⑥ 수련 일지 패널). 이때 결과 필드는 `null`이에요.
 
 ## 8. 구현 순서
 
-1. **Enum 만들기:** `SessionMode`, `SessionState`, `SessionStatus`, `EventType`, `UnknownReason`
-2. **엔티티와 Repository:** `FocusSession`, `SessionEvent`
+1. **공통 모델:** `SessionKind`, `SessionState`, `SessionStatus`, `EventType`, `EventReason`
+2. **DB 연결:** `FocusSessionDao`와 `SessionEventDao`의 MyBatis XML 매퍼, `FocusSessionService`와 구현체
 3. **`SessionTimeCalculator` + JUnit 테스트를 먼저 작성:** 4장의 예시 두 개를 그대로 테스트로 옮겨요
-4. **start / active**
+4. **start / active:** 입관은 구현됐고, 진행 중 세션 조회는 후속이에요.
 5. **events:** 7-3 검증 표를 한 줄씩 구현
 6. **end:** 멱등 처리 포함
 7. **detail**
 8. **시나리오 재현:** Postman으로 9장 시나리오를 먼저 돌려 보고, 그다음 프론트·AI 파트와 실제 흐름을 맞춰요
 
-> 로그인은 [01 명세](01-auth.md) 7-6의 **로컬 전용 `POST /api/dev/login`** 으로 해요. 소셜 로그인이 완성되기 전에도 이 명세를 개발할 수 있어요. "B 계정으로 A의 세션 접근" 같은 테스트는 `userId` 1과 2로 각각 로그인해서 확인해요.
+> 로그인은 [01 명세](01-auth.md) 7-6의 **로컬 전용 `POST /api/dev/login`** 으로 해요. 소셜 로그인이 완성되기 전에도 이 명세를 개발할 수 있어요. "B 계정으로 A의 세션 접근" 같은 테스트는 서로 다른 테스트 무호로 로그인해 발급받은 두 세션으로 확인해요.
 
 막히면 **"02 명세 5단계"** 처럼 단계 번호로 물어보세요.
 
@@ -246,7 +238,7 @@
 
 - [ ] **M01:** 60초 집중 → 30초 정지 → 30초 집중 → 종료하면 `focusSeconds` 90, 기록 한 건
 - [ ] **M05:** 30초 넘게 자리를 비웠다 돌아오면 `awayCount` 1
-- [ ] MANUAL로 시작해도 (카메라 권한 거부 상황) 시작·정지·종료가 정상 동작
+- [ ] 카메라 권한을 거부하면 준비 화면에서 안내하고 입관을 막음
 - [ ] 같은 eventId를 두 번 보내도 이벤트는 1건
 - [ ] end를 두 번 불러도 같은 결과, 세션 1건
 - [ ] 진행 중인데 새로 시작하면 409
@@ -257,8 +249,8 @@
 ## 10. 나중에 (이번 범위 아님)
 
 - **과목·계획 연결 (M03, M06):** start 요청에 `subjectId`, `planId` 추가
-- **탭 이탈 기록 (M09):** `TAB_HIDDEN` / `TAB_VISIBLE` 이벤트. 순공에는 영향 없이 기록만 해요 (PC07: 탭 복귀는 안내만, 타이머 유지)
+- **탭 이탈 (M09):** 화면이 숨겨지면 `PAUSE`와 사유 `HIDDEN`을 보내고 복귀 후 재개해요.
 - **보상 지급 (M12):** end에서 세션당 한 번만 지급
 - **자정을 넘는 세션의 일간 통계 분리:** M02 통계 명세에서
-- **브라우저를 닫아 출관하지 못한 세션 처리** (예: 12시간 지난 ACTIVE를 자동 종료) — 팀 결정 필요
-- **네트워크 끊김 중 쌓인 이벤트 한꺼번에 보내기:** 지금은 순서대로 재시도만 해요
+- **자동 종료:** 일시정지·무응답이 1시간을 넘긴 세션은 일시정지 시작 시각 또는 마지막 수신 시각으로 종료해요.
+- **네트워크 끊김:** 즉시 일시정지하고, 마지막 수신 시각부터 2분을 넘긴 공백은 순공에서 제외해요.

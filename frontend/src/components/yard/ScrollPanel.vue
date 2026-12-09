@@ -2,7 +2,6 @@
 // 화면 정중앙의 아이보리 원단 두루마리예요. 모든 기능을 이 안에서 열어요.
 import { computed, nextTick, ref, watch } from 'vue'
 import { sideReferences } from '@/lib/references'
-import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '@/stores/yard'
@@ -26,7 +25,6 @@ import ReferencePanel from '@/components/panels/ReferencePanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
-const journal = useJournalStore()
 const training = useTrainingStore()
 const rooms = useRoomsStore()
 
@@ -77,7 +75,7 @@ const title = computed(() => {
   if (isReferencePanel(panel)) return sideReferences[referenceScene()].label
   if (panel === 'end' && training.breathing) return '운기 조식을 마칠까요?'
   if (panel === 'taxonomy-edit') {
-    return journal.groups.subject[options.value.key] ? '과목 수정' : '과목 추가'
+    return options.value.subject ? '과목 수정' : '과목 추가'
   }
   if (panel === 'together-room') {
     return rooms.getRoom(options.value.key)?.name ?? PANEL_TITLES[panel]

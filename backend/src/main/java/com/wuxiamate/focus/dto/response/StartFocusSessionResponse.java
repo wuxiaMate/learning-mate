@@ -3,7 +3,7 @@ package com.wuxiamate.focus.dto.response;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.wuxiamate.focus.entity.FocusSession;
+import com.wuxiamate.focus.dto.FocusSession;
 import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.focus.enums.SessionPlace;
 import com.wuxiamate.focus.enums.SessionState;
