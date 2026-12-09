@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearningMate 유스케이스</title>
+<!-- 기능명세서 v1.1(LearningMate_기능명세서_v1.1.xlsx) 기준. 기능이 바뀌면 아래 UCS·RELS 데이터를 고침. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 화면 전체 = 다이어그램. 선택하면 오른쪽 아래에 상세 카드.
+   색: 파랑 계열 · 흰색 · 검정 · 회색만 사용 (00-erd.html과 같은 토큰). */
+:root {
+  color-scheme: light;
+  --white: #FFFFFF;
+  --black: #0B1220;
+  --text: #1F2937;
+  --muted: #6B7280;
+  --faint: #9CA3AF;
+  --line: #E5E7EB;
+  --line-2: #D1D5DB;
+  --gray-50: #F9FAFB;
+  --gray-100: #F3F4F6;
+  --blue-50: #EFF6FF;
+  --blue-100: #DBEAFE;
+  --blue-200: #BFDBFE;
+  --blue-400: #60A5FA;
+  --blue-600: #2563EB;
+  --blue-700: #1D4ED8;
+  --blue-900: #1E3A8A;
+  --font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --mono: "Cascadia Code", "D2Coding", Consolas, ui-monospace, "SFMono-Regular", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--white); color: var(--text);
+  font-family: var(--font); font-size: 14px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; border-radius: 4px; }
+h3 { margin: 0; color: var(--black); }
+[hidden] { display: none !important; }
+
+/* ---------- 도구 막대 ---------- */
+.tools { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--gray-50); }
+.tools .hint { font-size: 13px; color: var(--muted); margin-right: auto; padding-left: 4px; }
+.zoom-level { font-family: var(--mono); font-size: 13px; color: var(--muted); min-width: 52px; text-align: center; }
+.ghost-btn {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  height: 30px; padding: 0 12px; border-radius: 7px;
+  border: 1px solid var(--line-2); background: var(--white); color: var(--blue-700);
+  display: inline-flex; align-items: center; white-space: nowrap;
+}
+.ghost-btn:hover { border-color: var(--blue-600); background: var(--blue-50); }
+
+/* ---------- 다이어그램 ---------- */
+.stage { flex: 1; min-height: 0; overflow: auto; background: var(--white); }
+.stage svg { display: block; margin: 0 auto; max-width: none; height: auto; user-select: none; }
+.wait { margin: 24px; color: var(--muted); }
+
+/* ---------- 상세 카드 ---------- */
+.card {
+  position: fixed; right: 16px; bottom: 16px; z-index: 10;
+  width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: auto;
+  background: var(--white); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(11, 18, 32, 0.16);
+  padding: 14px 16px 16px; display: grid; gap: 12px;
+}
+.card.left { right: auto; left: 16px; }
+.card-head { display: flex; align-items: flex-start; gap: 8px; }
+.card-head .ttl { display: grid; gap: 2px; min-width: 0; }
+.card-head h3 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card-head .sub { font-size: 12.5px; color: var(--muted); }
+.close { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--white); color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; }
+.close:hover { color: var(--blue-700); border-color: var(--blue-600); }
+.label { margin: 0 0 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.card ul li::marker { color: var(--blue-600); }
+.card p { margin: 0; }
+.id { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--white); background: var(--blue-700); border-radius: 5px; padding: 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; border: 1px solid var(--blue-200); background: var(--blue-50); color: var(--blue-900); white-space: nowrap; }
+.chip-none { border: 1px dashed var(--line-2); background: var(--white); color: var(--faint); font-weight: 500; }
+.fc { display: inline-block; font-family: var(--mono); font-size: 11px; color: var(--muted); background: var(--gray-100); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; margin: 0 4px 4px 0; }
+.pick { font: inherit; font-size: 12.5px; cursor: pointer; border: 1px solid var(--line-2); background: var(--white); color: var(--text); border-radius: 6px; padding: 0 8px; }
+.pick:hover { border-color: var(--blue-600); color: var(--blue-700); background: var(--blue-50); }
+.pick b { font-family: var(--mono); font-size: 10.5px; color: var(--faint); font-weight: 600; margin-right: 4px; }
+.rl { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; }
+.rl + .rl { margin-top: 6px; }
+.rl .dir { font-family: var(--mono); color: var(--faint); }
+.rl .cond { flex-basis: 100%; color: var(--muted); padding-left: 2px; }
+.rt { font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 0 5px; }
+.rt.inc { color: var(--white); background: var(--blue-900); }
+.rt.ext { color: var(--blue-700); background: var(--white); border: 1px solid var(--blue-600); }
+
+/* ---------- svg 요소 ---------- */
+#uc-svg text { font-family: var(--font); }
+#uc-svg .pkg .body { fill: #F8FAFC; stroke: #CBD5E1; stroke-width: 1.2; }
+#uc-svg .pkg .tab { fill: var(--blue-50); stroke: var(--blue-200); stroke-width: 1.2; cursor: pointer; }
+#uc-svg .pkg .tab:hover { fill: var(--blue-100); }
+#uc-svg .pkg .pname { font-size: 14px; font-weight: 800; fill: var(--blue-900); pointer-events: none; }
+#uc-svg .pkg .pcount { font-size: 12px; font-weight: 600; fill: var(--muted); pointer-events: none; }
+#uc-svg .pkg.on .body { stroke: var(--blue-600); stroke-width: 2.2; }
+#uc-svg .assoc { stroke: #94A3B8; stroke-width: 1.1; opacity: 0.5; }
+#uc-svg .assoc.far { display: none; }
+#uc-svg .assoc.on { stroke: var(--blue-600); stroke-width: 2; opacity: 1; display: inline; }
+#uc-svg .uc { cursor: pointer; }
+#uc-svg .uc ellipse { fill: var(--white); stroke: #94A3B8; stroke-width: 1.4; }
+#uc-svg .uc text { font-weight: 500; fill: var(--black); pointer-events: none; }
+#uc-svg .uc:hover ellipse { stroke: var(--blue-600); stroke-width: 2; }
+#uc-svg .uc.on ellipse { stroke: var(--blue-600); stroke-width: 2; }
+#uc-svg .uc.sel ellipse { fill: var(--blue-100); stroke: var(--blue-700); stroke-width: 2.6; }
+#uc-svg .uc.sel text { font-weight: 700; }
+#uc-svg .rel path { fill: none; }
+#uc-svg .rel .ln { stroke-width: 1.5; stroke-dasharray: 6 4; }
+#uc-svg .rel .hd { stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#uc-svg .rel.inc .ln, #uc-svg .rel.inc .hd { stroke: var(--blue-900); }
+#uc-svg .rel.ext .ln, #uc-svg .rel.ext .hd { stroke: var(--blue-600); }
+#uc-svg .rel .lb rect { fill: var(--white); stroke: var(--blue-200); stroke-width: 1; }
+#uc-svg .rel .lb text { font-size: 11px; font-weight: 700; }
+#uc-svg .rel.inc .lb text { fill: var(--blue-900); }
+#uc-svg .rel.ext .lb text { fill: var(--blue-700); }
+#uc-svg .rel.far { display: none; }
+#uc-svg .rel.far.on { display: inline; }
+#uc-svg .rel.on .ln, #uc-svg .rel.on .hd { stroke-width: 2.2; }
+#uc-svg .actor { cursor: pointer; }
+#uc-svg .actor .fig { stroke: var(--black); stroke-width: 2; fill: none; stroke-linecap: round; }
+#uc-svg .actor .head { fill: var(--white); }
+#uc-svg .actor .hit { fill: transparent; }
+#uc-svg .actor .box { fill: var(--white); stroke: var(--black); stroke-width: 1.6; }
+#uc-svg .actor .aname { font-size: 14.5px; font-weight: 800; fill: var(--black); paint-order: stroke; stroke: var(--white); stroke-width: 5px; stroke-linejoin: round; }
+#uc-svg .actor .asub { font-size: 12px; font-weight: 500; fill: var(--muted); paint-order: stroke; stroke: var(--white); stroke-width: 5px; stroke-linejoin: round; }
+#uc-svg .actor .stereo { font-size: 11px; fill: var(--muted); }
+#uc-svg .actor:hover .fig, #uc-svg .actor.on .fig { stroke: var(--blue-700); }
+#uc-svg .actor:hover .box, #uc-svg .actor.on .box { stroke: var(--blue-700); fill: var(--blue-50); }
+#uc-svg .actor.on .aname { fill: var(--blue-700); }
+#uc-svg .gen .ln { stroke: var(--black); stroke-width: 1.6; fill: none; }
+#uc-svg .gen .hd { stroke: var(--black); stroke-width: 1.6; fill: var(--white); stroke-linejoin: round; }
+#uc-svg .gen.on .ln, #uc-svg .gen.on .hd { stroke: var(--blue-700); }
+#uc-svg .title { font-size: 26px; font-weight: 800; fill: var(--black); }
+#uc-svg .subtitle { font-size: 14px; fill: var(--muted); }
+#uc-svg.focus .uc:not(.on):not(.sel),
+#uc-svg.focus .actor:not(.on),
+#uc-svg.focus .rel:not(.on),
+#uc-svg.focus .gen:not(.on) { opacity: 0.2; }
+#uc-svg.focus .assoc:not(.on) { opacity: 0.1; }
+
+@media (max-width: 640px) { .tools .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="tools">
+  <span class="hint">유스케이스 · 액터 · 패키지 이름을 누르면 강조와 상세 · 빈 곳이나 Esc로 해제</span>
+  <button class="ghost-btn" type="button" data-z="-1" aria-label="축소">−</button>
+  <output class="zoom-level" id="zoom-level">100%</output>
+  <button class="ghost-btn" type="button" data-z="1" aria-label="확대">+</button>
+  <button class="ghost-btn" type="button" data-z="0">맞춤</button>
+</div>
+<div class="stage" id="diagram-body"><p class="wait">다이어그램을 그리는 중…</p></div>
+<aside class="card" id="detail" aria-live="polite" hidden></aside>
+
+<script>
+// ------------------------------------------------------------
+// 1. 데이터 (패키지 · 유스케이스 · 액터 · 관계)
+// ------------------------------------------------------------
+
+const PKGS = [
+  { id: 'AC', name: '계정 · 로그인', lede: '소셜 로그인으로 들어오고, 처음이면 가입하고, 탈퇴했으면 복구하는 흐름', x: 200, band: 'top', rows: 4 },
+  { id: 'SE', name: '설정', lede: '내 계정 정보, 하루 목표, 기기별 촬영 설정', x: 818, band: 'top', rows: 2 },
+  { id: 'TX', name: '과목 · 시험', lede: '과목과 시험(비무) D-Day 관리. 과목 칸은 다른 화면에서 새 이름으로 바로 추가 가능', x: 1326, band: 'bot', rows: 3 },
+  { id: 'TR', name: '수련 (폐관 · 운기)', lede: '수련 준비 → 카메라 점검 → 입관 → 측정 → 출관까지 한 번의 수련', x: 1834, band: 'mid', rows: 5 },
+  { id: 'RC', name: '수련록', lede: '끝난 수련 기록 조회와 이름·과목·시험 수정, 기기에 남은 타임랩스', x: 818, band: 'bot', rows: 3 },
+  { id: 'SC', name: '계획 (수련 일정)', lede: '주간 일정의 계획 한 칸과 반복 계획. 수련 준비·출관과 맞물림', x: 1834, band: 'bot', rows: 4 },
+  { id: 'GR', name: '성장 (내공 · 경지)', lede: '출관할 때 판정되는 내공 보상과 경지', x: 1834, band: 'top', rows: 2 },
+  { id: 'ST', name: '통계 · 랭킹', lede: '순공 통계와 문파 랭킹', x: 1326, band: 'top', rows: 2 },
+  { id: 'RM', name: '문파 (합동 수련방)', lede: '초대 코드로 모여 각자 수련하는 방. 방장은 방 관리 기능 추가', x: 200, band: 'mid', rows: 5 },
+  { id: 'OP', name: '운영 · 서버 작업', lede: '화면 없이 서버 스케줄러나 운영자가 하는 일', x: 200, band: 'bot', rows: 4 }
+];
+
+const ACTORS = [
+  { id: 'user', name: '수련생', sub: '사용자', kind: 'human', x: 1296, y: 730, s: 1.35, type: '주 액터', desc: '서비스를 쓰는 사람. 가입부터 수련·계획·기록·통계·합동 수련까지 직접 실행' },
+  { id: 'host', name: '방장', sub: '', kind: 'human', x: 733, y: 920, s: 1, type: '주 액터 · 수련생의 특수화', desc: '합동 수련방을 만들었거나 넘겨받은 수련생. 수련생 기능 전부 + 방 관리 기능' },
+  { id: 'ops', name: '운영자', sub: '개발 · 운영', kind: 'human', x: 733, y: 1215, s: 1, type: '주 액터 · 운영', desc: '개발·운영 담당. 관리자 화면 없이 개발용 입장, 백업·복원, 보상 재판정, 재계산·점검 수행' },
+  { id: 'social', name: '소셜 로그인 제공자', sub: 'Google · 카카오 · 네이버', kind: 'system', x: 95, y: 231, type: '보조 액터 · 외부 시스템', desc: 'OAuth 인증 제공. 탈퇴 계정 정리 때 연결 끊기(unlink) 호출 대상' },
+  { id: 'ai', name: 'AI 판정 모듈', sub: '브라우저 카메라', kind: 'system', x: 2367, y: 719, type: '보조 액터 · 브라우저 모듈', desc: '브라우저 안에서 카메라로 집중·자리 비움·판정 불가 판정. 영상은 서버로 보내지 않고 판정 결과만 전달' },
+  { id: 'scheduler', name: '스케줄러', sub: '서버 정기 작업', kind: 'system', x: 95, y: 1180, type: '시스템 액터 · 시간', desc: '매분·매일 새벽 도는 서버 작업과 2분 대기 타이머. 자동 종료·계정 정리·로그 정리·방장 위임' }
+];
+
+const UCS = [
+  { id: 'AC-01', pkg: 'AC', col: 'L', row: 2, name: '소셜 로그인', actors: ['user', 'social'], fc: ['FC-AC-100-001', 'FC-AC-100-002', 'FC-AC-100-003', 'FC-AC-100-013', 'FC-CM-000-011'],
+    desc: ['Google·카카오·네이버 버튼 → 제공자 인증 (state 검증)', '기존 회원은 세션 발급 후 연무장, 처음 온 사용자는 가입으로 분기', '마지막 사용부터 30일 로그인 유지 (새 탭·브라우저·서버 재시작에도 유지)', "마지막으로 쓴 제공자에 '최근 사용' 표시 (브라우저 저장)", '[예외] state 불일치 400 INVALID_OAUTH_STATE, 제공자 오류 401 OAUTH_FAILED'] },
+  { id: 'AC-02', pkg: 'AC', col: 'R', row: 2, name: '회원 가입', actors: [], fc: ['FC-AC-120-008', 'FC-AC-120-009'],
+    desc: ['처음 온 소셜 계정일 때 실행 (소셜 계정마다 다른 계정)', '약관 동의 → 무호 정하기 → 문파 선택 3단계', '무호 2~12자, 대소문자 무시 중복 불가 (입력을 멈추면 확인)', '문파는 화산파만 선택 가능, 무당파·아미파는 잠금', '가입 시 경지 삼류·내공 0, 설정·하루 목표 120분 함께 생성', '[예외] 그 사이 무호가 겹치면 409 NICKNAME_TAKEN → 무호 단계로'] },
+  { id: 'AC-03', pkg: 'AC', col: 'R', row: 1, name: '약관 동의', actors: [], fc: ['FC-AC-110-005', 'FC-AC-110-006'],
+    desc: ['필수: 서비스 이용약관, 개인정보 수집·이용, 만 14세 이상 확인', '선택: 마케팅 정보 수신', '[전체 동의], 약관마다 [보기]로 본문 확인', '필수 항목을 모두 체크해야 다음 단계', '동의 기록은 약관 버전·시각과 함께 행 추가', '만 14세 미만 가입 불가, 보호자 동의 절차 없음'] },
+  { id: 'AC-04', pkg: 'AC', col: 'L', row: 1, name: '약관 재동의', actors: [], fc: ['FC-AC-110-007'],
+    desc: ['약관 버전이 바뀐 뒤 첫 로그인 직후 노출', '재동의 전에는 다른 화면으로 이동 불가', '새 버전 동의 기록을 행으로 추가'] },
+  { id: 'AC-05', pkg: 'AC', col: 'L', row: 3, name: '계정 복구', actors: [], fc: ['FC-AC-130-011'],
+    desc: ['탈퇴 30일 이내 계정으로 로그인했을 때 실행 (로그인 전 상태)', '[복구] 기존 기록·내공·무호 그대로 사용', '[새로 시작] 옛 계정 즉시 완전 삭제 후 약관 동의부터 새로 가입 (한 번 더 확인)', '[예외] 복구 대기 정보 없음·30일 지남 → 400 RECOVERY_SESSION_EXPIRED'] },
+  { id: 'AC-06', pkg: 'AC', col: 'R', row: 3, name: '로그아웃', actors: ['user'], fc: ['FC-SE-100-005', 'FC-SE-100-011'],
+    desc: ["확인 창: '로그아웃할까요?'", '지금 브라우저만 로그아웃, 다른 기기 로그인은 유지', '수련 중이면 [출관하고 로그아웃] → 출관 후 로그아웃'] },
+  { id: 'AC-07', pkg: 'AC', col: 'C', row: 4, name: '회원 탈퇴', actors: ['user'], fc: ['FC-SE-110-001', 'FC-SE-110-010', 'FC-SE-110-012'],
+    desc: ['확인 창을 거쳐 탈퇴 신청 (WITHDRAWN)', "'30일 안에 다시 로그인하면 되살릴 수 있어요' 안내", '로그인된 모든 브라우저에서 로그아웃', '진행 중 수련은 그 시점에 종료, 들어가 있던 수련방에서 퇴장', '탈퇴 신청 중에는 로그인·복구 API만 사용 가능'] },
+
+  { id: 'SE-01', pkg: 'SE', col: 'L', row: 1, name: '무호 변경', actors: ['user'], fc: ['FC-SE-100-002'],
+    desc: ['횟수 제한 없이 변경', '가입과 같은 규칙 (2~12자, 대소문자 무시 중복 불가)', '[예외] 중복이면 409 NICKNAME_TAKEN'] },
+  { id: 'SE-02', pkg: 'SE', col: 'R', row: 1, name: '하루 목표 설정', actors: ['user'], fc: ['FC-SE-100-003'],
+    desc: ['하루 순공 목표 60~1440분', '바꿀 때마다 적용 시작일과 함께 이력 보관, 같은 날은 덮어씀', '지난날 달성 여부는 그날 걸려 있던 목표로 판정'] },
+  { id: 'SE-03', pkg: 'SE', col: 'L', row: 2, name: '마케팅 수신 변경', actors: ['user'], fc: ['FC-SE-100-004'],
+    desc: ['설정에서 켜고 끄기', '바꿀 때마다 동의·철회 기록을 행으로 추가', '같은 값을 다시 눌러도 한 행'] },
+  { id: 'SE-04', pkg: 'SE', col: 'R', row: 2, name: '타임랩스 촬영 설정', actors: ['user'], fc: ['FC-SE-100-009'],
+    desc: ['켜기·끄기 (기본 꺼짐)', '기기마다 따로, 브라우저에 저장', "켜면 '영상은 이 기기에만 저장돼요' 안내"] },
+
+  { id: 'TX-01', pkg: 'TX', col: 'R', row: 1, name: '과목 등록·수정', actors: ['user'], fc: ['FC-TX-100-001', 'FC-TX-110-003'],
+    desc: ['과목 관리 [과목] 탭: 정한 순서·색으로 목록 (처음에는 비어 있음)', '[+ 과목 추가], 줄마다 [수정]', '이름(40자, 사용자 안 중복 불가, 대소문자 구분)·색 4가지·정렬 순서'] },
+  { id: 'TX-02', pkg: 'TX', col: 'L', row: 2, name: '과목 삭제', actors: ['user'], fc: ['FC-TX-110-004'],
+    desc: ["확인 창: '이 과목이 모든 기록과 통계에서 사라져요'", '완전 삭제, 시험과의 연결도 함께 삭제', "지난 기록은 '과목 없음 (자유 수련)', 순공·내공 유지"] },
+  { id: 'TX-03', pkg: 'TX', col: 'L', row: 1, name: '과목 즉석 추가', actors: [], fc: ['FC-TX-110-002'],
+    desc: ["과목 칸은 '고르거나 새로 입력'", '목록에 없는 이름이면 서버가 과목 생성 (기본 색, 맨 뒤 순서)', '수련 준비·계획 편집·수련록 수정 공통', "[예외] 1,000개를 넘으면 '과목이 너무 많아요'"] },
+  { id: 'TX-04', pkg: 'TX', col: 'R', row: 2, name: '시험 등록·수정', actors: ['user'], fc: ['FC-TX-110-005'],
+    desc: ['[시험] 탭의 [+ 시험 추가], 줄마다 [수정]', '이름(40자)·시험 날짜', '연결 과목 여러 개 선택 (없어도 됨), 지난 시험도 수정 가능'] },
+  { id: 'TX-05', pkg: 'TX', col: 'R', row: 3, name: '시험 삭제', actors: ['user'], fc: ['FC-TX-110-007'],
+    desc: ['숨김 삭제', '연결된 계획·기록의 시험 이름은 유지'] },
+  { id: 'TX-06', pkg: 'TX', col: 'L', row: 3, name: '다가오는 시험 보기', actors: ['user'], fc: ['FC-TX-100-006', 'FC-YD-100-007'],
+    desc: ['[시험] 탭과 연무장 두루마리에 표시', '시험일 ≥ 오늘, 가까운 순, D-3·D-Day', '시험 다음 날부터 지난 시험 (접어 두고 펼치면 최근 순)'] },
+
+  { id: 'TR-01', pkg: 'TR', col: 'L', row: 5, name: '수련 준비', actors: ['user'], fc: ['FC-YD-100-002', 'FC-TR-100-004', 'FC-TR-100-001'],
+    desc: ['연무장에서 [폐관 수련] / [운기 조식] 선택', '폐관: 집중 시간 1~180분 / 운기: 목표 없음', '이름(100자)·과목·시험·장소·배경음·하늘 시간·일주향', '마지막 수련 환경(서버 저장)으로 미리 채움, 지워진 과목은 비움', '시험 선택지에는 지나지 않은 시험만'] },
+  { id: 'TR-02', pkg: 'TR', col: 'R', row: 2, name: '카메라 점검', actors: ['ai'], fc: ['FC-TR-100-005', 'FC-TR-100-024'],
+    desc: ['카메라 권한 요청 → 사람이 보이는지 점검', '카메라가 여러 대면 선택 (기기별 브라우저 저장)', '카메라가 연결돼야 [다음] 활성 (수동 모드 없음)', '[예외] 권한 거부·카메라 없음 → 안내 + [다시 시도], 입관 불가'] },
+  { id: 'TR-03', pkg: 'TR', col: 'L', row: 3, name: '입관 (수련 시작)', actors: ['user'], fc: ['FC-TR-100-006', 'FC-CM-000-012'],
+    desc: ["사용자별 회차 부여 '제 n회 수련'", '멱등 키로 중복 생성 방지', '진행 중 수련은 하나만, 시작한 기기·기기 종류·앱 버전 기록', "[예외] 409 SESSION_ALREADY_ACTIVE → 같은 기기면 이어하기, 다른 기기면 '다른 기기에서 수련 중이에요'"] },
+  { id: 'TR-04', pkg: 'TR', col: 'R', row: 3, name: '집중 상태 측정', actors: ['ai'], fc: ['FC-TR-110-007', 'FC-TR-110-025', 'FC-TR-110-031', 'FC-TR-110-009', 'FC-TR-110-010', 'FC-TR-110-011'],
+    desc: ['상태: 집중·자리 비움·판정 불가·일시정지', '카메라 프레임·얼굴 이미지는 서버로 보내지 않고 판정 결과만 이벤트로 전송', '30초마다 이벤트 묶음 전송, 시작·정지·종료는 즉시', '카메라 끊김 → 판정 불가, 오프라인·화면 숨김 → 자동 일시정지', '2분 넘는 공백은 순공 제외, 1시간 연결 없음 → 자동 종료'] },
+  { id: 'TR-05', pkg: 'TR', col: 'L', row: 4, name: '일시정지·재개', actors: ['user'], fc: ['FC-TR-110-012'],
+    desc: ['버튼 또는 Space', '일시정지 최대 1시간, 넘으면 자동 종료', '일시정지 시간은 순공·집중률에서 제외'] },
+  { id: 'TR-06', pkg: 'TR', col: 'L', row: 2, name: '수련 이어하기', actors: ['user'], fc: ['FC-TR-130-014'],
+    desc: ['새로고침·재접속 시 진행 중 수련 복원 (시작한 기기만)', '[카메라 확인 후 이어하기]', '2분 넘게 비었으면 순공에서 빠졌다고 안내', '[예외] 이미 자동 종료됐으면 결과 화면으로'] },
+  { id: 'TR-07', pkg: 'TR', col: 'L', row: 1, name: '출관 (수련 종료)', actors: ['user'], fc: ['FC-TR-110-026', 'FC-TR-110-015', 'FC-TR-120-017'],
+    desc: ['출관(운기: 마치기) 또는 Esc → 지금까지 순공 확인 창', '1초 미만 수련은 기록하지 않음', '다시 보내도 기록 1건·보상 1건', '집중률 = 집중 ÷ (집중 + 자리 비움 + 판정 불가), 달성률 = 순공 ÷ 목표'] },
+  { id: 'TR-08', pkg: 'TR', col: 'R', row: 1, name: '출관 결과 보기', actors: ['user'], fc: ['FC-TR-120-016', 'FC-TR-120-033'],
+    desc: ['계획 순공·실제 순공·달성률(폐관)', '집중률·넘친 시간, 수련 내공과 배율 사유', '계획에서 시작했으면 그 계획의 실제/목표 순공, [다음 계획 수련 준비]'] },
+  { id: 'TR-09', pkg: 'TR', col: 'R', row: 4, name: '타임랩스 촬영', actors: [], fc: ['FC-TR-110-019', 'FC-TR-120-020'],
+    desc: ['타임랩스 촬영 설정을 켠 경우만 실행', '2초에 1장, 480p (일시정지 중에는 찍지 않음)', '기기(IndexedDB)에만 저장, 서버로 보내지 않음', '최근 10개 또는 합계 500MB, 넘으면 오래된 것부터 삭제'] },
+  { id: 'TR-10', pkg: 'TR', col: 'R', row: 5, name: '수련 화면 보기', actors: ['user'], fc: ['FC-TR-110-028', 'FC-TR-110-029', 'FC-TR-110-030', 'FC-TR-110-013', 'FC-TR-110-034'],
+    desc: ['순공 타이머·목표·진행률·남은 순공', '수련 풍경: 장소 배경, 하늘 시간, 일주향', '배경음·볼륨, 몰입 보기 (F)', '목표 달성 안내 (타이머 계속), 예상 수련 내공 +n'] },
+
+  { id: 'RC-01', pkg: 'RC', col: 'L', row: 1, name: '수련록 달력 보기', actors: ['user'], fc: ['FC-RC-100-002', 'FC-RC-100-008'],
+    desc: ['달을 열면 날짜별 요약(수련 수·순공)만 불러옴', '날짜를 누르면 그날 수련 목록, 펼치면 구간 띠', "과목이 지워진 기록은 '과목 없음 (자유 수련)'", "이 기기에 타임랩스가 있으면 '영상 있음' 아이콘"] },
+  { id: 'RC-02', pkg: 'RC', col: 'L', row: 2, name: '기록 찾기', actors: ['user'], fc: ['FC-RC-100-003'],
+    desc: ['조건: 연도·월·과목·시험·수련 방식·수련 이름 (모두 AND)', '결과는 조건에 맞는 날짜 목록 → 날짜를 누르면 그날 기록', "'전체' 월은 날짜 10개씩, 최신순·오래된 순", "'영상 있음' 조건은 이 기기 기준"] },
+  { id: 'RC-03', pkg: 'RC', col: 'R', row: 2, name: '수련 상세 보기', actors: ['user'], fc: ['FC-RC-110-004', 'FC-RC-110-006', 'FC-RC-110-007'],
+    desc: ['회차·이름·날짜·과목·시험, 계획/실제 순공·달성률', '수련 구간 띠, 상태별 시간, 이벤트 기록 표', '수련 내공, 자동 종료 사유', '수련록 삭제 기능 없음, 이벤트 영구 보관'] },
+  { id: 'RC-04', pkg: 'RC', col: 'R', row: 1, name: '수련록 수정', actors: [], fc: ['FC-RC-120-005'],
+    desc: ['이름·과목·시험만 수정', '시간과 내공은 수정 불가, 수정 이력 없음'] },
+  { id: 'RC-05', pkg: 'RC', col: 'C', row: 3, name: '타임랩스 재생·저장', actors: [], fc: ['FC-RC-110-001', 'FC-TR-120-021'],
+    desc: ["이 기기에 남은 영상 재생, 없으면 '이 기기에 영상이 없어요'", '[기기에 저장]: PC는 파일 다운로드, 모바일은 공유 시트', "[예외] 실패하면 '저장하지 못했어요' 후 다시 시도"] },
+
+  { id: 'SC-01', pkg: 'SC', col: 'L', row: 4, name: '일정 보기', actors: ['user'], fc: ['FC-SC-100-008'],
+    desc: ['주간표: 날짜별 계획 블록, 이전·다음 주, [오늘]', '고른 날의 일정 목록, 계획마다 실제/목표 순공', '상태: 수련 중·현재·예정·지난 일정', "계획 없이 한 수련은 별도 블록, 밀린 계획에 '수련 때문에 밀렸어요'"] },
+  { id: 'SC-02', pkg: 'SC', col: 'R', row: 4, name: '오늘의 계획 보기', actors: ['user'], fc: ['FC-YD-100-001'],
+    desc: ['연무장에 끝 시각이 지나지 않은 오늘 계획을 시간순', '계획별 실제/목표 순공', '계획을 누르면 그 계획으로 수련 준비'] },
+  { id: 'SC-03', pkg: 'SC', col: 'L', row: 2, name: '계획 등록·수정', actors: ['user'], fc: ['FC-SC-110-001', 'FC-SC-110-002', 'FC-SC-110-003', 'FC-SC-110-004'],
+    desc: ['제목(100자)·과목·시험·색(8색)·시작/종료·목표 순공', '주간표 빈칸의 +로 그 시각에 바로 추가', '23:00~01:50처럼 자정 넘김 가능', '[예외] 시간이 겹치면 저장 불가, 겹치는 계획 안내', '지난 날짜 계획도 수정 가능'] },
+  { id: 'SC-04', pkg: 'SC', col: 'L', row: 3, name: '계획 삭제', actors: ['user'], fc: ['FC-SC-110-005'],
+    desc: ['숨김 삭제', "그 계획으로 한 수련 기록은 유지 ('계획 없이 한 수련'처럼 표시)"] },
+  { id: 'SC-05', pkg: 'SC', col: 'R', row: 2, name: '반복 계획 등록', actors: [], fc: ['FC-SC-110-006'],
+    desc: ['계획 편집에서 [반복]을 켜면 실행', '매일 또는 매주 (요일 선택), 종료일 필수 (최대 1년)', '저장할 때 모든 날짜의 계획을 한 번에 생성 (전부 저장 또는 전부 실패)', '기존 계획과 겹치는 날은 건너뛰고 알려 줌'] },
+  { id: 'SC-06', pkg: 'SC', col: 'R', row: 3, name: '반복 계획 수정·삭제', actors: ['user'], fc: ['FC-SC-110-007', 'FC-SC-110-009'],
+    desc: ['[이 날만 고치기]: 그 날 계획만 반복에서 분리', '[이후 모두 고치기]: 규칙 변경 후 내일 이후 계획 다시 생성', '삭제는 [이 날만 지우기]만', '지난 계획·이미 수련한 계획은 그대로'] },
+  { id: 'SC-07', pkg: 'SC', col: 'R', row: 1, name: '계획 연결', actors: [], fc: ['FC-TR-100-032'],
+    desc: ['오늘의 계획·계획 수정의 [폐관 준비]로 수련 준비를 열 때 실행', '그 계획을 연결하고 이름·과목·시험·목표를 채움'] },
+  { id: 'SC-08', pkg: 'SC', col: 'L', row: 1, name: '계획 뒤로 밀기', actors: [], fc: ['FC-TR-120-003'],
+    desc: ['출관할 때 이 수련 시간과 겹치는 계획을 시작 순으로 종료 시각 뒤로 연쇄 이동', '이번 수련의 계획, 이미 수련한 계획은 밀지 않음', '밀린 반복 계획은 반복에서 분리, 어느 수련이 밀었는지 기록', "출관 결과에 '계획 n개가 뒤로 밀렸어요'", '[예외] 중간 실패 시 하나도 밀지 않음 (한 트랜잭션)'] },
+
+  { id: 'GR-01', pkg: 'GR', col: 'R', row: 2, name: '내공 보상 판정', actors: [], fc: ['FC-TR-120-022'],
+    desc: ['기준: 순공 분 (넘친 시간 포함, 1분 미만 버림)', '운기 ×1.0 / 폐관 ×1.0, 목표 달성 ×1.2, 집중률 70% 미만 ×0.5', '1분 미만은 보상 없음 (NOT_ELIGIBLE)', '수련당 한 번만 판정 (멱등)'] },
+  { id: 'GR-02', pkg: 'GR', col: 'R', row: 1, name: '경지 상승', actors: [], fc: ['FC-TR-120-023'],
+    desc: ['삼류 0 · 이류 1,000 · 일류 3,000 · 절정 8,000', '초절정 15,000 · 화경 30,000 · 현경 50,000 · 생사경 80,000', '기준에 닿으면 경지 상승 연출', '재판정으로 내공이 줄어도 경지는 유지'] },
+  { id: 'GR-03', pkg: 'GR', col: 'L', row: 1, name: '캐릭터 상태 보기', actors: ['user'], fc: ['FC-YD-100-003', 'FC-YD-100-006'],
+    desc: ['연무장: 무호·문파·경지·누적 내공·다음 경지까지', '입문 n일째, 연속 수련일 (하루 목표를 채운 날 연속)', '오늘 얻은 내공 (수련이 끝난 날 기준)'] },
+  { id: 'GR-04', pkg: 'GR', col: 'L', row: 2, name: '내공 획득 내역 보기', actors: ['user'], fc: ['FC-ST-110-001'],
+    desc: ['수련별 획득 내공과 배율 사유', '보상을 못 받은 사유, 재판정 조정 줄 별도 표시', '최신순, 20개씩 더 불러오기'] },
+
+  { id: 'ST-01', pkg: 'ST', col: 'L', row: 1, name: '오늘 수련 현황 보기', actors: ['user'], fc: ['FC-YD-100-004'],
+    desc: ['연무장: 오늘 순공·오늘 목표·달성 비율'] },
+  { id: 'ST-02', pkg: 'ST', col: 'R', row: 1, name: '순공 통계 보기', actors: ['user'], fc: ['FC-ST-100-002', 'FC-ST-100-006', 'FC-ST-100-007'],
+    desc: ['주간·월간·기간 선택, 이전·다음 이동', '기간 합계와 하루 목표 달성 여부, 일별 막대·목표선', '잔디 달력 (0분 ~ 90분 초과)', '과목별·시간대별 순공 (실제로 공부한 시간대 기준)'] },
+  { id: 'ST-03', pkg: 'ST', col: 'C', row: 2, name: '문파 랭킹 보기', actors: ['user'], fc: ['FC-ST-100-003', 'FC-ST-100-004'],
+    desc: ['문파 대 문파: 문파원 내공 합계', '문파 내 개인: 상위 50명 + 내 순위 고정', '기간: 오늘·이번 달·누적 (수련이 끝난 날 기준)', '탈퇴 회원 제외, 같은 점수는 같은 순위'] },
+
+  { id: 'RM-01', pkg: 'RM', col: 'R', row: 1, name: '수련방 만들기', actors: ['user'], fc: ['FC-RM-110-001'],
+    desc: ['방 이름(40자)·정원 2~6명 (기본 6)', '만들면 바로 열리고 만든 사람이 방장, 초대 코드 발급', '[예외] 이미 다른 방에 있으면 만들 수 없음'] },
+  { id: 'RM-02', pkg: 'RM', col: 'L', row: 1, name: '초대 코드로 입장', actors: ['user'], fc: ['FC-RM-100-002'],
+    desc: ['공개 방 목록 없음, 초대 코드나 초대 링크로만 입장', '코드(HWZ-24X)·링크 붙여 넣기, 대소문자·하이픈 무시', '[예외] 정원 초과·닫힌 방·만료·재발급된 코드·이미 다른 방 → 각각 안내'] },
+  { id: 'RM-03', pkg: 'RM', col: 'L', row: 2, name: '영상 공유 동의', actors: [], fc: ['FC-RM-120-003'],
+    desc: ['입장할 때마다 영상 공유 동의 질문', '[동의하고 공유] / [공유하지 않기]', '동의하지 않으면 방 안에서 공유를 켤 수 없음 (다시 동의 필요)'] },
+  { id: 'RM-04', pkg: 'RM', col: 'R', row: 2, name: '함께 수련하기', actors: ['user'], fc: ['FC-RM-130-004', 'FC-RM-130-010', 'FC-RM-130-011', 'FC-RM-130-012'],
+    desc: ['참여자 목록: 무호·영상·접속 상태·수련 중/대기 중·오늘 순공', '공유를 켠 참여자끼리 WebRTC 영상 (서버 저장 없음)', '각자 자기 수련 진행, 강퇴·채팅 없음', '끊기면 2분 유예, 방 활동 목록 시간순 표시'] },
+  { id: 'RM-05', pkg: 'RM', col: 'L', row: 5, name: '초대 코드 공유', actors: ['user'], fc: ['FC-RM-140-005'],
+    desc: ['코드와 초대 링크 보기·복사', '24시간 유효'] },
+  { id: 'RM-06', pkg: 'RM', col: 'L', row: 4, name: '수련방 나가기', actors: ['user'], fc: ['FC-RM-130-008'],
+    desc: ['마지막 사람이 나가면 방 닫힘', '닫힌 방은 다시 열리지 않고 초대 코드도 무효'] },
+  { id: 'RM-07', pkg: 'RM', col: 'R', row: 3, name: '초대 코드 재발급', actors: ['host'], fc: ['FC-RM-140-005'],
+    desc: ['재발급하면 이전 코드는 바로 무효', '방 활동에 코드 재발급 기록'] },
+  { id: 'RM-08', pkg: 'RM', col: 'R', row: 5, name: '방 설정 변경', actors: ['host'], fc: ['FC-RM-130-013'],
+    desc: ['방 이름(40자)·정원(2~6명) 변경', '[예외] 지금 방 안 인원보다 적게 줄일 수 없음', "방 활동에 '방 설정이 바뀌었어요' 기록"] },
+  { id: 'RM-09', pkg: 'RM', col: 'R', row: 4, name: '방장 넘기기', actors: ['host'], fc: ['FC-RM-130-006'],
+    desc: ['방장은 나가기 전에 다른 사람에게 넘김', '혼자 남은 방장이 나가면 방 닫힘'] },
+  { id: 'RM-10', pkg: 'RM', col: 'L', row: 3, name: '방장 자동 위임', actors: ['scheduler'], fc: ['FC-RM-130-007'],
+    desc: ["방장 연결이 끊기면 2분 동안 방장 자리 유지 ('방장 연결이 끊겼어요')", '2분이 지나면 연결된 참여자 중 무작위로 방장 지정', '연결된 사람이 없으면 끊긴 사람 중 무작위, 아무도 없으면 방 닫힘', '옛 방장이 다시 들어오면 일반 참여자'] },
+
+  { id: 'OP-01', pkg: 'OP', col: 'L', row: 1, name: '수련 자동 종료', actors: ['scheduler'], fc: ['FC-TR-900-018', 'FC-TR-900-027'],
+    desc: ['매분 실행 (ShedLock, 다시 돌려도 결과 같음)', '일시정지 1시간 → 일시정지 시작 시각으로 종료', '연결 끊김 1시간 → 마지막 연락 시각으로 종료', '이벤트를 시각·순번 순으로 계산해 구간·결과 저장 (calc_version)'] },
+  { id: 'OP-02', pkg: 'OP', col: 'L', row: 2, name: '탈퇴 계정 정리', actors: ['scheduler', 'social'], fc: ['FC-AC-900-012'],
+    desc: ['매일 새벽 실행', '탈퇴 30일 지난 계정과 모든 기록 영구 삭제, 무호 풀림', '소셜 제공자 연결 끊기(unlink) 호출', '서버 여러 대여도 한 번만 실행 (ShedLock)'] },
+  { id: 'OP-03', pkg: 'OP', col: 'L', row: 3, name: '방 활동 로그 정리', actors: ['scheduler'], fc: ['FC-RM-900-009'],
+    desc: ['방 활동 로그: 생성·입장·퇴장·공유·코드 재발급·방장 변경·끊김·재접속·닫힘', '90일 보관, 매일 새벽 지난 로그 삭제'] },
+  { id: 'OP-04', pkg: 'OP', col: 'R', row: 1, name: '보상 재판정', actors: ['ops'], fc: ['FC-GR-900-001'],
+    desc: ['보상 계산 규칙이 바뀌면 다시 판정', '차이를 REWARD_ADJUST로 내공 원장에 추가', '관리자 수동 조정 없음'] },
+  { id: 'OP-05', pkg: 'OP', col: 'R', row: 2, name: '백업·복원', actors: ['ops'], fc: ['FC-OP-900-001', 'FC-OP-900-002'],
+    desc: ['매일 mysqldump --single-transaction (일간 7 · 주간 4 · 월간 3개 보관)', '한 달에 한 번 mysql 클라이언트로 빈 MySQL DB에 복원 연습', '운영·스테이징 DB와 접속 계정 분리'] },
+  { id: 'OP-06', pkg: 'OP', col: 'R', row: 3, name: '재계산·정합성 점검', actors: ['ops'], fc: ['FC-OP-900-003', 'FC-OP-900-004', 'FC-ST-900-005'],
+    desc: ['Flyway 마이그레이션 이력과 실제 MySQL 통합 테스트로 스키마·매퍼 점검', '계산 버전을 올려 옛 버전 세션만 재계산', '점검 쿼리: 내공 원장 합계 = 잔액 등', '부정 의심 건은 이벤트 출처·내용으로 확인'] },
+  { id: 'OP-07', pkg: 'OP', col: 'R', row: 4, name: '개발용 관리자 입장', actors: ['ops'], fc: ['FC-AC-100-004'],
+    desc: ['local·dev 환경에서만 시드된 ADMIN 계정으로 바로 입장', 'prod에는 계정과 버튼 모두 없음, 관리자 화면 없음'] }
+];
+
+const FAR_ASSOC = new Set(['social|OP-02']);
+
+const RELS = [
+  { from: 'AC-02', to: 'AC-01', type: 'ext', cond: '처음 온 소셜 계정으로 로그인했을 때', lab: 'above' },
+  { from: 'AC-04', to: 'AC-01', type: 'ext', cond: '약관 버전이 바뀐 뒤 첫 로그인', lab: 'right' },
+  { from: 'AC-05', to: 'AC-01', type: 'ext', cond: '탈퇴 30일 이내 계정으로 로그인했을 때', lab: 'right' },
+  { from: 'AC-02', to: 'AC-03', type: 'inc', cond: '가입 첫 단계로 약관 동의', lab: 'right' },
+  { from: 'AC-06', to: 'TR-07', type: 'inc', cond: '수련 중이면 [출관하고 로그아웃]으로 출관 후 로그아웃', far: true },
+  { from: 'AC-07', to: 'TR-07', type: 'inc', cond: '진행 중인 수련은 탈퇴 시점에 종료 (결과 저장)', far: true },
+  { from: 'AC-07', to: 'RM-06', type: 'inc', cond: '들어가 있던 수련방에서 나감, 방장이면 자동 위임 규칙으로 새 방장', far: true, t: 0.75 },
+  { from: 'TX-03', to: 'TR-01', type: 'ext', cond: '수련 준비의 과목 칸에 목록에 없는 이름 입력' },
+  { from: 'TX-03', to: 'SC-03', type: 'ext', cond: '계획 편집의 과목 칸에 목록에 없는 이름 입력' },
+  { from: 'TX-03', to: 'RC-04', type: 'ext', cond: '수련록 수정의 과목 칸에 목록에 없는 이름 입력' },
+  { from: 'SC-05', to: 'SC-03', type: 'ext', cond: '계획 편집에서 [반복]을 켰을 때', lab: 'above' },
+  { from: 'SC-07', to: 'TR-01', type: 'ext', cond: '오늘의 계획·계획 수정에서 [폐관 준비]로 시작했을 때' },
+  { from: 'SC-08', to: 'TR-07', type: 'ext', cond: '이 수련 시간과 겹치는 아직 수련하지 않은 계획이 있을 때', curve: [[1790, 1100], [1790, 606]] },
+  { from: 'TR-03', to: 'TR-02', type: 'inc', cond: '입관 전에 카메라 연결과 사람 확인' },
+  { from: 'TR-03', to: 'TR-04', type: 'inc', cond: '입관 뒤 출관까지 계속 상태 측정', lab: 'below' },
+  { from: 'TR-06', to: 'TR-02', type: 'inc', cond: '[카메라 확인 후 이어하기]', lab: 'above' },
+  { from: 'TR-09', to: 'TR-03', type: 'ext', cond: '타임랩스 촬영 설정을 켰을 때' },
+  { from: 'TR-07', to: 'GR-01', type: 'inc', cond: '1초 이상 기록된 수련마다 한 번 판정' },
+  { from: 'GR-02', to: 'GR-01', type: 'ext', cond: '누적 내공이 다음 경지 기준에 닿았을 때', lab: 'right' },
+  { from: 'RC-04', to: 'RC-03', type: 'ext', cond: '수련 상세에서 [수정]을 눌렀을 때', lab: 'right' },
+  { from: 'RC-05', to: 'RC-03', type: 'ext', cond: '이 기기에 타임랩스 영상이 있을 때' },
+  { from: 'RM-02', to: 'RM-03', type: 'inc', cond: '입장할 때마다 동의 질문', lab: 'right' },
+  { from: 'RM-09', to: 'RM-06', type: 'ext', cond: '나가는 사람이 방장일 때 (넘긴 뒤 퇴장)', lab: 'above' },
+  { from: 'OP-01', to: 'GR-01', type: 'inc', cond: '자동 종료도 종료 시각까지의 순공으로 보상 판정', far: true, bend: -1 },
+  { from: 'OP-04', to: 'GR-01', type: 'inc', cond: '바뀐 규칙으로 다시 판정, 차이는 조정 줄로 기록', far: true, bend: -1 }
+];
+
+// ------------------------------------------------------------
+// 2. 배치 계산
+// ------------------------------------------------------------
+
+const G = { W: 2460, H: 1466, rx: 86, ry: 23, pitch: 88, width: 448, bandTop: 450, midTop: 514, botTop: 1046 };
+const FONT = '"Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+const PKG = Object.fromEntries(PKGS.map(p => [p.id, p]));
+const UC = Object.fromEntries(UCS.map(u => [u.id, u]));
+const ACT = Object.fromEntries(ACTORS.map(a => [a.id, a]));
+const REL_LABEL = { inc: '«include»', ext: '«extend»' };
+const TYPE_NAME = { inc: 'include', ext: 'extend' };
+
+/**
+ * 패키지·유스케이스 좌표 계산
+ * 1. 패키지 높이 = 머리 50 + 행 수 × 88 간격 + 아래 여백
+ * 2. 위 줄은 바닥(450)을 맞추고, 가운데·아래 줄은 윗변(514·1046)을 맞춤
+ * 3. 유스케이스 중심 = 패키지 x + 열 위치(L 106 · C 224 · R 342), y = 패키지 top + 73 + (행-1) × 88
+ */
+function layout() {
+  PKGS.forEach(p => {
+    p.h = 116 + (p.rows - 1) * G.pitch;
+    p.top = p.band === 'top' ? G.bandTop - p.h : p.band === 'mid' ? G.midTop : G.botTop;
+  });
+  UCS.forEach(u => {
+    const p = PKG[u.pkg];
+    u.x = p.x + (u.col === 'L' ? 106 : u.col === 'R' ? 342 : 224);
+    u.y = p.top + 73 + (u.row - 1) * G.pitch;
+  });
+}
+
+// ------------------------------------------------------------
+// 3. 기하 도우미
+// ------------------------------------------------------------
+
+/**
+ * 타원 경계점 계산
+ * 1. 중심에서 목표점 방향 벡터
+ * 2. 타원 방정식으로 경계까지의 배율 계산 후 경계 좌표 반환
+ */
+function ellipseEdge(cx, cy, rx, ry, tx, ty) {
+  const dx = tx - cx, dy = ty - cy;
+  const t = 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2 || 1);
+  return [cx + dx * t, cy + dy * t];
+}
+
+/**
+ * 사각형 경계점 계산 («system» 액터 상자)
+ * 1. 가로·세로 중 먼저 닿는 변 기준 배율 선택
+ * 2. 그 배율로 경계 좌표 반환
+ */
+function boxEdge(cx, cy, hw, hh, tx, ty) {
+  const dx = tx - cx, dy = ty - cy;
+  const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  return [cx + dx * t, cy + dy * t];
+}
+
+/**
+ * 액터 연결점 계산
+ * 1. 사람 액터: 몸통을 감싼 타원 경계
+ * 2. 시스템 액터: 상자 경계
+ */
+function actorEdge(a, tx, ty) {
+  if (a.kind === 'human') return ellipseEdge(a.x, a.y, 24 * a.s, 44 * a.s, tx, ty);
+  return boxEdge(a.x, a.y, 70, 29, tx, ty);
+}
+
+const ucEdge = (u, tx, ty) => ellipseEdge(u.x, u.y, G.rx, G.ry, tx, ty);
+const f = n => Math.round(n * 10) / 10;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const measureCtx = document.createElement('canvas').getContext('2d');
+
+/**
+ * 글자 폭 측정
+ * 1. 캔버스 2D 컨텍스트에 같은 글꼴 지정
+ * 2. measureText 폭 반환
+ */
+function textWidth(str, size, weight) {
+  measureCtx.font = weight + ' ' + size + 'px ' + FONT;
+  return measureCtx.measureText(str).width;
+}
+
+/**
+ * 화살촉 경로 생성
+ * 1. 진행 방향 단위 벡터와 수직 벡터 계산
+ * 2. open: 열린 V자, tri: 닫힌 삼각형(일반화)
+ */
+function arrowHead(tip, from, kind) {
+  const dx = tip[0] - from[0], dy = tip[1] - from[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len, px = -uy, py = ux;
+  const L = kind === 'tri' ? 15 : 10, Wd = kind === 'tri' ? 8 : 5;
+  const b1 = [tip[0] - ux * L + px * Wd, tip[1] - uy * L + py * Wd];
+  const b2 = [tip[0] - ux * L - px * Wd, tip[1] - uy * L - py * Wd];
+  if (kind === 'tri') return 'M' + f(b1[0]) + ' ' + f(b1[1]) + 'L' + f(tip[0]) + ' ' + f(tip[1]) + 'L' + f(b2[0]) + ' ' + f(b2[1]) + 'Z';
+  return 'M' + f(b1[0]) + ' ' + f(b1[1]) + 'L' + f(tip[0]) + ' ' + f(tip[1]) + 'L' + f(b2[0]) + ' ' + f(b2[1]);
+}
+
+// ------------------------------------------------------------
+// 4. SVG 그리기
+// ------------------------------------------------------------
+
+/**
+ * 패키지 그리기
+ * 1. 본체 사각형
+ * 2. 왼쪽 위 탭(이름 + 유스케이스 수) — 누르면 패키지 선택
+ */
+function drawPackage(p) {
+  const count = UCS.filter(u => u.pkg === p.id).length;
+  const nameW = textWidth(p.name, 14, 800);
+  const tabW = nameW + textWidth(String(count), 12, 600) + 40;
+  const x = p.x, y = p.top;
+  return '<g class="pkg" data-pkg="' + p.id + '">' +
+    '<rect class="body" x="' + x + '" y="' + y + '" width="' + G.width + '" height="' + p.h + '" rx="12"/>' +
+    '<path class="tab" data-pkg="' + p.id + '" d="M' + x + ' ' + (y + 30) + 'V' + (y + 12) + 'Q' + x + ' ' + y + ' ' + (x + 12) + ' ' + y + 'H' + f(x + tabW) + 'V' + (y + 30) + 'Z"><title>' + esc(p.name) + ' — 누르면 이 패키지 강조</title></path>' +
+    '<text class="pname" x="' + (x + 14) + '" y="' + (y + 20) + '">' + esc(p.name) + '</text>' +
+    '<text class="pcount" x="' + f(x + 24 + nameW) + '" y="' + (y + 20) + '">' + count + '</text></g>';
+}
+
+/**
+ * 유스케이스 그리기
+ * 1. 흰 타원
+ * 2. 이름이 타원보다 길면 글자 크기를 12px까지 줄임
+ */
+function drawUC(u) {
+  let size = 13.5;
+  while (size > 12 && textWidth(u.name, size, 500) > G.rx * 2 - 22) size -= 0.5;
+  return '<g class="uc" data-uc="' + u.id + '" tabindex="0" role="button" aria-label="' + esc(u.id + ' ' + u.name) + '">' +
+    '<title>' + esc(u.id + ' ' + u.name) + '</title>' +
+    '<ellipse cx="' + u.x + '" cy="' + u.y + '" rx="' + G.rx + '" ry="' + G.ry + '"/>' +
+    '<text x="' + u.x + '" y="' + f(u.y + size * 0.36) + '" text-anchor="middle" style="font-size:' + size + 'px">' + esc(u.name) + '</text></g>';
+}
+
+/**
+ * 액터 그리기
+ * 1. 사람: 막대 인형 + 이름(아래) + 부가 이름
+ * 2. 시스템: «system» 상자 안에 이름과 부가 이름
+ * 3. 투명 영역을 깔아 누르기 쉽게 함
+ */
+function drawActor(a) {
+  let g = '<g class="actor" data-actor="' + a.id + '" tabindex="0" role="button" aria-label="액터 ' + esc(a.name) + '"><title>' + esc(a.name + ' — ' + a.type) + '</title>';
+  if (a.kind === 'human') {
+    const s = a.s, x = a.x, y = a.y;
+    g += '<rect class="hit" x="' + f(x - 40 * s) + '" y="' + f(y - 44 * s) + '" width="' + f(80 * s) + '" height="' + f(96 * s + 26) + '"/>';
+    g += '<path class="fig" d="M' + x + ' ' + f(y - 20 * s) + 'V' + f(y + 8 * s) + 'M' + f(x - 17 * s) + ' ' + f(y - 10 * s) + 'H' + f(x + 17 * s) +
+      'M' + x + ' ' + f(y + 8 * s) + 'L' + f(x - 13 * s) + ' ' + f(y + 30 * s) + 'M' + x + ' ' + f(y + 8 * s) + 'L' + f(x + 13 * s) + ' ' + f(y + 30 * s) + '"/>';
+    g += '<circle class="fig head" cx="' + x + '" cy="' + f(y - 30 * s) + '" r="' + f(10 * s) + '"/>';
+    g += '<text class="aname" x="' + x + '" y="' + f(y + 30 * s + 22) + '" text-anchor="middle">' + esc(a.name) + '</text>';
+    if (a.sub) g += '<text class="asub" x="' + x + '" y="' + f(y + 30 * s + 39) + '" text-anchor="middle">' + esc(a.sub) + '</text>';
+  } else {
+    g += '<rect class="box" x="' + (a.x - 70) + '" y="' + (a.y - 29) + '" width="140" height="58" rx="8"/>';
+    g += '<text class="stereo" x="' + a.x + '" y="' + (a.y - 13) + '" text-anchor="middle">«system»</text>';
+    g += '<text class="aname" x="' + a.x + '" y="' + (a.y + 4) + '" text-anchor="middle" style="font-size:13.5px">' + esc(a.name) + '</text>';
+    g += '<text class="asub" x="' + a.x + '" y="' + (a.y + 20) + '" text-anchor="middle" style="font-size:11px">' + esc(a.sub) + '</text>';
+  }
+  return g + '</g>';
+}
+
+/**
+ * 연결선(액터 ↔ 유스케이스) 그리기
+ * 1. 액터 연결점과 유스케이스 타원 경계점을 직선으로 잇기
+ * 2. FAR_ASSOC에 있는 선은 기본 숨김(far), 선택했을 때만 표시
+ */
+function drawAssoc(aId, u) {
+  const a = ACT[aId];
+  const A = actorEdge(a, u.x, u.y), B = ucEdge(u, a.x, a.y);
+  const key = aId + '|' + u.id;
+  return '<line class="assoc' + (FAR_ASSOC.has(key) ? ' far' : '') + '" data-key="' + key + '" x1="' + f(A[0]) + '" y1="' + f(A[1]) + '" x2="' + f(B[0]) + '" y2="' + f(B[1]) + '"/>';
+}
+
+/**
+ * 관계(«include» · «extend») 그리기
+ * 1. 경로: curve 지정 시 3차 곡선, far면 휘어진 2차 곡선(bend -1이면 반대쪽으로 휨), 그 밖에는 직선
+ * 2. 끝점은 양쪽 타원 경계, 화살촉은 도착 쪽
+ * 3. 라벨 위치: lab 지정(above·below·right) 또는 선 가운데 (far 곡선은 t 지정 시 그 지점)
+ */
+function drawRel(r, i) {
+  const a = UC[r.from], b = UC[r.to];
+  let d, A, B, mid, tail;
+  if (r.curve) {
+    const [c1, c2] = r.curve;
+    A = ucEdge(a, c1[0], c1[1]); B = ucEdge(b, c2[0], c2[1]);
+    d = 'M' + f(A[0]) + ' ' + f(A[1]) + 'C' + c1[0] + ' ' + c1[1] + ' ' + c2[0] + ' ' + c2[1] + ' ' + f(B[0]) + ' ' + f(B[1]);
+    mid = [(A[0] + 3 * c1[0] + 3 * c2[0] + B[0]) / 8, (A[1] + 3 * c1[1] + 3 * c2[1] + B[1]) / 8];
+    tail = c2;
+  } else if (r.far) {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const k = 0.12 * (r.bend || 1);
+    const c = [mx + (a.y - b.y) * k, my + (b.x - a.x) * k];
+    A = ucEdge(a, c[0], c[1]); B = ucEdge(b, c[0], c[1]);
+    d = 'M' + f(A[0]) + ' ' + f(A[1]) + 'Q' + f(c[0]) + ' ' + f(c[1]) + ' ' + f(B[0]) + ' ' + f(B[1]);
+    const t = r.t || 0.5;
+    mid = [(1 - t) ** 2 * A[0] + 2 * t * (1 - t) * c[0] + t * t * B[0], (1 - t) ** 2 * A[1] + 2 * t * (1 - t) * c[1] + t * t * B[1]];
+    tail = c;
+  } else {
+    A = ucEdge(a, b.x, b.y); B = ucEdge(b, a.x, a.y);
+    d = 'M' + f(A[0]) + ' ' + f(A[1]) + 'L' + f(B[0]) + ' ' + f(B[1]);
+    mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    tail = A;
+  }
+  const text = REL_LABEL[r.type];
+  const w = textWidth(text, 11, 700) + 12, h = 17;
+  let lx = mid[0] - w / 2, ly = mid[1] - h / 2;
+  if (r.lab === 'above') ly = mid[1] - h - 4;
+  if (r.lab === 'below') ly = mid[1] + 4;
+  if (r.lab === 'right') lx = mid[0] + 6;
+  return '<g class="rel ' + r.type + (r.far ? ' far' : '') + '" data-i="' + i + '"><title>' + esc(a.name + ' → ' + b.name + ' (' + r.cond + ')') + '</title>' +
+    '<path class="ln" d="' + d + '"/><path class="hd" d="' + arrowHead(B, tail, 'open') + '"/>' +
+    '<g class="lb"><rect x="' + f(lx) + '" y="' + f(ly) + '" width="' + f(w) + '" height="' + h + '" rx="4"/>' +
+    '<text x="' + f(lx + w / 2) + '" y="' + f(ly + 12.2) + '" text-anchor="middle">' + text + '</text></g></g>';
+}
+
+/**
+ * 일반화(방장 → 수련생) 그리기
+ * 1. 두 액터 연결점을 직선으로 잇기
+ * 2. 수련생 쪽에 속이 빈 삼각형
+ */
+function drawGeneralization() {
+  const h = ACT.host, u = ACT.user;
+  const A = actorEdge(h, u.x, u.y), B = actorEdge(u, h.x, h.y);
+  return '<g class="gen"><title>방장은 수련생 (일반화)</title><path class="ln" d="M' + f(A[0]) + ' ' + f(A[1]) + 'L' + f(B[0]) + ' ' + f(B[1]) + '"/>' +
+    '<path class="hd" d="' + arrowHead(B, A, 'tri') + '"/></g>';
+}
+
+/**
+ * 다이어그램 전체 조립
+ * 1. 좌표 계산
+ * 2. 층 순서: 패키지 → 연결선 → 유스케이스 → 관계 → 일반화·액터 → 제목
+ * 3. 결과 SVG를 다이어그램 본문에 넣고 맞춤 배율 적용
+ */
+function buildDiagram() {
+  layout();
+  let s = '<svg id="uc-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="LearningMate 유스케이스 다이어그램">';
+  s += '<rect x="0" y="0" width="' + G.W + '" height="' + G.H + '" fill="#fff" data-bg="1"/>';
+  s += '<g>' + PKGS.map(drawPackage).join('') + '</g>';
+  s += '<g>' + UCS.flatMap(u => u.actors.map(a => drawAssoc(a, u))).join('') + '</g>';
+  s += '<g>' + UCS.map(drawUC).join('') + '</g>';
+  s += '<g>' + RELS.map(drawRel).join('') + '</g>';
+  s += '<g>' + drawGeneralization() + ACTORS.map(drawActor).join('') + '</g>';
+  s += '<text class="title" x="1296" y="128" text-anchor="middle">LearningMate 유스케이스 다이어그램</text>';
+  s += '<text class="subtitle" x="1296" y="158" text-anchor="middle">기능명세서 v1.1 기준 · 액터 ' + ACTORS.length + ' · 패키지 ' + PKGS.length + ' · 유스케이스 ' + UCS.length + '</text>';
+  s += '</svg>';
+  document.getElementById('diagram-body').innerHTML = s;
+  svg = document.getElementById('uc-svg');
+  fitZoom();
+}
+
+// ------------------------------------------------------------
+// 5. 선택 강조와 상세 카드
+// ------------------------------------------------------------
+
+let svg = null;
+const actorUCs = id => UCS.filter(u => u.actors.includes(id));
+const relsOf = id => RELS.map((r, i) => ({ r, i })).filter(({ r }) => r.from === id || r.to === id);
+const emptySet = () => ({ ucs: new Set(), actors: new Set(), assoc: new Set(), rels: new Set(), pkgs: new Set(), sel: null, gen: false });
+const pickBtn = u => '<button class="pick" type="button" data-pick="' + u.id + '"><b>' + u.id + '</b>' + esc(u.name) + '</button>';
+
+/**
+ * 강조 적용
+ * 1. svg에 focus 클래스, 집합에 든 요소만 on
+ * 2. sel은 선택한 유스케이스 하나에만
+ */
+function applyFocus(set) {
+  svg.classList.add('focus');
+  svg.querySelectorAll('.uc').forEach(el => {
+    el.classList.toggle('on', set.ucs.has(el.dataset.uc));
+    el.classList.toggle('sel', el.dataset.uc === set.sel);
+  });
+  svg.querySelectorAll('.actor').forEach(el => el.classList.toggle('on', set.actors.has(el.dataset.actor)));
+  svg.querySelectorAll('.assoc').forEach(el => el.classList.toggle('on', set.assoc.has(el.dataset.key)));
+  svg.querySelectorAll('.rel').forEach(el => el.classList.toggle('on', set.rels.has(+el.dataset.i)));
+  svg.querySelectorAll('.pkg').forEach(el => el.classList.toggle('on', set.pkgs.has(el.dataset.pkg)));
+  svg.querySelector('.gen').classList.toggle('on', !!set.gen);
+}
+
+/**
+ * 선택 해제
+ * 1. 모든 on·sel·focus 제거
+ * 2. 상세 카드 숨김
+ */
+function clearFocus() {
+  if (!svg) return;
+  svg.classList.remove('focus');
+  svg.querySelectorAll('.on, .sel').forEach(el => el.classList.remove('on', 'sel'));
+  document.getElementById('detail').hidden = true;
+}
+
+/**
+ * 상세 카드 표시
+ * 1. 머리(제목 · 부제 · 닫기) + 본문 HTML
+ * 2. 선택한 요소가 화면 오른쪽 절반에 있으면 카드를 왼쪽 아래로, 아니면 오른쪽 아래로
+ * 3. 카드 보이기, 스크롤 맨 위로
+ */
+function showCard(titleHtml, sub, bodyHtml, anchor) {
+  const card = document.getElementById('detail');
+  card.innerHTML = '<div class="card-head"><div class="ttl"><h3>' + titleHtml + '</h3><span class="sub">' + esc(sub) + '</span></div>' +
+    '<button class="close" type="button" data-close aria-label="닫기">×</button></div>' + bodyHtml;
+  const box = anchor && anchor.getBoundingClientRect();
+  card.classList.toggle('left', !!box && box.left + box.width / 2 > window.innerWidth / 2);
+  card.hidden = false;
+  card.scrollTop = 0;
+}
+
+/**
+ * 유스케이스 선택
+ * 1. 자신 + 직접 연결 액터·연결선
+ * 2. 자신이 낀 관계와 관계 반대쪽 유스케이스 (멀리 떨어진 관계선도 이때 표시)
+ * 3. 상세 카드: 액터, 내용, 관계(조건 포함), 기능 ID
+ */
+function selectUC(id) {
+  const u = UC[id];
+  const set = emptySet();
+  set.sel = id; set.ucs.add(id);
+  u.actors.forEach(a => { set.actors.add(a); set.assoc.add(a + '|' + id); });
+  relsOf(id).forEach(({ r, i }) => { set.rels.add(i); set.ucs.add(r.from); set.ucs.add(r.to); });
+  applyFocus(set);
+  const actors = u.actors.length
+    ? u.actors.map(a => '<span class="chip">' + esc(ACT[a].name) + '</span>').join('')
+    : '<span class="chip chip-none">직접 액터 없음 · 기준 유스케이스를 거쳐 실행</span>';
+  const rels = relsOf(id).map(({ r }) => relLine(r, id)).join('');
+  showCard('<span class="id">' + u.id + '</span>' + esc(u.name), PKG[u.pkg].name,
+    '<div><p class="label">액터</p><div class="chips">' + actors + '</div></div>' +
+    '<div><p class="label">내용</p><ul>' + u.desc.map(d => '<li>' + esc(d) + '</li>').join('') + '</ul></div>' +
+    (rels ? '<div><p class="label">관계</p>' + rels + '</div>' : '') +
+    '<div><p class="label">기능 ID</p><div>' + u.fc.map(x => '<span class="fc">' + x + '</span>').join('') + '</div></div>',
+    svg.querySelector('.uc[data-uc="' + id + '"]'));
+}
+
+/**
+ * 관계 한 줄
+ * 1. 내가 출발이면 «종류» → 도착, 도착이면 ← 출발 «종류»
+ * 2. 반대쪽 유스케이스는 버튼 (누르면 그 유스케이스 선택)
+ * 3. 다음 줄에 조건
+ */
+function relLine(r, selfId) {
+  const out = r.from === selfId;
+  const other = UC[out ? r.to : r.from];
+  const tag = '<span class="rt ' + r.type + '">' + TYPE_NAME[r.type] + '</span>';
+  return '<div class="rl">' + (out ? tag + '<span class="dir">→</span>' + pickBtn(other) : '<span class="dir">←</span>' + pickBtn(other) + tag) +
+    '<span class="cond">' + esc(r.cond) + '</span></div>';
+}
+
+/**
+ * 액터 선택
+ * 1. 액터 + 직접 연결된 유스케이스와 연결선 (숨겨 둔 연결선도 표시)
+ * 2. 방장이면 일반화 선과 수련생도 함께
+ * 3. 상세 카드: 구분, 설명, 유스케이스 목록
+ */
+function selectActor(id) {
+  const set = emptySet();
+  set.actors.add(id);
+  actorUCs(id).forEach(u => { set.ucs.add(u.id); set.assoc.add(id + '|' + u.id); });
+  if (id === 'host') { set.gen = true; set.actors.add('user'); }
+  applyFocus(set);
+  const a = ACT[id];
+  showCard(esc(a.name), a.type + (a.sub ? ' · ' + a.sub : ''),
+    '<p>' + esc(a.desc) + '</p>' +
+    '<div><p class="label">직접 연결된 유스케이스 ' + actorUCs(id).length + '개</p><div class="chips">' + actorUCs(id).map(pickBtn).join('') + '</div></div>',
+    svg.querySelector('.actor[data-actor="' + id + '"]'));
+}
+
+/**
+ * 패키지 선택
+ * 1. 패키지 안 유스케이스 전부 + 그 유스케이스의 연결선·액터·관계
+ * 2. 상세 카드: 패키지 설명, 유스케이스 목록
+ */
+function selectPkg(id) {
+  const set = emptySet();
+  set.pkgs.add(id);
+  const list = UCS.filter(u => u.pkg === id);
+  list.forEach(u => {
+    set.ucs.add(u.id);
+    u.actors.forEach(a => { set.actors.add(a); set.assoc.add(a + '|' + u.id); });
+    relsOf(u.id).forEach(({ r, i }) => { set.rels.add(i); set.ucs.add(r.from); set.ucs.add(r.to); });
+  });
+  applyFocus(set);
+  const p = PKG[id];
+  showCard(esc(p.name), '패키지 · 유스케이스 ' + list.length + '개',
+    '<p>' + esc(p.lede) + '</p><div class="chips">' + list.map(pickBtn).join('') + '</div>',
+    svg.querySelector('.pkg[data-pkg="' + id + '"] .body'));
+}
+
+// ------------------------------------------------------------
+// 6. 확대 · 축소
+// ------------------------------------------------------------
+
+let scale = 1, userZoomed = false;
+
+/**
+ * 배율 적용
+ * 1. svg 너비 = 원본 너비 × 배율
+ * 2. 배율 표시 갱신
+ */
+function applyZoom() {
+  if (!svg) return;
+  svg.style.width = Math.round(G.W * scale) + 'px';
+  document.getElementById('zoom-level').textContent = Math.round(scale * 100) + '%';
+}
+
+/**
+ * 맞춤 배율
+ * 1. 화면 너비·높이 모두에 들어가는 배율 (0.3 ~ 1.5)
+ * 2. 사용자가 직접 확대한 상태 해제
+ */
+function fitZoom() {
+  const box = document.getElementById('diagram-body');
+  scale = Math.max(0.3, Math.min(1.5, (box.clientWidth - 8) / G.W, (box.clientHeight - 8) / G.H));
+  userZoomed = false;
+  applyZoom();
+}
+
+// ------------------------------------------------------------
+// 7. 이벤트 연결과 시작
+// ------------------------------------------------------------
+
+/**
+ * 이벤트 연결
+ * 1. 다이어그램 클릭: 유스케이스 → selectUC, 액터 → selectActor, 패키지 탭 → selectPkg, 빈 곳 → 해제
+ * 2. 키보드: 유스케이스·액터에서 Enter·Space로 선택, Esc로 해제
+ * 3. 상세 카드: 유스케이스 버튼 → 그 유스케이스 선택, × → 해제
+ * 4. 확대·축소·맞춤, 창 크기 변경 시 자동 맞춤
+ */
+function bindEvents() {
+  const body = document.getElementById('diagram-body');
+  body.addEventListener('click', e => {
+    const uc = e.target.closest('.uc'), actor = e.target.closest('.actor'), tab = e.target.closest('.tab');
+    if (uc) selectUC(uc.dataset.uc);
+    else if (actor) selectActor(actor.dataset.actor);
+    else if (tab) selectPkg(tab.dataset.pkg);
+    else clearFocus();
+  });
+  body.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const uc = e.target.closest('.uc'), actor = e.target.closest('.actor');
+    if (uc || actor) e.preventDefault();
+    if (uc) selectUC(uc.dataset.uc);
+    if (actor) selectActor(actor.dataset.actor);
+  });
+  document.getElementById('detail').addEventListener('click', e => {
+    const pick = e.target.closest('[data-pick]');
+    if (pick) selectUC(pick.dataset.pick);
+    if (e.target.closest('[data-close]')) clearFocus();
+  });
+  document.querySelectorAll('.tools [data-z]').forEach(b => b.addEventListener('click', () => {
+    const z = +b.dataset.z;
+    if (z === 0) { fitZoom(); return; }
+    scale = Math.min(2, Math.max(0.25, scale + z * 0.15));
+    userZoomed = true;
+    applyZoom();
+  }));
+  window.addEventListener('resize', () => { if (!userZoomed) fitZoom(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') clearFocus(); });
+}
+
+/**
+ * 시작
+ * 1. 글꼴 로드를 최대 1.5초 기다림 (글자 폭 측정 정확도)
+ * 2. 다이어그램 그리기, 이벤트 연결
+ */
+async function init() {
+  try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) { }
+  buildDiagram();
+  bindEvents();
+}
+
+init();
+</script>
+</body>
+</html>
