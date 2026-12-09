@@ -1,12 +1,12 @@
 # 소셜 로그인 코드 따라 읽기
 
-학습메이트에서 구글 로그인 한 번을 따라가요. 브라우저 주소와 요청 본문을 먼저 보고, 각 메서드에서 **받는 값 → 실행하는 줄 → 다음 메서드로 넘기는 값**을 확인하면 돼요. 예시의 `demo_code`, `demo_state`, 사용자 ID `42`는 설명용 값이에요. 코드 표의 줄 번호는 연결된 파일 기준이에요. API 전체 목록은 기존 명세에서 볼 수 있어요. [소셜 로그인 API 명세](01-auth.md)
+학습메이트에서 구글 로그인 한 번을 따라가요. 브라우저 주소와 요청 본문을 먼저 보고, 각 메서드에서 **받는 값 → 실행하는 줄 → 다음 메서드로 넘기는 값**을 확인하면 돼요. 예시의 `demo_code`, `demo_state`, 사용자 UUID `019abfb9-0000-7000-8000-123456789abc`는 설명용 값이에요. 코드 표의 줄 번호는 연결된 파일 기준이에요. API 전체 목록은 기존 명세에서 볼 수 있어요. [소셜 로그인 API 명세](01-auth.md)
 
 | 단계 | 브라우저에서 보이는 일 | 서버에 생기는 일 |
 | --- | --- | --- |
 | 1. 로그인 화면 열기 | `/login`에서 소셜 로그인 버튼이 보여요. | 이 화면을 여는 흐름에는 인증 API 호출이 없어요. |
 | 2. 로그인 버튼 누르기 | 제공자 화면에 갔다가 `/auth/callback/google`로 돌아와요. | `state`를 검증하고 소셜 계정을 찾아요. 기존 회원이면 `LOGIN_USER_ID`가 생겨요. |
-| 3. 신규 회원 무호 저장하기 | 같은 콜백 화면에서 무호를 입력하고 가입해요. | 사용자와 소셜 계정을 저장하고 `LOGIN_USER_ID`를 설정해요. |
+| 3. 신규 회원 무호 저장하기 | 약관에 동의하고 무호·문파를 정해 가입해요. | MyBatis가 사용자와 소셜 계정을 저장하고 서비스가 `LOGIN_USER_ID`를 설정해요. |
 
 ```mermaid
 sequenceDiagram
@@ -23,7 +23,7 @@ sequenceDiagram
         API-->>Vue: LOGGED_IN
     else 신규 회원
         API-->>Vue: SIGNUP_REQUIRED
-        Vue->>API: POST 무호
+        Vue->>API: POST 약관 동의 후 무호·문파 제출
         API-->>Vue: 201 Created
     end
     Vue->>API: GET /me
@@ -126,7 +126,7 @@ export async function getAuthorizeUrl(provider) {
 
 ### 2.2 `AuthController.getAuthorizeUrl()`이 URL 생성을 맡겨요
 
-[AuthController.java 39~52줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L39)
+[AuthController.java 60줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L60)
 
 ```java
 @GetMapping("/oauth/{provider}/authorize-url")
@@ -156,34 +156,27 @@ public ResponseEntity<ApiResponse<AuthorizeUrlResponse>> getAuthorizeUrl(@PathVa
 
 `OAuthProvider.fromPath()` 31~36줄의 `switch`는 `google`, `kakao`, `naver`를 각각 `GOOGLE`, `KAKAO`, `NAVER`로 바꿔요. 다른 값이면 `UNSUPPORTED_PROVIDER`가 발생해요. enum은 `path`와 인가·토큰·프로필 주소, `scope`를 함께 갖고 있어요. `ApiResponse.ok()`는 결과를 `success: true`, `data: 결과`, `error: null` 형태로 만들어요. [OAuthProvider.java 7줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthProvider.java#L7) · [OAuthProvider.java 30줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthProvider.java#L30) · [ApiResponse.java 3줄](../../backend/src/main/java/com/wuxiamate/global/response/ApiResponse.java#L3)
 
-### 2.3 `AuthService.authorizeUrl()`이 로그인 시도를 기억해요
+### 2.3 `AuthServiceImpl.authorizeUrl()`이 로그인 시도를 기억해요
 
-[AuthService.java 39~51줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L39)
+[AuthServiceImpl.java 73줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthServiceImpl.java#L73)
 
 ```java
 public String authorizeUrl(OAuthProvider provider, HttpSession session) {
-    // 로그인 시도마다 새 무작위 UUID를 만들고 문자열로 바꾼다.
     String state = UUID.randomUUID().toString();
     String url = oauthClient.authorizeUrl(provider, state);
 
-    // 같은 세션에서 콜백의 state 검증과 로그인 시도 갱신이 겹치지 않도록 잠근다.
     synchronized (WebUtils.getSessionMutex(session)) {
-        // 새 로그인 시도를 시작하므로 이전 가입 대기 정보를 지운다.
         session.removeAttribute(PENDING_SIGNUP);
+        session.removeAttribute(PENDING_RECOVERY);
         session.setAttribute(OAUTH_STATE, new OAuthState(provider, state));
     }
     return url;
 }
 ```
 
-
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 41 | `UUID.randomUUID()`가 무작위 UUID 객체를 만들고 `toString()`이 문자열로 바꿔요. 이 값은 로그인 요청과 돌아온 콜백을 연결하는 `state`예요. |
-| 42 | `oauthClient.authorizeUrl(provider, state)`를 호출해 이 `state`가 포함된 인가 URL을 만들어요. URL이 정상적으로 만들어지면 다음 세션 작업으로 넘어가요. |
-| 45 | `WebUtils.getSessionMutex(session)`은 Spring 웹 유틸리티가 제공하는 잠금 대상 조회예요. 전용 잠금 객체가 있으면 그 객체를, 없으면 세션 객체를 써요. `synchronized` 안은 동일한 잠금 객체를 사용하는 요청끼리 한 번에 하나씩 실행돼요. |
-| 47~48 | 이전 로그인 시도에서 남은 `PENDING_SIGNUP`을 지우고, 지금의 `(provider, state)`를 `OAuthState`로 묶어 `OAUTH_STATE` 키에 저장해요. 같은 세션에 새 시도를 저장하면 앞서 저장한 `state`가 덮어써져요. |
-| 50 | URL 문자열을 컨트롤러로 돌려줘요. 컨트롤러가 응답하면 Vue의 `await getAuthorizeUrl(...)`이 끝나요. |
+- `UUID.randomUUID()`로 로그인 시도별 `state`를 만들어요. OAuth 흐름에서 사용하는 값이에요.
+- `OAuthClient`가 `state`를 담은 인가 URL을 조립해요.
+- 세션 잠금 안에서 이전 가입·복구 대기를 지우고, `OAUTH_STATE`에 제공자와 `state`를 함께 저장해요.
 
 ### 2.4 `OAuthClient.authorizeUrl()`이 주소를 조립해요
 
@@ -230,85 +223,25 @@ public String authorizeUrl(OAuthProvider provider, String state) {
 | 60~65 | `encode()`는 URL과 치환할 값을 인코딩하도록 설정해요. `buildAndExpand(Map.of(...))`가 `{clientId}`, `{redirectUri}`, `{state}`, `{scope}`에 실제 값을 넣고 `UriComponents`를 만들어요. 예를 들어 권한 목록의 공백은 `%20`으로 인코딩돼요. |
 | 66 | `toUriString()`이 완성된 주소를 `String`으로 반환해요. 외부 HTTP 요청은 이후 브라우저가 그 주소로 이동할 때 나가요. |
 
-`clientId(provider)`는 예를 들어 `oauth.google.client-id`를 Spring 설정에서 읽어요. 두 번째 인자 `""`는 설정을 못 찾았을 때의 기본값이고, 값이 비어 있으면 `OAUTH_NOT_CONFIGURED`를 던져요. `redirectUri(provider)`는 설정의 기본 주소에 `/google`을 붙여요. 기본 개발 설정이면 `http://localhost:5173/auth/callback/google`이에요. [OAuthClient.java 173줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L173) · [OAuthClient.java 183줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L183) · [application.yml 38줄](../../backend/src/main/resources/application.yml#L38)
+`clientId(provider)`는 예를 들어 `oauth.google.client-id`를 Spring 설정에서 읽어요. 두 번째 인자 `""`는 설정을 못 찾았을 때의 기본값이고, 값이 비어 있으면 `OAUTH_NOT_CONFIGURED`를 던져요. `redirectUri(provider)`는 설정의 기본 주소에 `/google`을 붙여요. 기본 개발 설정이면 `http://localhost:5173/auth/callback/google`이에요. [OAuthClient.java 173줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L173) · [OAuthClient.java 183줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L183) · [application.yml 56줄](../../backend/src/main/resources/application.yml#L56)
 
 ### 2.5 제공자 인증이 끝나면 Vue 콜백 화면이 열려요
 
-제공자가 브라우저를 인가 URL에 들어 있던 `redirect_uri`로 돌려보내요. 예를 들어 성공 시 주소는 아래처럼 보이고, `OAuthCallbackView.vue`가 열려요. [router/index.js 13줄](../../frontend/src/router/index.js#L13)
+제공자가 인가 URL의 `redirect_uri`로 브라우저를 돌려보내요. 성공 시 주소는 아래처럼 보이고, Vue가 콜백 화면을 열어요.
 
 ```text
 /auth/callback/google?code=demo_code&state=demo_state
 ```
 
-`/auth/callback/google`은 화면 주소예요. Vue가 해당 화면에서 `POST /api/auth/oauth/google/callback`을 호출하는 순간 백엔드 컨트롤러가 실행돼요.
+1. 콜백 화면은 `route.params`에서 제공자, `route.query`에서 `code`와 `state`를 읽어요. 사용자가 인증을 취소했거나 제공자가 오류를 반환하면 로그인 화면으로 돌아가요.
+2. `code`와 `state`가 유효한 문자열이면 변수에 담고 `router.replace()`로 주소의 쿼리를 지워요. `completeOAuth()`가 `POST /api/auth/oauth/google/callback`으로 이 값을 JSON에 담아 보내고 공통 응답의 `data`를 읽어요. 브라우저 쿠키로 인가 URL 발급 당시의 세션을 찾아요.
+3. `LOGGED_IN`은 연무장으로, `SIGNUP_REQUIRED`는 추천 무호를 보관한 뒤 약관 화면으로, `RECOVERY_AVAILABLE`은 계정 복구 화면으로 이동해요.
 
-[OAuthCallbackView.vue 19~57줄](../../frontend/src/views/OAuthCallbackView.vue#L19)
-
-```js
-onMounted(async () => {
-  const { provider } = route.params
-  const { code, state, error: providerError } = route.query
-
-  // 제공자가 취소나 오류를 반환하면 사유를 담아 로그인 화면으로 돌아가요.
-  if (providerError) {
-    const reason = providerError === 'access_denied' ? 'oauth-cancelled' : 'oauth-failed'
-    await router.replace({ name: 'login', query: { reason } })
-    return
-  }
-
-  // code와 state가 각각 단일 문자열이고 값이 들어 있어야 콜백 API를 호출해요.
-  if (typeof code !== 'string' || !code || typeof state !== 'string' || !state) {
-    phase.value = 'failed'
-    error.value = '로그인을 처음부터 다시 시도해 주세요.'
-    return
-  }
-
-  try {
-    // 변수에 담아 둔 code와 state를 백엔드에 넘기기 전에 주소창과 현재 방문 기록에서 쿼리를 지워요.
-    await router.replace({ name: 'auth-callback', params: { provider } })
-    const result = await completeOAuth(provider, code, state)
-
-    // 미가입이면 추천 무호를 채우고 이 화면에서 가입 폼을 열어요.
-    if (result.status === 'SIGNUP_REQUIRED') {
-      nickname.value = result.suggestedNickname ?? ''
-      phase.value = 'signup'
-      await nextTick()
-      nicknameInput.value?.focus()
-      return
-    }
-
-    // 로그인 완료 응답을 받으면 연무장으로 들어가요.
-    await router.replace({ name: 'yard' })
-  } catch (e) {
-    phase.value = 'failed'
-    error.value = errorMessage(e)
-  }
-})
-```
-
-[api/auth.js 13~16줄](../../frontend/src/api/auth.js#L13)
-
-```js
-export async function completeOAuth(provider, code, state) {
-  const res = await client.post(`/auth/oauth/${provider}/callback`, { code, state })
-  return res.data.data
-}
-```
-
-
-| 줄 | 실행되는 일 |
-| --- | --- |
-| `OAuthCallbackView.vue` 19~21 | 화면이 붙으면 `onMounted()`가 실행돼요. `route.params`에서 경로 값 `google`을, `route.query`에서 `code`와 `state`를 꺼내요. `error: providerError`는 쿼리의 `error`를 `providerError`라는 지역 이름으로 받는 문법이에요. |
-| 24~27 | 제공자 오류가 있으면 로그인 화면으로 돌아가요. `access_denied`면 취소 메시지를 보여주는 `reason`을 전달하고, 다른 오류면 실패 사유를 넘겨요. 이 분기에서 함수가 끝나요. |
-| 31~34 | `code`나 `state`가 비어 있거나 단일 문자열이 아니면 실패 화면으로 바꾸고 반환해요. |
-| 39 | 이미 꺼내 둔 두 값은 변수에 남은 상태에서 `router.replace()`로 현재 주소와 방문 기록에 있는 쿼리를 지워요. `provider`는 경로에 남겨요. |
-| 40과 `api/auth.js` 13~15 | `completeOAuth()`가 JSON `{"code":"demo_code","state":"demo_state"}`을 백엔드에 보내고 공통 응답에서 결과를 돌려줘요. 브라우저의 서비스 세션 쿠키가 같은 앱에 보내지면 백엔드가 인가 URL을 만들 때 사용했던 세션을 찾을 수 있어요. |
-| 43~48 | 응답이 `SIGNUP_REQUIRED`면 `suggestedNickname`으로 무호 입력값을 채우고 `phase = 'signup'`으로 바꿔 가입 폼을 열고, 무호 입력 칸에 초점을 둬요. 제안 값이 `null`이나 `undefined`면 빈 문자열을 써요. |
-| 52~55 | 가입 필요 분기에 해당하지 않는 정상 응답은 연무장(`yard`)으로 이어져요. 예외가 발생하면 `phase = 'failed'`로 바꾸고 API의 오류 문구를 표시해요. |
+콜백 화면과 API 호출이에요. [OAuthCallbackView.vue](../../frontend/src/views/OAuthCallbackView.vue) · [api/auth.js](../../frontend/src/api/auth.js)
 
 ### 2.6 `AuthController.callback()`이 JSON을 받고 서비스로 넘겨요
 
-[AuthController.java 58~79줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L58)
+[AuthController.java 80줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L80)
 
 ```java
 @PostMapping(path = "/oauth/{provider}/callback", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -353,36 +286,9 @@ public record OAuthCallbackRequest(@NotBlank String code, String state) {
 
 검증 실패와 비즈니스 오류는 전역 예외 처리기가 코드와 메시지를 공통 응답에 담아 반환해요. Vue의 `errorMessage()`가 그 메시지를 읽어요. [GlobalExceptionHandler.java 13줄](../../backend/src/main/java/com/wuxiamate/global/exception/GlobalExceptionHandler.java#L13) · [api/auth.js 36줄](../../frontend/src/api/auth.js#L36)
 
-### 2.7 `AuthService.callback()`이 같은 로그인 시도인지 확인해요
+### 2.7 `AuthServiceImpl.callback()`이 같은 로그인 시도인지 확인해요
 
-[AuthService.java 53~74줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L53)
-
-```java
-public OAuthCallbackResponse callback(OAuthProvider provider, String code, String state,
-        HttpServletRequest request) {
-    // 로그인 시작 때 만든 세션이 있을 때만 가져와서 제공자와 state를 확인한다.
-    HttpSession session = request.getSession(false);
-    consumeState(session, provider, state);
-
-    // state 검증이 끝나면 인가 코드로 제공자의 프로필을 가져온다.
-    OAuthProfile profile = oauthClient.fetchProfile(provider, code, state);
-    Optional<UserResponse> existing = accounts.loginIfRegistered(provider, profile);
-
-    if (existing.isPresent()) {
-        // 기존 회원의 로그인 세션을 설정하고 LOGGED_IN 응답을 만든다.
-        UserResponse user = existing.get();
-        logIn(request, session, user.id());
-        return OAuthCallbackResponse.loggedIn(user);
-    }
-
-    // 가입 요청에서 사용할 소셜 계정 정보를 세션에 보관하고, 추천 무호와 함께 SIGNUP_REQUIRED를 반환한다.
-    session.setAttribute(PENDING_SIGNUP,
-            new PendingSignup(provider, profile.providerUserId(), profile.email()));
-    return OAuthCallbackResponse.signupRequired(profile.nickname());
-}
-```
-
-[AuthService.java 113~127줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L113)
+[AuthServiceImpl.java 135줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthServiceImpl.java#L135)
 
 ```java
 private void consumeState(HttpSession session, OAuthProvider provider, String state) {
@@ -390,9 +296,7 @@ private void consumeState(HttpSession session, OAuthProvider provider, String st
         throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
     }
 
-    // 중복 콜백이 같은 state를 두 번 사용하지 못하도록 검증과 삭제를 하나의 잠금 안에서 처리한다.
     synchronized (WebUtils.getSessionMutex(session)) {
-        // 세션에 OAuthState가 있고 제공자와 state가 모두 일치해야 콜백을 받아들인다.
         if (!(session.getAttribute(OAUTH_STATE) instanceof OAuthState saved) || saved.provider() != provider
                 || !saved.state().equals(state)) {
             throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
@@ -402,15 +306,7 @@ private void consumeState(HttpSession session, OAuthProvider provider, String st
 }
 ```
 
-
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 56 | `request.getSession(false)`는 기존 세션만 조회해요. 없으면 `null`이에요. |
-| 57과 114~116 | `consumeState()`로 넘어가요. 세션 자체가 없으면 `INVALID_OAUTH_STATE`로 중단해요. |
-| 119~123 | 인가 URL을 만들 때 사용한 것과 같은 방식으로 세션 잠금을 얻고 `OAUTH_STATE`를 읽어요. 값이 `OAuthState` 타입일 때만 `saved`로 받아서, `provider`와 `state`가 모두 같은지 확인해요. 하나라도 어긋나면 같은 오류를 던져요. |
-| 125 | 검증된 `OAUTH_STATE`를 잠금 안에서 지워요. 동일 잠금을 쓰는 중복 콜백은 이 검증값을 두 번 소비할 수 없어요. 이 검증은 시작한 브라우저 세션과 돌아온 콜백을 연결하는 CSRF 방어예요. |
-| 60 | `consumeState()`가 정상 종료된 뒤에야 `fetchProfile()`을 호출해 제공자의 토큰과 프로필을 받아요. |
-| 61~73 | 프로필이 돌아오면 연결된 회원을 찾아 기존 회원과 신규 회원으로 나눠요. 이 분기는 2.10에서 이어서 봐요. |
+`callback()`은 `request.getSession(false)`로 기존 세션을 가져와 `consumeState()`에 넘겨요. 세션이 없거나 제공자·`state`가 다르면 `INVALID_OAUTH_STATE`예요. 검증에 성공하면 같은 잠금 안에서 저장한 `state`를 지워요. 검증이 끝난 뒤 `OAuthClient.fetchProfile()`에 인가 코드를 보내 프로필을 가져와요.
 
 ### 2.8 `OAuthClient.exchangeCode()`가 인가 코드를 액세스 토큰으로 바꿔요
 
@@ -490,7 +386,7 @@ private String exchangeCode(OAuthProvider provider, String code, String state) {
 | 153~163 | 응답 객체가 없으면 오류를 던져요. 본문에 문자열 `error`가 있으면 그 코드에 따라 로그인 실패 또는 제공자 오류로 처리해요. |
 | 165~169 | 응답에서 `access_token` 문자열을 얻어요. 없거나 공백이면 오류를 던지고, 값이 있으면 `fetchProfile()`로 반환해요. |
 
-클라이언트는 생성자에서 `RestClient`를 만들고 HTTP 연결과 읽기 제한 시간을 잡아요. `text(JsonNode)`는 JSON 노드가 문자열이면 그 값을, 그 외에는 `null`을 반환해요. [OAuthClient.java 29줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L29) · [OAuthClient.java 188줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L188) · [application.yml 41줄](../../backend/src/main/resources/application.yml#L41)
+클라이언트는 생성자에서 `RestClient`를 만들고 HTTP 연결과 읽기 제한 시간을 잡아요. `text(JsonNode)`는 JSON 노드가 문자열이면 그 값을, 그 외에는 `null`을 반환해요. [OAuthClient.java 29줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L29) · [OAuthClient.java 188줄](../../backend/src/main/java/com/wuxiamate/auth/oauth/OAuthClient.java#L188) · [application.yml 54줄](../../backend/src/main/resources/application.yml#L54)
 
 ### 2.9 `OAuthClient.fetchProfile()`이 제공자의 사용자 정보를 읽어요
 
@@ -554,197 +450,124 @@ public OAuthProfile fetchProfile(OAuthProvider provider, String code, String sta
 | 91~105 | `switch`가 제공자별 JSON 구조를 공통 `OAuthProfile(providerUserId, email, nickname)`로 바꿔요. 구글은 `sub`, `email`, `name`을 읽어요. 카카오는 숫자 `id`를 문자열로 바꾸고 `kakao_account` 안에서 나머지 값을 읽어요. 네이버는 `response` 객체에서 `id`, `email`, `nickname`을 읽어요. |
 | 108~111 | 제공자 사용자 ID가 없거나 비어 있으면 오류를 던져요. 필수 ID가 확인되면 공통 프로필을 `AuthService.callback()`으로 돌려줘요. |
 
-구글 응답의 `{"sub":"123456","email":"user@example.com","name":"홍길동"}`은 `OAuthProfile("123456", "user@example.com", "홍길동")`으로 바뀌어요. `"123456"`은 구글에서의 사용자 식별자예요. 우리 DB의 사용자 ID 예시인 `42`는 소셜 계정 연결을 찾은 뒤에 얻어요.
+구글 응답의 `{"sub":"123456","email":"user@example.com","name":"홍길동"}`은 `OAuthProfile("123456", "user@example.com", "홍길동")`으로 바뀌어요. `"123456"`은 구글에서의 사용자 식별자예요. 서비스의 사용자 UUID는 소셜 계정 연결을 찾은 뒤에 얻어요.
 
-### 2.10 소셜 계정 조회 결과에 따라 로그인하거나 가입을 준비해요
+### 2.10 소셜 계정과 사용자 상태를 확인해요
 
-[AuthAccountService.java 30~38줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthAccountService.java#L30)
+[AuthServiceImpl.java 100줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthServiceImpl.java#L100)
 
 ```java
-@Transactional
-public Optional<UserResponse> loginIfRegistered(OAuthProvider provider, OAuthProfile profile) {
-    // 제공자와 제공자 사용자 ID로 연결된 계정을 찾는다.
-    // 계정을 찾으면 마지막 로그인 시각을 기록하고 연결된 사용자 정보를 반환한다.
-    return accounts.findByProviderAndProviderUserId(provider, profile.providerUserId()).map(account -> {
-        account.recordLogin(Instant.now());
-        return userService.getUser(account.getUser().getId());
-    });
+public OAuthCallbackResponse callback(OAuthProvider provider, String code, String state,
+        HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    consumeState(session, provider, state);
+
+    OAuthProfile profile = oauthClient.fetchProfile(provider, code, state);
+    Optional<User> registered = authAccountService.findUser(provider, profile.providerUserId());
+
+    if (registered.isEmpty()) {
+        return startSignup(session, provider, profile.providerUserId(), profile.email(), profile.nickname());
+    }
+
+    User user = registered.get();
+    if (user.getStatus() == User.Status.ACTIVE) {
+        UserResponse loggedIn = authAccountService.recordLogin(provider, profile.providerUserId());
+        logIn(request, session, loggedIn.id());
+        return OAuthCallbackResponse.loggedIn(loggedIn);
+    }
+
+    if (user.isRecoverable(appTime.now())) {
+        session.setAttribute(PENDING_RECOVERY, new PendingRecovery(
+                user.getId(), provider, profile.providerUserId(), profile.email(), profile.nickname()));
+        return OAuthCallbackResponse.recoveryAvailable();
+    }
+
+    accountPurgeService.purge(user.getId());
+    return startSignup(session, provider, profile.providerUserId(), profile.email(), profile.nickname());
 }
 ```
 
-[AuthService.java 129~135줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L129)
+- `findUser()`는 `SocialAccountDao.findByProviderAndProviderUserId()`의 XML SELECT로 `(GOOGLE, "123456")` 연결을 찾고, 그 사용자 ID를 `UserDao` 조회에 써요.
+- 활동 중인 사용자는 `recordLogin()`에서 `SocialAccountDao.updateLastLogin()`으로 UTC 시각을 저장해요. `logIn()`은 세션 ID를 바꾸고 `LoginSessions.store()`로 사용자 UUID와 세션 조회용 사용자 키를 저장해요. 이어서 `LOGGED_IN`을 반환해요.
+- 소셜 계정 연결이 없으면 `PENDING_SIGNUP`에 제공자·계정 ID·이메일을 담고 `SIGNUP_REQUIRED`를 반환해요. 탈퇴를 신청한 지 30일 이내면 `PENDING_RECOVERY`를 저장하고 `RECOVERY_AVAILABLE`을 반환해요. 이 경우는 복구 화면의 선택을 기다려요.
+- Spring Session JDBC가 `SPRING_SESSION`과 `SPRING_SESSION_ATTRIBUTES`에 세션을 저장해요. 속성에 저장한 로그인 정보는 마지막 요청부터 30일 유지돼요.
 
-```java
-private void logIn(HttpServletRequest request, HttpSession session, Long userId) {
-    // 세션 고정 공격을 막기 위해 로그인 성공 시 기존 세션의 ID를 바꾼다.
-    request.changeSessionId();
-    // 이후 인증이 필요한 요청에서 사용할 사용자 ID를 세션에 저장한다.
-    session.setAttribute(SessionConst.LOGIN_USER_ID, userId);
-    session.removeAttribute(PENDING_SIGNUP);
-}
-```
-
-
-| 코드 위치 | 실행되는 일 |
-| --- | --- |
-| `AuthService.callback()` 61 | `accounts.loginIfRegistered(provider, profile)`를 호출해 서비스에 이미 연결된 계정이 있는지 확인해요. |
-| `AuthAccountService` 30~34 | `@Transactional` 범위에서 `findByProviderAndProviderUserId()`로 `social_accounts`를 조회해요. 예시 키는 `(GOOGLE, "123456")`이에요. `Optional`에 계정이 있을 때만 `map` 내부가 실행돼요. |
-| `AuthAccountService` 35~37 | 계정이 있으면 마지막 로그인 시간을 업데이트하고, 연결된 우리 서비스 사용자 ID로 `UserService.getUser()`를 호출해요. 반환은 `Optional<UserResponse>`이고, 연결이 없으면 빈 `Optional`이에요. |
-| `AuthService.callback()` 63~67 | 기존 회원이면 `existing.get()`으로 사용자 응답을 꺼내 `logIn(request, session, user.id())`을 실행하고 `LOGGED_IN`을 반환해요. 이 응답에는 사용자 정보가 들어가요. |
-| `AuthService.logIn()` 131~134 | `changeSessionId()`로 현재 세션 ID를 바꾸고, 세션에 `LOGIN_USER_ID = 42`를 넣고, 남은 `PENDING_SIGNUP`을 지워요. 이후 보호된 API는 이 사용자 ID로 로그인 여부를 판단해요. |
-| `AuthService.callback()` 71~73 | 연결이 없으면 `PendingSignup(provider, providerUserId, email)`을 같은 세션에 저장하고 `SIGNUP_REQUIRED`와 추천 무호를 반환해요. 이 분기는 가입 폼을 열 준비가 된 상태예요. 사용자 생성과 `LOGIN_USER_ID` 저장은 3단계의 가입 요청에서 이어져요. |
-
-계정 조회 키, 사용자 정보 조회, 두 콜백 응답을 만드는 위치예요. [SocialAccountRepository.java 17줄](../../backend/src/main/java/com/wuxiamate/user/repository/SocialAccountRepository.java#L17) · [UserService.java 25줄](../../backend/src/main/java/com/wuxiamate/user/service/UserService.java#L25) · [OAuthCallbackResponse.java 7줄](../../backend/src/main/java/com/wuxiamate/auth/dto/response/OAuthCallbackResponse.java#L7)
+계정 조회와 세션 저장 지점이에요. [AuthAccountServiceImpl.java](../../backend/src/main/java/com/wuxiamate/auth/service/AuthAccountServiceImpl.java) · [SocialAccountDao.xml](../../backend/src/main/resources/mapper/SocialAccountDao.xml) · [UserDao.xml](../../backend/src/main/resources/mapper/UserDao.xml) · [LoginSessions.java](../../backend/src/main/java/com/wuxiamate/global/session/LoginSessions.java)
 
 ## 3. 신규 회원이 무호를 설정하고 저장하는 과정
 
-### 3.1 가입 폼이 입력값을 모아 API로 보내요
+### 3.1 가입 화면이 약관·무호·문파를 받아요
 
-가입 폼은 `SIGNUP_REQUIRED`를 받았을 때 같은 `OAuthCallbackView.vue` 안에서 열려요. 이미 가입한 회원은 위의 로그인 완료 분기에서 바로 연무장(`yard`)으로 이동해요.
+1. 약관 화면에서 `POST /api/auth/signup/terms`를 호출해 동의 항목을 가입 대기 세션에 남겨요.
+2. 무호는 앞뒤 공백을 지우고 2~12자인지 확인해요. `POST /api/auth/signup/nickname-check` 응답으로 중복 여부를 화면에 알려 줘요.
+3. 문파를 정하면 `signup(nickname, sect)`가 `POST /api/auth/signup`으로 `{"nickname":"검객","sect":"HWASAN"}` 같은 본문을 보내요. 성공하면 연무장으로 이동해요.
 
-[OAuthCallbackView.vue 59~81줄](../../frontend/src/views/OAuthCallbackView.vue#L59)
-
-```js
-async function submitSignup() {
-  if (busy.value) return
-  error.value = ''
-
-  // 앞뒤 공백을 없애고 코드 포인트 기준으로 무호 길이를 확인해요. 백엔드도 길이를 검사해요.
-  const value = nickname.value.trim()
-  const length = Array.from(value).length
-  if (length < 2 || length > 12) {
-    error.value = '무호를 2~12자로 입력해 주세요.'
-    return
-  }
-
-  busy.value = true
-  try {
-    // 무호만 전송해요. 백엔드는 콜백 이후 세션에 보관한 소셜 계정 정보로 가입을 완료해요.
-    await signup(value)
-    await router.replace({ name: 'yard' })
-  } catch (e) {
-    error.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
-```
-
-
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 88, 90, 95, 101 | `v-else-if`로 `phase === 'signup'`일 때만 폼을 보여줘요. `v-model="nickname"`이 입력값과 Vue 상태를 연결해요. `@submit.prevent`는 브라우저의 기본 폼 제출을 막고 `submitSignup()`을 실행해요. `busy`면 버튼이 비활성화돼요. |
-| 60~61 | 이미 가입 요청 중이면 바로 반환하고, 새 요청을 처리할 때는 이전 에러를 지워요. |
-| 64~69 | `trim()`으로 앞뒤 공백을 제거하고 `Array.from(value).length`로 유니코드 코드 포인트 개수를 세요. 2~12자 범위 밖이면 메시지를 띄우고 API를 호출하기 전에 반환해요. |
-| 71~75 | `busy`를 켜고 `await signup(value)`를 실행해요. 예를 들어 입력이 `"검객"`이면 `POST /api/auth/signup`의 본문은 `{"nickname":"검객"}`이에요. 저장 요청이 성공하면 연무장(`yard`)으로 이동해요. |
-| 76~80 | 실패하면 메시지를 보여주고 `finally`에서 성공·실패와 상관없이 `busy`를 풀어요. |
-
-폼 연결과 API 함수의 위치예요. [OAuthCallbackView.vue 90줄](../../frontend/src/views/OAuthCallbackView.vue#L90) · [api/auth.js 19줄](../../frontend/src/api/auth.js#L19)
+입력과 가입 요청을 만드는 위치예요. [SignupTermsView.vue](../../frontend/src/views/SignupTermsView.vue) · [SignupProfileView.vue](../../frontend/src/views/SignupProfileView.vue) · [SignupSectView.vue](../../frontend/src/views/SignupSectView.vue) · [api/auth.js](../../frontend/src/api/auth.js)
 
 ### 3.2 `AuthController.signup()`이 가입을 요청하고 `201 Created`를 반환해요
 
-[AuthController.java 82~90줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L82)
+[AuthController.java 137줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L137)
 
 ```java
 @PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE)
 public ResponseEntity<ApiResponse<UserResponse>> signup(
-        @RequestBody SignupRequest body,
+        @Valid @RequestBody SignupRequest body,
         HttpServletRequest request) {
     return ResponseEntity
             .status(HttpStatus.CREATED)
             .cacheControl(CacheControl.noStore())
-            .body(ApiResponse.ok(authService.signup(body.nickname(), request)));
+            .body(ApiResponse.ok(authService.signup(body.nickname(), body.sect(), request)));
 }
 ```
 
+`@RequestBody`가 JSON을 `SignupRequest`로 바꾸고 `@Valid`가 무호 길이와 문파 값을 검사해요. 컨트롤러는 검증한 값을 서비스에 전달하고, 가입이 성공하면 사용자 정보를 공통 응답의 `data`에 담아요. [SignupRequest.java](../../backend/src/main/java/com/wuxiamate/auth/dto/request/SignupRequest.java)
 
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 82 | 클래스 경로와 합쳐 `POST /api/auth/signup`을 받아요. 본문 형식은 JSON이에요. |
-| 84~85 | `@RequestBody`가 JSON을 `SignupRequest`로 바꿔요. `request`는 기존 세션을 읽고 로그인 성공 시 세션 ID를 바꾸는 데 전달해요. |
-| 86~89 | `body.nickname()`으로 무호를 꺼내 `authService.signup()`에 넘겨요. 서비스가 성공하면 반환한 `UserResponse`를 `ApiResponse.ok()`로 감싸 `201 Created`를 보내요. 응답에는 `no-store`가 붙어요. |
+### 3.3 `AuthServiceImpl.signup()`이 가입 자격을 확인해요
 
-가입 요청 DTO의 입력 규칙은 이 서비스의 길이 검사에서 적용돼요. `WebConfig`는 `/api/auth/signup`을 로그인 인터셉터에서 제외하고, 가입에 필요한 선행 정보는 다음 서비스 메서드에서 확인해요. [SignupRequest.java 4줄](../../backend/src/main/java/com/wuxiamate/auth/dto/request/SignupRequest.java#L4) · [WebConfig.java 28줄](../../backend/src/main/java/com/wuxiamate/global/config/WebConfig.java#L28)
-
-### 3.3 `AuthService.signup()`이 가입 자격과 입력을 확인해요
-
-[AuthService.java 76~111줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L76)
+[AuthServiceImpl.java 214줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthServiceImpl.java#L214)
 
 ```java
-public UserResponse signup(String rawNickname, HttpServletRequest request) {
-    // 무호의 앞뒤 공백을 제거하고 유니코드 코드 포인트 기준으로 2~12자인지 확인한다.
-    String nickname = rawNickname == null ? "" : rawNickname.strip();
-    int length = nickname.codePointCount(0, nickname.length());
-    if (length < 2 || length > 12) {
-        throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-    }
-
-    // 콜백에서 저장한 가입 대기 정보로 제공자와 계정 ID를 확인한다. 세션이나 정보가 없으면 가입을 다시 시작해야 한다.
+public UserResponse signup(String nickname, User.Sect sect, HttpServletRequest request) {
     HttpSession session = request.getSession(false);
-    if (session == null || !(session.getAttribute(PENDING_SIGNUP) instanceof PendingSignup pending)) {
-        throw new BusinessException(ErrorCode.SIGNUP_SESSION_EXPIRED);
+    PendingSignup pending = pendingSignup(session);
+
+    if (pending.terms() == null) {
+        throw new BusinessException(ErrorCode.TERMS_AGREEMENT_REQUIRED);
     }
+    termsCatalog.verify(pending.terms());
 
     UserResponse user;
-
     try {
-        user = accounts.register(pending.provider(), pending.providerUserId(), pending.email(), nickname);
+        user = authAccountService.register(
+                pending.provider(), pending.providerUserId(), pending.email(), nickname, sect, pending.terms());
     }
     catch (DataIntegrityViolationException ex) {
-        // 원인 예외를 따라가며 소셜 계정 중복 제약 위반인지 확인한다.
-        // 해당 위반이면 가입 대기 정보를 지우고 이미 연결된 계정이라는 오류를 반환한다.
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException constraint
-                    && "uk_social_accounts_provider_user".equals(constraint.getConstraintName())) {
+        switch (ConstraintViolations.nameOf(ex)) {
+            case "uk_social_accounts_provider_user" -> {
                 session.removeAttribute(PENDING_SIGNUP);
                 throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED);
             }
+            case "uk_users_nickname_lower" -> throw new BusinessException(ErrorCode.NICKNAME_TAKEN);
+            case null, default -> throw ex;
         }
-        throw ex;
     }
 
-    // 가입이 완료되면 기존 회원과 같은 방식으로 로그인 세션을 설정한다.
     logIn(request, session, user.id());
     return user;
 }
 ```
 
+- `pendingSignup()`이 콜백에서 저장한 가입 정보를 꺼내요. 약관 정보가 있으면 `TermsCatalog`가 다시 검증해요.
+- `AuthAccountService`에 소셜 계정, 무호, 문파와 약관 결정을 전달해요. 무호 중복은 `NICKNAME_TAKEN`, 소셜 계정 중복은 `SOCIAL_ACCOUNT_ALREADY_LINKED`로 응답해요.
+- DB 트랜잭션이 성공해 반환된 뒤에 `logIn()`에서 로그인 세션을 설정하고 가입·복구 대기 정보를 지워요.
 
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 78~82 | `rawNickname`이 `null`이면 빈 문자열을 쓰고, 값이 있으면 `strip()`으로 양쪽 공백을 제거해요. `codePointCount()`가 유니코드 코드 포인트 단위로 길이를 확인하고 2~12자 범위 밖이면 `VALIDATION_FAILED`를 던져요. |
-| 85~88 | `request.getSession(false)`로 기존 세션만 찾아요. 세션이 없거나 `PENDING_SIGNUP` 값의 타입이 `PendingSignup`이 아니면 `SIGNUP_SESSION_EXPIRED`를 던져요. 정상이라면 패턴 변수 `pending`에서 이전 콜백의 제공자·계정 ID·이메일을 읽을 수 있어요. |
-| 90~93 | 반환받을 `UserResponse user`를 선언해요. `accounts.register()`에는 세션에서 읽은 소셜 계정 정보와 이번 요청에서 검증한 무호를 보내요. |
-| 95~105 | DB 무결성 오류가 발생하면 원인 예외를 따라가며 `uk_social_accounts_provider_user`인지 확인해요. 같은 제공자 계정이 이미 연결된 경우 가입 대기를 지우고 `SOCIAL_ACCOUNT_ALREADY_LINKED`를 던져요. 다른 무결성 오류는 기존 예외를 다시 던져요. |
-| 109~110 | 등록이 정상적으로 반환되면 `logIn()`으로 세션 ID를 바꾸고 `LOGIN_USER_ID`를 저장하고 `PENDING_SIGNUP`을 지워요. 사용자 데이터를 컨트롤러로 반환해요. |
+### 3.4 `AuthAccountServiceImpl.register()`가 사용자와 소셜 계정을 저장해요
 
-소셜 계정 중복을 판단하는 DB 키는 `(provider, provider_user_id)`예요. [SocialAccount.java 29줄](../../backend/src/main/java/com/wuxiamate/user/entity/SocialAccount.java#L29)
+`@Transactional`로 가입 전체를 묶어요. `UserDao`가 Java에서 UUIDv7으로 만든 사용자 ID를 `users`에 삽입하고, `SocialAccountDao`가 그 ID와 제공자 계정을 연결해요. 각 `insert` 호출에서 해당 XML의 INSERT가 실행돼요. MySQL의 중복 제약을 위반하면 트랜잭션이 롤백돼요.
 
-### 3.4 `AuthAccountService.register()`가 사용자와 소셜 계정을 저장해요
+같은 트랜잭션에서 약관 결정, 기본 설정, 성장 정보와 하루 목표를 저장해요. 로그인 기록 같은 시각은 UTC `DATETIME(6)`, 하루 목표 적용일은 한국 시간 기준 `DATE`로 넣어요. 반환한 `UserResponse`의 UUID는 세션 등록에도 사용해요.
 
-[AuthAccountService.java 40~48줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthAccountService.java#L40)
-
-```java
-@Transactional
-public UserResponse register(OAuthProvider provider, String providerUserId, String email, String nickname) {
-    Instant now = Instant.now();
-    // 사용자 생성과 소셜 계정 연결을 한 트랜잭션에서 처리한다.
-    User user = users.save(User.signUp(nickname, now));
-    // 연결을 저장하고 SQL을 바로 실행해 중복 제약 위반이 있으면 서비스에서 처리할 수 있게 한다.
-    accounts.saveAndFlush(SocialAccount.link(user, provider, providerUserId, email, now));
-    return UserResponse.of(user, List.of(provider));
-}
-```
-
-
-| 줄 | 실행되는 일 |
-| --- | --- |
-| 40~42 | `@Transactional`로 사용자와 소셜 계정 저장을 한 트랜잭션에서 처리해요. `Instant.now()`로 두 레코드에서 사용할 현재 시각을 구해요. |
-| 44 | `User.signUp(nickname, now)`가 무호, 기본 시간대 `Asia/Seoul`, 약관 동의 시각으로 사용자 객체를 만들어요. `users.save()`가 `users`에 해당 사용자를 저장해요. |
-| 46 | `SocialAccount.link(...)`가 저장한 사용자와 제공자 계정을 연결하고 `now`를 첫 로그인 시각으로 기록해요. `saveAndFlush()`로 변경을 DB에 즉시 보내므로 중복 제약 오류를 이 가입 흐름에서 처리할 수 있어요. 트랜잭션 성공 여부는 이후 커밋까지 포함해 결정돼요. |
-| 47 | `UserResponse.of(user, List.of(provider))`가 우리 사용자 ID, 무호, 시간대, 제공자 목록을 응답으로 만들어요. 이 값이 `AuthService.signup()`으로 돌아가 세션 설정에 사용돼요. |
-
-두 엔티티 생성 메서드와 응답 DTO 위치예요. [User.java 51줄](../../backend/src/main/java/com/wuxiamate/user/entity/User.java#L51) · [SocialAccount.java 74줄](../../backend/src/main/java/com/wuxiamate/user/entity/SocialAccount.java#L74) · [UserResponse.java 8줄](../../backend/src/main/java/com/wuxiamate/user/dto/response/UserResponse.java#L8)
+저장 코드와 MySQL 스키마예요. [AuthAccountServiceImpl.java](../../backend/src/main/java/com/wuxiamate/auth/service/AuthAccountServiceImpl.java) · [UserDao.xml](../../backend/src/main/resources/mapper/UserDao.xml) · [SocialAccountDao.xml](../../backend/src/main/resources/mapper/SocialAccountDao.xml) · [V1__init.sql](../../backend/src/main/resources/db/migration/V1__init.sql)
 
 ### 3.5 연무장(`yard`)으로 이동하면서 `/me`로 로그인 상태를 확인해요
 
@@ -772,7 +595,7 @@ router.beforeEach(async (to) => {
 public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
     // 컨트롤러 실행 전에 기존 세션에서 로그인 사용자 ID를 확인한다. 세션이나 ID가 없으면 401로 처리한다.
     HttpSession session = request.getSession(false);
-    if (session == null || !(session.getAttribute(SessionConst.LOGIN_USER_ID) instanceof Long userId)) {
+    if (session == null || !(session.getAttribute(SessionConst.LOGIN_USER_ID) instanceof UUID userId)) {
         throw new BusinessException(ErrorCode.UNAUTHENTICATED);
     }
     // 검증한 ID를 현재 요청에 넣어 @LoginUser 인자를 채울 때 사용하도록 한다.
@@ -781,11 +604,11 @@ public boolean preHandle(HttpServletRequest request, HttpServletResponse respons
 }
 ```
 
-[AuthController.java 93~99줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L93)
+[AuthController.java 200줄](../../backend/src/main/java/com/wuxiamate/auth/controller/AuthController.java#L200)
 
 ```java
 @GetMapping("/me")
-public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser Long userId) {
+public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser UUID userId) {
     return ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
@@ -799,12 +622,12 @@ public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser Long userId) {
 | `router/index.js` 20~25, 31~35 | 연무장(`yard`)은 `requiresAuth: true`라서 가드가 `useAuthStore().refresh()`를 기다려요. 연무장은 받아 온 사용자의 무호를 상태판과 설정에 보여 줘요. |
 | `stores/auth.js` 8~14와 `api/auth.js` 25~27 | `getMe()`가 `GET /api/auth/me`를 호출해요. 성공하면 `store.user`에 응답을 저장하고, 실패하면 사용자 정보를 비운 뒤 예외를 가드로 넘겨요. |
 | `WebConfig` 31~37 | `/me`는 `/api/**` 검사 대상이고 제외 경로에 없으므로 요청이 `LoginInterceptor`를 통과해야 해요. |
-| `LoginInterceptor` 20~26 | 기존 세션에서 `LOGIN_USER_ID`가 `Long`인지 확인해요. 없으면 `401 UNAUTHENTICATED`를 던지고, 있으면 인증된 ID를 현재 요청 속성에 넣고 `true`로 진행시켜요. |
-| `LoginUserArgumentResolver` 20~23, 32~36 | `@LoginUser Long` 파라미터에만 적용돼요. 인터셉터가 방금 넣은 요청 속성을 읽고 `Long`을 메서드 인자로 돌려줘요. |
+| `LoginInterceptor` 20~26 | 기존 세션에서 `LOGIN_USER_ID`가 `UUID`인지 확인해요. 없으면 `401 UNAUTHENTICATED`를 던지고, 있으면 인증된 ID를 현재 요청 속성에 넣고 `true`로 진행시켜요. |
+| `LoginUserArgumentResolver` 20~23, 32~36 | `@LoginUser UUID` 파라미터에만 적용돼요. 인터셉터가 방금 넣은 요청 속성을 읽고 `UUID`를 메서드 인자로 돌려줘요. |
 | `AuthController.me()` 94~98 | 사용자 ID로 `userService.getUser()`를 호출하고 `200 OK`를 반환해요. `getUser()`는 사용자와 연결된 제공자 목록을 조회해 `UserResponse`를 만들어요. |
 | `router/index.js` 36~40 | 인증 확인이 성공하면 화면 진입이 이어져요. 실패하면 상태 코드가 401인지에 따라 `reason`을 정하고 `login` 화면으로 돌려보내요. |
 
-`/me` 호출, Pinia 갱신, 컨트롤러 인자 처리의 위치예요. [api/auth.js 25줄](../../frontend/src/api/auth.js#L25) · [stores/auth.js 8줄](../../frontend/src/stores/auth.js#L8) · [LoginUserArgumentResolver.java 20줄](../../backend/src/main/java/com/wuxiamate/global/resolver/LoginUserArgumentResolver.java#L20) · [UserService.java 25줄](../../backend/src/main/java/com/wuxiamate/user/service/UserService.java#L25)
+`/me` 호출, Pinia 갱신, 컨트롤러 인자 처리의 위치예요. [api/auth.js 25줄](../../frontend/src/api/auth.js#L25) · [stores/auth.js 8줄](../../frontend/src/stores/auth.js#L8) · [LoginUserArgumentResolver.java 20줄](../../backend/src/main/java/com/wuxiamate/global/resolver/LoginUserArgumentResolver.java#L20) · [UserServiceImpl.java](../../backend/src/main/java/com/wuxiamate/user/service/UserServiceImpl.java)
 
 ## 세션에 어떤 값이 남는지 따라가기
 
@@ -813,8 +636,8 @@ public ResponseEntity<ApiResponse<UserResponse>> me(@LoginUser Long userId) {
 | 시점 | 브라우저가 받은 결과 | 서버 세션 |
 | --- | --- | --- |
 | 인가 URL 요청 직후 | `200`과 외부 인가 URL | `OAUTH_STATE = (GOOGLE, demo_state)` |
-| 콜백에서 기존 회원으로 판정 | `200 LOGGED_IN` | `OAUTH_STATE`를 소비하고 세션 ID를 바꾼 뒤 `LOGIN_USER_ID = 42` 저장 |
-| 콜백에서 신규 회원으로 판정 | `200 SIGNUP_REQUIRED` | `OAUTH_STATE`를 소비하고 `PENDING_SIGNUP = (GOOGLE, "123456", 이메일)` 저장 |
-| 신규 회원 무호 저장 성공 | `201`과 생성된 사용자 정보 | 세션 ID를 바꾸고 `LOGIN_USER_ID`를 저장한 뒤 `PENDING_SIGNUP` 삭제 |
+| 콜백에서 기존 회원으로 판정 | `200 LOGGED_IN` | `OAUTH_STATE`를 소비하고 세션 ID를 바꾼 뒤 `LOGIN_USER_ID = 019abfb9-0000-7000-8000-123456789abc` 저장 |
+| 콜백에서 신규 회원으로 판정 | `200 SIGNUP_REQUIRED` | `OAUTH_STATE`를 소비하고 `PENDING_SIGNUP = (GOOGLE, "123456", 이메일, 약관 결정 초기값 null)` 저장 |
+| 신규 회원 가입 성공 | `201`과 생성된 사용자 정보 | 세션 ID를 바꾸고 `LOGIN_USER_ID`를 저장한 뒤 `PENDING_SIGNUP` 삭제 |
 
-소스에서 시도마다 달라지는 `state`의 실제 저장 지점, 기존 회원 처리, 신규 회원 가입 완료 지점이에요. [AuthService.java 48줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L48) · [AuthService.java 63줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L63) · [AuthService.java 109줄](../../backend/src/main/java/com/wuxiamate/auth/service/AuthService.java#L109)
+세션에 값을 쓰는 서비스와 MySQL 테이블을 확인할 수 있어요. [AuthServiceImpl.java](../../backend/src/main/java/com/wuxiamate/auth/service/AuthServiceImpl.java) · [V1__init.sql](../../backend/src/main/resources/db/migration/V1__init.sql)

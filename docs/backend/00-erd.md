@@ -13,7 +13,7 @@
 - 버그와 장애에 버티게 하는 장치는 아래 네 가지가 핵심이에요.
   1. **원본은 지우지 않는다** — 세션 이벤트와 내공 원장은 추가만 해요. 계산이 틀려도 원본에서 다시 계산할 수 있어요.
   2. **재시도해도 한 번만** — 입관·이벤트·출관·보상 모두 멱등 키와 UNIQUE로 막아요.
-  3. **"하나만"은 DB가 보장** — 진행 중 세션 1개, 들어가 있는 방 1개, 겹치는 계획 0개, 같은 무호 1개 같은 규칙은 부분 UNIQUE·EXCLUDE 제약으로 막아요. 코드 버그가 있어도 DB가 거부해요.
+  3. **동시 요청에도 규칙은 같아요** — 진행 중 세션, 방 참가, 무호 중복에는 DB의 UNIQUE를 써요. 계획 구현에서는 사용자 행을 잠근 트랜잭션에서 겹침을 검사해요.
   4. **어떤 규칙으로 계산했는지** — 계산 버전·보상 규칙 버전·프론트 앱 버전을 남겨요. 문제가 생긴 범위를 쿼리로 찾을 수 있어요.
 
 ---
@@ -55,12 +55,12 @@
 | 1 | **원본과 계산 결과를 나눠요.** 원본은 수정·삭제하지 않고, 계산 결과는 언제든 원본에서 다시 만들 수 있게 해요 | `session_events`(원본) → `focus_segments`, `focus_sessions`의 결과 컬럼(계산). `calc_version`으로 어떤 계산기로 만든 값인지 남겨요 |
 | 2 | **내공은 돈처럼 다뤄요.** 잔액만 고치지 않고 원장에 항목을 추가해요. 틀린 지급은 반대 금액 항목으로 바로잡아요 | `inner_power_ledger`(추가만) + `user_growth.inner_power`(잔액 캐시) |
 | 3 | **재시도해도 한 번만 처리돼요** | `focus_sessions (user_id, client_key)`, `session_events (session_id, event_id)`, `session_rewards.session_id` UNIQUE |
-| 4 | **"하나만" 규칙은 DB가 막아요.** 탭 두 개에서 동시에 눌러도 코드보다 DB가 먼저 거부해요 | 부분 UNIQUE: 진행 중 세션 1개, 들어가 있는 방 1개, 방마다 유효 초대 코드 1개, 같은 이름 과목 1개, 같은 무호 1개 / EXCLUDE: 겹치는 계획 0개 |
+| 4 | **동시 요청에도 규칙을 지켜요.** | UNIQUE와 생성 컬럼으로 진행 중 세션 1개, 들어가 있는 방 1개, 방마다 미회수 초대 코드 1개, 같은 이름 과목 1개, 같은 무호 1개를 보장해요. 계획 겹침은 사용자 행 잠금과 함께 검사해요 (4-3). |
 | 5 | **지우지 말고 숨겨요.** 시험·계획을 지워도 지난 기록은 그대로 보여요 (M03 "과거 기록의 표시를 유지"). 예외로 **과목은 지우면 모든 곳에서 사라져요** (v0.3 확정) | `deleted_at`(soft delete). 과목은 하드 삭제 + FK `SET NULL` |
 | 6 | **시계 두 개를 모두 남겨요.** 프론트 시계(계산 기준)와 서버 시계(받은 시각)가 다르면 원인을 찾을 수 있어요 | `session_events.occurred_at` + `created_at`, `focus_sessions.last_seen_at` |
-| 7 | **동시 수정은 버전으로 막아요.** 두 탭에서 같은 계획을 고쳐도 나중 저장이 앞의 것을 몰래 덮지 않아요 | `version` 컬럼 (JPA `@Version`) |
+| 7 | **동시 수정은 버전으로 막아요.** 두 탭에서 같은 계획을 고쳐도 나중 저장이 앞의 것을 몰래 덮지 않아요 | MyBatis UPDATE의 `WHERE version = #{version}` 조건, 성공 시 `version = version + 1` |
 | 8 | **외부에 순번을 드러내지 않아요.** 주소에 `#2483`이 보이면 서비스 규모가 드러나고, 숫자만 바꿔 남의 기록을 찔러 볼 수 있어요 | 모든 PK는 UUID(v7). 화면 번호는 사용자별 회차(`round_no`) |
-| 9 | **스키마는 마이그레이션 파일로 관리해요.** 부분 UNIQUE·CHECK·EXCLUDE·생성 컬럼은 JPA 어노테이션으로 만들 수 없어요 | Flyway `V1__init.sql` (8장) |
+| 9 | **InnoDB 스키마는 마이그레이션 파일로 관리해요.** UNIQUE·CHECK·외래 키·생성 컬럼을 같은 SQL에 정의해요 | Flyway `V1__init.sql` (8장) |
 
 ---
 
@@ -180,14 +180,14 @@ erDiagram
 
 ## 3. 공통 규칙
 
-- **PK는 UUID(v7)**예요. UUIDv7은 앞부분이 생성 시각이라 시간 순으로 커져서 인덱스에 순서대로 쌓이고(BIGINT처럼 빠름), 주소에 넣어도 가입자 수·기록 수가 드러나지 않아요. 앱이 저장 전에 만들어 넣고, DB에도 `DEFAULT uuidv7()`(PostgreSQL 18 내장 함수)을 걸어 SQL로 직접 넣을 때 대비해요.
+- **PK는 Java에서 생성한 UUIDv7**이에요. UUIDv7 앞부분에는 생성 시각이 들어가고, 주소에 넣어도 순번은 드러나지 않아요. DB의 UUID 컬럼은 모두 `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`이고, API에는 하이픈이 포함된 UUID 문자열을 보내요.
   - 예외: 사용자와 1:1인 테이블(`user_settings`, `user_growth`)은 `user_id`가 PK, 연결만 담는 `exam_subjects`는 `(exam_id, subject_id)`가 PK예요.
   - 화면에 보이는 번호("제 37회 수련")는 id가 아니라 **사용자별 회차** `focus_sessions.round_no`예요.
-- **시각**은 전부 `TIMESTAMPTZ`(UTC 저장, Java `Instant`). **"오늘"과 날짜는 항상 한국 시간(`Asia/Seoul`)** 기준이에요. 날짜만 있는 값(시험 날짜, 하루 목표 적용일, 반복 시작·종료일)은 `DATE`(Java `LocalDate`)예요 (7장).
-- **enum**은 PostgreSQL enum 타입 대신 `VARCHAR` + `CHECK`로 둬요. 값을 추가할 때 마이그레이션 한 줄이면 돼요.
-- **문자열**은 서버가 앞뒤 공백을 지우고 저장해요. `VARCHAR(n)`의 n은 글자 수예요.
+- **시각**은 전부 UTC 값을 담는 `DATETIME(6)`(Java `Instant`를 UTC `LocalDateTime`으로 변환). **"오늘"과 날짜는 항상 한국 시간(`Asia/Seoul`)** 기준이에요. 날짜만 있는 값(시험 날짜, 하루 목표 적용일, 반복 시작·종료일)은 `DATE`(Java `LocalDate`)예요 (7장).
+- **enum**은 `VARCHAR` + `CHECK`로 둬요. 값을 추가할 때 코드와 마이그레이션을 함께 갱신해요.
+- **문자열**은 서버가 앞뒤 공백을 지우고 저장해요. `VARCHAR(n)`의 n은 글자 수예요. 테이블 기본 정렬 규칙은 대소문자를 구분하는 `utf8mb4_0900_bin`이에요. 무호 중복은 별도로 `LOWER(nickname)`을 비교해요.
 - 수정되는 테이블은 `created_at`, `updated_at`을, 추가만 하는 테이블(이벤트, 원장, 로그, 동의 이력)은 `created_at`(또는 그에 해당하는 시각)만 가져요.
-- `deleted_at`이 있는 테이블은 **조회할 때 항상 `deleted_at IS NULL`** 조건을 붙여요 (Hibernate `@SQLRestriction("deleted_at IS NULL")`).
+- `deleted_at`이 있는 테이블은 **활성 목록을 조회할 때** MyBatis SQL에 `deleted_at IS NULL`을 붙여요. 지난 기록에 연결된 이름을 보여 줄 때는 해당 행도 읽어요.
 - 다른 사람의 데이터에 접근하면 **404**예요 (02 명세 6장). 모든 사용자 소유 테이블에 `user_id`가 있거나, 부모를 따라가면 `user_id`가 나와요.
 
 ---
@@ -203,45 +203,45 @@ erDiagram
     users ||--|| user_settings : "설정"
     users ||--o{ user_daily_goals : "하루 목표 이력"
     users {
-        uuid id PK
+        char(36) id PK
         varchar nickname UK "무호 2~12자, 중복 불가"
         varchar sect_code "소속 문파 HWASAN"
         varchar role "USER, ADMIN"
         varchar status "ACTIVE, WITHDRAWN"
-        timestamptz withdrawn_at "탈퇴 신청 시각"
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) withdrawn_at "탈퇴 신청 시각"
+        datetime(6) created_at
+        datetime(6) updated_at
     }
     social_accounts {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         varchar provider "GOOGLE, KAKAO, NAVER"
         varchar provider_user_id
         varchar email "참고용, NULL 가능"
-        timestamptz last_login_at
-        timestamptz created_at
+        datetime(6) last_login_at
+        datetime(6) created_at
     }
     user_terms_agreements {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         varchar terms_type "SERVICE, PRIVACY, AGE_14, MARKETING"
         varchar terms_version
         boolean agreed "동의 또는 철회"
-        timestamptz decided_at
+        datetime(6) decided_at
     }
     user_settings {
-        uuid user_id PK, FK
-        jsonb training_setup "마지막 수련 환경"
+        char(36) user_id PK, FK
+        json training_setup "마지막 수련 환경"
         int version
-        timestamptz updated_at
+        datetime(6) updated_at
     }
     user_daily_goals {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         smallint goal_minutes "하루 순공 목표"
         date effective_from "적용 시작일"
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) created_at
+        datetime(6) updated_at
     }
 ```
 
@@ -249,15 +249,16 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 모든 사용자 소유 테이블의 `user_id`가 가리키는 기준 키예요. 순번이 아니라서 방 참여자 목록·랭킹 응답에 들어가도 가입자 수가 드러나지 않아요 |
-| nickname | VARCHAR(12) | NOT NULL, UNIQUE | 무호. 2~12자, **중복 불가**. 설정에서 바꿀 수 있어요 | 상태판·방 참여자 목록·랭킹에 보이는 이름이에요. 같은 방에서 사람을 구분하는 기준이라 겹치면 안 돼요 |
+| id | CHAR(36) | PK |  | 모든 사용자 소유 테이블의 `user_id`가 가리키는 기준 키예요. 순번이 아니라서 방 참여자 목록·랭킹 응답에 들어가도 가입자 수가 드러나지 않아요 |
+| nickname | VARCHAR(12) | NOT NULL, `nickname_lower`에서 UNIQUE | 무호. 2~12자, **중복 불가**. 설정에서 바꿀 수 있어요 | 상태판·방 참여자 목록·랭킹에 보이는 이름이에요. 같은 방에서 사람을 구분하는 기준이라 겹치면 안 돼요 |
+| nickname_lower | VARCHAR(12) | 생성 컬럼, UNIQUE | `LOWER(nickname)` | 대소문자와 관계없이 무호 중복을 막아요 |
 | sect_code | VARCHAR(20) | NOT NULL, 기본 `HWASAN` | 소속 문파. 지금은 `HWASAN`(화산파)만 있어요 | 문파 랭킹에서 이 사람의 순공을 어느 문파에 더할지 정하고, 상태판·설정의 "화산문파" 표시에 써요 |
 | role | VARCHAR(10) | NOT NULL, 기본 `USER` | `USER` / `ADMIN`. `ADMIN`은 **개발용 슈퍼 계정 하나**뿐이에요 | 개발 환경의 admin 입장 버튼이 이 계정으로 로그인해요. 랭킹에서 빼는 기준이기도 해요 |
 | status | VARCHAR(12) | NOT NULL, 기본 `ACTIVE` | `ACTIVE` / `WITHDRAWN`(탈퇴 신청, 30일 안에 복구 가능) | 로그인할 때 복구 안내를 띄울지, API를 막을지 정해요 |
-| withdrawn_at | TIMESTAMPTZ | NULL | 탈퇴 신청 시각 (6장) | 30일이 지났는지 판단해 정리 작업이 삭제 대상을 골라요. 복구하면 NULL로 돌아가요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 가입 시각("입문 n일째" 계산)과 마지막 정보 변경 시각이에요 |
+| withdrawn_at | DATETIME(6) | NULL | 탈퇴 신청 시각 (6장) | 30일이 지났는지 판단해 정리 작업이 삭제 대상을 골라요. 복구하면 NULL로 돌아가요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 가입 시각("입문 n일째" 계산)과 마지막 정보 변경 시각이에요 |
 
-- `UNIQUE (lower(nickname))` — 영문 대소문자만 다른 무호("Hwa"와 "hwa")도 같은 이름으로 봐요 (v0.3 확정). 두 사람이 같은 이름을 동시에 골라도 DB가 하나만 받아요 → 409 `NICKNAME_TAKEN`.
+- `LOWER(nickname)` 생성 컬럼 `nickname_lower`에 UNIQUE 인덱스 `uk_users_nickname_lower`를 걸어요. 영문 대소문자만 다른 무호("Hwa"와 "hwa")도 같은 이름으로 봐요 (v0.3 확정). 두 사람이 같은 이름을 동시에 골라도 DB가 하나만 받아요 → 409 `NICKNAME_TAKEN`.
 - 무호는 설정에서 **횟수 제한 없이** 바꿀 수 있어요 (v0.3 확정).
 - `CHECK (char_length(nickname) BETWEEN 2 AND 12)` · `CHECK ((status = 'WITHDRAWN') = (withdrawn_at IS NOT NULL))`
 - 탈퇴 신청 중인 계정도 무호를 그대로 가지고 있어요. 복구하면 같은 이름으로 돌아와야 해서요. 30일 뒤 계정이 지워질 때 이름이 풀려요.
@@ -267,17 +268,17 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 소셜 연결 한 건을 가리키는 키예요 |
-| user_id | UUID | FK → users, NOT NULL, **UNIQUE** | 사용자당 1행 | 이 소셜 계정으로 로그인하면 어느 사용자로 들어갈지 정해요 |
+| id | CHAR(36) | PK |  | 소셜 연결 한 건을 가리키는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL, **UNIQUE** | 사용자당 1행 | 이 소셜 계정으로 로그인하면 어느 사용자로 들어갈지 정해요 |
 | provider | VARCHAR(20) | NOT NULL | `GOOGLE` / `KAKAO` / `NAVER` | 어느 제공자인지 구분해요. `provider_user_id`와 함께 로그인할 사용자를 찾는 열쇠예요 |
 | provider_user_id | VARCHAR(100) | NOT NULL |  | 로그인할 때 기존 회원인지 판별해요. 이메일이 바뀌어도 변하지 않는 값이라 이걸로 찾아요 |
 | email | VARCHAR(255) | NULL | 참고용 | 문의 대응·계정 확인 참고용이에요. 로그인 판별에는 쓰지 않아요 |
-| last_login_at | TIMESTAMPTZ | NOT NULL |  | "로그인이 안 돼요" 문의 확인에 써요 |
-| created_at | TIMESTAMPTZ | NOT NULL |  | 이 소셜 계정으로 가입한 시각이에요 |
+| last_login_at | DATETIME(6) | NOT NULL |  | "로그인이 안 돼요" 문의 확인에 써요 |
+| created_at | DATETIME(6) | NOT NULL |  | 이 소셜 계정으로 가입한 시각이에요 |
 
 - **소셜 계정 하나 = 계정 하나 (v0.5 확정).** Google로 가입한 사람이 카카오로 로그인하면 **다른 계정**으로 새로 가입해요. 이메일이 같아도 합치지 않고, 설정의 "계정 연결" 기능도 없어요. 그래서 연결 해제 규칙도 필요 없어요.
 - `UNIQUE (provider, provider_user_id)` — 같은 소셜 계정으로 계정을 두 개 만들 수 없어요.
-- `UNIQUE (user_id)` — 사용자당 로그인 수단 1개. 01 명세 엔티티의 `UNIQUE (user_id, provider)`를 이걸로 바꿔요.
+- `UNIQUE (user_id)` — 사용자당 로그인 수단 1개.
 - 테이블은 그대로 나눠 둬요. `users`는 "누구인가"만, 이 테이블은 "어떻게 들어오는가"만 맡아서 인증 코드가 다른 도메인에 흔들리지 않아요.
 - 비밀번호·제공자 토큰 컬럼은 **없어요**.
 - **탈퇴 신청 중에도 지우지 않아요.** 30일 안에 같은 소셜 계정으로 로그인하면 이 행으로 계정을 찾아 복구 화면을 보여 줘요.
@@ -286,12 +287,12 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 동의 한 건을 가리키는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 누가 동의했는지 정해요 |
+| id | CHAR(36) | PK |  | 동의 한 건을 가리키는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 누가 동의했는지 정해요 |
 | terms_type | VARCHAR(20) | NOT NULL | `SERVICE`(이용약관, 필수) / `PRIVACY`(개인정보 수집·이용, 필수) / `AGE_14`(만 14세 이상 확인, 필수) / `MARKETING`(마케팅 정보 수신, 선택) | 어떤 약관에 대한 동의인지 구분해요 |
 | terms_version | VARCHAR(20) | NOT NULL | 예: `2026-12-01`. 최신 버전은 서버 코드 설정에 있어요 | 로그인할 때 최신 버전과 비교해, 바뀐 약관에 다시 동의받을 사람을 골라요 |
 | agreed | BOOLEAN | NOT NULL | 동의(true) / 거부·철회(false). 필수 약관은 항상 true | 마케팅 수신을 켜고 끈 이력을 남겨요 |
-| decided_at | TIMESTAMPTZ | NOT NULL | 동의하거나 철회한 시각 | 언제 동의했는지 남기는 증빙이에요 |
+| decided_at | DATETIME(6) | NOT NULL | 동의하거나 철회한 시각 | 언제 동의했는지 남기는 증빙이에요 |
 
 - `CHECK (terms_type = 'MARKETING' OR agreed)` — 필수 약관은 동의 행만 있어요. 동의하지 않으면 가입할 수 없어요.
 - **지금 상태 = 사용자·종류별 가장 최근 행**이에요. 인덱스 `(user_id, terms_type, decided_at DESC)`.
@@ -304,14 +305,14 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| user_id | UUID | PK, FK → users | 가입할 때 기본값으로 같이 만들어요 | 설정이 누구 것인지 정하고, PK라서 사용자당 설정이 하나뿐이도록 보장해요 |
-| training_setup | JSONB | NOT NULL, 기본 `{}` | 폐관 수련·운기 조식별 **마지막 수련 환경** (아래 예시) | 다음 수련 준비 화면을 지난번 장소·배경음·볼륨·과목·일주향 표시·집중 시간으로 미리 채워 줘요 |
+| user_id | CHAR(36) | PK, FK → users | 가입할 때 기본값으로 같이 만들어요 | 설정이 누구 것인지 정하고, PK라서 사용자당 설정이 하나뿐이도록 보장해요 |
+| training_setup | JSON | NOT NULL, 기본 `{}` | 폐관 수련·운기 조식별 **마지막 수련 환경** (아래 예시) | 다음 수련 준비 화면을 지난번 장소·배경음·볼륨·과목·일주향 표시·집중 시간으로 미리 채워 줘요 |
 | version | INT | NOT NULL | 두 탭 동시 저장 방지 | 두 탭에서 설정을 동시에 저장해도 나중 저장이 앞의 변경을 몰래 덮지 않게 막아요 |
-| updated_at | TIMESTAMPTZ | NOT NULL |  | 설정이 마지막으로 바뀐 시각이에요 |
+| updated_at | DATETIME(6) | NOT NULL |  | 설정이 마지막으로 바뀐 시각이에요 |
 
 - **서버에 두는 이유 (v0.3 확정):** 모바일 웹과 PC를 오가도 같은 준비 화면이 나와요. 하루 목표는 날짜별 이력이 필요해서 `user_daily_goals`로 옮겼어요.
 - `users`와 나눈 이유: 설정은 자주 바뀌고 항목이 늘어나요. `users`는 "누구인가"만 담아 두면 인증 코드가 설정 변경에 흔들리지 않아요.
-- 화면이 다시 채워 주는 용도라 조회 조건으로 쓰지 않아서 JSONB로 둬요. 서버는 저장할 때 아는 키만 남기고 값 범위를 검사해요. **카메라(`deviceId`)는 넣지 않아요** — 기기마다 다른 값이라 브라우저에 둬요.
+- 화면이 다시 채워 주는 용도라 조회 조건으로 쓰지 않아서 JSON로 둬요. 서버는 저장할 때 아는 키만 남기고 값 범위를 검사해요. **카메라(`deviceId`)는 넣지 않아요** — 기기마다 다른 값이라 브라우저에 둬요.
 - `subjectId`가 가리키는 과목이 지워졌으면 준비 화면은 "과목 선택"으로 비워요.
 
 ```json
@@ -325,11 +326,11 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 목표 이력 한 건을 가리키는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 누구의 목표인지 정해요 |
+| id | CHAR(36) | PK |  | 목표 이력 한 건을 가리키는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 누구의 목표인지 정해요 |
 | goal_minutes | SMALLINT | NOT NULL, CHECK 60~1440 | 하루 순공 목표(분). 설정 "하루 순공 목표". **하루 최소 1시간** (v0.6 확정) | 수련 현황판의 "오늘 목표"와 통계의 목표선·달성 여부 계산 기준이에요 |
 | effective_from | DATE | NOT NULL | 이 목표가 적용되기 시작한 날 (한국 날짜) | 어느 날짜에 어떤 목표가 걸려 있었는지 찾는 기준이에요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 처음 정한 시각과 같은 날 다시 바꾼 시각이에요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 처음 정한 시각과 같은 날 다시 바꾼 시각이에요 |
 
 - `UNIQUE (user_id, effective_from)`
 - **지난날은 그때의 목표로 판단해요 (v0.3 확정).** 어느 날의 목표 = 그날 이전(그날 포함)에 시작된 행 중 가장 늦은 것이에요.
@@ -352,27 +353,27 @@ erDiagram
     exams ||--o{ exam_subjects : "시험의 과목"
     subjects ||--o{ exam_subjects : "과목의 시험"
     subjects {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         varchar name "사용자 안에서 UNIQUE"
         varchar color_key "PINE, CRIMSON, SAND, INK"
         int sort_order
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) created_at
+        datetime(6) updated_at
     }
     exams {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         varchar name "정보처리기사"
         date exam_date "한국 날짜"
-        timestamptz created_at
-        timestamptz updated_at
-        timestamptz deleted_at
+        datetime(6) created_at
+        datetime(6) updated_at
+        datetime(6) deleted_at
     }
     exam_subjects {
-        uuid exam_id PK, FK
-        uuid subject_id PK, FK
-        timestamptz created_at
+        char(36) exam_id PK, FK
+        char(36) subject_id PK, FK
+        datetime(6) created_at
     }
 ```
 
@@ -380,16 +381,16 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 계획·시험·수련 기록이 과목을 가리킬 때 쓰는 키예요. 이름이 바뀌어도 연결이 유지돼요 |
-| user_id | UUID | FK → users, NOT NULL |  | 과목의 주인이에요. 내 과목만 조회·수정하게 하는 권한 검사 기준이에요 |
+| id | CHAR(36) | PK |  | 계획·시험·수련 기록이 과목을 가리킬 때 쓰는 키예요. 이름이 바뀌어도 연결이 유지돼요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 과목의 주인이에요. 내 과목만 조회·수정하게 하는 권한 검사 기준이에요 |
 | name | VARCHAR(40) | NOT NULL | 대소문자를 구분해요. 앞뒤 공백만 지워요. 화면 입력칸도 40자로 맞춰요 | 수련 준비·계획·수련록·통계에 표시되는 과목 이름이에요 |
 | color_key | VARCHAR(10) | NOT NULL, 기본 `PINE` | `PINE`(청록) / `CRIMSON`(적갈) / `SAND`(황토) / `INK`(남색) | 통계 그래프와 과목 배지의 색을 정해요 |
 | sort_order | INT | NOT NULL, 기본 0 | 과목 관리 화면 순서 | 과목 목록과 선택지에서 보여 줄 순서를 정해요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 과목을 만든 시각과 마지막으로 이름·색을 바꾼 시각이에요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 과목을 만든 시각과 마지막으로 이름·색을 바꾼 시각이에요 |
 
 - `UNIQUE (user_id, name)` — 한 사용자 안에서 이름이 겹치면 안 돼요. "DB"와 "db"는 다른 과목이에요 (v0.3 확정).
 - **목록에 없는 이름은 서버가 과목을 만들어요 (v0.3 확정).** 계획 편집·수련 준비·수련록 수정의 과목 칸은 "선택하거나 새로 입력"이에요. 새 이름이 오면 같은 트랜잭션에서
-  `INSERT … ON CONFLICT (user_id, name) DO NOTHING` 뒤에 다시 조회해요. 두 탭에서 같은 새 이름을 동시에 보내도 과목이 하나만 생겨요. 색은 기본값, 순서는 맨 뒤예요.
+  사용자 행을 먼저 잠그고 이름으로 조회한 뒤, 없으면 INSERT 해요. 두 탭에서 같은 새 이름을 동시에 보내도 과목이 하나만 생겨요. 색은 기본값, 순서는 맨 뒤예요.
 - **개수 한도:** 화면에는 한도가 없어요. 서버가 과목 **1,000개**에서 막아요(422 `SUBJECT_LIMIT`). 비정상 요청으로 행이 끝없이 늘어나는 것만 막는 안전장치예요.
 - **"자유 수련"은 행을 만들지 않아요.** 세션의 `subject_id = NULL`이 자유 수련이에요. 통계에서 NULL을 "자유 수련"으로 묶어요.
 - **이름을 바꾸면** 계획·기록이 FK로 같은 행을 보므로 자동으로 바뀐 이름이 보여요.
@@ -404,16 +405,16 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 계획·수련 기록이 시험을 가리킬 때 쓰는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 시험의 주인이에요. 내 시험만 조회하게 하는 기준이에요 |
+| id | CHAR(36) | PK |  | 계획·수련 기록이 시험을 가리킬 때 쓰는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 시험의 주인이에요. 내 시험만 조회하게 하는 기준이에요 |
 | name | VARCHAR(40) | NOT NULL | 실제 시험 이름 | "다가오는 시험"과 D-Day 배지에 표시되는 이름이에요 |
 | exam_date | DATE | NOT NULL | 한국 날짜 | D-Day 계산의 기준이고, "다가오는 시험" 정렬 순서와 자동으로 사라지는 날을 정해요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 시험 등록·수정 시각이에요 |
-| deleted_at | TIMESTAMPTZ | NULL |  | 값이 있으면 "다가오는 시험"에서 숨기고, 지난 기록의 시험 표시는 유지해요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 시험 등록·수정 시각이에요 |
+| deleted_at | DATETIME(6) | NULL |  | 값이 있으면 "다가오는 시험"에서 숨기고, 지난 기록의 시험 표시는 유지해요 |
 
-- D-Day는 저장하지 않고 계산해요: `exam_date - 오늘(한국 날짜)` → 1이면 D-1, 0이면 D-Day.
+- D-Day는 저장하지 않고 계산해요: `DATEDIFF(exam_date, :today)` (한국 날짜) → 1이면 D-1, 0이면 D-Day.
 - **시험일 다음 날 자동으로 사라져요 (v0.3 확정).** "다가오는 시험"과 시험 선택지는 `exam_date >= 오늘`만 보여 줘요. 상태 컬럼이나 배치 없이 조회 조건으로 처리해서, 서버가 멈춰 있었어도 틀리지 않아요. 지난 시험을 연결한 계획·기록은 시험 이름을 계속 보여 줘요.
-- 인덱스: `(user_id, exam_date) WHERE deleted_at IS NULL` — "다가오는 시험" 조회용.
+- 인덱스: `(user_id, deleted_at, exam_date)` — "다가오는 시험" 조회용.
 - v0.2의 `subject_id`(과목 하나)는 `exam_subjects`(과목 여러 개)로 옮겼어요.
 - 시험은 과목과 달리 **숨기기만** 해요(`deleted_at`). 지난 세션·계획이 `exam_id`로 이 행을 가리켜서, 지워도 지난 기록에는 시험 이름이 남아요.
 
@@ -421,14 +422,14 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| exam_id | UUID | PK, FK → exams |  | 어느 시험의 과목인지 정해요 |
-| subject_id | UUID | PK, FK → subjects |  | 시험에 포함된 과목이에요 |
-| created_at | TIMESTAMPTZ | NOT NULL |  | 연결한 시각이에요 |
+| exam_id | CHAR(36) | PK, FK → exams |  | 어느 시험의 과목인지 정해요 |
+| subject_id | CHAR(36) | PK, FK → subjects |  | 시험에 포함된 과목이에요 |
+| created_at | DATETIME(6) | NOT NULL |  | 연결한 시각이에요 |
 
 - **시험 하나에 과목 여러 개 (v0.3 확정).** 예: 정보처리기사 → 데이터베이스, 소프트웨어 설계, 프로그래밍 언어. 과목이 없는 시험도 돼요.
 - PK가 `(exam_id, subject_id)`라 같은 과목을 두 번 연결할 수 없어요. 같은 사용자의 시험·과목끼리만 연결되게 서버가 검사해요.
 - 연결만 담는 행이라 soft delete 없이 바로 지워요. 시험이나 과목을 지우면 연결도 같이 지워져요(`ON DELETE CASCADE`). 과목별 시험 찾기용 인덱스 `(subject_id)`.
-- JPA는 `@ManyToMany` + `@JoinTable`으로 매핑하거나, 연결 엔티티를 따로 둬요.
+- 시험·과목 연결은 MyBatis에서 `exam_subjects`를 직접 조회하고 두 컬럼의 복합 키로 저장해요.
 
 ---
 
@@ -446,42 +447,42 @@ erDiagram
     plans |o--o{ focus_sessions : "계획에서 시작"
     focus_sessions |o--o{ plans : "밀어낸 계획"
     plan_series {
-        uuid id PK
-        uuid user_id FK
-        uuid subject_id FK "NULL 가능"
-        uuid exam_id FK "NULL 가능"
+        char(36) id PK
+        char(36) user_id FK
+        char(36) subject_id FK "NULL 가능"
+        char(36) exam_id FK "NULL 가능"
         varchar title
         varchar color_key "계획 색"
         smallint start_minute "0~1439"
         smallint duration_minutes "자정 넘김 가능"
         smallint target_minutes
         varchar repeat_type "DAILY, WEEKLY"
-        smallint weekdays "요일 배열 1=월"
+        json weekdays "요일 배열 1=월"
         date starts_on
         date ends_on "필수, 최대 1년"
         int version
-        timestamptz created_at
-        timestamptz updated_at
-        timestamptz deleted_at
+        datetime(6) created_at
+        datetime(6) updated_at
+        datetime(6) deleted_at
     }
     plans {
-        uuid id PK
-        uuid user_id FK
-        uuid series_id FK "반복에서 만들었으면"
+        char(36) id PK
+        char(36) user_id FK
+        char(36) series_id FK "반복에서 만들었으면"
         date occurrence_date "반복상 원래 날짜"
         boolean detached "이 날만 따로 고침"
-        uuid subject_id FK "NULL 가능"
-        uuid exam_id FK "NULL 가능"
+        char(36) subject_id FK "NULL 가능"
+        char(36) exam_id FK "NULL 가능"
         varchar title "할 일"
         varchar color_key "계획 색"
-        timestamptz starts_at
-        timestamptz ends_at "다음 날 가능"
+        datetime(6) starts_at
+        datetime(6) ends_at "다음 날 가능"
         smallint target_minutes "목표 순공"
-        uuid pushed_by_session_id FK "이 계획을 민 수련"
+        char(36) pushed_by_session_id FK "이 계획을 민 수련"
         int version
-        timestamptz created_at
-        timestamptz updated_at
-        timestamptz deleted_at
+        datetime(6) created_at
+        datetime(6) updated_at
+        datetime(6) deleted_at
     }
 ```
 
@@ -491,26 +492,26 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 이 규칙으로 만든 날짜별 계획이 가리키는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 규칙의 주인이에요 |
+| id | CHAR(36) | PK |  | 이 규칙으로 만든 날짜별 계획이 가리키는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 규칙의 주인이에요 |
 | title | VARCHAR(100) | NOT NULL | 반복으로 만들 계획의 이름 | 날짜별 계획을 만들 때 복사돼요 |
-| subject_id | UUID | FK → subjects, NULL | 과목을 지우면 NULL | 날짜별 계획의 과목으로 복사돼요 |
-| exam_id | UUID | FK → exams, NULL |  | 날짜별 계획의 시험으로 복사돼요 |
+| subject_id | CHAR(36) | FK → subjects, NULL | 과목을 지우면 NULL | 날짜별 계획의 과목으로 복사돼요 |
+| exam_id | CHAR(36) | FK → exams, NULL |  | 날짜별 계획의 시험으로 복사돼요 |
 | color_key | VARCHAR(10) | NOT NULL | 계획 색 (5장 `PlanColor`) | 날짜별 계획의 칸 색으로 복사돼요 |
 | start_minute | SMALLINT | NOT NULL, CHECK 0~1439 | 하루 중 시작 분 (23:00 → 1380) | 날짜별 계획의 시작 시각을 만들어요 |
 | duration_minutes | SMALLINT | NOT NULL, CHECK 1~1440 | 길이(분). 시작 + 길이가 1440을 넘으면 다음 날로 이어져요 | 날짜별 계획의 끝 시각을 만들어요 |
 | target_minutes | SMALLINT | NOT NULL | 목표 순공 (길이 이하) | 날짜별 계획의 목표 순공으로 복사돼요 |
 | repeat_type | VARCHAR(10) | NOT NULL | `DAILY`(매일) / `WEEKLY`(고른 요일) | 어느 날짜에 계획을 만들지 정해요 |
-| weekdays | SMALLINT[] | NULL | `WEEKLY`일 때 요일 (1=월 … 7=일). 월·수·금 = `{1,3,5}` | 주마다 어느 요일에 만들지 정해요 |
+| weekdays | JSON | NULL | `DAILY`는 SQL NULL, `WEEKLY`는 요일 배열 (1=월 … 7=일). 월·수·금 = `[1,3,5]` | 주마다 어느 요일에 만들지 정해요 |
 | starts_on | DATE | NOT NULL | 반복 시작일 | 이 날부터 계획을 만들어요 |
 | ends_on | DATE | NOT NULL | 반복 종료일. **꼭 정해요** (v0.3 확정). 시작일부터 최대 1년 (v0.4 확정) | 이 날까지 날짜별 계획을 만들어요 |
 | version | INT | NOT NULL |  | 두 탭에서 같은 규칙을 동시에 고칠 때 덮어쓰기를 막아요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 규칙 등록·수정 시각이에요 |
-| deleted_at | TIMESTAMPTZ | NULL | 반복 그만하기 | 값이 있으면 더 만들지 않아요. 이미 지난 계획은 그대로 남아요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 규칙 등록·수정 시각이에요 |
+| deleted_at | DATETIME(6) | NULL | 반복 그만하기 | 값이 있으면 더 만들지 않아요. 이미 지난 계획은 그대로 남아요 |
 
-- `CHECK ((repeat_type = 'DAILY' AND weekdays IS NULL) OR (repeat_type = 'WEEKLY' AND cardinality(weekdays) BETWEEN 1 AND 7 AND weekdays <@ '{1,2,3,4,5,6,7}'))`
-- `CHECK (target_minutes BETWEEN 1 AND duration_minutes)` · `CHECK (ends_on >= starts_on AND ends_on <= starts_on + 365)`
-- **왜 날짜별 행을 미리 만드나:** 규칙만 저장하고 화면에서 펼치면 겹침 검사(EXCLUDE), "이 날만 고치기·지우기", 계획에서 수련 시작을 모두 규칙과 예외로 따로 계산해야 해요. 행으로 만들어 두면 반복 계획도 일반 계획과 똑같이 다뤄져요.
+- `CHECK`는 `DAILY`에 SQL NULL만 허용해요. `WEEKLY`에는 길이 1~7의 JSON 배열만 허용하고, `JSON_CONTAINS`로 값이 정수 1~7의 범위에 있는지 검사해요.
+- `CHECK (target_minutes BETWEEN 1 AND duration_minutes)` · `CHECK (ends_on >= starts_on AND ends_on <= TIMESTAMPADD(DAY, 365, starts_on))`
+- **왜 날짜별 행을 미리 만드나:** 규칙만 저장하고 화면에서 펼치면 겹침 검사, "이 날만 고치기·지우기", 계획에서 수련 시작을 모두 규칙과 예외로 따로 계산해야 해요. 행으로 만들어 두면 반복 계획도 일반 계획과 똑같이 다뤄져요.
 - 규칙을 저장할 때 **종료일까지의** `plans` 행을 같은 트랜잭션에서 한 번에 만들어요. 종료일이 필수이고 최대 1년이라, 매일 반복이어도 366행을 넘지 않아요. 새벽 작업이 필요 없어서 작업이 멈춰 계획이 비는 일도 없어요.
 - **이미 있는 계획과 겹치는 날은 건너뛰고**, 건너뛴 날짜를 저장 결과로 알려 줘요 (v0.3 확정).
 - **"이 날만 고치기"**는 그 행만 고치고 `detached = true`로 표시해요. **"이후 모두 고치기"**는 규칙을 고쳐요 (v0.3 확정).
@@ -522,40 +523,39 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 수련 세션이 "어느 계획에서 시작했는지" 가리킬 때 쓰는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 계획의 주인이에요. 내 일정만 조회·수정하게 하는 기준이에요 |
-| series_id | UUID | FK → plan_series, NULL | 반복 계획에서 만들어졌으면 연결 | 규칙을 고칠 때 다시 만들 대상을 찾아요 |
+| id | CHAR(36) | PK |  | 수련 세션이 "어느 계획에서 시작했는지" 가리킬 때 쓰는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 계획의 주인이에요. 내 일정만 조회·수정하게 하는 기준이에요 |
+| series_id | CHAR(36) | FK → plan_series, NULL | 반복 계획에서 만들어졌으면 연결 | 규칙을 고칠 때 다시 만들 대상을 찾아요 |
 | occurrence_date | DATE | NULL | 반복 규칙상 원래 날짜. `series_id`가 있으면 필수 | 같은 날 행이 두 번 생기지 않게 하고, 지운 날을 다시 만들지 않게 해요 |
 | detached | BOOLEAN | NOT NULL, 기본 false | 반복 계획 중 **이 날만** 따로 고쳤는지 | 규칙을 고쳐도 이 날은 덮어쓰지 않아요 |
-| subject_id | UUID | FK → subjects, NULL | 과목을 지우면 NULL | 계획에서 수련을 시작할 때 과목을 자동으로 채워 줘요 |
-| exam_id | UUID | FK → exams, NULL |  | 어느 시험 대비 계획인지 연결해요. 계획에서 시작한 세션에도 이어져요 |
+| subject_id | CHAR(36) | FK → subjects, NULL | 과목을 지우면 NULL | 계획에서 수련을 시작할 때 과목을 자동으로 채워 줘요 |
+| exam_id | CHAR(36) | FK → exams, NULL |  | 어느 시험 대비 계획인지 연결해요. 계획에서 시작한 세션에도 이어져요 |
 | title | VARCHAR(100) | NOT NULL | 할 일 이름 | 수련 일정·오늘 할 일에 보이는 이름이에요. 세션을 시작하면 세션 이름으로 복사돼요 |
 | color_key | VARCHAR(10) | NOT NULL | 계획 색 (5장 `PlanColor`) | 수련 일정 칸과 오늘 할 일의 색을 정해요 |
-| starts_at | TIMESTAMPTZ | NOT NULL | 시작 시각 | 일정표 칸의 시작 위치, "현재 일정" 판단, 겹침 검사에 써요 |
-| ends_at | TIMESTAMPTZ | NOT NULL | 끝 시각. **다음 날이어도 돼요** (23:00 ~ 다음 날 01:50) | 칸의 끝 위치, 겹침 검사, 빈 시간 제안에 써요 |
+| starts_at | DATETIME(6) | NOT NULL | 시작 시각 | 일정표 칸의 시작 위치, "현재 일정" 판단, 겹침 검사에 써요 |
+| ends_at | DATETIME(6) | NOT NULL | 끝 시각. **다음 날이어도 돼요** (23:00 ~ 다음 날 01:50) | 칸의 끝 위치, 겹침 검사, 빈 시간 제안에 써요 |
 | target_minutes | SMALLINT | NOT NULL | 계획 시간 안에서 채울 목표 순공 | 계획에서 시작한 폐관 수련의 집중 목표 시간이 돼요 |
-| pushed_by_session_id | UUID | FK → focus_sessions, NULL | 출관할 때 이 계획을 뒤로 민 수련. 밀린 적 없으면 NULL | 일정표에 "수련 때문에 밀렸어요" 표시를 하고, 밀림 문의를 확인할 때 써요 |
+| pushed_by_session_id | CHAR(36) | FK → focus_sessions, NULL | 출관할 때 이 계획을 뒤로 민 수련. 밀린 적 없으면 NULL | 일정표에 "수련 때문에 밀렸어요" 표시를 하고, 밀림 문의를 확인할 때 써요 |
 | version | INT | NOT NULL |  | 두 탭에서 같은 계획을 동시에 고칠 때 덮어쓰기를 막아요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 계획 등록·수정 시각이에요 |
-| deleted_at | TIMESTAMPTZ | NULL | 지워도 그 계획에서 시작한 기록은 계획 이름을 유지해요 | 값이 있으면 일정에서 숨기고, 이 계획에서 시작한 기록의 연결은 유지해요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 계획 등록·수정 시각이에요 |
+| deleted_at | DATETIME(6) | NULL | 지워도 그 계획에서 시작한 기록은 계획 이름을 유지해요 | 값이 있으면 일정에서 숨기고, 이 계획에서 시작한 기록의 연결은 유지해요 |
 
-- `CHECK (ends_at > starts_at AND ends_at - starts_at <= interval '24 hours')`
-- `CHECK (target_minutes >= 1 AND target_minutes * interval '1 minute' <= ends_at - starts_at)` — 프론트 "목표 순공은 일정 시간 안에서" 검사와 같아요.
+- `CHECK (ends_at > starts_at AND ends_at <= TIMESTAMPADD(HOUR, 24, starts_at))`
+- `CHECK (target_minutes >= 1 AND TIMESTAMPADD(MINUTE, target_minutes, starts_at) <= ends_at)` — 프론트 "목표 순공은 일정 시간 안에서" 검사와 같아요.
 - `CHECK ((series_id IS NULL) = (occurrence_date IS NULL))`
 - `UNIQUE (series_id, occurrence_date)` — **지운 행도 포함해서** 걸어요. 그래야 규칙을 고쳐 날짜별 행을 다시 만들 때 이 날만 지운 계획이 되살아나지 않고, 같은 날 행이 두 번 생기지 않아요.
-- **겹침 금지 (v0.3 확정):** `btree_gist` 확장을 켜고
-  `EXCLUDE USING gist (user_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (deleted_at IS NULL) DEFERRABLE INITIALLY DEFERRED`
-  를 걸어요. 범위는 `[시작, 끝)`이라 14:00~15:00과 15:00~16:00은 겹치지 않아요. 두 탭에서 동시에 저장해도 겹치는 계획이 생기지 않아요. 서버 코드는 안내 문구(빈 시각 제안)를 위해 먼저 검사하고, 이 제약은 마지막 안전망이에요.
-  - `DEFERRABLE INITIALLY DEFERRED`는 출관할 때 여러 계획을 한 번에 뒤로 밀 때(아래) 중간 상태가 아니라 **커밋할 때** 검사하게 해요.
+- **겹침 금지 (v0.3 확정, 계획 기능 구현 시):** 단건 생성·수정, 반복 일정 전개·수정, 삭제, 출관 시 계획 이동은 같은 사용자에 대해 직렬화해요.
+  - 쓰기 트랜잭션에서 일반 조회보다 먼저 `SELECT id FROM users WHERE id = :userId FOR UPDATE`로 소유자 행을 잠가요. InnoDB의 기본 격리 수준에서는 첫 일반 조회가 읽기 스냅샷을 만들어요. [InnoDB 트랜잭션 격리 수준](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)
+  - 잠금을 잡은 뒤 같은 트랜잭션에서 삭제되지 않은 계획과 후보를 비교해요. 겹침 조건은 `starts_at < :to AND ends_at > :from`이에요. 범위는 `[시작, 끝)`이라 14:00~15:00과 15:00~16:00은 겹치지 않아요.
 - **자정을 넘는 계획 (v0.3 확정):** 시작·끝을 시각으로 저장해서 23:00~01:50이 그대로 들어가요. 화면은 끝이 시작보다 이르면 다음 날로 봐요. 일정표는 "그날 0시~다음 날 0시와 겹치는 계획"을 보여 줘서, 이 계획은 3일 칸과 4일 칸에 이어서 보여요.
   ```sql
-  -- :from, :to = 그날 0시 ~ 다음 날 0시 (한국 시각)
+  -- :from, :to = 한국 시간의 날짜 경계를 UTC로 변환한 값
   SELECT * FROM plans
   WHERE user_id = :userId AND deleted_at IS NULL
-    AND tstzrange(starts_at, ends_at) && tstzrange(:from, :to)
+    AND starts_at < :to AND ends_at > :from
   ORDER BY starts_at;
   ```
-  EXCLUDE 제약이 만든 GiST 인덱스를 이 조회가 그대로 써요.
+  인덱스 `(user_id, deleted_at, starts_at, ends_at)`가 일정 조회와 겹침 검사에 쓰여요.
 - **자유롭게 고쳐요 (v0.3 확정):** 지난 날짜에 계획 만들기, 이미 수련한 계획 고치기를 막지 않아요. 겹침만 막아요.
 - **계획 완료 기능은 없어요 (v0.6 확정).** 완료 버튼도, 목표 순공을 채우면 자동 완료하는 것도 없어요. 계획은 실제 순공 / 목표 순공만 보여 줘요. v0.5의 `completed_at`을 뺐어요.
 - 화면의 상태(`수련 중` / `현재 일정` / `예정` / `지난 일정`)는 **저장하지 않고 계산**해요. `수련 중`은 "이 계획의 ACTIVE 세션이 있는가"예요.
@@ -570,7 +570,7 @@ erDiagram
 2. 커서 = 수련이 끝난 시각. 대상 계획을 시작 시각 순으로 하나씩, 길이는 그대로 두고 커서에서 시작하게 옮겨요. 옮긴 계획의 끝이 새 커서예요.
 3. 옮긴 뒤 다음 계획과 또 겹치면 그 계획도 이어서 밀어요(연쇄). 움직이지 않는 계획이 자리에 있으면 그 뒤로 넘겨요. 겹치지 않는 계획을 만나면 멈춰요.
 4. 옮긴 계획에는 `pushed_by_session_id`를 채우고, 반복 계획이면 `detached = true`로 표시해요. 계획은 자정을 넘을 수 있어서 밀린 계획이 다음 날로 넘어가도 그대로 둬요.
-5. EXCLUDE 제약이 커밋할 때 겹침을 마지막으로 확인해요. 중간에 실패하면 하나도 밀리지 않아요.
+5. 소유자 행을 잠근 상태에서 이동 대상의 변경 후 구간과 움직이지 않는 구간을 함께 검사해요. 최종 배치가 유효하면 모든 변경을 같은 트랜잭션에 저장하고, 중간에 실패하면 전체를 롤백해요.
 
 계획 없이 한 수련(`plan_id IS NULL`)은 `plans` 행을 만들지 않고, 일정표가 그날의 끝난 세션을 함께 그려요. 세션은 한 번에 하나만 진행되니 세션끼리는 겹치지 않아요.
 - v0.2의 "날짜 + 하루 중 분(0~1440)"은 자정을 넘을 수 없어서 시각으로 바꿨어요. 한국 시간 고정이라 시각으로 저장해도 "벽시계 시각"이 바뀔 일이 없어요.
@@ -584,27 +584,27 @@ erDiagram
     focus_sessions ||--o{ session_events : "원본 이벤트"
     focus_sessions ||--o{ focus_segments : "계산된 구간"
     focus_sessions {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         int round_no "사용자별 회차"
-        uuid client_key "입관 요청 멱등 키"
+        char(36) client_key "입관 요청 멱등 키"
         varchar kind "SECLUSION, BREATHING"
         varchar title "수련 이름"
-        uuid subject_id FK "NULL이면 자유 수련"
-        uuid exam_id FK
-        uuid plan_id FK
+        char(36) subject_id FK "NULL이면 자유 수련"
+        char(36) exam_id FK
+        char(36) plan_id FK
         int target_seconds "폐관만, 운기는 NULL"
         varchar place_code "수련 장소"
         varchar current_state "FOCUS, AWAY, UNKNOWN, PAUSED"
-        timestamptz state_changed_at "현재 상태 시작"
+        datetime(6) state_changed_at "현재 상태 시작"
         varchar status "ACTIVE, ENDED, DISCARDED"
         varchar end_reason "USER, PAUSE_TIMEOUT, CONNECTION_LOST"
         varchar client_app_version "프론트 빌드"
         varchar client_platform "PC_WEB, MOBILE_WEB"
         varchar client_device_id "시작한 기기"
-        timestamptz started_at
-        timestamptz ended_at
-        timestamptz last_seen_at "서버가 마지막으로 받은 시각"
+        datetime(6) started_at
+        datetime(6) ended_at
+        datetime(6) last_seen_at "서버가 마지막으로 받은 시각"
         int focus_seconds "순공"
         int away_seconds
         int unknown_seconds
@@ -613,31 +613,31 @@ erDiagram
         int overflow_seconds "목표 넘긴 순공, DB가 계산"
         smallint focus_rate "집중률 0~100, DB가 계산"
         smallint calc_version "계산기 버전"
-        timestamptz calculated_at
+        datetime(6) calculated_at
         int version
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) created_at
+        datetime(6) updated_at
     }
     session_events {
-        uuid id PK
-        uuid session_id FK
-        uuid event_id "프론트가 만든 ID"
+        char(36) id PK
+        char(36) session_id FK
+        char(36) event_id "프론트가 만든 ID"
         int seq "세션 안 순번"
         varchar type "START, FOCUS, AWAY ..."
         varchar source "USER, AI, SYSTEM, RECOVERY"
         varchar reason "UNKNOWN, PAUSE 사유"
-        timestamptz occurred_at "프론트 시계"
-        jsonb payload "AI 진단값, 이미지 금지"
-        timestamptz created_at "서버가 받은 시각"
+        datetime(6) occurred_at "프론트 시계"
+        json payload "AI 진단값, 이미지 금지"
+        datetime(6) created_at "서버가 받은 시각"
     }
     focus_segments {
-        uuid id PK
-        uuid session_id FK
+        char(36) id PK
+        char(36) session_id FK
         int seq
         varchar state "FOCUS, AWAY, UNKNOWN, PAUSED"
         varchar reason "UNKNOWN 사유"
-        timestamptz started_at
-        timestamptz ended_at
+        datetime(6) started_at
+        datetime(6) ended_at
         int seconds
     }
 ```
@@ -646,48 +646,49 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 이벤트·구간·보상이 모두 이 세션을 가리키는 키예요. 수련 상세 주소에 써도 순번이 드러나지 않아요 |
-| user_id | UUID | FK → users, NOT NULL |  | 다른 사람이 접근하면 404를 주는 권한 검사와 "진행 중 세션 1개" 제약의 기준이에요 |
+| id | CHAR(36) | PK |  | 이벤트·구간·보상이 모두 이 세션을 가리키는 키예요. 수련 상세 주소에 써도 순번이 드러나지 않아요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 다른 사람이 접근하면 404를 주는 권한 검사와 "진행 중 세션 1개" 제약의 기준이에요 |
 | round_no | INT | NOT NULL | 사용자별 수련 회차 (1, 2, 3…). 화면의 "제 37회 수련" | 화면에 보여 줄 번호예요. 전체 순번이 아니라 서비스 규모가 드러나지 않아요 |
-| client_key | UUID | NOT NULL | 프론트가 입관 버튼을 누를 때 만들어요. **시작 응답을 못 받아 재시도하면 같은 세션을 돌려줘요** | 입관 요청이 재시도돼도 세션이 두 개 생기지 않게 하는 멱등 키예요 |
+| client_key | CHAR(36) | NOT NULL | 프론트가 입관 버튼을 누를 때 만들어요. **시작 응답을 못 받아 재시도하면 같은 세션을 돌려줘요** | 입관 요청이 재시도돼도 세션이 두 개 생기지 않게 하는 멱등 키예요 |
 | kind | VARCHAR(12) | NOT NULL | `SECLUSION`(폐관 수련, 목표 있음) / `BREATHING`(운기 조식, 목표 없음). **둘 다 카메라를 써요** | 목표 처리와 보상 배율(폐관 1.2배)을 나눠 적용해요 |
 | title | VARCHAR(100) | NOT NULL | 수련 이름. 계획에서 시작하면 계획 이름을 복사해요 | 수련록·수련 상세·내공 내역에 보이는 이름이에요 |
-| subject_id | UUID | FK → subjects, NULL | NULL = 자유 수련. 과목을 지우면 NULL이 돼요 | 과목별 통계와 기록 찾기 과목 필터의 기준이에요 |
-| exam_id | UUID | FK → exams, NULL |  | 기록 찾기 시험 필터에 써요 |
-| plan_id | UUID | FK → plans, NULL | 계획에서 시작했으면 연결 | 계획 옆에 실제 순공을 보여 주고, 출관할 때 "이미 수련한 계획"(밀지 않을 계획)을 가려요 |
+| subject_id | CHAR(36) | FK → subjects, NULL | NULL = 자유 수련. 과목을 지우면 NULL이 돼요 | 과목별 통계와 기록 찾기 과목 필터의 기준이에요 |
+| exam_id | CHAR(36) | FK → exams, NULL |  | 기록 찾기 시험 필터에 써요 |
+| plan_id | CHAR(36) | FK → plans, NULL | 계획에서 시작했으면 연결 | 계획 옆에 실제 순공을 보여 주고, 출관할 때 "이미 수련한 계획"(밀지 않을 계획)을 가려요 |
 | target_seconds | INT | NULL | 폐관 수련의 집중 목표 (1~180분). **목표에 닿아도 멈추지 않아요** | 목표 달성 안내, 달성률, 넘친 시간 계산의 기준이에요 |
 | place_code | VARCHAR(20) | NOT NULL | 수련 장소 (5장 enum) | 수련 풍경(배경)을 다시 그릴 때 써요 |
 | current_state | VARCHAR(10) | NOT NULL | **현재** 상태 (새로고침 복구용 캐시) | 새로고침 후 화면을 수련 중·일시정지·이탈 중 어느 상태로 복구할지 정해요 |
-| state_changed_at | TIMESTAMPTZ | NOT NULL | 현재 상태가 시작된 시각 (프론트 시계) | 일시정지 1시간 자동 종료 작업이 대상과 끝 시각을 찾아요 |
+| state_changed_at | DATETIME(6) | NOT NULL | 현재 상태가 시작된 시각 (프론트 시계) | 일시정지 1시간 자동 종료 작업이 대상과 끝 시각을 찾아요 |
 | status | VARCHAR(10) | NOT NULL | `ACTIVE` / `ENDED` / `DISCARDED`(1초 미만) | 진행 중 세션 찾기, 통계·보상 대상(ENDED만) 고르기, 이벤트를 더 받을지 판단에 써요 |
+| active_user_id | CHAR(36) | 생성 컬럼, UNIQUE | `ACTIVE`이면 사용자 UUID, 나머지는 NULL | 사용자별 진행 중 세션을 하나로 제한해요 |
 | end_reason | VARCHAR(16) | NULL | `USER`(출관) / `PAUSE_TIMEOUT`(일시정지 1시간 초과) / `CONNECTION_LOST`(연결이 끊긴 채 1시간) | 자동 종료된 세션을 골라 확인하고, 수련 상세에 "자동으로 끝났어요" 안내를 정해요 |
 | client_app_version | VARCHAR(40) | NULL | 프론트 빌드 버전. **"버그 있던 버전으로 만든 세션만" 찾아 재계산할 때 써요** | 특정 프론트 배포에 버그가 있었을 때 영향받은 세션만 골라내요 |
 | client_platform | VARCHAR(20) | NULL | `PC_WEB` / `MOBILE_WEB`. 시연은 모바일 웹이에요 | PC·모바일 중 어디서 생긴 문제인지 좁히는 데 써요 |
 | client_device_id | VARCHAR(36) | NOT NULL | 수련을 시작한 기기 표시. 프론트가 처음 열 때 만들어 `localStorage`에 둔 UUID (v0.6) | **수련 중에는 다른 기기를 막아요.** 이벤트·이어하기 요청의 기기 표시가 다르면 409 `SESSION_ON_OTHER_DEVICE`. 다른 기기에서는 출관만 할 수 있어요 |
-| started_at | TIMESTAMPTZ | NOT NULL | 프론트 시계 기준 | 수련록 정렬·날짜 구분, 통계 기간 조회, 이벤트 시각 검증의 시작점이에요 |
-| ended_at | TIMESTAMPTZ | NULL |  | 수련 시간 표시, 마지막 구간의 끝, 출관이 이미 끝났는지 판단에 써요 |
-| last_seen_at | TIMESTAMPTZ | NOT NULL | 서버가 이 세션의 이벤트 묶음을 마지막으로 받은 시각 (**서버 시계**) | 2분 넘게 소식이 없던 시간을 순공에서 빼고, 1시간 넘게 끊긴 세션을 자동으로 끝내요 |
+| started_at | DATETIME(6) | NOT NULL | 프론트 시계 기준 | 수련록 정렬·날짜 구분, 통계 기간 조회, 이벤트 시각 검증의 시작점이에요 |
+| ended_at | DATETIME(6) | NULL |  | 수련 시간 표시, 마지막 구간의 끝, 출관이 이미 끝났는지 판단에 써요 |
+| last_seen_at | DATETIME(6) | NOT NULL | 서버가 이 세션의 이벤트 묶음을 마지막으로 받은 시각 (**서버 시계**) | 2분 넘게 소식이 없던 시간을 순공에서 빼고, 1시간 넘게 끊긴 세션을 자동으로 끝내요 |
 | focus_seconds | INT | NULL | 순공. 종료 시 확정 = FOCUS 구간 `seconds` 합. **목표를 넘긴 시간도 포함** | 수련록·통계·계획의 실제 순공·보상 계산이 모두 이 값을 써요 |
 | away_seconds / unknown_seconds / paused_seconds | INT | NULL |  | 수련 상세의 이탈·판정 불가·일시정지 시간 표시에 쓰고, `focus_rate`(집중률)를 계산하는 재료예요 |
 | away_count | INT | NULL |  | 수련 상세의 "자리 이탈 n회" 표시에 써요 |
 | overflow_seconds | INT | NULL, 생성 컬럼(STORED) | **목표를 넘겨 더 한 순공** = max(순공 − 목표, 0). 폐관 수련만, 운기 조식은 NULL. **DB가 계산해요** | 수련 현황·수련 상세의 "넘친 시간" 표시에 써요 |
 | focus_rate | SMALLINT | NULL, 생성 컬럼(STORED) | **집중률(%)** = `focus_seconds × 100 ÷ (focus + away + unknown)`, 소수점 내림. 일시정지 시간은 빼요. 진행 중이거나 분모가 0이면 NULL. **DB가 계산해요** | 수련록·수련 상세의 집중률 표시, 집중률 필터·정렬, 보상의 0.5배 판정에 써요 |
 | calc_version | SMALLINT | NULL | 결과를 만든 계산기 버전. 계산 버그를 고치면 올려요 | 계산 버그를 고친 뒤 옛 계산기로 만든 세션만 골라 다시 계산해요 |
-| calculated_at | TIMESTAMPTZ | NULL | 마지막 계산 시각 | 재계산이 언제 반영됐는지 확인해요 |
+| calculated_at | DATETIME(6) | NULL | 마지막 계산 시각 | 재계산이 언제 반영됐는지 확인해요 |
 | version | INT | NOT NULL | 이벤트 추가·출관·기록 수정 동시 처리 방지 | 이벤트 추가와 출관이 동시에 들어와도 상태와 결과가 꼬이지 않게 막아요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 서버에 처음 저장된 시각과 마지막 변경 시각이에요. `started_at`(프론트 시계)과 비교해 시계 오차를 확인해요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 서버에 처음 저장된 시각과 마지막 변경 시각이에요. `started_at`(프론트 시계)과 비교해 시계 오차를 확인해요 |
 
 제약과 인덱스:
 
-- `UNIQUE (user_id) WHERE status = 'ACTIVE'` — **사용자당 진행 중 세션 1개.** 두 탭에서 동시에 입관해도 하나만 저장돼요 (409 `SESSION_ALREADY_ACTIVE`).
+- `status = 'ACTIVE'`일 때만 `user_id`를 담는 생성 컬럼 `active_user_id`에 UNIQUE — **사용자당 진행 중 세션 1개.** 두 탭에서 동시에 입관해도 하나만 저장돼요 (409 `SESSION_ALREADY_ACTIVE`).
 - **측정은 AI(카메라)만이에요 (v0.6 확정).** 수동 모드가 없어서 v0.5의 `mode` 컬럼과 `MODE_CHANGE` 이벤트를 뺐어요. 카메라를 연결해야 입관할 수 있고, 수련 중 카메라가 끊기면 `UNKNOWN`(`CAMERA_LOST`)이 되어 순공이 멈춰요.
 - **다른 기기 차단 (v0.6 확정):** 진행 중 세션은 `client_device_id`가 같은 기기에서만 이벤트를 받고 이어할 수 있어요. 시작한 기기가 사라지면 다른 기기에서 출관하거나, 연결 없음 1시간 뒤 자동 종료돼요.
 - `UNIQUE (user_id, client_key)` — 입관 재시도 멱등. 사용자 범위로 걸어서 남의 키와 부딪힐 일이 없어요.
-- `UNIQUE (user_id, round_no)` — 회차는 입관할 때 `MAX(round_no) + 1`로 붙여요. 진행 중 세션이 하나뿐이라 한 사용자가 동시에 두 회차를 만들 수 없어요.
+- `UNIQUE (user_id, round_no)` — 회차는 입관할 때 `MAX(round_no) + 1`로 붙여요. 입관 트랜잭션이 먼저 소유자 행을 잠가 같은 사용자의 회차 배정을 직렬화해요.
 - `CHECK ((kind = 'SECLUSION' AND target_seconds BETWEEN 60 AND 10800) OR (kind = 'BREATHING' AND target_seconds IS NULL))`
 - `CHECK ((status = 'ACTIVE') = (ended_at IS NULL))` · `CHECK (ended_at IS NULL OR ended_at >= started_at)`
 - `CHECK (status <> 'ENDED' OR (focus_seconds IS NOT NULL AND calc_version IS NOT NULL AND end_reason IS NOT NULL))` — 결과 없이 종료된 세션이 생기지 않게 해요.
-- 인덱스: `(user_id, started_at DESC)` — 수련록·통계·기록 찾기 · `(plan_id)` · `(last_seen_at) WHERE status = 'ACTIVE'` — 연결 끊김 정리 · `(state_changed_at) WHERE status = 'ACTIVE' AND current_state = 'PAUSED'` — 일시정지 1시간 정리
+- 인덱스: `(user_id, started_at DESC)` — 수련록·통계·기록 찾기 · `(plan_id)` · `(status, last_seen_at)` — 연결 끊김 정리 · `(status, current_state, state_changed_at)` — 일시정지 1시간 정리
 
 **수련록 · 기록 찾기는 "요약 먼저, 누르면 상세" (v0.6 확정)**
 
@@ -706,12 +707,12 @@ erDiagram
 | 과목 | 수학, "과목 없음 (자유 수련)" | `subject_id = ?` 또는 `subject_id IS NULL` |
 | 시험 | 정보처리기사 필기 | `exam_id = ?` |
 | 수련 방식 | 폐관 수련 / 운기 조식 | `kind = ?` |
-| 수련 이름 | "모의고사"가 들어간 기록 | `title ILIKE '%…%'` |
+| 수련 이름 | "모의고사"가 들어간 기록 | `LOWER(title) LIKE LOWER(:pattern)` |
 | 영상 있음 | 이 기기에 타임랩스가 남은 기록 | **서버 조건 아님.** 프론트가 IndexedDB에 있는 날짜로 걸러요 |
 
 ```sql
 -- 1단계: 날짜 목록 (월 '전체'면 10개씩 페이지)
-SELECT (s.started_at AT TIME ZONE 'Asia/Seoul')::date AS day,
+SELECT DATE(CONVERT_TZ(s.started_at, '+00:00', '+09:00')) AS day,
        COUNT(*) AS sessions, SUM(s.focus_seconds) AS focus_seconds
 FROM focus_sessions s
 WHERE s.user_id = :userId AND s.status = 'ENDED'
@@ -752,7 +753,7 @@ overflow_seconds INT GENERATED ALWAYS AS (
 **전송 주기와 연결 끊김 (v0.3 확정)**
 
 1. 프론트는 이벤트를 모아 **30초마다** 한 번에 보내요. 보낼 이벤트가 없어도 빈 묶음을 보내서 "아직 수련 중"을 알려요(하트비트).
-2. 일시정지·재개·출관·모드 전환·화면 숨김(앱 전환, 화면 꺼짐)은 기다리지 않고 **바로** 보내요. 페이지가 닫힐 때는 `fetch(…, { keepalive: true })`로 보내요.
+2. 일시정지·재개·출관·화면 숨김(앱 전환, 화면 꺼짐)은 기다리지 않고 **바로** 보내요. 페이지가 닫힐 때는 `fetch(…, { keepalive: true })`로 보내요.
 3. **온라인일 때만 측정해요 (v0.3 확정).** 전송이 실패하거나 브라우저가 `offline`이 되면 프론트가 바로 일시정지(`PAUSE`, reason `OFFLINE`)하고 "연결이 끊겨 일시정지했어요"를 띄워요. 연결이 돌아오면 사용자가 재개해요.
 4. 서버는 묶음을 받을 때마다 `last_seen_at`을 갱신해요. **2분 넘게 아무것도 오지 않은 뒤** 도착한 묶음이면 그 공백을 순공으로 인정하지 않아요(공백이 시작된 시각에 `SYSTEM` `PAUSE`, reason `CONNECTION_GAP`을 끼워 넣어요).
 5. 1시간이 지나도 연락이 없으면 일시정지 상한과 같은 규칙으로 끝내요: `ended_at = last_seen_at`, `end_reason = CONNECTION_LOST`.
@@ -762,12 +763,12 @@ overflow_seconds INT GENERATED ALWAYS AS (
 
 - 쿼리마다 `focus_seconds ÷ (…)`로 계산하면 수련록·통계·보상 판정마다 같은 식을 반복해요. 한 곳이라도 식이 다르면 같은 세션의 집중률이 화면마다 달라져요.
 - 서버 코드가 계산해 일반 컬럼에 저장하면, 재계산으로 `focus_seconds`가 바뀔 때 집중률을 같이 고치는 걸 빠뜨릴 수 있어요.
-- PostgreSQL 생성 컬럼은 행을 저장할 때마다 **DB가 같은 식으로 다시 계산**해요. 값이 컬럼에 저장돼서 정렬·필터·인덱스에 그대로 쓸 수 있고, 다른 결과 컬럼과 어긋날 수 없어요.
+- MySQL 생성 컬럼은 행을 저장할 때마다 **DB가 같은 식으로 다시 계산**해요. 값이 컬럼에 저장돼서 정렬·필터·인덱스에 그대로 쓸 수 있고, 다른 결과 컬럼과 어긋날 수 없어요.
 
 ```sql
 focus_rate SMALLINT GENERATED ALWAYS AS (
   CASE WHEN focus_seconds + away_seconds + unknown_seconds > 0
-       THEN (focus_seconds * 100 / (focus_seconds + away_seconds + unknown_seconds))::smallint
+       THEN (focus_seconds * 100) DIV (focus_seconds + away_seconds + unknown_seconds)
   END
 ) STORED
 ```
@@ -780,16 +781,16 @@ focus_rate SMALLINT GENERATED ALWAYS AS (
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK | 서버가 만들어요 | DB 안에서 이벤트 한 건을 가리키는 키예요 |
-| session_id | UUID | FK → focus_sessions, NOT NULL |  | 어느 세션의 수련 일지인지 정해요 |
-| event_id | UUID | NOT NULL | 프론트가 `crypto.randomUUID()`로 만들어요. START·END·끼워 넣은 PAUSE 등 서버 이벤트는 서버가 만들어요 | 같은 이벤트를 다시 보내도 한 번만 저장되게 하는 멱등 키예요 |
+| id | CHAR(36) | PK | 서버가 만들어요 | DB 안에서 이벤트 한 건을 가리키는 키예요 |
+| session_id | CHAR(36) | FK → focus_sessions, NOT NULL |  | 어느 세션의 수련 일지인지 정해요 |
+| event_id | CHAR(36) | NOT NULL | 프론트가 `crypto.randomUUID()`로 만들어요. START·END·끼워 넣은 PAUSE 등 서버 이벤트는 서버가 만들어요 | 같은 이벤트를 다시 보내도 한 번만 저장되게 하는 멱등 키예요 |
 | seq | INT | NOT NULL | 세션 안에서 서버가 붙이는 순번. **같은 시각 이벤트의 순서를 정해요** (예: 화면 숨김 `PAUSE`와 출관 `END`가 같은 ms) | 순공 계산과 수련 일지 표시 순서를 확정해요 |
 | type | VARCHAR(20) | NOT NULL | 아래 표 | 순공 계산기가 상태 구간을 나누는 기준이고, 수련 일지에 표시돼요 |
 | source | VARCHAR(10) | NOT NULL | `USER`(버튼) / `AI`(카메라 판정) / `SYSTEM`(서버 자동) / `RECOVERY`(새로고침 복구) | 사용자 조작·AI 판정·서버 자동을 구분해 오탐 분석과 문의 대응에 써요 |
 | reason | VARCHAR(20) | NULL | `UNKNOWN`일 때 필수: `LOW_LIGHT` / `OCCLUDED` / `CAMERA_LOST` / `OTHER`. `PAUSE`일 때 선택: `OFFLINE` / `CONNECTION_GAP` / `HIDDEN` | 판정 불가·자동 일시정지의 원인을 남겨 안내 문구와 개선에 써요 |
-| occurred_at | TIMESTAMPTZ | NOT NULL | 상태가 바뀐 시각 (**프론트 시계**, 계산 기준) | 순공 계산에 쓰는 실제 상태 변화 시각이에요 |
-| payload | JSONB | NULL | AI 진단값만: 신뢰도, 밝기, 검출기 버전 등. **이미지·영상 금지** | 카메라 판정 품질(오탐·누락)을 검출기 버전별로 분석하는 데 써요 |
-| created_at | TIMESTAMPTZ | NOT NULL | **서버가 받은 시각.** `occurred_at`과 차이가 크면 시계 오류나 네트워크 지연을 의심할 수 있어요 | 서버가 받은 시각으로, 지연 전송·시계 오류를 찾아내요 |
+| occurred_at | DATETIME(6) | NOT NULL | 상태가 바뀐 시각 (**프론트 시계**, 계산 기준) | 순공 계산에 쓰는 실제 상태 변화 시각이에요 |
+| payload | JSON | NULL | AI 진단값만: 신뢰도, 밝기, 검출기 버전 등. **이미지·영상 금지** | 카메라 판정 품질(오탐·누락)을 검출기 버전별로 분석하는 데 써요 |
+| created_at | DATETIME(6) | NOT NULL | **서버가 받은 시각.** `occurred_at`과 차이가 크면 시계 오류나 네트워크 지연을 의심할 수 있어요 | 서버가 받은 시각으로, 지연 전송·시계 오류를 찾아내요 |
 
 - `UNIQUE (session_id, event_id)` — 같은 세션에 같은 이벤트가 두 번 저장되지 않아요. 이미 있으면 저장하지 않고 200 (02 명세).
 - `UNIQUE (session_id, seq)` · 인덱스 `(session_id, occurred_at, seq)`
@@ -811,12 +812,12 @@ focus_rate SMALLINT GENERATED ALWAYS AS (
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 구간 한 건을 가리키는 키예요 |
-| session_id | UUID | FK → focus_sessions, NOT NULL |  | 어느 세션의 구간인지 정해요. 다시 계산할 때 이 값으로 지우고 새로 만들어요 |
+| id | CHAR(36) | PK |  | 구간 한 건을 가리키는 키예요 |
+| session_id | CHAR(36) | FK → focus_sessions, NOT NULL |  | 어느 세션의 구간인지 정해요. 다시 계산할 때 이 값으로 지우고 새로 만들어요 |
 | seq | INT | NOT NULL | 구간 순서 | 수련 구간 띠를 그리는 순서예요 |
 | state | VARCHAR(10) | NOT NULL | `FOCUS` / `AWAY` / `UNKNOWN` / `PAUSED` | 구간 띠의 색과, 순공(FOCUS만)·이탈·일시정지 합계를 나누는 기준이에요 |
 | reason | VARCHAR(20) | NULL | UNKNOWN·PAUSE 구간의 사유 | 판정 불가·자동 일시정지 구간에 원인을 표시해요 |
-| started_at / ended_at | TIMESTAMPTZ | NOT NULL | **초 단위로 내림해서** 저장 | 자정을 넘는 세션을 날짜별로 나눠 일간 통계에 넣는 경계예요 |
+| started_at / ended_at | DATETIME(6) | NOT NULL | **초 단위로 내림해서** 저장 | 자정을 넘는 세션을 날짜별로 나눠 일간 통계에 넣는 경계예요 |
 | seconds | INT | NOT NULL | `ended_at - started_at` (정수 초) | 세션 결과 컬럼(`focus_seconds` 등)을 합산하는 재료예요 |
 
 - `UNIQUE (session_id, seq)` · `CHECK (ended_at >= started_at)`
@@ -836,16 +837,16 @@ erDiagram
     session_rewards ||--o{ inner_power_ledger : "지급·조정"
     users ||--o{ inner_power_ledger : "내공 원장"
     user_growth {
-        uuid user_id PK, FK
+        char(36) user_id PK, FK
         bigint inner_power "원장 합계 캐시"
         varchar realm_code "현재 경지 캐시"
         int version
-        timestamptz updated_at
+        datetime(6) updated_at
     }
     session_rewards {
-        uuid id PK
-        uuid session_id FK, UK "세션당 1건"
-        uuid user_id FK
+        char(36) id PK
+        char(36) session_id FK, UK "세션당 1건"
+        char(36) user_id FK
         varchar status "GRANTED, NOT_ELIGIBLE"
         int amount "최종 지급량"
         int base_minutes "순공 분"
@@ -854,19 +855,19 @@ erDiagram
         boolean penalized "폐관 집중률 0.5배"
         varchar reason_code "미지급 사유"
         varchar rule_version "보상 규칙 버전"
-        jsonb calc_input "계산에 쓴 값"
+        json calc_input "계산에 쓴 값"
         int version
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) created_at
+        datetime(6) updated_at
     }
     inner_power_ledger {
-        uuid id PK
-        uuid user_id FK
+        char(36) id PK
+        char(36) user_id FK
         varchar entry_type "SESSION_REWARD, REWARD_ADJUST"
         int amount "양수 또는 음수"
-        uuid session_reward_id FK
+        char(36) session_reward_id FK
         varchar memo
-        timestamptz created_at
+        datetime(6) created_at
     }
 ```
 
@@ -908,11 +909,11 @@ ORDER BY ranking;
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| user_id | UUID | PK, FK → users | 가입할 때 같이 만들어요 | PK라서 사용자당 성장 정보가 하나뿐이도록 보장해요 |
+| user_id | CHAR(36) | PK, FK → users | 가입할 때 같이 만들어요 | PK라서 사용자당 성장 정보가 하나뿐이도록 보장해요 |
 | inner_power | BIGINT | NOT NULL, 기본 0, CHECK ≥ 0 | **원장 합계의 캐시.** 원장과 다르면 원장이 맞아요 (10장 점검 쿼리 1) | 상태판의 내공과 다음 경지까지 남은 양을 원장 합산 없이 빠르게 보여 줘요 |
 | realm_code | VARCHAR(20) | NOT NULL, 기본 `SAMRYU` | 현재 경지 캐시. 경지 상승 연출("이류에 올랐어요")을 위해 이전 값과 비교해요. 재판정으로 내공이 줄어도 **내리지 않아요** (v0.4 확정) | 경지 이름 표시와 "경지 상승" 연출 판단에 써요 |
 | version | INT | NOT NULL | 출관 두 건이 동시에 끝나도 잔액이 꼬이지 않게 | 출관 두 건이 동시에 내공을 더해도 값이 꼬이지 않게 해요 |
-| updated_at | TIMESTAMPTZ | NOT NULL |  | 내공이 마지막으로 바뀐 시각이에요. 잔액 문의 때 확인해요 |
+| updated_at | DATETIME(6) | NOT NULL |  | 내공이 마지막으로 바뀐 시각이에요. 잔액 문의 때 확인해요 |
 
 - **연속 수련일 (v0.6 확정)** = 그날 하루 목표(`user_daily_goals`, 최소 60분)를 채운 날이 이어진 수예요. 오늘 아직 못 채웠으면 어제까지로 세요.
 - 총 순공, 수련 횟수, 연속 수련일, 입문 n일째, 오늘 내공은 **저장하지 않고 계산**해요 (세션·원장에서 바로 나와요). 느려지면 그때 캐시를 추가해요.
@@ -921,20 +922,20 @@ ORDER BY ranking;
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK | 패키지 설계의 `InnerPowerGrant` | 원장 항목이 "어느 판정에서 생긴 내공인지" 가리키는 키예요 |
-| session_id | UUID | FK → focus_sessions, NOT NULL, **UNIQUE** | **중복 지급 방지의 핵심** (M12 완료 기준) | 세션당 판정이 한 건만 생기게 해서 중복 지급을 막아요 |
-| user_id | UUID | FK → users, NOT NULL | 내역 조회용 | 무인 성장 화면의 "내공 획득 내역"을 사용자별로 조회해요 |
+| id | CHAR(36) | PK | 패키지 설계의 `InnerPowerGrant` | 원장 항목이 "어느 판정에서 생긴 내공인지" 가리키는 키예요 |
+| session_id | CHAR(36) | FK → focus_sessions, NOT NULL, **UNIQUE** | **중복 지급 방지의 핵심** (M12 완료 기준) | 세션당 판정이 한 건만 생기게 해서 중복 지급을 막아요 |
+| user_id | CHAR(36) | FK → users, NOT NULL | 내역 조회용 | 무인 성장 화면의 "내공 획득 내역"을 사용자별로 조회해요 |
 | status | VARCHAR(14) | NOT NULL | `GRANTED` / `NOT_ELIGIBLE` | 내역에 지급·미지급을 구분해 보여 줘요 |
 | amount | INT | NOT NULL, CHECK ≥ 0 | 최종 지급량 = `floor(base_minutes × multiplier)`. 0이면 `GRANTED`가 아니라 `NOT_ELIGIBLE` | 출관 결과와 내역에 보이는 최종 지급량이에요. 원장 합계와 대조하는 기준이에요 |
 | base_minutes | INT | NOT NULL | 기준 시간 = 순공 분(내림). 목표를 넘긴 시간도 포함 | 계산식 설명("순공 50분 × 1.2")의 앞부분이에요 |
-| multiplier | NUMERIC(3,2) | NOT NULL | 최종 배율: `1.00` / `1.20`(폐관 목표 달성) / `0.50`(폐관 집중률 70% 미만) | 계산식 설명의 배율 부분이에요 |
+| multiplier | DECIMAL(3,2) | NOT NULL | 최종 배율: `1.00` / `1.20`(폐관 목표 달성) / `0.50`(폐관 집중률 70% 미만) | 계산식 설명의 배율 부분이에요 |
 | goal_reached | BOOLEAN | NOT NULL, 기본 false | 폐관 수련에서 순공이 목표에 닿았는지 | "목표 달성 1.2배" 표시에 써요 |
 | penalized | BOOLEAN | NOT NULL, 기본 false | 폐관 수련 집중률 70% 미만 0.5배 적용 여부 | "집중률 70% 미만 0.5배" 표시와 적용 통계에 써요 |
 | reason_code | VARCHAR(30) | NULL | 미지급 사유: `BELOW_MIN_FOCUS`(순공 1분 미만), `SESSION_DISCARDED` | 내역의 미지급 사유 문구를 정해요 |
 | rule_version | VARCHAR(20) | NOT NULL | 어떤 보상 규칙으로 계산했는지 (예: `v1`) | 보상 규칙이 바뀌거나 버그가 있을 때 어느 규칙으로 계산했는지 골라 재판정해요 |
-| calc_input | JSONB | NOT NULL | 계산에 쓴 값: `{"kind":"SECLUSION","focusSeconds":3120,"targetSeconds":3000,"focusRate":82,"endReason":"USER"}` | "왜 이만큼 받았어요?" 문의에 계산 근거를 그대로 보여 줘요 |
+| calc_input | JSON | NOT NULL | 계산에 쓴 값: `{"kind":"SECLUSION","focusSeconds":3120,"targetSeconds":3000,"focusRate":82,"endReason":"USER"}` | "왜 이만큼 받았어요?" 문의에 계산 근거를 그대로 보여 줘요 |
 | version | INT | NOT NULL |  | 재판정이 동시에 일어나도 판정이 꼬이지 않게 해요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 처음 판정한 시각과 마지막 재판정 시각이에요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 처음 판정한 시각과 마지막 재판정 시각이에요 |
 
 - 보상 규칙 `v1` (v0.3 확정):
   - 기준 = 순공 분(내림). 목표를 넘긴 시간도 포함해요. 순공 1분 미만이면 0이라 `NOT_ELIGIBLE`이에요.
@@ -949,15 +950,16 @@ ORDER BY ranking;
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 원장 항목 하나를 가리키는 키예요 |
-| user_id | UUID | FK → users, NOT NULL |  | 사용자별 원장 합계(= 정확한 내공)를 구하는 기준이에요 |
+| id | CHAR(36) | PK |  | 원장 항목 하나를 가리키는 키예요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 사용자별 원장 합계(= 정확한 내공)를 구하는 기준이에요 |
 | entry_type | VARCHAR(20) | NOT NULL | `SESSION_REWARD`(출관 지급) / `REWARD_ADJUST`(보상 규칙 버그를 고친 뒤 재판정 차액, ±) | 지급과 재판정을 구분해 내역 표시와 점검에 써요 |
 | amount | INT | NOT NULL, CHECK ≠ 0 |  | 잔액 변화량이에요. 모두 더하면 그 사용자의 정확한 내공이에요 |
-| session_reward_id | UUID | FK → session_rewards, NOT NULL |  | 어느 출관 보상에서 생긴 항목인지 연결해 이중 지급을 막아요 |
+| session_reward_id | CHAR(36) | FK → session_rewards, NOT NULL |  | 어느 출관 보상에서 생긴 항목인지 연결해 이중 지급을 막아요 |
+| initial_session_reward_id | CHAR(36) | 생성 컬럼, UNIQUE | `SESSION_REWARD`이면 보상 판정 UUID, 나머지는 NULL | 최초 수련 보상 원장 행의 중복을 막아요 |
 | memo | VARCHAR(200) | NULL | 재판정이면 사유 필수 | 왜 다시 판정했는지 남겨요 |
-| created_at | TIMESTAMPTZ | NOT NULL |  | 원장 순서와 "오늘 내공 +N" 계산에 써요 |
+| created_at | DATETIME(6) | NOT NULL |  | 원장 순서와 "오늘 내공 +N" 계산에 써요 |
 
-- `UNIQUE (session_reward_id) WHERE entry_type = 'SESSION_REWARD'` — 판정 테이블에 이어 **이중 지급 2차 방어선**이에요.
+- `entry_type = 'SESSION_REWARD'`일 때만 `session_reward_id`를 담는 생성 컬럼 `initial_session_reward_id`에 UNIQUE — 판정 테이블에 이어 **이중 지급 2차 방어선**이에요.
 - `CHECK (entry_type <> 'REWARD_ADJUST' OR memo IS NOT NULL)`
 - 인덱스: `(user_id, created_at DESC)` — 내 내역 · `(created_at)` — 오늘·이번 달 랭킹
 - **UPDATE·DELETE를 하지 않아요.** 틀린 지급은 음수 항목으로 바로잡아요. 그래서 "왜 내공이 이만큼이에요?" 문의에 항목 하나하나로 답할 수 있어요.
@@ -976,42 +978,42 @@ erDiagram
     room_invites |o--o{ room_participations : "입장에 쓴 코드"
     study_rooms ||--o{ room_activity_logs : "방 활동"
     study_rooms {
-        uuid id PK
-        uuid host_id FK "지금 방장"
+        char(36) id PK
+        char(36) host_id FK "지금 방장"
         varchar name
         smallint capacity "2~6"
         varchar status "OPEN, CLOSED"
-        timestamptz closed_at
+        datetime(6) closed_at
         int version
-        timestamptz created_at
-        timestamptz updated_at
+        datetime(6) created_at
+        datetime(6) updated_at
     }
     room_invites {
-        uuid id PK
-        uuid room_id FK
+        char(36) id PK
+        char(36) room_id FK
         char code UK "하이픈 없이 6자리"
-        uuid issued_by FK
-        timestamptz expires_at "발급 후 24시간"
-        timestamptz revoked_at "재발급하면 채움"
-        timestamptz created_at
+        char(36) issued_by FK
+        datetime(6) expires_at "발급 후 24시간"
+        datetime(6) revoked_at "재발급하면 채움"
+        datetime(6) created_at
     }
     room_participations {
-        uuid id PK
-        uuid room_id FK
-        uuid user_id FK
-        uuid invite_id FK "방 만든 사람은 NULL"
-        timestamptz video_consented_at "이번 입장 영상 공유 동의"
-        timestamptz joined_at
-        timestamptz left_at "NULL이면 방 안"
+        char(36) id PK
+        char(36) room_id FK
+        char(36) user_id FK
+        char(36) invite_id FK "방 만든 사람은 NULL"
+        datetime(6) video_consented_at "이번 입장 영상 공유 동의"
+        datetime(6) joined_at
+        datetime(6) left_at "NULL이면 방 안"
         varchar leave_reason
     }
     room_activity_logs {
-        uuid id PK
-        uuid room_id FK
-        uuid user_id FK
+        char(36) id PK
+        char(36) room_id FK
+        char(36) user_id FK
         varchar type "JOINED, LEFT, SHARE_ON ..."
-        jsonb payload
-        timestamptz created_at
+        json payload
+        datetime(6) created_at
     }
 ```
 
@@ -1021,14 +1023,14 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 초대 코드·참여 기록·활동 로그가 가리키는 키예요 |
-| host_id | UUID | FK → users, NOT NULL | 지금 방장. 처음에는 만든 사람 | 초대 코드 재발급 같은 방장 권한을 확인해요 |
+| id | CHAR(36) | PK |  | 초대 코드·참여 기록·활동 로그가 가리키는 키예요 |
+| host_id | CHAR(36) | FK → users, NOT NULL | 지금 방장. 처음에는 만든 사람 | 초대 코드 재발급 같은 방장 권한을 확인해요 |
 | name | VARCHAR(40) | NOT NULL | 방장이 나중에 바꿀 수 있어요 (v0.6) | 수련방 화면과 초대 화면에 보이는 이름이에요 |
 | capacity | SMALLINT | NOT NULL, 기본 6, CHECK 2~6 | 최대 인원. 방을 만들 때 방장이 2~6명 중 골라요 (v0.3 확정). 나중에 바꿀 때는 지금 방 안 인원보다 적게 할 수 없어요 (v0.6) | 입장할 때 정원을 넘지 않게 검사해요 |
 | status | VARCHAR(10) | NOT NULL, 기본 `OPEN` | `OPEN` / `CLOSED` | 닫힌 방에 입장하지 못하게 막아요 |
-| closed_at | TIMESTAMPTZ | NULL | 마지막 사람이 나간 시각 | 방이 언제 닫혔는지, 정리 대상인지 판단해요 |
+| closed_at | DATETIME(6) | NULL | 마지막 사람이 나간 시각 | 방이 언제 닫혔는지, 정리 대상인지 판단해요 |
 | version | INT | NOT NULL |  | 방장 변경과 닫기가 동시에 일어날 때 덮어쓰기를 막아요 |
-| created_at / updated_at | TIMESTAMPTZ | NOT NULL |  | 방 개설·수정 시각이에요 |
+| created_at / updated_at | DATETIME(6) | NOT NULL |  | 방 개설·수정 시각이에요 |
 
 - **방 설정 변경 (v0.6 확정):** 방장만 이름·정원을 바꿔요. 방 행을 잠그고 지금 인원을 센 뒤 정원을 고쳐요(입장과 같은 잠금). `ROOM_UPDATED` 로그를 남겨요.
 - **코드로만 들어와요 (v0.3 확정).** 공개 방 목록이 없어서 v0.2의 `visibility` 컬럼을 뺐어요.
@@ -1042,16 +1044,17 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 참여 기록이 어떤 초대로 들어왔는지 가리킬 때 쓰는 키예요 |
-| room_id | UUID | FK → study_rooms, NOT NULL |  | 이 코드로 들어가는 방을 정해요 |
+| id | CHAR(36) | PK |  | 참여 기록이 어떤 초대로 들어왔는지 가리킬 때 쓰는 키예요 |
+| room_id | CHAR(36) | FK → study_rooms, NOT NULL |  | 이 코드로 들어가는 방을 정해요 |
 | code | CHAR(6) | NOT NULL, **UNIQUE** | `HWZ-24X` → `HWZ24X`로 저장. 프론트 `invitationCode()`와 같은 정규화. **한 번 쓴 코드는 다시 쓰지 않아요** | 사용자가 입력한 초대 코드·링크와 맞춰 방을 찾아요 |
-| issued_by | UUID | FK → users, NOT NULL |  | 누가 코드를 발급했는지 남겨요 |
-| expires_at | TIMESTAMPTZ | NOT NULL | **발급 시각 + 24시간** (v0.3 확정) | 만료된 코드로 입장하지 못하게 막고 "초대 코드가 만료됐어요" 안내를 정해요 |
-| revoked_at | TIMESTAMPTZ | NULL | 재발급하거나 방이 닫히면 채워요 | 재발급 이후 옛 코드로 들어오지 못하게 막아요 |
-| created_at | TIMESTAMPTZ | NOT NULL |  | 발급 시각이에요. 초대 문의 때 확인해요 |
+| issued_by | CHAR(36) | FK → users, NOT NULL |  | 누가 코드를 발급했는지 남겨요 |
+| expires_at | DATETIME(6) | NOT NULL | **발급 시각 + 24시간** (v0.3 확정) | 만료된 코드로 입장하지 못하게 막고 "초대 코드가 만료됐어요" 안내를 정해요 |
+| revoked_at | DATETIME(6) | NULL | 재발급하거나 방이 닫히면 채워요 | 재발급 이후 옛 코드로 들어오지 못하게 막아요 |
+| live_room_id | CHAR(36) | 생성 컬럼, UNIQUE | 회수되지 않은 코드의 방 UUID, 나머지는 NULL | 한 방의 미회수 코드 수를 제한해요 |
+| created_at | DATETIME(6) | NOT NULL |  | 발급 시각이에요. 초대 문의 때 확인해요 |
 
-- `UNIQUE (room_id) WHERE revoked_at IS NULL` — 방마다 살아 있는 코드는 1개.
-- 유효한 코드 = `revoked_at IS NULL AND expires_at > now()` 이고 방이 `OPEN`.
+- `revoked_at IS NULL`일 때만 `room_id`를 담는 생성 컬럼 `live_room_id`에 UNIQUE를 걸어요. 재발급할 때는 만료 여부와 관계없이 기존 코드를 먼저 회수해요.
+- 유효한 코드 = `revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(6)` 이고 방이 `OPEN`.
 - v0.2의 "발급한 날 자정까지"는 23시 50분에 발급하면 10분짜리 코드가 돼서 24시간으로 바꿨어요.
 - 코드 컬럼을 방에 두지 않고 따로 뺀 이유: "어제 받은 코드가 안 돼요" 문의에 **언제 발급됐고 언제 만료·재발급됐는지** 바로 답할 수 있어요.
 
@@ -1059,17 +1062,18 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 입장 한 번을 가리키는 키예요 |
-| room_id | UUID | FK → study_rooms, NOT NULL |  | 어느 방에 들어갔는지 정해요. 방 API 권한 검사(지금 이 방 안에 있는가)의 기준이에요 |
-| user_id | UUID | FK → users, NOT NULL |  | 누가 들어갔는지 정해요. "한 번에 한 방" 제약의 기준이에요 |
-| invite_id | UUID | FK → room_invites, NULL | 입장에 쓴 코드. 방을 만든 사람은 NULL | 어떤 초대 코드로 들어왔는지 추적해요. 코드 유출 대응에 써요 |
-| video_consented_at | TIMESTAMPTZ | NULL | **이번 입장에서** 영상 공유에 동의한 시각. 들어올 때마다 새로 받아요 (v0.3 확정) | 동의 화면을 거쳤다는 증빙이에요. 이 값이 없으면 영상 공유를 켤 수 없어요 |
-| joined_at | TIMESTAMPTZ | NOT NULL | 입장 시각 | 참여자 목록 정렬에 써요 |
-| left_at | TIMESTAMPTZ | NULL | NULL이면 지금 방 안 | 지금 방 안에 있는지 판단하고, 정원 계산은 이 값이 NULL인 행만 세요 |
+| id | CHAR(36) | PK |  | 입장 한 번을 가리키는 키예요 |
+| room_id | CHAR(36) | FK → study_rooms, NOT NULL |  | 어느 방에 들어갔는지 정해요. 방 API 권한 검사(지금 이 방 안에 있는가)의 기준이에요 |
+| user_id | CHAR(36) | FK → users, NOT NULL |  | 누가 들어갔는지 정해요. "한 번에 한 방" 제약의 기준이에요 |
+| invite_id | CHAR(36) | FK → room_invites, NULL | 입장에 쓴 코드. 방을 만든 사람은 NULL | 어떤 초대 코드로 들어왔는지 추적해요. 코드 유출 대응에 써요 |
+| video_consented_at | DATETIME(6) | NULL | **이번 입장에서** 영상 공유에 동의한 시각. 들어올 때마다 새로 받아요 (v0.3 확정) | 동의 화면을 거쳤다는 증빙이에요. 이 값이 없으면 영상 공유를 켤 수 없어요 |
+| joined_at | DATETIME(6) | NOT NULL | 입장 시각 | 참여자 목록 정렬에 써요 |
+| left_at | DATETIME(6) | NULL | NULL이면 지금 방 안 | 지금 방 안에 있는지 판단하고, 정원 계산은 이 값이 NULL인 행만 세요 |
+| present_user_id | CHAR(36) | 생성 컬럼, UNIQUE | 방 안에 있는 사용자의 UUID, 나머지는 NULL | 사용자별 참여 중인 방을 하나로 제한해요 |
 | leave_reason | VARCHAR(16) | NULL | `LEFT`(직접 나감) / `DISCONNECTED`(연결이 끊기고 2분 안에 돌아오지 않음) / `ROOM_CLOSED` / `WITHDRAWN`(탈퇴 신청) | 왜 나갔는지 남겨 연결 문제를 분석해요 |
 
-- `UNIQUE (user_id) WHERE left_at IS NULL` — **한 번에 한 방**에만 있어요.
-- `CHECK ((left_at IS NULL) = (leave_reason IS NULL))` · 인덱스 `(room_id) WHERE left_at IS NULL` — 방 안 사람 수
+- `left_at IS NULL`일 때만 `user_id`를 담는 생성 컬럼 `present_user_id`에 UNIQUE — **한 번에 한 방**에만 있어요.
+- `CHECK ((left_at IS NULL) = (leave_reason IS NULL))` · 인덱스 `(room_id, left_at)` — 방 안 사람 수
 - 다시 들어오면 **새 행**이 생기고 영상 공유 동의도 다시 받아요.
 - **내보내기(추방)는 없어요** (v0.3 확정). v0.2의 `KICKED`를 뺐어요.
 - 영상 공유를 지금 켰는지, 온라인인지 같은 **실시간 상태는 DB에 쓰지 않아요** (서버 메모리). 켜고 끈 기록은 `room_activity_logs`에 남아요.
@@ -1079,12 +1083,12 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
-| id | UUID | PK |  | 로그 한 건을 가리키는 키예요 |
-| room_id | UUID | FK → study_rooms, NOT NULL |  | 어느 방의 활동인지 정해요. 방 활동 목록을 이 값으로 조회해요 |
-| user_id | UUID | FK → users, NULL | 시스템 이벤트면 NULL | 누구의 활동인지 표시해요 ("하늘님이 입장했어요") |
+| id | CHAR(36) | PK |  | 로그 한 건을 가리키는 키예요 |
+| room_id | CHAR(36) | FK → study_rooms, NOT NULL |  | 어느 방의 활동인지 정해요. 방 활동 목록을 이 값으로 조회해요 |
+| user_id | CHAR(36) | FK → users, NULL | 시스템 이벤트면 NULL | 누구의 활동인지 표시해요 ("하늘님이 입장했어요") |
 | type | VARCHAR(20) | NOT NULL | `ROOM_CREATED` / `JOINED` / `LEFT` / `SHARE_ON` / `SHARE_OFF` / `INVITE_REISSUED` / `HOST_CHANGED` / `ROOM_UPDATED` / `DISCONNECTED` / `RECONNECTED` / `ROOM_CLOSED` | 방 활동 문구를 정하고, 연결 문제를 분석할 때 종류별로 걸러요 |
-| payload | JSONB | NULL | 예: 끊김 사유, 재연결까지 걸린 시간 | 끊김 사유 같은 상세 정보를 남겨 연결 문제를 분석해요 |
-| created_at | TIMESTAMPTZ | NOT NULL |  | 방 활동 목록의 시각 표시와 순서예요 |
+| payload | JSON | NULL | 예: 끊김 사유, 재연결까지 걸린 시간 | 끊김 사유 같은 상세 정보를 남겨 연결 문제를 분석해요 |
+| created_at | DATETIME(6) | NOT NULL |  | 방 활동 목록의 시각 표시와 순서예요 |
 
 - 인덱스: `(room_id, created_at DESC)`
 - PC12 "방 활동" 목록에 쓰고, "영상이 안 보였어요" 같은 문의에서 연결이 언제 끊겼는지 확인하는 데 써요.
@@ -1140,14 +1144,15 @@ erDiagram
 ## 7. 시간 · 날짜 규칙
 
 - **한국 사용자만 대상이에요 (v0.3 확정).** 서비스 시간대는 `Asia/Seoul` 하나예요. v0.2의 `users.timezone`(집계 시간대)과 세션 `timezone` 스냅샷을 뺐어요. 서버 코드는 설정값 하나(`app.zone=Asia/Seoul`)를 `ZoneId`로 써요.
-- **저장:** 시각은 UTC `TIMESTAMPTZ`, `hibernate.jdbc.time_zone=UTC` (지금 설정 그대로). 한국은 서머타임이 없어서 하루가 항상 24시간이에요.
+- **저장:** MyBatis가 Java `Instant`를 UTC `LocalDateTime`으로 바꿔 `DATETIME(6)`에 저장해요. 읽을 때는 UTC 오프셋을 붙여 `Instant`로 돌아와요. JDBC 연결 시간대는 `+00:00`이에요.
 - **날짜만 있는 값:** 시험 날짜, 하루 목표 적용일, 반복 시작·종료일은 한국 날짜 `DATE`예요.
-- **계획:** 시작·끝 시각(`TIMESTAMPTZ`)이라 자정을 넘을 수 있어요 (4-3).
+- **계획:** 시작·끝 시각(`DATETIME(6)`)이라 자정을 넘을 수 있어요 (4-3).
 - **수련록 · 통계:** "한국 시간 그날 0시 ~ 다음 날 0시"를 UTC로 바꿔 `started_at` 인덱스로 찾아요.
 - **자정을 넘는 세션:** `focus_segments`의 FOCUS 구간을 날짜 경계와 겹치는 만큼만 더해요.
   ```sql
-  -- :from, :to = 한국 시간 그날 0시 ~ 다음 날 0시
-  SELECT COALESCE(SUM(EXTRACT(EPOCH FROM LEAST(g.ended_at, :to) - GREATEST(g.started_at, :from)))::int, 0)
+  -- :from, :to = 한국 시간의 날짜 경계를 UTC로 변환한 값
+  SELECT COALESCE(SUM(TIMESTAMPDIFF(SECOND,
+                       GREATEST(g.started_at, :from), LEAST(g.ended_at, :to))), 0)
   FROM focus_segments g
   JOIN focus_sessions s ON s.id = g.session_id
   WHERE s.user_id = :userId AND s.status = 'ENDED' AND g.state = 'FOCUS'
@@ -1161,23 +1166,18 @@ erDiagram
 
 ---
 
-## 8. 구현 메모 (JPA · 마이그레이션 · 운영)
+## 8. 구현 메모 (MyBatis · 마이그레이션 · 운영)
 
-- **Flyway를 도입하는 것을 권해요.** 지금 `ddl-auto: update`로는 아래가 **만들어지지 않거나 깨져요.**
-  - 부분 UNIQUE(`WHERE status = 'ACTIVE'`), EXCLUDE, 생성 컬럼, 대부분의 CHECK — JPA 어노테이션으로 표현할 수 없어요. "진행 중 세션 1개" 같은 보장이 **조용히 빠진 채로** 돌아가요.
-  - Hibernate 6 이상은 `@Enumerated(STRING)` 컬럼에 `CHECK (col IN (...))`를 만들어요. 나중에 enum 값을 추가해도 `update`는 이 CHECK를 고치지 않아서 **새 값을 저장할 때 오류**가 나요.
-  - 컬럼 이름을 바꾸면 새 컬럼만 생기고 옛 컬럼이 남아요.
-- 제안: `db/migration/V1__init.sql`로 전체 스키마를 만들고(`CREATE EXTENSION btree_gist` 포함), local은 `ddl-auto: validate`로 바꿔 엔티티와 스키마가 다르면 서버가 뜨지 않게 해요.
-- **UUID:** 엔티티 id는 `java.util.UUID`. 저장 전에 앱이 UUIDv7을 만들어 넣어요(Hibernate `@UuidGenerator`의 시간 순 방식 또는 작은 유틸). DB 기본값 `uuidv7()`은 SQL로 직접 넣을 때용이에요.
-- `version` 컬럼은 `@Version`, JSONB는 `@JdbcTypeCode(SqlTypes.JSON)`, soft delete 조회는 `@SQLRestriction("deleted_at IS NULL")`, `weekdays`는 `@JdbcTypeCode(SqlTypes.ARRAY)`로 `Short[]`에 매핑해요.
-- 생성 컬럼(`focus_rate`, `overflow_seconds`)은 `@Generated(event = {INSERT, UPDATE})` + `@Column(insertable = false, updatable = false)`로 매핑해요. 엔티티는 값을 쓰지 않고, 저장한 뒤 DB가 계산한 값을 다시 읽어 와요.
-- **이벤트 묶음 저장:** 묶음 하나를 한 트랜잭션으로 처리해요. 세션 행을 잠그고(`@Lock(PESSIMISTIC_WRITE)`) `seq`를 붙이고 `last_seen_at`을 갱신해요. "마지막 이벤트 시각 ≤ occurredAt" 검사(02 명세 7-3)가 동시 요청에서도 맞게 돼요.
-- **정기 작업:** ① 매분: 일시정지 1시간·연결 끊김 1시간 세션 자동 종료 ② 매일 새벽: 탈퇴 30일 지난 계정 정리 ③ 매일 새벽: 90일 지난 방 활동 로그 삭제. 서버가 2대 이상 뜨면 같은 작업이 겹치지 않게 ShedLock 같은 잠금을 써요. 모든 작업을 다시 돌려도 결과가 같게 만들었어요(조건부 UPDATE·DELETE). 반복 계획은 저장할 때 다 만들어서 정기 작업이 없어요.
-- **운영과 스테이징 DB 분리:** 인프라 그림에서 운영과 스테이징 Spring Boot가 같은 PostgreSQL을 써요. 같은 서버를 쓰더라도 **데이터베이스와 접속 계정을 나눠요**(예: `learningmate` / `learningmate_staging`). 스테이징 계정은 운영 데이터베이스에 접속할 권한이 없어야 해요. 스테이징 마이그레이션 실수가 운영 데이터를 건드리지 않아요.
-- **백업:** 인프라 그림대로 `pg_dump` → 암호화 → rclone → Google Drive 흐름이 보통 쓰는 방식이에요. 권하는 설정은 ① 매일 1회 `pg_dump -Fc`(압축된 사용자 지정 형식) ② 보관은 일간 7개·주간 4개·월간 3개 ③ 운영과 스테이징 따로 ④ **한 달에 한 번 빈 DB에 복원해 보기**예요. 복원해 보지 않은 백업은 있는지 없는지 모르는 백업이에요. 마지막 백업 이후 몇 분 단위까지 되살려야 하면 WAL 보관(pgBackRest, WAL-G)을 더해요.
+- **스키마:** MySQL 8.4 InnoDB의 초기 스키마는 [Flyway V1](../../backend/src/main/resources/db/migration/V1__init.sql)에서 만들어요. [V3](../../backend/src/main/resources/db/migration/V3__enforce_boolean_domains.sql)는 MySQL의 불리언 플래그를 0 또는 1로 제한해요. 이후 변경은 새 버전의 마이그레이션으로 적용하고 `flyway_schema_history`와 실제 MySQL 통합 테스트로 스키마와 SQL을 확인해요.
+- **DAO:** 서비스 인터페이스의 구현체에서 트랜잭션을 관리하고, `@Mapper` DAO와 [XML 매퍼](../../backend/src/main/resources/mapper)가 쿼리를 실행해요. Java UUID와 UTC 시각은 타입 핸들러로 변환해요. JSON은 문자열로 전달하고 MySQL의 JSON 컬럼과 제약으로 형식과 구조를 확인해요.
+- **동시 수정:** 버전이 있는 대상은 `UPDATE ... SET version = version + 1 ... WHERE ... AND version = #{version}`으로 수정해요. 갱신된 행이 없으면 버전 충돌을 확인해요.
+- **생성 컬럼:** `focus_rate`와 `overflow_seconds`는 SELECT로 읽어요. 조건부 중복 방지 컬럼은 조건에 맞는 행에만 키를 만들어요. UNIQUE 인덱스는 여러 NULL을 허용해서 나머지 행의 이력을 보관할 수 있어요. [MySQL 생성 컬럼](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html)
+- **입관과 이벤트:** 입관 시 사용자 행을 잠그고 세션과 START 이벤트를 한 트랜잭션에서 저장해요. 후속 이벤트 묶음 구현에서는 세션 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 `seq` 배정과 `last_seen_at` 갱신을 같이 처리해요.
+- **정기 작업 설계:** 매분 일시정지·연결 끊김 1시간인 세션을 자동 종료하고, 매일 새벽 탈퇴 30일 지난 계정과 90일 지난 방 활동 로그를 정리해요. 서버가 여러 대일 때는 작업 잠금을 사용하고, 조건부 UPDATE·DELETE로 재실행할 수 있게 구현해요. 반복 계획은 저장할 때 날짜별 행을 만들어요.
+- **운영과 스테이징 DB 분리:** 같은 MySQL 서버를 사용해도 데이터베이스와 접속 계정을 분리해요 (예: `learningmate` / `learningmate_staging`). 스테이징 계정에는 운영 DB 권한을 부여하지 않아요.
+- **백업 계획:** 운영·스테이징별로 매일 `mysqldump --single-transaction`으로 덤프를 만들고, 암호화한 뒤 rclone으로 Google Drive에 보관해요. 보관 주기는 일간 7개·주간 4개·월간 3개예요. 매달 빈 DB에 `mysql` 클라이언트로 복원해 확인해요. 특정 시점으로 복구해야 할 때는 덤프 시점의 위치와 MySQL 바이너리 로그를 보관하고 `mysqlbinlog`로 적용해요. [MySQL 백업 정책](https://dev.mysql.com/doc/refman/8.4/en/backup-policy.html)
 - **로그인 유지 (v0.5 확정):** 한 번 로그인하면 새 탭·새 창, 브라우저를 닫았다 열어도, 서버를 다시 띄워도 로그인돼 있어요.
-  - 지금은 세션 쿠키에 만료 시각이 없어서 브라우저를 닫으면 사라지고, 서버 메모리 세션이라 재시작하면 풀리고, 12시간 쓰지 않으면 끝나요.
-  - 세션 저장소: **Spring Session JDBC**. 테이블 `spring_session`, `spring_session_attributes`는 Spring이 주는 스키마를 Flyway `V1`에 그대로 넣어요. 이 ERD의 20개 테이블에는 세지 않아요.
+  - 세션 저장소: **Spring Session JDBC**. [Flyway V2](../../backend/src/main/resources/db/migration/V2__spring_session_mysql_table_names.sql) 적용 후 테이블 이름은 Spring Session JDBC의 MySQL 기본값인 `SPRING_SESSION`과 `SPRING_SESSION_ATTRIBUTES`예요. 세션 속성은 MySQL `BLOB`에 바이너리로 저장해요. 이 ERD의 20개 테이블에는 세지 않아요.
   - 기간: **마지막 사용부터 30일.** API를 쓸 때마다 30일이 다시 시작돼요 (`server.servlet.session.timeout: 30d`). 쿠키는 로그인할 때 한 번만 내려가서 요청마다 갱신되지 않으므로, 쿠키 수명(`Max-Age`)은 1년으로 넉넉히 두고 실제 유지 기간은 서버 세션 30일이 정해요. 수련 중 401이 나지 않는다는 기존 목표도 그대로 지켜져요.
   - 쿠키: 이름 `SESSION`, `HttpOnly`, `SameSite=Lax`, 배포 환경은 `Secure`. 쿠키 설정은 내장 서버가 뜰 때만 적용돼서 MockMvc 테스트로는 확인할 수 없어요 (`LoginSessionPersistenceTest`는 RANDOM_PORT). 로그인 직후 세션 id를 바꿔요(세션 고정 방지, 01 명세 그대로).
   - 세션에 사용자 id를 `PRINCIPAL_NAME_INDEX_NAME`으로 넣어 둬요. **탈퇴하면 그 사용자의 모든 세션을 한 번에 지워요.** 로그아웃은 지금 브라우저의 세션만 지워요.
@@ -1192,9 +1192,9 @@ erDiagram
 |---|---|---|
 | 이벤트 응답을 못 받아 같은 이벤트를 다시 보냄 | `UNIQUE (session_id, event_id)` | 저장하지 않고 200 (02 명세) |
 | 입관 응답을 못 받아 다시 시작 | `UNIQUE (user_id, client_key)` | 같은 세션을 돌려줘요 |
-| 탭 두 개에서 동시에 입관 | 부분 UNIQUE `(user_id) WHERE ACTIVE` | 하나는 409 |
+| 탭 두 개에서 동시에 입관 | `active_user_id` 생성 컬럼의 UNIQUE | 하나는 409 |
 | 다른 기기에서 진행 중 수련에 이벤트를 보냄 | `client_device_id` 비교 | 409 `SESSION_ON_OTHER_DEVICE`, 다른 기기는 출관만 |
-| 출관 응답 유실 후 재시도 | `status = ENDED`면 저장된 결과 반환 + `session_rewards.session_id` UNIQUE + 원장 부분 UNIQUE | 기록 1건, 보상 1건 (M12) |
+| 출관 응답 유실 후 재시도 | `status = ENDED`면 저장된 결과 반환 + `session_rewards.session_id` UNIQUE + 원장 `initial_session_reward_id`의 UNIQUE | 기록 1건, 보상 1건 (M12) |
 | 인터넷이 끊김 | 프론트 자동 일시정지 + 서버 2분 공백 규칙 | 끊긴 시간은 순공에 들어가지 않아요 |
 | 브라우저를 닫거나 끊긴 채 돌아오지 않음 | `last_seen_at` + 매분 작업 | 1시간 뒤 마지막 연락 시각으로 자동 종료 (`CONNECTION_LOST`) |
 | 일시정지한 채 잊고 떠남 | `state_changed_at` + 매분 작업 | 1시간 뒤 일시정지 시작 시각으로 자동 종료 (`PAUSE_TIMEOUT`) |
@@ -1207,19 +1207,19 @@ erDiagram
 | 같은 시각 이벤트 순서가 뒤바뀜 | `session_events.seq` | 계산은 `(occurred_at, seq)` 순 |
 | AI 오탐·누락 분석 | `source`, `payload`(검출기 버전·신뢰도) | 버전별 오탐 비교. 이미지는 없음 |
 | 과목을 지움 | FK `SET NULL` · `CASCADE` | 지난 기록은 과목 없음으로, 시험 연결은 삭제. 기록 자체와 내공은 그대로 |
-| 두 탭에서 같은 새 과목 이름을 동시에 입력 | UNIQUE + `ON CONFLICT DO NOTHING` | 과목 1개 |
+| 두 탭에서 같은 새 과목 이름을 동시에 입력 | 사용자 행 잠금 + 이름 조회와 UNIQUE | 과목 1개 |
 | 두 탭에서 같은 계획·설정을 수정 | `version` | 나중 저장이 409 → 화면 새로고침 안내 |
-| 두 탭에서 겹치는 계획을 동시에 저장 | EXCLUDE 제약 | 하나만 저장 |
+| 두 탭에서 겹치는 계획을 동시에 저장 | 사용자 행 잠금 + 겹침 검사 | 하나만 저장 |
 | 반복 계획 저장이 중간에 실패 | 규칙과 날짜별 행을 한 트랜잭션으로 + `UNIQUE (series_id, occurrence_date)` | 전부 저장되거나 하나도 안 돼요 |
-| 출관하며 계획을 밀다가 실패 | 한 트랜잭션 + 커밋할 때 검사하는 EXCLUDE | 전부 밀리거나 하나도 안 밀려요 |
-| 두 사람이 같은 무호를 동시에 고름 | `UNIQUE (lower(nickname))` | 한 명은 409 `NICKNAME_TAKEN` |
+| 출관하며 계획을 밀다가 실패 | 사용자 행 잠금 + 최종 배치 검사 + 한 트랜잭션 | 전부 밀리거나 하나도 안 밀려요 |
+| 두 사람이 같은 무호를 동시에 고름 | `nickname_lower`의 UNIQUE | 한 명은 409 `NICKNAME_TAKEN` |
 | 마지막 자리에 두 명이 동시에 입장 | 방 행 `FOR UPDATE` | 한 명만 입장 |
 | "초대 코드가 안 돼요" | `room_invites` 이력 | 만료·재발급 시각 확인 |
 | "영상 공유에 동의한 적 없어요" | `video_consented_at`, `room_activity_logs` | 입장별 동의 시각과 공유 켜고 끈 시각 확인 |
 | 탈퇴하고 나서 마음이 바뀜 | `status = WITHDRAWN` 30일 유지 | 같은 소셜 계정으로 로그인해 복구 |
 | 주소의 id를 바꿔 남의 기록을 찔러 봄 | UUID + 소유자 검사 | 추측할 수 없고, 맞혀도 404 |
 | 실수로 사용자·과목 하드 삭제 시도 | FK `RESTRICT` | DB가 거부 |
-| 엔티티와 DB 스키마가 어긋남 | Flyway + `ddl-auto: validate` | 서버 시작 시 바로 실패 |
+| 스키마 변경 누락 또는 매퍼 SQL 불일치 | Flyway 이력 검사와 실제 MySQL 통합 테스트 | 마이그레이션 오류는 시작 시, SQL 불일치는 해당 테스트에서 확인 |
 | DB를 통째로 잃음 | 매일 백업 + 매달 복원 연습 (8장) | 마지막 백업 시점으로 복원 |
 
 ---
@@ -1240,8 +1240,8 @@ HAVING g.inner_power <> COALESCE(SUM(l.amount), 0);
 SELECT id, user_id, current_state, state_changed_at, last_seen_at
 FROM focus_sessions
 WHERE status = 'ACTIVE'
-  AND (last_seen_at < now() - interval '65 minutes'
-       OR (current_state = 'PAUSED' AND state_changed_at < now() - interval '65 minutes'));
+  AND (last_seen_at < UTC_TIMESTAMP(6) - INTERVAL 65 MINUTE
+       OR (current_state = 'PAUSED' AND state_changed_at < UTC_TIMESTAMP(6) - INTERVAL 65 MINUTE));
 
 -- 3. 종료됐는데 보상 판정이 없는 세션
 SELECT s.id
@@ -1286,7 +1286,7 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 - `id`: `BIGINT` → `UUID`, 화면 번호는 `round_no`
 - 이름 변경: `goal` → `title` (집중 목표 시간 `target_seconds`, 하루 목표와 헷갈리지 않게)
 - 추가: `round_no`, `client_key`, `kind`, `subject_id`, `exam_id`, `plan_id`, `target_seconds`, `place_code`, `state_changed_at`, `end_reason`, `client_app_version`, `client_platform`, `last_seen_at`, `overflow_seconds`·`focus_rate`(생성 컬럼), `calc_version`, `calculated_at`, `version`, `updated_at`
-- `status`에 `DISCARDED` 추가 · 부분 UNIQUE `(user_id) WHERE status = 'ACTIVE'` 추가 (02 명세는 `(user_id, status)` 일반 인덱스)
+- `status`에 `DISCARDED` 추가 · 조건부 생성 컬럼 `active_user_id`의 UNIQUE로 사용자당 진행 중 세션 1개 보장
 
 **02 폐관 수련 — `session_events`**
 - 추가: `seq`, `source`, `payload` · `event_id` UNIQUE 범위를 세션 안으로
@@ -1332,7 +1332,7 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 | 2. 비전과 개인 학습 | `exams`, `exam_subjects`, `plan_series`, `plans` | 수련 일정(반복 포함), 다가오는 시험, 순공 통계 |
 | 3. 그룹과 보상 | `user_growth`, `session_rewards`, `inner_power_ledger`, `study_rooms`, `room_invites`, `room_participations`, `room_activity_logs` | 무인 상태판, 수련 상세 내공, 문파 랭킹, 합동 수련방 |
 
-1단계 세션 테이블에 `plan_id`, `exam_id` 컬럼은 처음부터 만들어 두고(NULL), FK만 해당 단계에서 걸어도 돼요.
+Flyway V1은 이 설계의 테이블과 외래 키를 모두 만들어요. 현재 수련 API는 입관까지 구현되어 있어요. 계획 편집·겹침 검사와 출관 시 계획 이동은 2단계 기능에서 구현해요.
 
 ---
 
@@ -1444,7 +1444,7 @@ WHERE p.left_at IS NULL AND r.status = 'CLOSED';
 | 20 | 자정을 넘는 계획은 다음 날로 이어짐 | `plans.starts_at`·`ends_at` |
 | 21 | 반복 계획(매일, 고른 요일)과 계획 색 | `plan_series`, `color_key` |
 | 25 | 계획은 자유롭게 수정 (지난 날짜, 완료한 계획 포함. v0.6에서 완료 기능 삭제) | `plans` |
-| 26 | 계획 시간이 겹치지 않게 막음 | `plans` EXCLUDE |
+| 26 | 계획 시간이 겹치지 않게 막음 | 계획 쓰기 트랜잭션에서 사용자 행 잠금과 겹침 검사 |
 | 27 | 목표를 넘겨도 안내만 하고 이어감. 넘친 시간 표시 | `overflow_seconds` |
 | 28 | 일시정지 최대 1시간, 넘으면 자동 종료 | `end_reason = PAUSE_TIMEOUT` |
 | 29 | 순공은 폐관 수련·운기 조식을 마친 뒤에만 반영 | 4-4 |
