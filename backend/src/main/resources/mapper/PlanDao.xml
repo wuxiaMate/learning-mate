@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.plan.dao.PlanDao">
+	<resultMap id="plan" type="com.wuxiamate.plan.dto.Plan">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="series_id" javaType="java.util.UUID"/>
+			<arg column="occurrence_date" javaType="java.time.LocalDate"/>
+			<arg column="detached" javaType="_boolean"/>
+			<arg column="title" javaType="string"/>
+			<arg column="subject_id" javaType="java.util.UUID"/>
+			<arg column="subject_name" javaType="string"/>
+			<arg column="exam_id" javaType="java.util.UUID"/>
+			<arg column="exam_name" javaType="string"/>
+			<arg column="color_key" javaType="com.wuxiamate.plan.enums.PlanColor"/>
+			<arg column="starts_at" javaType="java.time.Instant"/>
+			<arg column="ends_at" javaType="java.time.Instant"/>
+			<arg column="target_minutes" javaType="_int"/>
+			<arg column="version" javaType="_int"/>
+			<arg column="deleted_at" javaType="java.time.Instant"/>
+			<arg column="has_training" javaType="_boolean"/>
+			<arg column="pushed_by_session_id" javaType="java.util.UUID"/>
+			<arg column="series_stopped" javaType="_boolean"/>
+		</constructor>
+	</resultMap>
+
+	<sql id="selectPlan">
+		SELECT p.id, p.series_id, p.occurrence_date, p.detached, p.title, p.subject_id,
+			s.name AS subject_name, p.exam_id, e.name AS exam_name, p.color_key, p.starts_at,
+			p.ends_at, p.target_minutes, p.version, p.deleted_at, p.pushed_by_session_id,
+			r.deleted_at IS NOT NULL AS series_stopped,
+			EXISTS (SELECT 1 FROM focus_sessions f
+				WHERE f.plan_id = p.id AND f.user_id = p.user_id AND f.status IN ('ACTIVE', 'ENDED')) AS has_training
+		FROM plans p
+		LEFT JOIN plan_series r ON r.id = p.series_id AND r.user_id = p.user_id
+		LEFT JOIN subjects s ON s.id = p.subject_id AND s.user_id = p.user_id
+		LEFT JOIN exams e ON e.id = p.exam_id AND e.user_id = p.user_id
+	</sql>
+
+	<select id="findVisible" resultMap="plan">
+		<include refid="selectPlan"/>
+		WHERE p.user_id = #{userId} AND p.id = #{id} AND p.deleted_at IS NULL
+	</select>
+
+	<select id="findRange" resultMap="plan">
+		<include refid="selectPlan"/>
+		WHERE p.user_id = #{userId} AND p.deleted_at IS NULL
+			AND p.starts_at &lt; #{to} AND p.ends_at &gt; #{from}
+		ORDER BY p.starts_at, p.id
+	</select>
+
+	<select id="findOccurrences" resultMap="plan">
+		<include refid="selectPlan"/>
+		WHERE p.user_id = #{userId} AND p.series_id = #{seriesId} AND p.occurrence_date &gt;= #{from}
+	</select>
+
+	<insert id="insertAll">
+		INSERT INTO plans (id, user_id, series_id, occurrence_date, title, subject_id, exam_id, color_key,
+			starts_at, ends_at, target_minutes, created_at, updated_at)
+		VALUES
+		<foreach collection="plans" item="plan" separator=",">
+			(#{plan.id}, #{userId}, #{plan.seriesId}, #{plan.occurrenceDate}, #{plan.template.title},
+			#{plan.template.subjectId}, #{plan.template.examId}, #{plan.template.colorKey},
+			#{plan.startsAt}, #{plan.endsAt}, #{plan.template.targetMinutes}, #{now}, #{now})
+		</foreach>
+	</insert>
+
+	<update id="update">
+		UPDATE plans
+		SET title = #{plan.template.title}, subject_id = #{plan.template.subjectId}, exam_id = #{plan.template.examId},
+			color_key = #{plan.template.colorKey}, starts_at = #{plan.startsAt}, ends_at = #{plan.endsAt},
+			target_minutes = #{plan.template.targetMinutes}, detached = #{detached}, deleted_at = NULL,
+			updated_at = #{now}, version = version + 1
+		WHERE id = #{plan.id} AND user_id = #{userId} AND version = #{version}
+	</update>
+
+	<update id="hide">
+		UPDATE plans SET deleted_at = #{now}, updated_at = #{now}, detached = #{detached}, version = version + 1
+		WHERE id = #{id} AND user_id = #{userId} AND version = #{version} AND deleted_at IS NULL
+	</update>
+
+	<update id="clearPushedReferences">
+		UPDATE plans SET pushed_by_session_id = NULL WHERE user_id = #{userId} AND pushed_by_session_id IS NOT NULL
+	</update>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM plans WHERE user_id = #{userId}
+	</delete>
+</mapper>

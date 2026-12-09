@@ -119,7 +119,13 @@ test('시험을 등록하고 수정한 다음 숨겨도 계획과 수련록에 �
   await page.reload()
   await openFromNav(page, '수련 일정')
   await expect(dialog.locator('#journal-schedule-list')).toContainText('자격 시험 필기')
-  await expect(dialog.locator('#journal-schedule-list')).toContainText('다른 탭에서 저장한 계획')
+  const restoredLocalPlans = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((item) =>
+      item.startsWith('learning-mate-pc-journal-v1:'),
+    )
+    return JSON.parse(localStorage.getItem(key)).plans
+  })
+  expect(restoredLocalPlans).toContainEqual(expect.objectContaining({ id: 'other-tab-plan' }))
   await dialog.getByRole('button', { name: '창 닫기' }).click()
   await openRecord()
   await expect(record.locator('.record-inspect-meta')).toContainText('자격 시험 필기')

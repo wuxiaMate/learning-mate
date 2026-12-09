@@ -1,6 +1,6 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { dateKey } from '@/lib/dates'
+import { scheduleDate } from '@/lib/plans'
 import { useJournalStore } from './journal'
 import { useTrainingStore } from './training'
 
@@ -97,7 +97,7 @@ export const useYardStore = defineStore('yard', () => {
   const navGroup = ref('training')
   const navCurrent = ref('')
   const boardIndex = ref(0)
-  const schedule = reactive({ selectedDate: dateKey() })
+  const schedule = reactive({ selectedDate: scheduleDate() })
   const stats = reactive({
     period: 'week',
     date: undefined,
@@ -216,7 +216,7 @@ export const useYardStore = defineStore('yard', () => {
     navCurrent.value = ''
     navGroup.value = 'training'
     boardIndex.value = 0
-    schedule.selectedDate = dateKey()
+    schedule.selectedDate = scheduleDate()
     Object.assign(stats, {
       period: 'week',
       date: undefined,

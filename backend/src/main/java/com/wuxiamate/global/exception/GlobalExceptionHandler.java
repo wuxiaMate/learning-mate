@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
     // BusinessException: 서비스 코드가 직접 던진 예외, ErrorCode의 상태·문구 그대로 응답
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {
-        return failure(exception.code());
+        return failure(exception.code(), exception.details());
     }
 
     // 요청 형식 오류 → 400
@@ -78,9 +78,14 @@ public class GlobalExceptionHandler {
 
     // ErrorCode → 공통 응답 형식 변환 (프론트는 code로 안내 문구 선택)
     private ResponseEntity<ApiResponse<Void>> failure(ErrorCode code) {
+        return failure(code, null);
+    }
+
+    /** 1. 실패 상태와 공통 오류 형식에 필요한 상세 정보만 포함 */
+    private ResponseEntity<ApiResponse<Void>> failure(ErrorCode code, Object details) {
         return ResponseEntity
                 .status(code.status())
                 .body(new ApiResponse<>(
-                        false, null, new ApiResponse.ErrorBody(code.name(), code.message())));
+                        false, null, new ApiResponse.ErrorBody(code.name(), code.message(), details)));
     }
 }

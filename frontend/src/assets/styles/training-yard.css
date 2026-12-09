@@ -1255,9 +1255,7 @@ button.plan-task:hover { background: var(--paper-highlight); }
 .side-data button.plan-task { min-height: 40px; padding: 5px 2px; border-bottom: 1px solid var(--line); }
 
 .schedule-field { display: grid; min-width: 0; gap: 4px; color: var(--soft); }
-.schedule-plan-identity, .schedule-when { display: grid; gap: 8px; }
-.schedule-plan-identity { grid-template-columns: minmax(0, 1fr) 110px; }
-.schedule-when { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.schedule-plan-identity { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; }
 
 :is(.schedule-field, .prepare-camera-controls) select {
   min-height: 42px;

@@ -1,28 +1,29 @@
 <script setup>
 // 수련 일정: 왼쪽 주간표, 오른쪽 선택한 날의 일정. 빈칸에 마우스를 올리거나 초점을 옮기면 +가 보여요.
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { errorMessage } from '@/api/errors'
+import { deletePlan, getSchedule } from '@/api/plans'
 import {
   WEEKDAYS,
-  dateKey,
   dateRange,
   dayFormatter,
-  endMinutes,
+  formatDuration,
   formatTime,
   localDate,
   longDayFormatter,
   shiftDate,
   startOfWeek,
-  timeMinutes,
 } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
-import { useJournalStore } from '@/stores/journal'
+import { PLAN_COLORS, planFromResponse, planTimeLabel, scheduleDate, slotOnDate } from '@/lib/plans'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import ScheduleEditor from './ScheduleEditor.vue'
 
 defineProps(PANEL_PROPS)
 
-const journal = useJournalStore()
+const MIN_TITLE_MINUTES = 22
+
 const training = useTrainingStore()
 const yard = useYardStore()
 
@@ -31,6 +32,16 @@ const table = ref(null)
 const dailyList = ref(null)
 const editor = ref(null)
 const status = ref('')
+const skippedDates = ref([])
+const plans = ref([])
+const unplanned = ref([])
+const loading = ref(false)
+const error = ref('')
+const now = ref(Date.now())
+let request
+let timer
+let initialScroll = false
+let active = true
 
 const selected = computed(() => yard.schedule.selectedDate)
 const dates = computed(() => dateRange(startOfWeek(selected.value), 7))
@@ -41,15 +52,18 @@ const rangeLabel = computed(
     dayFormatter.format(localDate(dates.value.at(-1))),
 )
 const dayLabel = computed(() => longDayFormatter.format(localDate(selected.value)))
-const today = computed(() => dateKey())
+const today = computed(() => scheduleDate(now.value))
+const blocks = computed(() => [...plans.value, ...unplanned.value])
 
 const columns = computed(() =>
   dates.value.map((day) =>
-    journal.dayPlans(day).map((plan) => ({
-      plan,
-      start: timeMinutes(plan.time),
-      end: endMinutes(journal.planEnd(plan)),
-    })),
+    blocks.value
+      .map((item) => {
+        const slot = slotOnDate(item.startsAt, item.endsAt, day)
+        return slot ? { item, ...slot } : null
+      })
+      .filter(Boolean)
+      .sort((left, right) => left.start - right.start),
   ),
 )
 
@@ -58,26 +72,99 @@ const hours = computed(() =>
     const start = hour * 60
     const end = start + 60
     return {
-      start,
       label: formatTime(start),
-      cells: dates.value.map((day, index) => ({
-        day,
-        booked: columns.value[index]
-          .filter((entry) => entry.start < end && entry.end > start)
-          .map((entry) => ({ ...entry, continues: entry.start < start })),
-      })),
+      cells: dates.value.map((day, index) => {
+        const booked = columns.value[index].filter(
+          (entry) => entry.start < end && entry.end > start,
+        )
+        return {
+          day,
+          booked: booked.map((entry) => {
+            const offset = Math.max(start, entry.start) - start
+            const duration = Math.min(end, entry.end) - start - offset
+            // 첫 시간 칸이 짧으면 제목을 그다음 칸에 표시합니다.
+            const showTitle =
+              duration >= MIN_TITLE_MINUTES && start - entry.start < MIN_TITLE_MINUTES
+            const sharesTime = booked.some(
+              (other) =>
+                Boolean(entry.item.unplanned) !== Boolean(other.item.unplanned) &&
+                entry.start < other.end &&
+                entry.end > other.start,
+            )
+            return { ...entry, offset, duration, sharesTime, showTitle }
+          }),
+        }
+      }),
     }
   }),
 )
 
-const entries = computed(() =>
-  journal.dayPlans(selected.value).map((plan) => ({
-    plan,
-    end: journal.planEnd(plan),
-    notes: [plan.subject, journal.examName(plan.exam, plan.examName)].filter(Boolean).join(' / '),
-    state: journal.planStatus(plan, training.session?.planId),
-  })),
+const entries = computed(() => columns.value[dates.value.indexOf(selected.value)])
+
+async function refresh(clear = false) {
+  request?.abort()
+  const controller = new AbortController()
+  request = controller
+  if (clear) {
+    plans.value = []
+    unplanned.value = []
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getSchedule(dates.value[0], dates.value.at(-1), controller.signal)
+    if (controller.signal.aborted) return
+    plans.value = data.plans.map(({ plan, ...info }) => ({ ...planFromResponse(plan), ...info }))
+    unplanned.value = data.unplannedSessions.map((session) => ({
+      ...session,
+      name: session.title,
+      startsAt: session.startedAt,
+      endsAt: session.endedAt,
+      unplanned: true,
+    }))
+    if (!initialScroll) {
+      await nextTick()
+      if (!controller.signal.aborted) setInitialScroll()
+    }
+  } catch (cause) {
+    if (!controller.signal.aborted) error.value = errorMessage(cause, '일정을 불러오지 못했어요.')
+  } finally {
+    if (!controller.signal.aborted) loading.value = false
+  }
+}
+
+// 주간 데이터가 그려진 뒤 이른 일정이나 오전 9시에서 시작합니다.
+function setInitialScroll() {
+  const grid = table.value
+  if (initialScroll || !grid || !weekTable.value) return
+  const firstPlanRow = grid.querySelector('.side-week-plan')?.closest('tr')
+  const morningRow = grid.tBodies[0].rows[9]
+  const firstRow =
+    firstPlanRow && firstPlanRow.rowIndex < morningRow.rowIndex ? firstPlanRow : morningRow
+  weekTable.value.scrollTop = firstRow.offsetTop - grid.tHead.offsetHeight
+  initialScroll = true
+}
+
+watch(
+  () => dates.value[0],
+  () => refresh(true),
+  { immediate: true },
 )
+
+function planState(plan) {
+  if (plan.active || training.session?.planId === plan.id) return '수련 중'
+  if (now.value >= Date.parse(plan.endsAt)) return '지난 일정'
+  return now.value >= Date.parse(plan.startsAt) ? '현재 일정' : '예정'
+}
+
+function blockStyle(entry) {
+  const color = PLAN_COLORS[entry.item.colorKey]
+  return {
+    '--schedule-offset': `${(entry.offset / 60) * 100}%`,
+    '--schedule-length': `${(entry.duration / 60) * 100}%`,
+    '--schedule-background': color?.background,
+  }
+}
 
 function weekdayLabel(day, index) {
   return WEEKDAYS[index] + ' ' + day.slice(-5).replace('-', '/')
@@ -95,6 +182,7 @@ async function focusSelectedDay() {
 function closeEditor(message = '') {
   editor.value = null
   status.value = message
+  skippedDates.value = []
 }
 
 function selectDate(day, planId) {
@@ -115,25 +203,41 @@ function step(weeks) {
 }
 
 function goToday() {
-  yard.schedule.selectedDate = dateKey()
+  now.value = Date.now()
+  yard.schedule.selectedDate = today.value
   closeEditor()
 }
 
 function openEditor(plan, date, time) {
-  yard.schedule.selectedDate = plan?.date ?? date
   status.value = ''
+  skippedDates.value = []
   editor.value = { plan, date: plan?.date ?? date, time: time ?? '', id: Date.now() }
 }
 
-function onSaved(plan) {
-  yard.schedule.selectedDate = plan.date
+async function onSaved(result) {
+  const week = dates.value[0]
+  yard.schedule.selectedDate = result.date ?? selected.value
   closeEditor('계획을 저장했어요.')
+  skippedDates.value = result.skippedDates ?? []
+  if (week === dates.value[0]) await refresh()
   focusSelectedDay()
 }
 
-function onDeleted() {
-  closeEditor('계획을 삭제했어요.')
-  focusSelectedDay()
+async function removePlan(target) {
+  const removedIds = new Set(await deletePlan(target))
+  if (!active) return
+
+  const deletingSeries = Boolean(target.afterPlanId)
+  const inDeletedSeries = (plan) => deletingSeries && plan?.seriesId === target.id
+  plans.value = plans.value
+    .filter((plan) => !removedIds.has(plan.id))
+    .map((plan) => (inDeletedSeries(plan) ? { ...plan, seriesStopped: true } : plan))
+  const editing = editor.value?.plan
+  if (removedIds.has(editing?.id) || inDeletedSeries(editing)) {
+    closeEditor(deletingSeries ? '이후 반복 일정을 삭제했어요.' : '계획을 삭제했어요.')
+    void focusSelectedDay()
+  }
+  void refresh()
 }
 
 function onCancel() {
@@ -141,16 +245,13 @@ function onCancel() {
   focusSelectedDay()
 }
 
-// 처음 열면 첫 계획이나 오전 9시가 보이도록 주간표를 내려 둬요.
-onMounted(async () => {
-  await nextTick()
-  const grid = table.value
-  if (!grid || !weekTable.value) return
-  const firstPlanRow = grid.querySelector('.side-week-plan')?.closest('tr')
-  const morningRow = grid.tBodies[0].rows[9]
-  const firstRow =
-    firstPlanRow && firstPlanRow.rowIndex < morningRow.rowIndex ? firstPlanRow : morningRow
-  weekTable.value.scrollTop = firstRow.offsetTop - grid.tHead.offsetHeight
+onMounted(() => {
+  timer = setInterval(() => (now.value = Date.now()), 1000)
+})
+onBeforeUnmount(() => {
+  active = false
+  request?.abort()
+  clearInterval(timer)
 })
 </script>
 
@@ -169,6 +270,7 @@ onMounted(async () => {
         tabindex="0"
         role="region"
         aria-label="주간 계획표"
+        :aria-busy="loading"
       >
         <table ref="table" class="side-week-grid">
           <thead>
@@ -189,7 +291,7 @@ onMounted(async () => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="hour in hours" :key="hour.start">
+            <tr v-for="hour in hours" :key="hour.label">
               <th class="side-week-hour" scope="row">{{ hour.label }}</th>
               <td
                 v-for="cell in hour.cells"
@@ -198,19 +300,24 @@ onMounted(async () => {
               >
                 <button
                   v-for="entry in cell.booked"
-                  :key="entry.plan.id"
+                  :key="entry.item.id"
                   class="side-week-plan"
-                  :class="{ 'side-week-continuation': entry.continues }"
+                  :class="{
+                    'side-week-shared': entry.sharesTime,
+                    'side-week-unplanned': entry.item.unplanned,
+                  }"
+                  :style="blockStyle(entry)"
                   type="button"
                   :data-journal-date="cell.day"
-                  :data-journal-plan="entry.plan.id"
-                  :title="`${entry.plan.name} (${entry.plan.time}–${journal.planEnd(entry.plan)})`"
-                  :aria-label="entry.continues ? entry.plan.name + ' 계속' : null"
-                  @click="selectDate(cell.day, entry.plan.id)"
+                  :data-journal-plan="entry.item.unplanned ? null : entry.item.id"
+                  :title="`${entry.item.name} (${planTimeLabel(entry.item.startsAt, entry.item.endsAt)})`"
+                  :aria-label="`${entry.item.name} (${planTimeLabel(entry.item.startsAt, entry.item.endsAt)})`"
+                  @click="selectDate(cell.day, entry.item.unplanned ? undefined : entry.item.id)"
                 >
-                  <template v-if="!entry.continues"
-                    >{{ entry.plan.name }}<small>{{ entry.plan.time }}</small></template
-                  >
+                  <template v-if="entry.showTitle">
+                    <span>{{ entry.item.name }}</span>
+                    <small v-if="entry.duration >= 42">{{ formatTime(entry.start) }}</small>
+                  </template>
                 </button>
                 <button
                   v-if="!cell.booked.length"
@@ -219,6 +326,7 @@ onMounted(async () => {
                   :data-schedule-add="cell.day"
                   :data-time="hour.label"
                   :aria-label="addLabel(cell.day, hour.label)"
+                  :disabled="loading || Boolean(error)"
                   @click="openEditor(null, cell.day, hour.label)"
                 >
                   +
@@ -231,23 +339,48 @@ onMounted(async () => {
       <section class="journal-daily" aria-labelledby="journal-day-label">
         <h3 id="journal-day-label" aria-live="polite">{{ dayLabel }}</h3>
         <div id="journal-schedule-list" ref="dailyList" :hidden="Boolean(editor)">
+          <p v-if="loading && !entries.length" class="journal-empty" role="status">
+            일정을 불러오는 중이에요.
+          </p>
+          <div v-if="error">
+            <p class="hint" role="alert">{{ error }}</p>
+            <button class="side-text-button" type="button" @click="refresh()">다시 불러오기</button>
+          </div>
           <ul v-if="entries.length" class="plan-task-list">
-            <li v-for="entry in entries" :key="entry.plan.id">
+            <li v-for="{ item } in entries" :key="item.id">
+              <div v-if="item.unplanned" class="plan-task schedule-record">
+                <time :datetime="item.startsAt">{{
+                  planTimeLabel(item.startsAt, item.endsAt)
+                }}</time>
+                <strong>{{ item.name }}</strong>
+                <span>{{ formatDuration(item.focusSeconds * 1000) }}</span>
+                <small>{{
+                  item.deletedPlanTitle
+                    ? `삭제된 계획 · ${item.deletedPlanTitle}`
+                    : '계획 없이 한 수련'
+                }}</small>
+              </div>
               <button
+                v-else
                 class="plan-task"
                 type="button"
-                :data-schedule-edit="entry.plan.id"
-                @click="openEditor(entry.plan)"
+                :data-schedule-edit="item.id"
+                @click="openEditor(item)"
               >
-                <time :datetime="entry.plan.time">{{ entry.plan.time }}–{{ entry.end }}</time>
-                <strong>{{ entry.plan.name }}</strong>
-                <span>{{ entry.plan.minutes }}분</span>
-                <small>{{ entry.notes }}</small>
-                <span class="side-plan-state">{{ entry.state }}</span>
+                <time :datetime="item.startsAt">{{
+                  planTimeLabel(item.startsAt, item.endsAt)
+                }}</time>
+                <strong>{{ item.name }}</strong>
+                <span
+                  >{{ formatDuration(item.actualFocusSeconds * 1000) }} / {{ item.minutes }}분</span
+                >
+                <small>{{ [item.subject, item.examName].filter(Boolean).join(' / ') }}</small>
+                <span class="side-plan-state">{{ planState(item) }}</span>
+                <small v-if="item.pushed">수련 때문에 밀렸어요</small>
               </button>
             </li>
           </ul>
-          <p v-else class="journal-empty">잡힌 일정이 없어요.</p>
+          <p v-else-if="!loading && !error" class="journal-empty">잡힌 일정이 없어요.</p>
         </div>
         <div class="journal-editor" :hidden="!editor">
           <ScheduleEditor
@@ -256,14 +389,33 @@ onMounted(async () => {
             :plan="editor.plan"
             :date="editor.date"
             :time="editor.time"
+            :week-plans="plans"
+            :remove-plan="removePlan"
             @cancel="onCancel"
             @saved="onSaved"
-            @deleted="onDeleted"
-            @delete-failed="status = '계획을 삭제하지 못했어요. 다시 시도해 주세요.'"
           />
         </div>
         <p class="hint journal-schedule-status" role="status">{{ status }}</p>
+        <details v-if="skippedDates.length" class="hint">
+          <summary>겹쳐서 건너뛴 날짜 {{ skippedDates.length }}개</summary>
+          <p>{{ skippedDates.join(', ') }}</p>
+        </details>
       </section>
     </div>
   </section>
 </template>
+
+<style scoped>
+.side-data .side-week-plan {
+  background: var(--schedule-background, #e5e8d1);
+}
+
+.side-week-plan.side-week-unplanned {
+  --schedule-background: #eee4d8;
+}
+
+.schedule-record {
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--line);
+}
+</style>

@@ -28,7 +28,7 @@ const yard = useYardStore()
 
 const kind = props.name === 'breathing' ? 'breathing' : 'prepare'
 const breathing = kind === 'breathing'
-const plan = journal.getPlan(props.plan)
+const plan = typeof props.plan === 'object' ? props.plan : journal.getPlan(props.plan)
 const previous = journal.settings.trainingSetup?.[kind]
 const initial = resolveEnvironment(journal.settings, kind)
 const places = PLACE_ORDER.filter((place) => PLACES_BY_MODE[kind].includes(place))

@@ -3,6 +3,7 @@ package com.wuxiamate.global.time;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 
 import org.springframework.stereotype.Component;
@@ -31,7 +32,16 @@ public class AppTime {
     // - 예: UTC 12-04 15:30 → 한국 12-05 00:30 → 12-05
     // - 사용처(예정): 가입 시 하루 목표 적용일, 하루 목표 변경, 다가오는 시험·D-Day, 연속 수련일
     public LocalDate today() {
-        return LocalDate.ofInstant(clock.instant(), zone);
+        return dateAt(clock.instant());
+    }
+
+    public LocalDate dateAt(Instant instant) {
+        return LocalDate.ofInstant(instant, zone);
+    }
+
+    /** 1. 서비스 지역의 날짜와 시각을 저장·비교용 UTC 시각으로 변환 */
+    public Instant atTime(LocalDate date, LocalTime time) {
+        return date.atTime(time).atZone(zone).toInstant();
     }
 
     // 서비스 시간대 기준 하루의 UTC 범위 [그날 0시, 다음 날 0시)
