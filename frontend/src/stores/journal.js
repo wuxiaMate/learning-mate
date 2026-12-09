@@ -1,7 +1,8 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { getDailyGoals, putTodayDailyGoal } from '@/api/users'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
+import { useExamStore } from '@/stores/exams'
 import {
   MINUTE,
   SERVICE_TIME_ZONE,
@@ -93,6 +94,7 @@ export const useJournalStore = defineStore('journal', () => {
   const plans = reactive([])
   const records = reactive([])
   const exams = reactive([])
+  const serverExams = useExamStore()
   const groups = reactive({ subject: [], tag: [] })
   const settings = reactive({})
   const storageKey = ref(JOURNAL_STORAGE_KEY)
@@ -102,6 +104,13 @@ export const useJournalStore = defineStore('journal', () => {
   const dailyGoalStatus = ref('idle')
   const savingDailyGoal = ref(false)
   const todayGoalMinutes = computed(() => goalForDate(focusToday()))
+  const examOptions = computed(() => [
+    ...serverExams.items,
+    ...exams.map((exam) => ({ ...exam, examDate: exam.date })),
+  ])
+  const upcomingExamOptions = computed(() =>
+    examOptions.value.filter((exam) => exam.examDate >= focusToday()),
+  )
   let goalRequestVersion = 0
   let nextId = Date.now()
 
@@ -233,9 +242,52 @@ export const useJournalStore = defineStore('journal', () => {
     return '예정'
   }
 
-  function examName(id) {
-    return exams.find((exam) => exam.id === id)?.name
+  function examName(id, savedName) {
+    if (id) return examOptions.value.find((exam) => exam.id === id)?.name ?? savedName
   }
+
+  /**
+   * 계획·수련록에 연결된 시험 이름 갱신
+   * 1. 표시 가능한 시험의 바뀐 이름만 반영
+   * 2. 저장이 필요한지 반환
+   */
+  function updateLinkedExamNames(entries, names) {
+    let changed = false
+    for (const entry of entries) {
+      const name = names.get(entry.exam)
+      if (name && entry.examName !== name) {
+        entry.examName = name
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  /**
+   * 표시 가능한 서버 시험의 최신 이름을 기존 계획·수련록에 보관
+   * 1. 최신 브라우저 저장본에서 이름 필드만 갱신해 다른 탭의 저장 내용을 보존
+   * 2. 목록에서 빠진 시험은 보관한 이름 유지
+   */
+  watch(
+    () => serverExams.items,
+    (items) => {
+      if (!loadedFor.value || !items.length) return
+      const names = new Map(items.map(({ id, name }) => [id, name]))
+      updateLinkedExamNames([...plans, ...records], names)
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey.value))
+        if (
+          saved &&
+          updateLinkedExamNames([...(saved.plans ?? []), ...(saved.records ?? [])], names)
+        ) {
+          localStorage.setItem(storageKey.value, JSON.stringify(saved))
+        }
+      } catch {
+        return
+      }
+    },
+    { flush: 'sync' },
+  )
 
   function registerGroups(entry) {
     for (const key of ['subject', 'tag']) {
@@ -316,6 +368,7 @@ export const useJournalStore = defineStore('journal', () => {
       end: data.end,
       minutes: Number(data.minutes),
       exam: data.exam ?? '',
+      examName: examName(data.exam, existing?.exam === data.exam ? existing?.examName : undefined),
       completed: existing?.completed ?? false,
     }
     const index = plans.findIndex((entry) => entry.id === plan.id)
@@ -389,6 +442,7 @@ export const useJournalStore = defineStore('journal', () => {
   function addRecord(record) {
     if (record.duration < 1000) return true
     if (records.includes(record)) return save()
+    if (record.exam) record.examName = examName(record.exam, record.examName)
     records.push(record)
     if (!save()) {
       records.pop()
@@ -408,6 +462,10 @@ export const useJournalStore = defineStore('journal', () => {
       ['name', 'subject', 'tag', 'exam'].map((key) => [key, String(data[key] ?? '').trim()]),
     )
     if (!changes.name) return { ok: false, nameError: '수련 이름을 적어 주세요.' }
+    changes.examName = examName(
+      changes.exam,
+      changes.exam === record.exam ? record.examName : undefined,
+    )
     if (Object.hasOwn(data, 'subjectId')) changes.subjectId = data.subjectId
     const previous = { ...record }
     const subjectCount = groups.subject.length
@@ -417,6 +475,7 @@ export const useJournalStore = defineStore('journal', () => {
     if (!save()) {
       Object.assign(record, previous)
       if (!Object.hasOwn(previous, 'subjectId')) delete record.subjectId
+      if (!Object.hasOwn(previous, 'examName')) delete record.examName
       groups.subject.length = subjectCount
       groups.tag.length = tagCount
       return { ok: false, error: '변경 내용을 저장하지 못했어요. 다시 시도해 주세요.' }
@@ -560,6 +619,8 @@ export const useJournalStore = defineStore('journal', () => {
     plans,
     records,
     exams,
+    examOptions,
+    upcomingExamOptions,
     groups,
     settings,
     dailyGoalStatus,

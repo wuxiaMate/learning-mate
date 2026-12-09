@@ -53,7 +53,7 @@ function fail(status, code, message) {
  */
 export async function mockApi(
   page,
-  { loggedIn = true, user = USER, callback = 'LOGGED_IN', time = NOW } = {},
+  { loggedIn = true, user = USER, callback = 'LOGGED_IN', time = NOW, exams = [] } = {},
 ) {
   const effectiveFrom = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Seoul',
@@ -66,6 +66,7 @@ export async function mockApi(
     callback,
     calls: [],
     subjects: [],
+    exams,
     marketingConsent: {
       agreed: false,
       version: marketingTerms.version,
@@ -128,6 +129,26 @@ export async function mockApi(
     const item = state.subjects.find((subject) => subject.name === name) ?? addSubject(name, 'PINE')
     state.calls.push({ type: 'resolve-subject', name, id: item.id })
     return route.fulfill(ok(item))
+  })
+  let nextExamId = 1
+  await page.route('**/api/exams', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    if (route.request().method() === 'GET') return route.fulfill(ok(state.exams))
+    const exam = { id: `exam-${nextExamId++}`, ...route.request().postDataJSON() }
+    state.exams.push(exam)
+    return route.fulfill({ status: 201, ...ok(exam) })
+  })
+  await page.route('**/api/exams/*', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)
+    const index = state.exams.findIndex((exam) => exam.id === id)
+    if (index === -1) return route.fulfill(fail(404, 'EXAM_NOT_FOUND', '시험을 찾을 수 없어요.'))
+    if (route.request().method() === 'DELETE') {
+      state.exams.splice(index, 1)
+      return route.fulfill({ status: 204, body: '' })
+    }
+    state.exams[index] = { id, ...route.request().postDataJSON() }
+    return route.fulfill(ok(state.exams[index]))
   })
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {

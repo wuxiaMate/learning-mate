@@ -308,7 +308,7 @@ function toggleSession(index) {
     <label class="schedule-field"
       >시험<select v-model="draft.exam" name="exam">
         <option value="">전체</option>
-        <option v-for="exam in journal.exams" :key="exam.id" :value="exam.id">
+        <option v-for="exam in journal.examOptions" :key="exam.id" :value="exam.id">
           {{ exam.name }}
         </option>
       </select></label

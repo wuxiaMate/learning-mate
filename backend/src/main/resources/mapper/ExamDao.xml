@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.exam.dao.ExamDao">
+	<resultMap id="exam" type="com.wuxiamate.exam.dto.Exam">
+		<id column="id" property="id"/>
+		<result column="name" property="name"/>
+		<result column="exam_date" property="examDate"/>
+		<collection property="subjectIds" ofType="java.util.UUID" notNullColumn="subject_id">
+			<result column="subject_id"/>
+		</collection>
+	</resultMap>
+
+	<select id="findAllVisible" resultMap="exam" resultOrdered="true">
+		SELECT e.id, e.name, e.exam_date, es.subject_id
+		FROM exams e
+		LEFT JOIN exam_subjects es ON es.exam_id = e.id
+		WHERE e.user_id = #{userId} AND e.deleted_at IS NULL
+		ORDER BY e.exam_date, e.id, es.subject_id
+	</select>
+
+	<select id="existsVisible" resultType="boolean">
+		SELECT EXISTS (
+			SELECT 1 FROM exams WHERE id = #{examId} AND user_id = #{userId} AND deleted_at IS NULL
+		)
+	</select>
+
+	<insert id="insert">
+		INSERT INTO exams (id, user_id, name, exam_date, created_at, updated_at)
+		VALUES (#{exam.id}, #{userId}, #{exam.name}, #{exam.examDate}, #{now}, #{now})
+	</insert>
+
+	<update id="update">
+		UPDATE exams
+		SET name = #{exam.name}, exam_date = #{exam.examDate}, updated_at = #{now}
+		WHERE id = #{exam.id} AND user_id = #{userId} AND deleted_at IS NULL
+	</update>
+
+	<delete id="deleteSubjectLinks">
+		DELETE FROM exam_subjects WHERE exam_id = #{examId}
+	</delete>
+
+	<insert id="insertSubjectLinks">
+		INSERT INTO exam_subjects (exam_id, subject_id, created_at)
+		VALUES
+		<foreach collection="exam.subjectIds" item="subjectId" separator=",">
+			(#{exam.id}, #{subjectId}, #{now})
+		</foreach>
+	</insert>
+
+	<update id="hide">
+		UPDATE exams SET deleted_at = #{now}, updated_at = #{now}
+		WHERE id = #{examId} AND user_id = #{userId} AND deleted_at IS NULL
+	</update>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM exams WHERE user_id = #{userId}
+	</delete>
+</mapper>

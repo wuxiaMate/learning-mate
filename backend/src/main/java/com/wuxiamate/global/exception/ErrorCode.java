@@ -21,6 +21,7 @@ public enum ErrorCode {
     SUBJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없어요."),
     SUBJECT_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 과목이 있어요."),
     SUBJECT_LIMIT(HttpStatus.UNPROCESSABLE_CONTENT, "과목이 너무 많아요."),
+    EXAM_NOT_FOUND(HttpStatus.NOT_FOUND, "시험을 찾을 수 없어요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
     SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),

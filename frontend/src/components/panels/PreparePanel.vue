@@ -232,6 +232,7 @@ async function submit() {
     ...linked,
     tag: plan?.tag,
     exam: plan?.exam,
+    examName: journal.examName(plan?.exam, plan?.examName),
     planId: plan?.id,
     target: duration === null ? null : duration * 60000,
     environment: selected,

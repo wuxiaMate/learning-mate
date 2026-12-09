@@ -38,11 +38,10 @@ const started = computed(() => {
 
 const labels = computed(() => {
   const record = props.record
-  const exam = journal.exams.find((item) => item.id === record.exam)
   return [
     record.subject || `과목 없음 (${FREE_TRAINING})`,
     record.tag,
-    exam?.name || (record.exam && '이전에 연결한 시험'),
+    journal.examName(record.exam, record.examName) || (record.exam && '이전에 연결한 시험'),
     record.mode === 'camera' ? 'AI 카메라' : record.mode === 'manual' ? '직접 재기' : '',
   ].filter(Boolean)
 })

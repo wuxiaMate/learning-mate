@@ -29,6 +29,7 @@ export const PANEL_TITLES = {
   'record-edit': '수련 기록 정리',
   taxonomy: '과목 관리',
   'taxonomy-edit': '과목 추가',
+  'exam-edit': '시험 추가',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -47,6 +48,7 @@ const OWNERS = {
   'record-edit': 'records',
   'record-detail': 'records',
   'taxonomy-edit': 'taxonomy',
+  'exam-edit': 'taxonomy',
   'together-create': 'together',
   'together-invite': 'together',
   'together-consent': 'together',
@@ -123,7 +125,7 @@ export const useYardStore = defineStore('yard', () => {
    * 두루마리에서 요청한 화면 열기
    * 1. 진행 중 수련이 있고 새 수련을 요청하면 복구 화면으로 전환
    * 2. 등록된 화면일 때 수련록 보기 상태와 화면별 옵션 설정
-   * 3. 편집 과목을 포함한 옵션을 화면에 전달하고 탐색 위치 갱신
+   * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
     const training = useTrainingStore()
@@ -134,7 +136,7 @@ export const useYardStore = defineStore('yard', () => {
       return
     }
     if (!isKnown(name)) return
-    const { plan, recordDate, key, record, origin, subject } = options
+    const { plan, recordDate, key, record, origin, subject, exam, tab } = options
     if (RECORD_PANELS.has(name)) {
       const current = recordView.value
       if (current?.name !== name || origin !== name) {
@@ -157,6 +159,8 @@ export const useYardStore = defineStore('yard', () => {
       record,
       origin,
       ...(subject === undefined ? {} : { subject }),
+      ...(exam === undefined ? {} : { exam }),
+      ...(tab === undefined ? {} : { tab }),
     }
     panel.key += 1
     panel.open = true

@@ -8,6 +8,7 @@ import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '
 import SchedulePanel from '@/components/panels/SchedulePanel.vue'
 import TaxonomyPanel from '@/components/panels/TaxonomyPanel.vue'
 import TaxonomyEditPanel from '@/components/panels/TaxonomyEditPanel.vue'
+import ExamEditPanel from '@/components/panels/ExamEditPanel.vue'
 import RecordsPanel from '@/components/panels/RecordsPanel.vue'
 import RecordDetailPanel from '@/components/panels/RecordDetailPanel.vue'
 import RecordEditPanel from '@/components/panels/RecordEditPanel.vue'
@@ -37,6 +38,7 @@ const PANELS = {
   schedule: SchedulePanel,
   taxonomy: TaxonomyPanel,
   'taxonomy-edit': TaxonomyEditPanel,
+  'exam-edit': ExamEditPanel,
   records: RecordsPanel,
   'record-search': RecordsPanel,
   'record-detail': RecordDetailPanel,
@@ -76,6 +78,9 @@ const title = computed(() => {
   if (panel === 'end' && training.breathing) return '운기 조식을 마칠까요?'
   if (panel === 'taxonomy-edit') {
     return options.value.subject ? '과목 수정' : '과목 추가'
+  }
+  if (panel === 'exam-edit') {
+    return options.value.exam ? '시험 수정' : '시험 추가'
   }
   if (panel === 'together-room') {
     return rooms.getRoom(options.value.key)?.name ?? PANEL_TITLES[panel]
