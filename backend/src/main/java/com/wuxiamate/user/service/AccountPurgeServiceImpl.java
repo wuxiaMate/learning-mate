@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.subject.dao.SubjectDao;
@@ -35,6 +36,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	private final UserSettingsDao settingsDao;
 	private final UserGrowthDao growthDao;
 	private final FocusSessionDao focusSessionDao;
+	private final ExamDao examDao;
 	private final SubjectDao subjectDao;
 	private final SocialAccountDao socialAccountDao;
 	private final UserDao userDao;
@@ -44,7 +46,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	 * 1. 사용자 행을 잠가 계정별 쓰기 작업과 삭제를 직렬화
 	 * 2. 약관 동의 이력, 하루 목표 이력, 설정, 성장
 	 * 3. 수련 세션 (수련 일지와 구간은 외래 키로 함께 삭제)
-	 * 4. 과목과 소셜 계정 연결
+	 * 4. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
 	 * 5. 사용자
 	 */
 	@Transactional
@@ -68,12 +70,17 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 		return true;
 	}
 
+	/**
+	 * 1. 수련 세션을 삭제한 뒤 시험을 삭제하고 시험·과목 연결을 함께 정리
+	 * 2. 남은 하위 데이터와 사용자를 외래 키 순서대로 삭제
+	 */
 	private void deleteLocked(UUID userId) {
 		termsAgreementDao.deleteAllOfUser(userId);
 		dailyGoalDao.deleteAllOfUser(userId);
 		settingsDao.deleteAllOfUser(userId);
 		growthDao.deleteAllOfUser(userId);
 		focusSessionDao.deleteAllOfUser(userId);
+		examDao.deleteAllOfUser(userId);
 		subjectDao.deleteAllOfUser(userId);
 		socialAccountDao.deleteAllOfUser(userId);
 		userDao.deleteById(userId);

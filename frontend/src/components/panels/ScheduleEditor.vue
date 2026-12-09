@@ -1,6 +1,6 @@
 <script setup>
 // 수련 일정 오른쪽의 계획 추가·수정 폼이에요. 겹치는 일정이 있으면 비어 있는 시각을 제안해요.
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { endMinutes, formatTime, timeMinutes } from '@/lib/dates'
@@ -29,6 +29,11 @@ const form = reactive({
   end: props.plan ? journal.planEnd(props.plan) : formatTime(timeMinutes(start) + 50),
   subject: props.plan?.subject ?? '',
   exam: props.plan?.exam ?? '',
+})
+const linkedExam = computed(() => {
+  const id = props.plan?.exam
+  if (!id || journal.upcomingExamOptions.some((exam) => exam.id === id)) return null
+  return { id, name: journal.examName(id, props.plan.examName) ?? '이전에 연결한 시험' }
 })
 const conflict = ref(null)
 const confirmDelete = ref(false)
@@ -148,9 +153,10 @@ function remove() {
     <label class="schedule-field"
       >준비하는 시험 (선택)<select v-model="form.exam" name="exam">
         <option value="">선택 안 함</option>
-        <option v-for="exam in journal.exams" :key="exam.id" :value="exam.id">
+        <option v-for="exam in journal.upcomingExamOptions" :key="exam.id" :value="exam.id">
           {{ exam.name }}
         </option>
+        <option v-if="linkedExam" :value="linkedExam.id">{{ linkedExam.name }}</option>
       </select></label
     >
     <div class="schedule-conflict" :hidden="!conflict">

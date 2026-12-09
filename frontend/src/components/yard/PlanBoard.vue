@@ -1,11 +1,13 @@
 <script setup>
 // 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘 할 일 → 다가오는 시험을 오가요.
 import { computed, nextTick, ref } from 'vue'
-import { dateKey, dayFormatter, formatDuration, localDate } from '@/lib/dates'
+import { dateKey, dayFormatter, daysBetween, formatDuration, localDate } from '@/lib/dates'
+import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 
+const exams = useExamStore()
 const journal = useJournalStore()
 const training = useTrainingStore()
 const yard = useYardStore()
@@ -31,17 +33,16 @@ const progressText = computed(() =>
 const today = computed(() => journal.dayPlans(dateKey()).filter((plan) => !plan.completed))
 
 const upcoming = computed(() => {
-  const day = dateKey()
-  return journal.exams
-    .filter((exam) => exam.date >= day)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const day = journal.focusToday()
+  return exams.items
+    .filter((exam) => exam.examDate >= day)
+    .sort((a, b) => a.examDate.localeCompare(b.examDate) || a.id.localeCompare(b.id))
     .map((exam) => {
-      const days = (Date.parse(exam.date) - Date.parse(day)) / 86400000
+      const days = daysBetween(day, exam.examDate)
       return {
         ...exam,
-        days,
         label: days ? 'D-' + days : 'D-Day',
-        title: dayFormatter.format(localDate(exam.date)),
+        title: dayFormatter.format(localDate(exam.examDate)),
         aria: days ? days + '일 남음' : '오늘 시험',
       }
     })
@@ -132,15 +133,17 @@ async function turn(step) {
     </div>
 
     <div id="yard-board-exams" class="yard-exam-list" :hidden="yard.boardIndex !== 2">
-      <ul class="plan-task-list" :hidden="!upcoming.length">
+      <ul v-if="upcoming.length" class="plan-task-list">
         <li v-for="exam in upcoming" :key="exam.id" class="yard-exam-row">
           <strong>{{ exam.name }}</strong>
-          <time :datetime="exam.date" :title="exam.title" :aria-label="exam.aria">{{
+          <time :datetime="exam.examDate" :title="exam.title" :aria-label="exam.aria">{{
             exam.label
           }}</time>
         </li>
       </ul>
-      <p class="journal-empty" :hidden="Boolean(upcoming.length)">다가오는 시험이 없어요.</p>
+      <p v-else-if="exams.loading" class="journal-empty" role="status">시험을 불러오는 중이에요.</p>
+      <p v-else-if="exams.error" class="journal-empty" role="alert">{{ exams.error }}</p>
+      <p v-else class="journal-empty">다가오는 시험이 없어요.</p>
     </div>
   </aside>
 </template>

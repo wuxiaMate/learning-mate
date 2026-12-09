@@ -1,32 +1,60 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import ExamList from '@/components/panels/ExamList.vue'
 import { PANEL_PROPS } from '@/lib/panel'
 import { SUBJECT_COLORS } from '@/lib/subjectColors'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
-defineProps(PANEL_PROPS)
+const props = defineProps({ ...PANEL_PROPS, tab: { type: String, default: 'subjects' } })
 const yard = useYardStore()
 const subjects = useSubjectStore()
+const activeTab = ref(props.tab)
+
+function moveTab(event) {
+  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+  if (!keys.includes(event.key)) return
+  event.preventDefault()
+  if (event.key === 'Home') activeTab.value = 'subjects'
+  else if (event.key === 'End') activeTab.value = 'exams'
+  else activeTab.value = activeTab.value === 'subjects' ? 'exams' : 'subjects'
+  event.currentTarget.querySelector(`#${activeTab.value}-tab`).focus()
+}
 
 onMounted(subjects.refresh)
 </script>
 
 <template>
-  <div class="subject-tabs" role="tablist" aria-label="과목 관리">
+  <div class="subject-tabs" role="tablist" aria-label="과목 관리" @keydown="moveTab">
     <button
       id="subjects-tab"
       class="side-text-button"
       type="button"
       role="tab"
-      aria-selected="true"
+      :aria-selected="activeTab === 'subjects'"
       aria-controls="subjects-list-panel"
+      :tabindex="activeTab === 'subjects' ? 0 : -1"
+      @click="activeTab = 'subjects'"
     >
       과목
+    </button>
+    <button
+      id="exams-tab"
+      class="side-text-button"
+      type="button"
+      role="tab"
+      :aria-selected="activeTab === 'exams'"
+      aria-controls="exams-list-panel"
+      :tabindex="activeTab === 'exams' ? 0 : -1"
+      :data-autofocus="activeTab === 'exams' ? '' : null"
+      @click="activeTab = 'exams'"
+    >
+      시험
     </button>
   </div>
   <section
     id="subjects-list-panel"
+    v-show="activeTab === 'subjects'"
     class="side-data side-list-section"
     role="tabpanel"
     aria-labelledby="subjects-tab"
@@ -73,6 +101,15 @@ onMounted(subjects.refresh)
       </li>
     </ul>
   </section>
+  <section
+    id="exams-list-panel"
+    v-show="activeTab === 'exams'"
+    class="side-data side-list-section"
+    role="tabpanel"
+    aria-labelledby="exams-tab"
+  >
+    <ExamList v-if="activeTab === 'exams'" />
+  </section>
 </template>
 
 <style scoped>
@@ -80,7 +117,7 @@ onMounted(subjects.refresh)
   border-bottom: 1px solid var(--line);
 }
 
-.subject-tabs button {
+.subject-tabs button[aria-selected='true'] {
   border-bottom: 2px solid var(--cinnabar);
   color: var(--cinnabar);
   font-weight: 700;

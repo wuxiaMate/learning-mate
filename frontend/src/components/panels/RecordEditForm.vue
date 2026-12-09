@@ -22,7 +22,7 @@ const form = reactive({
   exam: record.value?.exam ?? '',
 })
 const legacyExam = computed(
-  () => record.value?.exam && !journal.exams.some((exam) => exam.id === record.value.exam),
+  () => record.value?.exam && !journal.examOptions.some((exam) => exam.id === record.value.exam),
 )
 const error = ref('')
 const nameInput = ref(null)
@@ -103,10 +103,12 @@ async function submit() {
     <label class="schedule-field"
       >준비한 시험 (선택)<select v-model="form.exam" name="exam">
         <option value="">선택 안 함</option>
-        <option v-for="exam in journal.exams" :key="exam.id" :value="exam.id">
+        <option v-for="exam in journal.examOptions" :key="exam.id" :value="exam.id">
           {{ exam.name }}
         </option>
-        <option v-if="legacyExam" :value="record.exam">이전에 연결한 시험</option>
+        <option v-if="legacyExam" :value="record.exam">
+          {{ record.examName ?? '이전에 연결한 시험' }}
+        </option>
       </select></label
     >
     <p class="hint" role="status" :hidden="!error">{{ error }}</p>

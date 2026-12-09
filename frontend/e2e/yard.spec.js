@@ -25,7 +25,13 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
 })
 
 test('현황판 화살표로 오늘 할 일과 다가오는 시험을 넘겨 봐요', async ({ page }) => {
-  await enterYard(page)
+  await enterYard(page, {
+    exams: [
+      { id: 'later', name: '정보처리기사 실기', examDate: '2026-12-05', subjectIds: [] },
+      { id: 'past', name: '지난 모의고사', examDate: '2026-12-01', subjectIds: [] },
+      { id: 'today', name: '오늘의 필기 시험', examDate: '2026-12-02', subjectIds: [] },
+    ],
+  })
   const board = page.locator('.yard-plan-board')
   const previous = board.locator('[data-yard-board-step="-1"]')
   const next = board.locator('[data-yard-board-step="1"]')
@@ -42,12 +48,34 @@ test('현황판 화살표로 오늘 할 일과 다가오는 시험을 넘겨 봐
 
   await next.click()
   await expect(board.locator('#yard-board-title')).toHaveText('다가오는 시험')
-  await expect(board.locator('.yard-exam-row')).toHaveText([/정보처리기사\s*D-11/, /토익\s*D-18/])
+  await expect(board.locator('.yard-exam-row')).toHaveText([
+    /오늘의 필기 시험\s*D-Day/,
+    /정보처리기사 실기\s*D-3/,
+  ])
   await expect(next).toBeDisabled()
   await expect(previous).toBeFocused()
   await previous.click()
   await previous.click()
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
+})
+
+test.describe('브라우저 시간대가 한국과 다른 경우', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('한국 날짜가 바뀌면 두루마리에서 어제 시험이 빠져요', async ({ page }) => {
+    await enterYard(page, {
+      time: new Date('2026-12-02T23:59:30+09:00'),
+      paused: true,
+      exams: [{ id: 'today', name: '수학 시험', examDate: '2026-12-02', subjectIds: [] }],
+    })
+    await page.getByRole('button', { name: '오늘 할 일 보기' }).click()
+    await page.getByRole('button', { name: '다가오는 시험 보기' }).click()
+    const list = page.locator('#yard-board-exams')
+    await expect(list.locator('.yard-exam-row')).toHaveText(/수학 시험\s*D-Day/)
+
+    await page.clock.fastForward(60_000)
+    await expect(list.getByText('다가오는 시험이 없어요.')).toBeVisible()
+  })
 })
 
 test('왼쪽 탐색은 접혀 시작하고, 묶음은 하나씩 펼치며, 키보드로 오가요', async ({ page }) => {

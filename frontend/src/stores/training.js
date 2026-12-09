@@ -106,6 +106,7 @@ export const useTrainingStore = defineStore('training', () => {
     subjectId,
     tag = '',
     exam = '',
+    examName,
     planId = '',
     target = null,
     mode = 'manual',
@@ -118,6 +119,7 @@ export const useTrainingStore = defineStore('training', () => {
       ...(subjectId === undefined ? {} : { subjectId }),
       tag: tag ?? '',
       exam: exam ?? '',
+      ...(examName === undefined ? {} : { examName }),
       planId: planId ?? '',
       target,
       mode,
@@ -162,6 +164,8 @@ export const useTrainingStore = defineStore('training', () => {
     const journal = useJournalStore()
     const duration = currentElapsed()
     const { name, subject, subjectId, startedAt, tag, exam, target, mode, planId, events } = current
+    const plan = journal.getPlan(planId)
+    const savedExamName = (plan?.exam === exam ? plan?.examName : undefined) ?? current.examName
     stopTimer()
     session.value = null
     const { reward, bonus, penalized } = trainingReward(duration, target)
@@ -173,6 +177,7 @@ export const useTrainingStore = defineStore('training', () => {
       duration,
       tag,
       exam,
+      ...(exam ? { examName: journal.examName(exam, savedExamName) } : {}),
       target,
       mode,
       planId,

@@ -74,7 +74,7 @@ const entries = computed(() =>
   journal.dayPlans(selected.value).map((plan) => ({
     plan,
     end: journal.planEnd(plan),
-    notes: [plan.subject, journal.examName(plan.exam)].filter(Boolean).join(' / '),
+    notes: [plan.subject, journal.examName(plan.exam, plan.examName)].filter(Boolean).join(' / '),
     state: journal.planStatus(plan, training.session?.planId),
   })),
 )
