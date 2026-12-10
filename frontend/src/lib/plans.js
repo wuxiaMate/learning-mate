@@ -2,6 +2,7 @@ import {
   SERVICE_TIME_ZONE,
   clockFormatter,
   endMinutes,
+  formatDuration,
   formatTime,
   timeMinutes,
   zonedDateKey,
@@ -80,6 +81,10 @@ export function scheduleTimeValue({ period, hour, minute }) {
 export function planTimeLabel(startsAt, endsAt) {
   const nextDay = scheduleDate(startsAt) !== scheduleDate(endsAt) ? '다음 날 ' : ''
   return `${scheduleClock(startsAt)}–${nextDay}${scheduleClock(endsAt)}`
+}
+
+export function planFocusLabel(plan, localDuration) {
+  return `${formatDuration(plan.actualFocusSeconds * 1000 + localDuration)} / ${plan.minutes}분`
 }
 
 export function nextFreeMinute(blocks, date, from, duration) {

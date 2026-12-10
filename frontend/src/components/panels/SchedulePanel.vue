@@ -15,7 +15,15 @@ import {
   startOfWeek,
 } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
-import { PLAN_COLORS, planFromResponse, planTimeLabel, scheduleDate, slotOnDate } from '@/lib/plans'
+import {
+  PLAN_COLORS,
+  planFocusLabel,
+  planFromResponse,
+  planTimeLabel,
+  scheduleDate,
+  slotOnDate,
+} from '@/lib/plans'
+import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import ScheduleEditor from './ScheduleEditor.vue'
@@ -25,6 +33,7 @@ defineProps(PANEL_PROPS)
 const MIN_TITLE_MINUTES = 22
 
 const training = useTrainingStore()
+const journal = useJournalStore()
 const yard = useYardStore()
 
 const weekTable = ref(null)
@@ -53,7 +62,23 @@ const rangeLabel = computed(
 )
 const dayLabel = computed(() => longDayFormatter.format(localDate(selected.value)))
 const today = computed(() => scheduleDate(now.value))
-const blocks = computed(() => [...plans.value, ...unplanned.value])
+const localUnplanned = computed(() =>
+  journal.records.flatMap((record, index) => {
+    const endedAt = record.events?.at(-1)?.time
+    if (record.planId || !Number.isFinite(endedAt) || endedAt <= record.startedAt) return []
+    return [
+      {
+        id: `local-${index}`,
+        name: record.name,
+        startsAt: new Date(record.startedAt).toISOString(),
+        endsAt: new Date(endedAt).toISOString(),
+        focusSeconds: record.duration / 1000,
+        unplanned: true,
+      },
+    ]
+  }),
+)
+const blocks = computed(() => [...plans.value, ...unplanned.value, ...localUnplanned.value])
 
 const columns = computed(() =>
   dates.value.map((day) =>
@@ -371,9 +396,7 @@ onBeforeUnmount(() => {
                   planTimeLabel(item.startsAt, item.endsAt)
                 }}</time>
                 <strong>{{ item.name }}</strong>
-                <span
-                  >{{ formatDuration(item.actualFocusSeconds * 1000) }} / {{ item.minutes }}분</span
-                >
+                <span>{{ planFocusLabel(item, journal.planFocusDuration(item.id)) }}</span>
                 <small>{{ [item.subject, item.examName].filter(Boolean).join(' / ') }}</small>
                 <span class="side-plan-state">{{ planState(item) }}</span>
                 <small v-if="item.pushed">수련 때문에 밀렸어요</small>
