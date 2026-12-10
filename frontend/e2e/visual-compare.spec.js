@@ -85,13 +85,13 @@ const SCENES = {
   'prepare-environment': async (page) => prepareSteps(page, true),
   'breathing-intro': async (page) =>
     page.locator('.training-actions [data-open="breathing"]').click(),
-  'focus-session': async (page) => startWaterfall(page),
-  'end-confirm': async (page) => {
-    await startWaterfall(page)
+  'focus-session': async (page, kind) => startWaterfall(page, kind),
+  'end-confirm': async (page, kind) => {
+    await startWaterfall(page, kind)
     await page.keyboard.press('Escape')
   },
-  'finish-detail': async (page) => {
-    await startWaterfall(page)
+  'finish-detail': async (page, kind) => {
+    await startWaterfall(page, kind)
     await page.keyboard.press('Escape')
     await page.locator('#yard-panel [data-action="finish"]').click()
   },
@@ -103,13 +103,17 @@ const SCENES = {
 }
 
 // 폭포 석굴에서 17분 24초 동안 폐관 수련한 상태 (시안 캡처 '폭포 석굴에서 폐관 수련')
-async function startWaterfall(page) {
+async function startWaterfall(page, kind) {
   await page.locator('.training-actions [data-open="prepare"]').click()
   await page.locator('#yard-panel .prepare-start').click()
   await page.locator('#yard-panel [data-setup-camera]').click()
   await expect(page.locator('#yard-panel .prepare-start')).toBeEnabled()
   await page.locator('#yard-panel input[value="waterfall"]').check()
-  await selectSubject(page, '알고리즘')
+  if (kind === 'prototype') {
+    await page.locator('#yard-panel input[name="subject"]').fill('알고리즘')
+  } else {
+    await selectSubject(page, '알고리즘')
+  }
   await page.locator('#yard-panel .prepare-start').click()
   await page.locator('#yard-panel .prepare-start').click()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
@@ -163,7 +167,7 @@ for (const kind of ['prototype', 'vue']) {
     test(`${name} (${kind})`, async ({ page }) => {
       await open(page, kind)
       await enter(page, kind)
-      await scene(page)
+      await scene(page, kind)
       await settle(page)
       await page.screenshot({ path: join(OUT, `${name}-${kind}.png`) })
     })
