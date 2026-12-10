@@ -1145,7 +1145,7 @@ button.plan-task:hover { background: var(--paper-highlight); }
   gap: 8px 12px;
 }
 .prepare-camera-controls { grid-template-columns: minmax(0, 1fr) auto; }
-.prepare-environment-row:has(> label[hidden]) > label:not([hidden]) { grid-column: 1 / -1; }
+.prepare-environment-row:has(> label[hidden]) > :not([hidden]) { grid-column: 1 / -1; }
 .prepare-camera-controls select { width: 100%; min-width: 0; }
 .prepare-camera video { width: 100%; height: 170px; object-fit: contain; background: #263530; }
 .prepare-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 8px; }

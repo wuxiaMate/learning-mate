@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle, startTraining } from './support.js'
+import {
+  enterYard,
+  openFromNav,
+  panel,
+  panelTitle,
+  selectSubject,
+  startTraining,
+} from './support.js'
 
 test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → 수련 → 연무장 → 복구 → 목표 달성 → 출관 → 상세', async ({
   page,
@@ -44,7 +51,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await dialog.getByLabel('폭포 석굴').check()
   await dialog.locator('select[name="sound"]').selectOption('없음')
   await expect(dialog.locator('#prepare-volume')).toBeDisabled()
-  await dialog.locator('input[name="subject"]').fill('알고리즘')
+  await selectSubject(page, '알고리즘', dialog)
   await dialog.getByRole('button', { name: '25분' }).click()
   await expect(dialog.locator('#minutes')).toHaveValue('25')
   await expect(dialog.getByRole('button', { name: '25분' })).toHaveAttribute('aria-pressed', 'true')
@@ -244,7 +251,7 @@ test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마�
   await expect(dialog.locator('.prepare-line')).toBeHidden()
   await expect(dialog.locator('.prepare-incense')).toBeHidden()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
-  await dialog.locator('input[name="subject"]').fill('자유 수련')
+  await selectSubject(page, '자유 수련', dialog)
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '시작' }).click()
 
@@ -326,7 +333,7 @@ test('카메라를 끄면 다시 켤 때까지 시작할 수 없어요', async (
   await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
-  await dialog.locator('input[name="subject"]').fill('영어')
+  await selectSubject(page, '영어', dialog)
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '이전' }).click()
   await dialog.getByRole('button', { name: '카메라 끄기' }).click()

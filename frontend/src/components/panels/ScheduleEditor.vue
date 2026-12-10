@@ -328,7 +328,7 @@ async function remove() {
       >
         다음 날 {{ endTime }}에 끝나요.
       </p>
-      <SubjectField v-model="draft.subject" />
+      <SubjectField v-model="draft.subject" :disabled="saving || confirmDelete" />
       <label class="schedule-field">
         준비하는 시험 (선택)
         <select v-model="draft.exam" name="exam">

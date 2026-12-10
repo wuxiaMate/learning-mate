@@ -1,7 +1,10 @@
 import client from './client'
 
-export async function getSubjects() {
-  const response = await client.get('/subjects')
+export async function getSubjects(query = '', signal) {
+  const response = await client.get('/subjects', {
+    params: query ? { q: query } : undefined,
+    signal,
+  })
   return response.data.data
 }
 

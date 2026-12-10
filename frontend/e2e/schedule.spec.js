@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, openFromNav, panel, panelTitle, selectSubject } from './support.js'
 
 function timeFields(form, label) {
   return {
@@ -238,7 +238,6 @@ test('빈칸의 +로 계획을 추가하고, 겹치면 비어 있는 시각을 �
   await form.locator('input[name="name"]').fill('자료구조 정리')
   await fillTime(start, 'pm', '02', '30')
   await fillTime(end, 'pm', '03', '20')
-  await form.locator('input[name="subject"]').fill('알고리즘')
   await form.locator('select[name="exam"]').selectOption({ label: '정보처리기사' })
   await form.getByRole('button', { name: '저장' }).click()
   await expect(form.locator('.schedule-conflict [role="alert"]')).toHaveText(
@@ -251,6 +250,7 @@ test('빈칸의 +로 계획을 추가하고, 겹치면 비어 있는 시각을 �
   await expect(start.period).toBeFocused()
   await expect(form.locator('.schedule-conflict')).toBeHidden()
 
+  await selectSubject(page, '알고리즘', form)
   await form.getByRole('button', { name: '저장' }).click()
   await expect(dialog.locator('.journal-schedule-status')).toHaveText('계획을 저장했어요.')
   await expect(dialog.locator('#journal-schedule-list')).toContainText(

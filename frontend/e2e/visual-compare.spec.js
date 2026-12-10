@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { NOW, mockApi } from './support.js'
+import { NOW, mockApi, selectSubject } from './support.js'
 
 // 시안(PC 수련장 최종본 v3 index.html)과 Vue 화면을 같은 시각·같은 예시 기록으로 찍어 나란히 비교해요.
 // 시안 폴더가 있는 PC에서만 돌아요: PROTOTYPE_DIR=<시안 폴더> npx playwright test visual-compare
@@ -109,7 +109,7 @@ async function startWaterfall(page) {
   await page.locator('#yard-panel [data-setup-camera]').click()
   await expect(page.locator('#yard-panel .prepare-start')).toBeEnabled()
   await page.locator('#yard-panel input[value="waterfall"]').check()
-  await page.locator('#yard-panel input[name="subject"]').fill('알고리즘')
+  await selectSubject(page, '알고리즘')
   await page.locator('#yard-panel .prepare-start').click()
   await page.locator('#yard-panel .prepare-start').click()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
