@@ -21,6 +21,7 @@ import TogetherCreatePanel from '@/components/panels/TogetherCreatePanel.vue'
 import TogetherJoinPanel from '@/components/panels/TogetherJoinPanel.vue'
 import TogetherRoomPanel from '@/components/panels/TogetherRoomPanel.vue'
 import TogetherNoticePanel from '@/components/panels/TogetherNoticePanel.vue'
+import RankingPanel from '@/components/panels/RankingPanel.vue'
 import SettingsPanel from '@/components/panels/SettingsPanel.vue'
 import ReferencePanel from '@/components/panels/ReferencePanel.vue'
 import GrowthPanel from '@/components/panels/GrowthPanel.vue'
@@ -57,6 +58,7 @@ const PANELS = {
   'together-join': TogetherJoinPanel,
   'together-room': TogetherRoomPanel,
   'together-notice': TogetherNoticePanel,
+  ranking: RankingPanel,
   settings: SettingsPanel,
   growth: GrowthPanel,
   quests: QuestPanel,
