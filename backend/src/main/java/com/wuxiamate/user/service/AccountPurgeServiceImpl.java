@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
+import com.wuxiamate.growth.dao.SessionRewardDao;
 import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.plan.dao.PlanDao;
 import com.wuxiamate.plan.dao.PlanSeriesDao;
@@ -37,6 +38,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	private final UserDailyGoalDao dailyGoalDao;
 	private final UserSettingsDao settingsDao;
 	private final UserGrowthDao growthDao;
+	private final SessionRewardDao rewardDao;
 	private final FocusSessionDao focusSessionDao;
 	private final PlanDao planDao;
 	private final PlanSeriesDao planSeriesDao;
@@ -48,7 +50,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	/**
 	 * 사용자와 모든 하위 기록을 한 트랜잭션으로 삭제
 	 * 1. 사용자 행을 잠가 계정별 쓰기 작업과 삭제를 직렬화
-	 * 2. 약관 동의 이력, 하루 목표 이력, 설정, 성장
+	 * 2. 약관 동의 이력, 하루 목표 이력, 설정, 내공 원장, 보상 판정, 성장
 	 * 3. 계획의 밀린 수련 참조 해제 후 수련 세션, 계획, 반복 규칙 삭제
 	 * 4. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
 	 * 5. 사용자
@@ -82,6 +84,8 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 		termsAgreementDao.deleteAllOfUser(userId);
 		dailyGoalDao.deleteAllOfUser(userId);
 		settingsDao.deleteAllOfUser(userId);
+		rewardDao.deleteLedgerOfUser(userId);
+		rewardDao.deleteRewardsOfUser(userId);
 		growthDao.deleteAllOfUser(userId);
 		planDao.clearPushedReferences(userId);
 		focusSessionDao.deleteAllOfUser(userId);
