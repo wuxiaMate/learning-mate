@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import QualificationSearchDialog from '@/components/panels/QualificationSearchDialog.vue'
 import { daysBetween } from '@/lib/dates'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
@@ -10,6 +11,13 @@ const exams = useExamStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
 const yard = useYardStore()
+const searching = ref(false)
+const notice = ref('')
+
+function onAdded(exam) {
+  searching.value = false
+  notice.value = `${exam.name} 시험을 추가했어요.`
+}
 
 const groups = computed(() => {
   const today = journal.focusToday()
@@ -52,7 +60,17 @@ onMounted(() => {
     <button class="side-text-button" type="button" @click="yard.openPanel('exam-edit')">
       + 시험 추가
     </button>
+    <button
+      class="side-text-button"
+      type="button"
+      data-open="qualification-search"
+      @click="searching = true"
+    >
+      ⌕ 시험 정보 찾기
+    </button>
   </div>
+  <p v-if="notice" class="hint" role="status">{{ notice }}</p>
+  <QualificationSearchDialog v-if="searching" @close="searching = false" @added="onAdded" />
   <p v-if="exams.loading && !exams.items.length" class="journal-empty" role="status">
     시험을 불러오는 중이에요.
   </p>

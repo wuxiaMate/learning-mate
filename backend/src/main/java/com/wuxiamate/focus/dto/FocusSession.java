@@ -50,6 +50,14 @@ public class FocusSession extends BaseTimeEntity {
 
 	private Instant lastSeenAt;
 
+	private Instant endedAt;
+
+	private Integer focusSeconds;
+
+	private Integer focusRate;
+
+	private String endReason;
+
 	private Instant updatedAt;
 
 	private FocusSession(Instant now) {

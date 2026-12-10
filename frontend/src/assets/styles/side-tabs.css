@@ -139,10 +139,8 @@
 .panel:has(.prepare-form :is(.prepare-environment, .prepare-guide):not([hidden])) {
   width: min(850px, calc(100vw - 48px));
 }
-.panel[data-panel="together"] { width: min(620px, calc(100vw - 48px)); }
 .panel[data-panel="settings"] { width: min(565px, calc(100vw - 48px)); }
-.panel:is([data-panel="together-create"], [data-panel="together-invite"], [data-panel="together-consent"],
-  [data-panel="together-room"]) { width: min(540px, calc(100vw - 48px)); }
+
 .panel.side-reference-panel { width: min(870px, calc(100vw - 54px)); }
 .side-data h3, .side-section-heading h3 {
   margin: 0;
@@ -385,42 +383,6 @@
 
 .side-list { margin: 0; padding: 0; list-style: none; }
 .side-list-section + .side-list-section { margin-top: 18px; }
-.room-list-view .side-section-heading { align-items: center; }
-.room-list-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px 54px auto;
-  align-items: center;
-  column-gap: 10px;
-  min-height: 47px;
-  border-bottom: 1px solid var(--line);
-}
-.room-list-row strong { font-size: 16px; }
-.room-list-status { color: var(--soft); }
-.room-list-count { text-align: right; white-space: nowrap; }
-.room-list-row button { min-width: 64px; }
-.room-invitation, .room-invite-copy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px 10px;
-}
-.room-invitation { margin-top: 4px; }
-.room-invitation > p { grid-column: 1 / -1; margin: 0; }
-.room-consent-note { margin: 0; color: var(--soft); }
-.room-consent-check { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; }
-.room-consent-check input { accent-color: #873a2e; }
-.panel[data-panel="together-consent"] .primary:disabled { opacity: .48; cursor: default; }
-.room-member-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-}
-.room-member-line span { color: var(--soft); }
-.room-member-line button { margin-inline-start: auto; }
-
 .settings-group { display: grid; }
 .settings-group h3 { margin: 0 0 2px; color: var(--gold); font: 700 17px/1.35 var(--serif); }
 .settings-row {

@@ -40,6 +40,10 @@ const weekTable = ref(null)
 const table = ref(null)
 const dailyList = ref(null)
 const editor = ref(null)
+const editorDialog = ref(null)
+const editorDayLabel = computed(() =>
+  editor.value ? longDayFormatter.format(localDate(editor.value.date)) + ' 일정' : '',
+)
 const status = ref('')
 const skippedDates = ref([])
 const plans = ref([])
@@ -206,6 +210,7 @@ async function focusSelectedDay() {
 
 function closeEditor(message = '') {
   editor.value = null
+  if (editorDialog.value?.open) editorDialog.value.close()
   status.value = message
   skippedDates.value = []
 }
@@ -237,6 +242,18 @@ function openEditor(plan, date, time) {
   status.value = ''
   skippedDates.value = []
   editor.value = { plan, date: plan?.date ?? date, time: time ?? '', id: Date.now() }
+  if (!editorDialog.value?.open) editorDialog.value?.showModal()
+}
+
+function onEditorClick(event) {
+  if (event.target !== editorDialog.value) return
+  const bounds = editorDialog.value.getBoundingClientRect()
+  const outside =
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
+  if (outside) onCancel()
 }
 
 async function onSaved(result) {
@@ -363,7 +380,7 @@ onBeforeUnmount(() => {
       </div>
       <section class="journal-daily" aria-labelledby="journal-day-label">
         <h3 id="journal-day-label" aria-live="polite">{{ dayLabel }}</h3>
-        <div id="journal-schedule-list" ref="dailyList" :hidden="Boolean(editor)">
+        <div id="journal-schedule-list" ref="dailyList">
           <p v-if="loading && !entries.length" class="journal-empty" role="status">
             일정을 불러오는 중이에요.
           </p>
@@ -405,19 +422,34 @@ onBeforeUnmount(() => {
           </ul>
           <p v-else-if="!loading && !error" class="journal-empty">잡힌 일정이 없어요.</p>
         </div>
-        <div class="journal-editor" :hidden="!editor">
-          <ScheduleEditor
-            v-if="editor"
-            :key="editor.id"
-            :plan="editor.plan"
-            :date="editor.date"
-            :time="editor.time"
-            :week-plans="plans"
-            :remove-plan="removePlan"
-            @cancel="onCancel"
-            @saved="onSaved"
-          />
-        </div>
+        <dialog
+          ref="editorDialog"
+          class="panel journal-editor schedule-editor-dialog"
+          aria-labelledby="schedule-editor-title"
+          @cancel.prevent="onCancel"
+          @click="onEditorClick"
+        >
+          <div class="panel-fabric" aria-hidden="true"></div>
+          <header class="panel-heading">
+            <h2 id="schedule-editor-title">{{ editorDayLabel }}</h2>
+            <button class="close-button" type="button" aria-label="계획 창 닫기" @click="onCancel">
+              ×
+            </button>
+          </header>
+          <div class="panel-content">
+            <ScheduleEditor
+              v-if="editor"
+              :key="editor.id"
+              :plan="editor.plan"
+              :date="editor.date"
+              :time="editor.time"
+              :week-plans="plans"
+              :remove-plan="removePlan"
+              @cancel="onCancel"
+              @saved="onSaved"
+            />
+          </div>
+        </dialog>
         <p class="hint journal-schedule-status" role="status">{{ status }}</p>
         <details v-if="skippedDates.length" class="hint">
           <summary>겹쳐서 건너뛴 날짜 {{ skippedDates.length }}개</summary>
@@ -425,6 +457,14 @@ onBeforeUnmount(() => {
         </details>
       </section>
     </div>
+    <button
+      class="primary schedule-agent-button"
+      type="button"
+      data-open="study-agent"
+      @click="yard.openPanel('study-agent')"
+    >
+      <span aria-hidden="true">✦</span> 학습 에이전트
+    </button>
   </section>
 </template>
 

@@ -1,5 +1,6 @@
 package com.wuxiamate.growth.dao;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -7,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.wuxiamate.growth.dto.UserGrowth;
+import com.wuxiamate.growth.enums.Realm;
 
 @Mapper
 public interface UserGrowthDao {
@@ -14,6 +16,10 @@ public interface UserGrowthDao {
 	Optional<UserGrowth> findById(@Param("userId") UUID userId);
 
 	int insert(UserGrowth growth);
+
+	/** 1. 읽었던 버전과 일치하는 성장 행의 내공·경지와 버전을 갱신 */
+	int updateProgress(@Param("userId") UUID userId, @Param("version") int version,
+			@Param("innerPower") long innerPower, @Param("realm") Realm realm, @Param("now") Instant now);
 
 	int deleteAllOfUser(@Param("userId") UUID userId);
 }

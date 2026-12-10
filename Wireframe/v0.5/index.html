@@ -1,0 +1,168 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>화산문파 PC 수련장 v0.5 와이어프레임</title>
+<style>
+@font-face{font-family:Yeossi;src:url(../../frontend/src/assets/fonts/yeossi-regular.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#171f20;color:#f3e8d3;font:16px/1.5 Yeossi,serif;word-break:keep-all}
+main{max-width:1560px;margin:auto;padding:48px 52px 72px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap}
+h1{margin:0;font-size:34px}p{margin:8px 0 0;color:#d0c3af}a{color:#f1cb94;text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:9px 26px;padding:17px 0;margin:20px 0;border-block:1px solid #574e43}
+section{scroll-margin-top:20px;margin-top:44px}h2{margin:0 0 15px;font-size:24px;color:#ead5b3}
+section.added h2{color:#f0a48f}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px}
+.shot{text-decoration:none}.shot:hover span,.shot:focus-visible span{text-decoration:underline}
+.shot img{display:block;width:100%;height:auto;background:#22302f;border:1px solid #574e43}
+.shot span{display:block;padding-top:6px;color:#f3e8d3}
+@media (max-width:900px){main{padding:24px 16px}.shots{grid-template-columns:minmax(0,1fr)}}
+.viewer{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:#0b0f10;color:#f3e8d3}
+.viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.viewer::backdrop{background:transparent}
+.viewer-bar{display:flex;align-items:baseline;gap:14px;padding:14px 20px;border-bottom:1px solid #3c362e}
+.viewer-bar small{color:#f0a48f}.viewer-bar strong{font-size:20px;font-weight:400}
+.viewer-count{margin-left:auto;color:#d0c3af;font-variant-numeric:tabular-nums}
+.viewer-stage{position:relative;display:grid;place-items:center;min-height:0;padding:16px 76px}
+.viewer-stage img{display:block;width:auto;height:auto;max-width:calc(100vw - 152px);max-height:calc(100dvh - 100px);object-fit:contain;border:1px solid #574e43}
+.viewer button{border:1px solid #6d604f;border-radius:50%;background:rgb(23 31 32 / 85%);color:#f3e8d3;font:26px/1 Yeossi,serif;cursor:pointer}
+.viewer button:hover,.viewer button:focus-visible{border-color:#f1cb94;color:#f1cb94;outline:none}
+.viewer-prev,.viewer-next{position:absolute;top:50%;width:52px;height:52px;translate:0 -50%}
+.viewer-prev{left:14px}.viewer-next{right:14px}
+.viewer-close{width:40px;height:40px;font-size:22px}
+.viewer-hint{position:absolute;bottom:22px;left:50%;translate:-50% 0;padding:3px 12px;border-radius:12px;background:rgb(23 31 32 / 80%);color:#d0c3af;font-size:13px}
+@media (max-width:900px){.viewer-stage{padding:10px}.viewer-stage img{max-width:calc(100vw - 20px)}.viewer-prev,.viewer-next{top:auto;bottom:14px;translate:0}.viewer-hint{display:none}}
+</style></head><body><main>
+<header><div><h1>화산문파 PC 수련장 v0.5</h1><p>실행 화면 75장 (1920 × 1080). 현재 Vue 프론트 기준으로 다시 찍었고, [추가] 묶음은 추가 기능 제안서 화면입니다. 예시 기록·테스트 카메라·예시 API 응답을 사용했습니다.</p></div>
+<a href="../../frontend/README.md">Vue 구현 보기</a></header><nav aria-label="화면 목차"><a href="#group-1">입구와 연무장</a><a href="#group-2">폐관 수련</a><a href="#group-3">운기 조식</a><a href="#group-4">수련 일정과 과목</a><a href="#group-5">수련록과 기록 찾기</a><a href="#group-6">순공 통계</a><a href="#group-7">설정</a><a href="#group-8">[추가] 국가자격 시험일정 조회</a><a href="#group-9">[추가] 24절기 수련 이벤트</a><a href="#group-10">[추가] 영물 길잡이 챗봇</a><a href="#group-11">[추가] 무인 성장 (외관·동작)</a><a href="#group-12">[추가] 영웅담 (툰컷)</a><a href="#group-13">[추가] 일일·주간 퀘스트</a><a href="#group-14">[추가] 학습 에이전트</a><a href="#group-15">[추가] 문파 (그룹 스터디)</a><a href="#group-16">[추가] 화산파 랭킹</a></nav>
+<section id="group-1"><h2>입구와 연무장</h2><div class="shots"><a class="shot" href="01-입구와-연무장/01-화산-정문과-로그인.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/01-화산-정문과-로그인.webp" alt="화산 정문과 로그인"><span>화산 정문과 로그인</span></a>
+<a class="shot" href="01-입구와-연무장/02-연무장과-수련-현황-날짜시각.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/02-연무장과-수련-현황-날짜시각.webp" alt="연무장과 수련 현황 (날짜·시각)"><span>연무장과 수련 현황 (날짜·시각)</span></a>
+<a class="shot" href="01-입구와-연무장/03-오늘의-계획.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/03-오늘의-계획.webp" alt="오늘의 계획"><span>오늘의 계획</span></a>
+<a class="shot" href="01-입구와-연무장/04-다가오는-시험.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/04-다가오는-시험.webp" alt="다가오는 시험"><span>다가오는 시험</span></a>
+<a class="shot" href="01-입구와-연무장/05-사이드탭-수련.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/05-사이드탭-수련.webp" alt="사이드탭 수련"><span>사이드탭 수련</span></a>
+<a class="shot" href="01-입구와-연무장/06-사이드탭-기록.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/06-사이드탭-기록.webp" alt="사이드탭 기록"><span>사이드탭 기록</span></a>
+<a class="shot" href="01-입구와-연무장/07-사이드탭-통계.webp" data-group="입구와 연무장"><img width="1920" height="1080" loading="lazy" src="01-입구와-연무장/07-사이드탭-통계.webp" alt="사이드탭 통계"><span>사이드탭 통계</span></a></div></section>
+<section id="group-2"><h2>폐관 수련</h2><div class="shots"><a class="shot" href="02-폐관-수련/01-폐관-수련-보상-안내.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/01-폐관-수련-보상-안내.webp" alt="폐관 수련 보상 안내"><span>폐관 수련 보상 안내</span></a>
+<a class="shot" href="02-폐관-수련/02-카메라를-연결한-수련-환경.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/02-카메라를-연결한-수련-환경.webp" alt="카메라를 연결한 수련 환경"><span>카메라를 연결한 수련 환경</span></a>
+<a class="shot" href="02-폐관-수련/03-수련-장소와-과목-및-집중-시간.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/03-수련-장소와-과목-및-집중-시간.webp" alt="수련 장소와 과목 및 집중 시간"><span>수련 장소와 과목 및 집중 시간</span></a>
+<a class="shot" href="02-폐관-수련/04-폐관-수련-카메라-배치-안내.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/04-폐관-수련-카메라-배치-안내.webp" alt="폐관 수련 카메라 배치 안내"><span>폐관 수련 카메라 배치 안내</span></a>
+<a class="shot" href="02-폐관-수련/05-폭포-석굴에서-폐관-수련.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/05-폭포-석굴에서-폐관-수련.webp" alt="폭포 석굴에서 폐관 수련"><span>폭포 석굴에서 폐관 수련</span></a>
+<a class="shot" href="02-폐관-수련/06-일시정지.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/06-일시정지.webp" alt="일시정지"><span>일시정지</span></a>
+<a class="shot" href="02-폐관-수련/07-출관-확인.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/07-출관-확인.webp" alt="출관 확인"><span>출관 확인</span></a>
+<a class="shot" href="02-폐관-수련/08-폐관-수련-상세와-내공-보상.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/08-폐관-수련-상세와-내공-보상.webp" alt="폐관 수련 상세와 내공 보상"><span>폐관 수련 상세와 내공 보상</span></a>
+<a class="shot" href="02-폐관-수련/09-진행-중-수련-복구.webp" data-group="폐관 수련"><img width="1920" height="1080" loading="lazy" src="02-폐관-수련/09-진행-중-수련-복구.webp" alt="진행 중 수련 복구"><span>진행 중 수련 복구</span></a></div></section>
+<section id="group-3"><h2>운기 조식</h2><div class="shots"><a class="shot" href="03-운기-조식/01-운기-조식-보상-안내.webp" data-group="운기 조식"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/01-운기-조식-보상-안내.webp" alt="운기 조식 보상 안내"><span>운기 조식 보상 안내</span></a>
+<a class="shot" href="03-운기-조식/02-운기-조식-수련-환경.webp" data-group="운기 조식"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/02-운기-조식-수련-환경.webp" alt="운기 조식 수련 환경"><span>운기 조식 수련 환경</span></a>
+<a class="shot" href="03-운기-조식/03-매화-풍경에서-운기-조식.webp" data-group="운기 조식"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/03-매화-풍경에서-운기-조식.webp" alt="매화 풍경에서 운기 조식"><span>매화 풍경에서 운기 조식</span></a>
+<a class="shot" href="03-운기-조식/04-운기-조식-마치기-확인.webp" data-group="운기 조식"><img width="1920" height="1080" loading="lazy" src="03-운기-조식/04-운기-조식-마치기-확인.webp" alt="운기 조식 마치기 확인"><span>운기 조식 마치기 확인</span></a></div></section>
+<section id="group-4"><h2>수련 일정과 과목</h2><div class="shots"><a class="shot" href="04-수련-일정과-과목/01-주간-수련-일정.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/01-주간-수련-일정.webp" alt="주간 수련 일정"><span>주간 수련 일정</span></a>
+<a class="shot" href="04-수련-일정과-과목/02-빈-시간을-눌러-계획-추가-창.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/02-빈-시간을-눌러-계획-추가-창.webp" alt="빈 시간을 눌러 계획 추가 창"><span>빈 시간을 눌러 계획 추가 창</span></a>
+<a class="shot" href="04-수련-일정과-과목/03-계획을-눌러-수정-창.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/03-계획을-눌러-수정-창.webp" alt="계획을 눌러 수정 창"><span>계획을 눌러 수정 창</span></a>
+<a class="shot" href="04-수련-일정과-과목/04-과목-관리.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/04-과목-관리.webp" alt="과목 관리"><span>과목 관리</span></a>
+<a class="shot" href="04-수련-일정과-과목/05-과목-추가.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/05-과목-추가.webp" alt="과목 추가"><span>과목 추가</span></a>
+<a class="shot" href="04-수련-일정과-과목/06-시험-탭.webp" data-group="수련 일정과 과목"><img width="1920" height="1080" loading="lazy" src="04-수련-일정과-과목/06-시험-탭.webp" alt="시험 탭"><span>시험 탭</span></a></div></section>
+<section id="group-5"><h2>수련록과 기록 찾기</h2><div class="shots"><a class="shot" href="05-수련록과-기록-찾기/01-수련록-월간-전체.webp" data-group="수련록과 기록 찾기"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/01-수련록-월간-전체.webp" alt="수련록 월간 전체"><span>수련록 월간 전체</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/02-수련-회차-펼침.webp" data-group="수련록과 기록 찾기"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/02-수련-회차-펼침.webp" alt="수련 회차 펼침"><span>수련 회차 펼침</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/03-회차-상세.webp" data-group="수련록과 기록 찾기"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/03-회차-상세.webp" alt="회차 상세"><span>회차 상세</span></a>
+<a class="shot" href="05-수련록과-기록-찾기/04-기록-찾기.webp" data-group="수련록과 기록 찾기"><img width="1920" height="1080" loading="lazy" src="05-수련록과-기록-찾기/04-기록-찾기.webp" alt="기록 찾기"><span>기록 찾기</span></a></div></section>
+<section id="group-6"><h2>순공 통계</h2><div class="shots"><a class="shot" href="06-순공-통계/01-주간-순공-통계.webp" data-group="순공 통계"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/01-주간-순공-통계.webp" alt="주간 순공 통계"><span>주간 순공 통계</span></a>
+<a class="shot" href="06-순공-통계/02-월간-순공-통계.webp" data-group="순공 통계"><img width="1920" height="1080" loading="lazy" src="06-순공-통계/02-월간-순공-통계.webp" alt="월간 순공 통계"><span>월간 순공 통계</span></a></div></section>
+<section id="group-7"><h2>설정</h2><div class="shots"><a class="shot" href="07-설정/01-설정.webp" data-group="설정"><img width="1920" height="1080" loading="lazy" src="07-설정/01-설정.webp" alt="설정"><span>설정</span></a></div></section>
+<section id="group-8" class="added"><h2>[추가] 국가자격 시험일정 조회</h2><div class="shots"><a class="shot" href="08-국가자격-시험일정/01-시험-탭의-시험-정보-찾기.webp" data-group="[추가] 국가자격 시험일정 조회"><img width="1920" height="1080" loading="lazy" src="08-국가자격-시험일정/01-시험-탭의-시험-정보-찾기.webp" alt="시험 탭의 시험 정보 찾기"><span>시험 탭의 시험 정보 찾기</span></a>
+<a class="shot" href="08-국가자격-시험일정/02-시험일정-조회-창.webp" data-group="[추가] 국가자격 시험일정 조회"><img width="1920" height="1080" loading="lazy" src="08-국가자격-시험일정/02-시험일정-조회-창.webp" alt="시험일정 조회 창"><span>시험일정 조회 창</span></a>
+<a class="shot" href="08-국가자격-시험일정/03-종목-검색-결과.webp" data-group="[추가] 국가자격 시험일정 조회"><img width="1920" height="1080" loading="lazy" src="08-국가자격-시험일정/03-종목-검색-결과.webp" alt="종목 검색 결과"><span>종목 검색 결과</span></a>
+<a class="shot" href="08-국가자격-시험일정/04-내-시험으로-추가-확인.webp" data-group="[추가] 국가자격 시험일정 조회"><img width="1920" height="1080" loading="lazy" src="08-국가자격-시험일정/04-내-시험으로-추가-확인.webp" alt="내 시험으로 추가 확인"><span>내 시험으로 추가 확인</span></a>
+<a class="shot" href="08-국가자격-시험일정/05-추가한-시험과-D-Day.webp" data-group="[추가] 국가자격 시험일정 조회"><img width="1920" height="1080" loading="lazy" src="08-국가자격-시험일정/05-추가한-시험과-D-Day.webp" alt="추가한 시험과 D-Day"><span>추가한 시험과 D-Day</span></a></div></section>
+<section id="group-9" class="added"><h2>[추가] 24절기 수련 이벤트</h2><div class="shots"><a class="shot" href="09-24절기-수련-이벤트/01-평일-수련-현황-날짜시각-표시.webp" data-group="[추가] 24절기 수련 이벤트"><img width="1920" height="1080" loading="lazy" src="09-24절기-수련-이벤트/01-평일-수련-현황-날짜시각-표시.webp" alt="평일 수련 현황 (날짜·시각 표시)"><span>평일 수련 현황 (날짜·시각 표시)</span></a>
+<a class="shot" href="09-24절기-수련-이벤트/02-절기-날-수련-현황-대설.webp" data-group="[추가] 24절기 수련 이벤트"><img width="1920" height="1080" loading="lazy" src="09-24절기-수련-이벤트/02-절기-날-수련-현황-대설.webp" alt="절기 날 수련 현황 (대설)"><span>절기 날 수련 현황 (대설)</span></a>
+<a class="shot" href="09-24절기-수련-이벤트/03-절기-날-영물의-안내.webp" data-group="[추가] 24절기 수련 이벤트"><img width="1920" height="1080" loading="lazy" src="09-24절기-수련-이벤트/03-절기-날-영물의-안내.webp" alt="절기 날 영물의 안내"><span>절기 날 영물의 안내</span></a></div></section>
+<section id="group-10" class="added"><h2>[추가] 영물 길잡이 챗봇</h2><div class="shots"><a class="shot" href="10-영물-길잡이/01-연무장-무인-옆의-영물.webp" data-group="[추가] 영물 길잡이 챗봇"><img width="1920" height="1080" loading="lazy" src="10-영물-길잡이/01-연무장-무인-옆의-영물.webp" alt="연무장 무인 옆의 영물"><span>연무장 무인 옆의 영물</span></a>
+<a class="shot" href="10-영물-길잡이/02-영물을-눌러-질문-입력.webp" data-group="[추가] 영물 길잡이 챗봇"><img width="1920" height="1080" loading="lazy" src="10-영물-길잡이/02-영물을-눌러-질문-입력.webp" alt="영물을 눌러 질문 입력"><span>영물을 눌러 질문 입력</span></a>
+<a class="shot" href="10-영물-길잡이/03-말풍선-답변과-바로가기.webp" data-group="[추가] 영물 길잡이 챗봇"><img width="1920" height="1080" loading="lazy" src="10-영물-길잡이/03-말풍선-답변과-바로가기.webp" alt="말풍선 답변과 바로가기"><span>말풍선 답변과 바로가기</span></a>
+<a class="shot" href="10-영물-길잡이/04-경지-질문-답변.webp" data-group="[추가] 영물 길잡이 챗봇"><img width="1920" height="1080" loading="lazy" src="10-영물-길잡이/04-경지-질문-답변.webp" alt="경지 질문 답변"><span>경지 질문 답변</span></a>
+<a class="shot" href="10-영물-길잡이/05-바로가기로-화면-열기.webp" data-group="[추가] 영물 길잡이 챗봇"><img width="1920" height="1080" loading="lazy" src="10-영물-길잡이/05-바로가기로-화면-열기.webp" alt="바로가기로 화면 열기"><span>바로가기로 화면 열기</span></a></div></section>
+<section id="group-11" class="added"><h2>[추가] 무인 성장 (외관·동작)</h2><div class="shots"><a class="shot" href="11-무인-성장/01-초상을-눌러-무인-성장-열기.webp" data-group="[추가] 무인 성장 (외관·동작)"><img width="1920" height="1080" loading="lazy" src="11-무인-성장/01-초상을-눌러-무인-성장-열기.webp" alt="초상을 눌러 무인 성장 열기"><span>초상을 눌러 무인 성장 열기</span></a>
+<a class="shot" href="11-무인-성장/02-성장-단계와-익힌-동작.webp" data-group="[추가] 무인 성장 (외관·동작)"><img width="1920" height="1080" loading="lazy" src="11-무인-성장/02-성장-단계와-익힌-동작.webp" alt="성장 단계와 익힌 동작"><span>성장 단계와 익힌 동작</span></a>
+<a class="shot" href="11-무인-성장/03-얼굴을-눌러-동작-재생-포권례.webp" data-group="[추가] 무인 성장 (외관·동작)"><img width="1920" height="1080" loading="lazy" src="11-무인-성장/03-얼굴을-눌러-동작-재생-포권례.webp" alt="얼굴을 눌러 동작 재생 (포권례)"><span>얼굴을 눌러 동작 재생 (포권례)</span></a>
+<a class="shot" href="11-무인-성장/04-익힌-동작-보기-마보-서기.webp" data-group="[추가] 무인 성장 (외관·동작)"><img width="1920" height="1080" loading="lazy" src="11-무인-성장/04-익힌-동작-보기-마보-서기.webp" alt="익힌 동작 보기 (마보 서기)"><span>익힌 동작 보기 (마보 서기)</span></a></div></section>
+<section id="group-12" class="added"><h2>[추가] 영웅담 (툰컷)</h2><div class="shots"><a class="shot" href="12-영웅담/01-사이드탭-영웅담.webp" data-group="[추가] 영웅담 (툰컷)"><img width="1920" height="1080" loading="lazy" src="12-영웅담/01-사이드탭-영웅담.webp" alt="사이드탭 영웅담"><span>사이드탭 영웅담</span></a>
+<a class="shot" href="12-영웅담/02-지금-읽을-수-있는-장.webp" data-group="[추가] 영웅담 (툰컷)"><img width="1920" height="1080" loading="lazy" src="12-영웅담/02-지금-읽을-수-있는-장.webp" alt="지금 읽을 수 있는 장"><span>지금 읽을 수 있는 장</span></a>
+<a class="shot" href="12-영웅담/03-첫-장.webp" data-group="[추가] 영웅담 (툰컷)"><img width="1920" height="1080" loading="lazy" src="12-영웅담/03-첫-장.webp" alt="첫 장"><span>첫 장</span></a>
+<a class="shot" href="12-영웅담/04-다음-장-잠금-확인.webp" data-group="[추가] 영웅담 (툰컷)"><img width="1920" height="1080" loading="lazy" src="12-영웅담/04-다음-장-잠금-확인.webp" alt="다음 장 잠금 확인"><span>다음 장 잠금 확인</span></a></div></section>
+<section id="group-13" class="added"><h2>[추가] 일일·주간 퀘스트</h2><div class="shots"><a class="shot" href="13-퀘스트/01-일일-퀘스트.webp" data-group="[추가] 일일·주간 퀘스트"><img width="1920" height="1080" loading="lazy" src="13-퀘스트/01-일일-퀘스트.webp" alt="일일 퀘스트"><span>일일 퀘스트</span></a>
+<a class="shot" href="13-퀘스트/02-완료-보상-받기.webp" data-group="[추가] 일일·주간 퀘스트"><img width="1920" height="1080" loading="lazy" src="13-퀘스트/02-완료-보상-받기.webp" alt="완료 보상 받기"><span>완료 보상 받기</span></a>
+<a class="shot" href="13-퀘스트/03-주간-퀘스트.webp" data-group="[추가] 일일·주간 퀘스트"><img width="1920" height="1080" loading="lazy" src="13-퀘스트/03-주간-퀘스트.webp" alt="주간 퀘스트"><span>주간 퀘스트</span></a></div></section>
+<section id="group-14" class="added"><h2>[추가] 학습 에이전트</h2><div class="shots"><a class="shot" href="14-학습-에이전트/01-수련-일정의-학습-에이전트-버튼.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/01-수련-일정의-학습-에이전트-버튼.webp" alt="수련 일정의 학습 에이전트 버튼"><span>수련 일정의 학습 에이전트 버튼</span></a>
+<a class="shot" href="14-학습-에이전트/02-첫째-두루마리-분야.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/02-첫째-두루마리-분야.webp" alt="첫째 두루마리 · 분야"><span>첫째 두루마리 · 분야</span></a>
+<a class="shot" href="14-학습-에이전트/03-둘째-두루마리-시험-종류와-직업.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/03-둘째-두루마리-시험-종류와-직업.webp" alt="둘째 두루마리 · 시험 종류와 직업"><span>둘째 두루마리 · 시험 종류와 직업</span></a>
+<a class="shot" href="14-학습-에이전트/04-셋째-두루마리-주간-시간표.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/04-셋째-두루마리-주간-시간표.webp" alt="셋째 두루마리 · 주간 시간표"><span>셋째 두루마리 · 주간 시간표</span></a>
+<a class="shot" href="14-학습-에이전트/05-시간표-칸을-눌러-수련-시간-칠하기.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/05-시간표-칸을-눌러-수련-시간-칠하기.webp" alt="시간표 칸을 눌러 수련 시간 칠하기"><span>시간표 칸을 눌러 수련 시간 칠하기</span></a>
+<a class="shot" href="14-학습-에이전트/06-주간-커리큘럼과-학습자료.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/06-주간-커리큘럼과-학습자료.webp" alt="주간 커리큘럼과 학습자료"><span>주간 커리큘럼과 학습자료</span></a>
+<a class="shot" href="14-학습-에이전트/07-수련-일정에-담기.webp" data-group="[추가] 학습 에이전트"><img width="1920" height="1080" loading="lazy" src="14-학습-에이전트/07-수련-일정에-담기.webp" alt="수련 일정에 담기"><span>수련 일정에 담기</span></a></div></section>
+<section id="group-15" class="added"><h2>[추가] 문파 (그룹 스터디)</h2><div class="shots"><a class="shot" href="15-문파-그룹-스터디/01-카테고리별-문파-방-목록.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/01-카테고리별-문파-방-목록.webp" alt="카테고리별 문파 방 목록"><span>카테고리별 문파 방 목록</span></a>
+<a class="shot" href="15-문파-그룹-스터디/02-방-만들기와-비밀번호-설정.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/02-방-만들기와-비밀번호-설정.webp" alt="방 만들기와 비밀번호 설정"><span>방 만들기와 비밀번호 설정</span></a>
+<a class="shot" href="15-문파-그룹-스터디/03-비밀번호-방-입장-준비.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/03-비밀번호-방-입장-준비.webp" alt="비밀번호 방 입장 준비"><span>비밀번호 방 입장 준비</span></a>
+<a class="shot" href="15-문파-그룹-스터디/04-닉네임-규칙과-영물-자리-선택.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/04-닉네임-규칙과-영물-자리-선택.webp" alt="닉네임 규칙과 영물 자리 선택"><span>닉네임 규칙과 영물 자리 선택</span></a>
+<a class="shot" href="15-문파-그룹-스터디/05-합동-수련방-자리-배치.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/05-합동-수련방-자리-배치.webp" alt="합동 수련방 자리 배치"><span>합동 수련방 자리 배치</span></a>
+<a class="shot" href="15-문파-그룹-스터디/06-방-소개와-공지-답변.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/06-방-소개와-공지-답변.webp" alt="방 소개와 공지 답변"><span>방 소개와 공지 답변</span></a>
+<a class="shot" href="15-문파-그룹-스터디/07-방장-공지-작성.webp" data-group="[추가] 문파 (그룹 스터디)"><img width="1920" height="1080" loading="lazy" src="15-문파-그룹-스터디/07-방장-공지-작성.webp" alt="방장 공지 작성"><span>방장 공지 작성</span></a></div></section>
+<section id="group-16" class="added"><h2>[추가] 화산파 랭킹</h2><div class="shots"><a class="shot" href="16-랭킹/01-사이드탭-랭킹.webp" data-group="[추가] 화산파 랭킹"><img width="1920" height="1080" loading="lazy" src="16-랭킹/01-사이드탭-랭킹.webp" alt="사이드탭 랭킹"><span>사이드탭 랭킹</span></a>
+<a class="shot" href="16-랭킹/02-누적-내공-랭킹.webp" data-group="[추가] 화산파 랭킹"><img width="1920" height="1080" loading="lazy" src="16-랭킹/02-누적-내공-랭킹.webp" alt="누적 내공 랭킹"><span>누적 내공 랭킹</span></a>
+<a class="shot" href="16-랭킹/03-이번-주-내공-랭킹.webp" data-group="[추가] 화산파 랭킹"><img width="1920" height="1080" loading="lazy" src="16-랭킹/03-이번-주-내공-랭킹.webp" alt="이번 주 내공 랭킹"><span>이번 주 내공 랭킹</span></a>
+<a class="shot" href="16-랭킹/04-영물에게-순위-묻기.webp" data-group="[추가] 화산파 랭킹"><img width="1920" height="1080" loading="lazy" src="16-랭킹/04-영물에게-순위-묻기.webp" alt="영물에게 순위 묻기"><span>영물에게 순위 묻기</span></a></div></section>
+</main>
+<dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
+<div class="viewer-bar"><small id="viewer-group"></small><strong id="viewer-title"></strong><span class="viewer-count" id="viewer-count"></span><button class="viewer-close" type="button" data-viewer="close" aria-label="닫기">×</button></div>
+<div class="viewer-stage"><button class="viewer-prev" type="button" data-viewer="prev" aria-label="이전 화면">‹</button><img id="viewer-image" alt=""><button class="viewer-next" type="button" data-viewer="next" aria-label="다음 화면">›</button><span class="viewer-hint">← → 이동 · Esc 닫기</span></div>
+</dialog>
+<script>
+(() => {
+  const shots = Array.from(document.querySelectorAll('.shot'))
+  const viewer = document.getElementById('viewer')
+  const image = document.getElementById('viewer-image')
+  let current = 0
+  let touchX = null
+  function show(index) {
+    current = (index + shots.length) % shots.length
+    const shot = shots[current]
+    const img = shot.querySelector('img')
+    image.src = shot.getAttribute('href')
+    image.alt = img.alt
+    document.getElementById('viewer-title').textContent = img.alt
+    document.getElementById('viewer-group').textContent = shot.dataset.group
+    document.getElementById('viewer-count').textContent = (current + 1) + ' / ' + shots.length
+    ;[current - 1, current + 1].forEach((near) => {
+      new Image().src = shots[(near + shots.length) % shots.length].getAttribute('href')
+    })
+  }
+  shots.forEach((shot, index) => {
+    shot.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return
+      event.preventDefault()
+      show(index)
+      if (!viewer.open) viewer.showModal()
+    })
+  })
+  viewer.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-viewer]')?.dataset.viewer
+    if (action === 'prev') show(current - 1)
+    else if (action === 'next') show(current + 1)
+    else if (action === 'close' || event.target.classList.contains('viewer-stage')) viewer.close()
+  })
+  viewer.addEventListener('keydown', (event) => {
+    const moves = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: shots.length - 1 }
+    if (!(event.key in moves)) return
+    event.preventDefault()
+    show(moves[event.key])
+  })
+  viewer.addEventListener('touchstart', (event) => { touchX = event.touches[0].clientX }, { passive: true })
+  viewer.addEventListener('touchend', (event) => {
+    if (touchX === null) return
+    const distance = event.changedTouches[0].clientX - touchX
+    touchX = null
+    if (Math.abs(distance) > 50) show(current + (distance < 0 ? 1 : -1))
+  })
+  viewer.addEventListener('close', () => {
+    shots[current].focus()
+    shots[current].scrollIntoView({ block: 'nearest' })
+  })
+})()
+</script>
+</body></html>

@@ -26,6 +26,12 @@
 		)
 	</insert>
 
+	<update id="updateProgress">
+		UPDATE user_growth
+		SET inner_power = #{innerPower}, realm_code = #{realm}, version = version + 1, updated_at = #{now}
+		WHERE user_id = #{userId} AND version = #{version}
+	</update>
+
 	<delete id="deleteAllOfUser">
 		DELETE FROM user_growth WHERE user_id = #{userId}
 	</delete>

@@ -1,9 +1,10 @@
 <script setup>
 // 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { usePlansForDate } from '@/composables/usePlansForDate'
 import { dayFormatter, daysBetween, formatDuration, localDate } from '@/lib/dates'
 import { planFocusLabel, scheduleDate } from '@/lib/plans'
+import { SOLAR_TERM_BONUS, solarTermOn } from '@/lib/solarTerms'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
@@ -19,6 +20,26 @@ const PAGES = [
   { title: '오늘의 계획', id: 'yard-board-today' },
   { title: '다가오는 시험', id: 'yard-board-exams' },
 ]
+
+const clock = ref(Date.now())
+const clockTimer = window.setInterval(() => (clock.value = Date.now()), 15_000)
+onBeforeUnmount(() => window.clearInterval(clockTimer))
+const clockFormatter = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'numeric',
+  day: 'numeric',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+const clockLabel = computed(() => {
+  const parts = Object.fromEntries(
+    clockFormatter.formatToParts(clock.value).map(({ type, value }) => [type, value]),
+  )
+  return `${parts.month}.${parts.day} (${parts.weekday}) ${parts.hour}:${parts.minute}`
+})
+const solarTerm = computed(() => solarTermOn(journal.focusToday()))
 
 const previous = ref(null)
 const next = ref(null)
@@ -85,7 +106,11 @@ async function turn(step) {
 </script>
 
 <template>
-  <aside class="yard-plan-board" aria-labelledby="yard-board-title">
+  <aside
+    class="yard-plan-board"
+    :class="{ 'solar-term-day': solarTerm }"
+    aria-labelledby="yard-board-title"
+  >
     <div class="yard-board-heading">
       <button
         ref="previous"
@@ -115,14 +140,26 @@ async function turn(step) {
     </div>
 
     <div id="journal-overview" class="status-today" :hidden="yard.boardIndex !== 0">
-      <label v-if="overview.goal !== null" class="status-today-title" for="journal-focus-progress">
-        오늘 순공
-      </label>
-      <span v-else class="status-today-title">오늘 순공</span>
+      <div class="status-today-heading">
+        <label
+          v-if="overview.goal !== null"
+          class="status-today-title"
+          for="journal-focus-progress"
+        >
+          오늘 순공
+        </label>
+        <span v-else class="status-today-title">오늘 순공</span>
+        <time class="status-clock" :datetime="new Date(clock).toISOString()">
+          {{ clockLabel }}<b v-if="solarTerm" class="solar-term-name"> ({{ solarTerm }})</b>
+        </time>
+      </div>
       <div class="status-today-values">
         <strong id="status-today-duration">{{ formatDuration(overview.duration) }}</strong>
         <span id="status-goal-notice">{{ overview.remaining }}</span>
       </div>
+      <p v-if="solarTerm" class="solar-term-bonus" role="note">
+        {{ solarTerm }} 수련 · 오늘 쌓는 내공 {{ SOLAR_TERM_BONUS }}배
+      </p>
       <div v-if="overview.goal !== null" class="status-progress-line">
         <progress
           id="journal-focus-progress"
@@ -171,5 +208,6 @@ async function turn(step) {
       <p v-else-if="exams.error" class="journal-empty" role="alert">{{ exams.error }}</p>
       <p v-else class="journal-empty">다가오는 시험이 없어요.</p>
     </div>
+    <span v-if="solarTerm" class="solar-term-seal" aria-hidden="true">{{ solarTerm }}</span>
   </aside>
 </template>

@@ -21,15 +21,20 @@ export const PANEL_TITLES = {
   'record-detail': '수련 상세',
   together: '문파',
   'together-create': '방 만들기',
-  'together-invite': '방 초대',
-  'together-consent': '영상 공유',
+  'together-join': '입장 준비',
   'together-room': '합동 수련방',
+  'together-notice': '방 소개와 공지',
+  ranking: '화산파 랭킹',
   settings: '설정',
   end: '출관할까요?',
   'record-edit': '수련 기록 정리',
   taxonomy: '과목 관리',
   'taxonomy-edit': '과목 추가',
   'exam-edit': '시험 추가',
+  growth: '무인 성장',
+  quests: '퀘스트',
+  story: '영웅담',
+  'study-agent': '학습 에이전트',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -50,10 +55,11 @@ const OWNERS = {
   'taxonomy-edit': 'taxonomy',
   'exam-edit': 'taxonomy',
   'together-create': 'together',
-  'together-invite': 'together',
-  'together-consent': 'together',
+  'together-join': 'together',
   'together-room': 'together',
+  'together-notice': 'together',
   'together-reference': 'together',
+  'study-agent': 'schedule',
 }
 
 export const NAV_GROUPS = [
@@ -81,7 +87,10 @@ export const NAV_GROUPS = [
 ]
 
 export const NAV_LINKS = [
+  { open: 'quests', icon: '◎', label: '퀘스트' },
+  { open: 'story', icon: '❖', label: '영웅담' },
   { open: 'together', icon: '♧', label: '문파' },
+  { open: 'ranking', icon: '♔', label: '랭킹' },
   { open: 'settings', icon: '⚙', label: '설정' },
 ]
 

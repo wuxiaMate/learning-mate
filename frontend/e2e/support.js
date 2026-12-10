@@ -40,6 +40,27 @@ export const TERMS = [
   },
 ]
 
+const QUALIFICATION_NAMES = ['정보처리기사', '정보보안기사', '전기기사', '산업안전기사']
+
+// 국가기술자격 정기 기사 시험 회차 예시 (공공데이터 응답을 서버가 정리한 형태)
+function examSchedules(name, year) {
+  const rounds = [
+    ['01-12', '01-15', '02-13', '03-05', '03-12', '03-22', '03-25', '04-17', '05-07', '06-11'],
+    ['04-13', '04-16', '05-08', '05-28', '06-11', '06-21', '06-24', '07-17', '08-06', '09-10'],
+    ['06-15', '06-18', '07-10', '07-30', '08-13', '08-23', '08-26', '09-18', '10-08', '11-12'],
+  ]
+  return rounds.map((days, index) => {
+    const [a, b, c, d, e, f, g, h, i, j] = days.map((day) => `${year}-${day}`)
+    return {
+      id: `${name}-${year}-${index + 1}`,
+      qualificationName: name,
+      round: `${year}년 정기 기사 ${index + 1}회`,
+      written: { registerStart: a, registerEnd: b, examStart: c, examEnd: d, passDate: e },
+      practical: { registerStart: f, registerEnd: g, examStart: h, examEnd: i, passDate: j },
+    }
+  })
+}
+
 function ok(data) {
   return { json: { success: true, data, error: null } }
 }
@@ -163,6 +184,15 @@ export async function mockApi(
       if (plan.examId === id) plan.examName = state.exams[index].name
     }
     return route.fulfill(ok(state.exams[index]))
+  })
+  await page.route('**/api/qualifications/exam-schedules**', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const keyword = params.get('keyword') ?? ''
+    const year = params.get('year') ?? '2027'
+    state.calls.push({ type: 'exam-schedules', keyword, year })
+    return route.fulfill(
+      ok(QUALIFICATION_NAMES.includes(keyword) ? examSchedules(keyword, year) : []),
+    )
   })
   await mockPlanApi(page, state, effectiveFrom, addSubject)
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))

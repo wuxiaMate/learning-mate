@@ -17,6 +17,7 @@ import FocusLandscape from '@/components/yard/FocusLandscape.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
+import SpiritPet from '@/components/yard/SpiritPet.vue'
 import YardNavigation from '@/components/yard/YardNavigation.vue'
 
 const auth = useAuthStore()
@@ -170,6 +171,8 @@ onBeforeUnmount(() => {
       :timezone="SERVICE_TIME_ZONE"
       :progress="goalProgress"
     />
+
+    <SpiritPet v-if="!training.sceneActive" />
 
     <header class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
