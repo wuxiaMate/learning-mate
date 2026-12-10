@@ -210,7 +210,7 @@ describe('두루마리 열기', () => {
     yard.openPanel('record-detail', { record: '0', origin: 'record-search' })
     expect(yard.navCurrent).toBe('record-search')
     expect(yard.navGroup).toBe('records')
-    yard.openPanel('together-invite', { key: 'library' })
+    yard.openPanel('together-notice', { key: 'engineer' })
     expect(yard.navCurrent).toBe('together')
     yard.openPanel('taxonomy-edit')
     expect(yard.navCurrent).toBe('taxonomy')
