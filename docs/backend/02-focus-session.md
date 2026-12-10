@@ -126,6 +126,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
   "clientDeviceId": "0c9f905e-0718-414a-8b68-6b9940c8d9e1",
   "kind": "SECLUSION",
   "title": "정규화 개념 정리 (1NF~BCNF)",
+  "planId": "019abfb9-0000-7000-8000-123456789def",
   "targetSeconds": 1800,
   "placeCode": "CAVE",
   "startedAt": "2026-11-24T14:00:00+09:00"
@@ -133,6 +134,8 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 ```
 
 `targetSeconds`는 폐관 수련에서 60~10800초이고, 운기 조식에서는 `null`이에요. `placeCode`는 수련 방식에 맞춰 선택해요 (`CAVE`·`CHAMBER`·`WATERFALL` / `PLUM`·`YARD`·`PAVILION`).
+
+`planId`는 선택 값이에요. 연결할 경우 사용자가 소유한 삭제되지 않은 계획 ID를 보내요.
 
 1. 트랜잭션에서 사용자 행을 잠그고, 동일 사용자와 `clientKey`로 입관 기록을 찾아요. 같은 기기의 재시도면 기존 세션을 `200`으로 반환해요.
 2. 진행 중인 다른 세션이 있는지 확인하고, 없으면 사용자별 회차를 정해 `ACTIVE`/`FOCUS` 세션과 `START` 이벤트를 함께 저장해요.
@@ -146,6 +149,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
   "status": "ACTIVE",
   "currentState": "FOCUS",
   "title": "정규화 개념 정리 (1NF~BCNF)",
+  "planId": "019abfb9-0000-7000-8000-123456789def",
   "targetSeconds": 1800,
   "placeCode": "CAVE",
   "startedAt": "2026-11-24T05:00:00Z"
@@ -155,6 +159,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 | 상황 | 상태 | code |
 |---|---|---|
 | 필수 값 누락, 잘못된 수련 방식·장소·목표 조합, `startedAt`이 서버 시각보다 1분 넘게 미래 | 400 | `VALIDATION_FAILED` |
+| 연결하려는 계획을 조회할 수 없음 | 404 | `PLAN_NOT_FOUND` |
 | 진행 중인 세션이 있거나, 같은 `clientKey`를 다른 기기에서 재시도 | 409 | `SESSION_ALREADY_ACTIVE` |
 
 입관 트랜잭션과 SQL을 따라볼 수 있어요. [FocusSessionServiceImpl](../../backend/src/main/java/com/wuxiamate/focus/service/FocusSessionServiceImpl.java) · [FocusSessionDao.xml](../../backend/src/main/resources/mapper/FocusSessionDao.xml) · [SessionEventDao.xml](../../backend/src/main/resources/mapper/SessionEventDao.xml)

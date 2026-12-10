@@ -124,6 +124,6 @@ class FocusSessionStartTest {
 		var startedAt = OffsetDateTime.ofInstant(Instant.now().minusSeconds(10), ZoneOffset.ofHours(9))
 				.withNano(123_456_789);
 		return new StartFocusSessionRequest(clientKey, deviceId, SessionKind.SECLUSION,
-				"집중 수련", 120, SessionPlace.CAVE, startedAt);
+				"집중 수련", 120, SessionPlace.CAVE, startedAt, null);
 	}
 }

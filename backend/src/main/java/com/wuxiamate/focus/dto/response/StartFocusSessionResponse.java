@@ -18,12 +18,13 @@ public record StartFocusSessionResponse(
 		String title,
 		Integer targetSeconds,
 		SessionPlace placeCode,
-		Instant startedAt) {
+		Instant startedAt,
+		UUID planId) {
 
 	public static StartFocusSessionResponse from(FocusSession session) {
 		return new StartFocusSessionResponse(
 				session.getId(), session.getRoundNo(), session.getKind(), session.getStatus(),
 				session.getCurrentState(), session.getTitle(), session.getTargetSeconds(),
-				session.getPlaceCode(), session.getStartedAt());
+				session.getPlaceCode(), session.getStartedAt(), session.getPlanId());
 	}
 }

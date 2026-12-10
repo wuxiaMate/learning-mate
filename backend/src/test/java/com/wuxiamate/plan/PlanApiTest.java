@@ -81,6 +81,30 @@ class PlanApiTest {
 		}
 	}
 
+	/** 1. 본인 계획만 입관에 연결하고 일정에서 수련 중으로 집계 */
+	@Test
+	void 입관에서_본인_계획만_연결하고_일정에_표시한다() throws Exception {
+		String owner = login(createUser());
+		String other = login(createUser());
+		JsonNode saved = data(send("POST", PLANS, owner,
+				plan("계획 수련", "2026-12-09", "12:00", "13:00", 30, null)));
+		String planId = saved.path("id").asString();
+		String request = """
+				{"clientKey":"%s","clientDeviceId":"%s","kind":"SECLUSION",
+				"title":"계획 수련","targetSeconds":1800,"placeCode":"CAVE","startedAt":"%s","planId":"%s"}
+				""".formatted(UUID.randomUUID(), UUID.randomUUID(), NOW, planId);
+
+		assertThat(send("POST", "/api/sessions", other, request).statusCode()).isEqualTo(404);
+		var started = send("POST", "/api/sessions", owner, request);
+		assertThat(started.statusCode()).isEqualTo(201);
+		assertThat(data(started).path("planId").asString()).isEqualTo(planId);
+		assertThat(data(send("POST", "/api/sessions", owner, request)).path("planId").asString())
+				.isEqualTo(planId);
+
+		var schedule = send("GET", PLANS + "/schedule?from=2026-12-09&to=2026-12-09", owner, null);
+		assertThat(data(schedule).path("plans").get(0).path("active").asBoolean()).isTrue();
+	}
+
 	/** 1. 자정 넘김의 양쪽 조회, 겹침 응답, 인접 시간 허용 검증 */
 	@Test
 	void 자정을_넘는_계획을_양쪽_날짜에서_조회하고_겹침을_막는다() throws Exception {
