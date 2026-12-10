@@ -250,7 +250,7 @@
 .side-data .side-week-add:focus-visible { outline-offset: -2px; }
 .side-data .side-week-plan {
   position: absolute;
-  inset-inline: 2px;
+  inset-inline: 0px;
   inset-block-start: var(--schedule-offset);
   block-size: var(--schedule-length);
   display: grid;
