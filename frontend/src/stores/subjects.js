@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { errorMessage } from '@/api/errors'
-import { getSubjects, resolveSubject } from '@/api/subjects'
+import { createSubject, getSubjects, resolveSubject } from '@/api/subjects'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
@@ -72,10 +72,20 @@ export const useSubjectStore = defineStore('subjects', () => {
     const name = rawName.trim()
     if (!name || name === FREE_TRAINING) return { subjectId: null, subject: '' }
     const userId = auth.user?.id
+    const selected = owner === userId && items.value.find((item) => item.name === name)
+    if (selected) return { subjectId: selected.id, subject: selected.name }
     const saved = await resolveSubject(name)
     if (userId !== auth.user?.id) throw new Error('사용자가 변경됐어요.')
     updateCached(saved.id, saved)
     return { subjectId: saved.id, subject: saved.name }
+  }
+
+  async function add(draft) {
+    const userId = auth.user?.id
+    const saved = await createSubject(draft)
+    if (userId !== auth.user?.id) throw new Error('사용자가 변경됐어요.')
+    updateCached(saved.id, saved)
+    return saved
   }
 
   /**
@@ -96,5 +106,5 @@ export const useSubjectStore = defineStore('subjects', () => {
     if (loading.value) void refresh()
   }
 
-  return { items, loading, error, refresh, link, updateCached }
+  return { items, loading, error, refresh, link, add, updateCached }
 })
