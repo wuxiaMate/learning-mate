@@ -17,6 +17,10 @@
 		<result column="started_at" property="startedAt"/>
 		<result column="state_changed_at" property="stateChangedAt"/>
 		<result column="last_seen_at" property="lastSeenAt"/>
+		<result column="ended_at" property="endedAt"/>
+		<result column="focus_seconds" property="focusSeconds"/>
+		<result column="focus_rate" property="focusRate"/>
+		<result column="end_reason" property="endReason"/>
 		<result column="created_at" property="createdAt"/>
 		<result column="updated_at" property="updatedAt"/>
 	</resultMap>
@@ -31,6 +35,13 @@
 		SELECT <include refid="columns"/>
 		FROM focus_sessions
 		WHERE id = #{sessionId}
+	</select>
+
+	<select id="findByUserIdAndIdForUpdate" resultMap="focusSession">
+		SELECT <include refid="columns"/>, ended_at, focus_seconds, focus_rate, end_reason
+		FROM focus_sessions
+		WHERE id = #{sessionId} AND user_id = #{userId}
+		FOR UPDATE
 	</select>
 
 	<select id="findByUserIdAndClientKey" resultMap="focusSession">

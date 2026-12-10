@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.growth.dao.SessionRewardDao">
+	<resultMap id="reward" type="com.wuxiamate.growth.dto.SessionReward">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="session_id" javaType="java.util.UUID"/>
+			<arg column="user_id" javaType="java.util.UUID"/>
+			<arg column="status" javaType="com.wuxiamate.growth.dto.SessionReward$Status"/>
+			<arg column="amount" javaType="_int"/>
+			<arg column="base_minutes" javaType="_int"/>
+			<arg column="multiplier" javaType="java.math.BigDecimal"/>
+			<arg column="goal_reached" javaType="_boolean"/>
+			<arg column="penalized" javaType="_boolean"/>
+			<arg column="reason_code" javaType="com.wuxiamate.growth.dto.SessionReward$Reason"/>
+			<arg column="promoted_to_realm" javaType="com.wuxiamate.growth.enums.Realm"/>
+		</constructor>
+	</resultMap>
+
+	<select id="find" resultMap="reward">
+		SELECT id, session_id, user_id, status, amount, base_minutes, multiplier, goal_reached,
+		       penalized, reason_code, promoted_to_realm
+		FROM session_rewards
+		WHERE session_id = #{sessionId} AND user_id = #{userId}
+	</select>
+
+	<insert id="insert">
+		INSERT INTO session_rewards (
+			id, session_id, user_id, status, amount, base_minutes, multiplier, goal_reached, penalized,
+			reason_code, promoted_to_realm, rule_version, calc_input, created_at, updated_at
+		) VALUES (
+			#{reward.id}, #{reward.sessionId}, #{reward.userId}, #{reward.status}, #{reward.amount},
+			#{reward.baseMinutes}, #{reward.multiplier}, #{reward.goalReached}, #{reward.penalized},
+			#{reward.reasonCode,jdbcType=VARCHAR}, #{reward.promotedToRealm,jdbcType=VARCHAR}, #{ruleVersion},
+			JSON_OBJECT(
+				'kind', #{session.kind}, 'focusSeconds', #{session.focusSeconds,jdbcType=INTEGER},
+				'targetSeconds', #{session.targetSeconds,jdbcType=INTEGER},
+				'focusRate', #{session.focusRate,jdbcType=INTEGER}, 'endReason', #{session.endReason,jdbcType=VARCHAR}
+			),
+			#{now}, #{now}
+		)
+	</insert>
+
+	<insert id="insertLedger">
+		INSERT INTO inner_power_ledger (id, user_id, entry_type, amount, session_reward_id, created_at)
+		VALUES (#{id}, #{reward.userId}, 'SESSION_REWARD', #{reward.amount}, #{reward.id}, #{endedAt})
+	</insert>
+
+	<delete id="deleteLedgerOfUser">
+		DELETE FROM inner_power_ledger WHERE user_id = #{userId}
+	</delete>
+
+	<delete id="deleteRewardsOfUser">
+		DELETE FROM session_rewards WHERE user_id = #{userId}
+	</delete>
+</mapper>
