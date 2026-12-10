@@ -24,26 +24,28 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
   await expect(page.getByRole('button', { name: '운기 조식' })).toBeVisible()
 })
 
-test('현황판 화살표로 오늘 할 일과 다가오는 시험을 넘겨 봐요', async ({ page }) => {
-  await enterYard(page, {
+test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 봐요', async ({ page }) => {
+  const api = await enterYard(page, {
     exams: [
       { id: 'later', name: '정보처리기사 실기', examDate: '2026-12-05', subjectIds: [] },
       { id: 'past', name: '지난 모의고사', examDate: '2026-12-01', subjectIds: [] },
       { id: 'today', name: '오늘의 필기 시험', examDate: '2026-12-02', subjectIds: [] },
     ],
   })
+  api.plans.find((plan) => plan.id === 'db').actualFocusSeconds = 1200
+  api.plans.reverse()
   const board = page.locator('.yard-plan-board')
   const previous = board.locator('[data-yard-board-step="-1"]')
   const next = board.locator('[data-yard-board-step="1"]')
   await expect(previous).toBeDisabled()
-  await expect(next).toHaveAttribute('aria-label', '오늘 할 일 보기')
+  await expect(next).toHaveAttribute('aria-label', '오늘의 계획 보기')
 
   await next.click()
-  await expect(board.locator('#yard-board-title')).toHaveText('오늘 할 일')
+  await expect(board.locator('#yard-board-title')).toHaveText('오늘의 계획')
   await expect(board.locator('#yard-board-today li')).toHaveText([
-    /14:00\s*정규화 개념 정리\s*50분/,
-    /16:20\s*백준 DP 3문제\s*40분/,
-    /20:00\s*토익 RC 오답\s*30분/,
+    /14:00\s*정규화 개념 정리\s*20분 \/ 50분/,
+    /16:20\s*백준 DP 3문제\s*0분 \/ 40분/,
+    /20:00\s*토익 RC 오답\s*0분 \/ 30분/,
   ])
 
   await next.click()
@@ -68,7 +70,7 @@ test.describe('브라우저 시간대가 한국과 다른 경우', () => {
       paused: true,
       exams: [{ id: 'today', name: '수학 시험', examDate: '2026-12-02', subjectIds: [] }],
     })
-    await page.getByRole('button', { name: '오늘 할 일 보기' }).click()
+    await page.getByRole('button', { name: '오늘의 계획 보기' }).click()
     await page.getByRole('button', { name: '다가오는 시험 보기' }).click()
     const list = page.locator('#yard-board-exams')
     await expect(list.locator('.yard-exam-row')).toHaveText(/수학 시험\s*D-Day/)
