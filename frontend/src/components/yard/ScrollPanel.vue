@@ -26,6 +26,7 @@ import ReferencePanel from '@/components/panels/ReferencePanel.vue'
 import GrowthPanel from '@/components/panels/GrowthPanel.vue'
 import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
+import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
@@ -60,6 +61,7 @@ const PANELS = {
   growth: GrowthPanel,
   quests: QuestPanel,
   story: HeroStoryPanel,
+  'study-agent': StudyAgentPanel,
 }
 
 const name = computed(() => yard.panel.name)

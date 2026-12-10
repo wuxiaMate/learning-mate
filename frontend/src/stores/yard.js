@@ -33,6 +33,7 @@ export const PANEL_TITLES = {
   growth: '무인 성장',
   quests: '퀘스트',
   story: '영웅담',
+  'study-agent': '학습 에이전트',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -57,6 +58,7 @@ const OWNERS = {
   'together-consent': 'together',
   'together-room': 'together',
   'together-reference': 'together',
+  'study-agent': 'schedule',
 }
 
 export const NAV_GROUPS = [
