@@ -77,6 +77,116 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
   50% { opacity: 1; }
 }
 
+/* ---------- 영물 길잡이 ---------- */
+.spirit-pet {
+  position: absolute;
+  z-index: 1;
+  bottom: 10.6%;
+  left: calc(37% + clamp(54px, 5vw, 92px));
+  display: grid;
+  justify-items: center;
+  width: clamp(84px, 6.4vw, 118px);
+}
+.pet-body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pet-body img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
+.pet-body:hover img { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
+.pet-name {
+  margin-top: -6px;
+  padding: 0 8px;
+  border: 1px solid #c7a46b;
+  border-radius: 9px;
+  background: var(--overlay);
+  color: var(--paper);
+  font: 700 12px/1.55 var(--serif);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet-body img { animation: pet-idle 3.4s ease-in-out infinite, pet-hop 420ms ease-out; }
+}
+@keyframes pet-idle {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+@keyframes pet-hop {
+  0% { scale: 1 1; }
+  35% { scale: 1.06 .92; }
+  65% { scale: .96 1.06; translate: 0 -10px; }
+  100% { scale: 1 1; }
+}
+.pet-bubble {
+  --bubble: #fff8ea;
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 18%;
+  width: max-content;
+  max-width: 290px;
+  padding: 11px 15px 12px;
+  border: 1.5px solid #8e6a43;
+  border-radius: 14px;
+  background: var(--bubble);
+  box-shadow: 0 6px 16px rgb(36 28 20 / 30%);
+  color: #39291c;
+  color-scheme: light;
+}
+.pet-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 26px;
+  width: 14px;
+  height: 14px;
+  translate: 0 -7px;
+  rotate: 45deg;
+  border-right: 1.5px solid #8e6a43;
+  border-bottom: 1.5px solid #8e6a43;
+  background: var(--bubble);
+  content: '';
+}
+.pet-bubble small { display: block; color: #7d5b3f; font-size: 12px; }
+.pet-bubble p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; }
+.pet-bubble-link {
+  margin-top: 6px;
+  padding: 3px 9px;
+  border: 1px solid #9e3c32;
+  border-radius: 12px;
+  background: #fff;
+  color: #9e3c32;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pet-bubble-link:hover { background: #9e3c32; color: #fff; }
+.pet-ask {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  width: 270px;
+  translate: -50% 0;
+  border: 1.5px solid #c7a46b;
+  border-radius: 22px;
+  background: rgb(19 35 31 / 92%);
+  box-shadow: 0 5px 14px rgb(15 22 20 / 40%);
+  overflow: hidden;
+}
+.pet-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+}
+.pet-ask input::placeholder { color: rgb(255 243 218 / 60%); }
+.pet-ask input:focus-visible { outline: none; }
+.pet-ask:focus-within { border-color: #ffe19c; }
+.pet-ask button { width: 42px; border: 0; background: #9e3c32; color: #fff7e9; font-size: 16px; }
+
 /* ---------- 국가자격 시험일정 조회 ---------- */
 .qualification-dialog { width: min(780px, calc(100vw - 32px)); }
 .qualification-dialog::backdrop, .story-lock-dialog::backdrop { background: rgb(28 21 15 / 42%); }
