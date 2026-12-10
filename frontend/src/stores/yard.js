@@ -31,6 +31,7 @@ export const PANEL_TITLES = {
   'taxonomy-edit': '과목 추가',
   'exam-edit': '시험 추가',
   growth: '무인 성장',
+  story: '영웅담',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -82,6 +83,7 @@ export const NAV_GROUPS = [
 ]
 
 export const NAV_LINKS = [
+  { open: 'story', icon: '❖', label: '영웅담' },
   { open: 'together', icon: '♧', label: '문파' },
   { open: 'settings', icon: '⚙', label: '설정' },
 ]

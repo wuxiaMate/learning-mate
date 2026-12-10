@@ -1,0 +1,151 @@
+<script setup>
+import { computed, nextTick, ref, useId } from 'vue'
+import { images, staticPlaces } from '@/lib/assets'
+import { REALMS, SAMPLE_GROWTH, growthStage } from '@/lib/growth'
+import { HERO_STORY } from '@/lib/heroStory'
+import { PANEL_PROPS } from '@/lib/panel'
+import { useAuthStore } from '@/stores/auth'
+import { useYardStore } from '@/stores/yard'
+
+defineProps(PANEL_PROPS)
+const auth = useAuthStore()
+const yard = useYardStore()
+const nickname = computed(() => auth.user?.nickname || '청연')
+const stage = growthStage(SAMPLE_GROWTH.power)
+const pictures = { ...images, ...staticPlaces }
+const opened = HERO_STORY.filter((page) => stage.value + 1e-9 >= page.requires).length
+const index = ref(Math.max(0, opened - 1))
+const locked = ref(null)
+const lockDialog = ref(null)
+const lockTitle = useId()
+const page = computed(() => HERO_STORY[index.value])
+
+function fill(text) {
+  return text.replaceAll('{name}', nickname.value)
+}
+
+function cutStyle(cut) {
+  return {
+    backgroundImage: `url(${pictures[cut.image]})`,
+    backgroundPosition: cut.position,
+    backgroundSize: cut.size,
+  }
+}
+
+function requirement(value) {
+  const level = Math.floor(value + 1e-9)
+  const step = Math.round((value - level) / 0.3)
+  const realm = REALMS[level - 1].name
+  return { label: step ? `${level}.${step * 3}` : String(level), realm }
+}
+
+/**
+ * 장 넘기기
+ * 1. 처음·끝을 벗어나면 무시
+ * 2. 다음 장이 현재 단계보다 높으면 필요한 단계를 알리는 확인 창 표시
+ * 3. 열린 장이면 해당 장으로 이동
+ */
+async function go(step) {
+  const target = index.value + step
+  if (target < 0 || target >= HERO_STORY.length) return
+  if (target >= opened) {
+    locked.value = { page: HERO_STORY[target], need: requirement(HERO_STORY[target].requires) }
+    await nextTick()
+    lockDialog.value?.showModal()
+    return
+  }
+  index.value = target
+}
+
+function closeLock() {
+  lockDialog.value?.close()
+  locked.value = null
+}
+
+function train() {
+  closeLock()
+  yard.openPanel('prepare')
+}
+</script>
+
+<template>
+  <article class="story-layout" :aria-label="`${page.chapter} ${page.title}`">
+    <header class="story-heading">
+      <p>{{ page.chapter }}</p>
+      <h3>{{ page.title }}</h3>
+      <span>{{ index + 1 }} / {{ HERO_STORY.length }}</span>
+    </header>
+    <div class="story-cuts">
+      <figure
+        v-for="(cut, position) in page.cuts"
+        :key="page.id + position"
+        class="story-cut"
+        :class="{ wide: cut.wide }"
+        :style="cutStyle(cut)"
+      >
+        <img v-if="cut.figure" class="story-figure" :src="images.trainee" alt="" />
+        <figcaption v-if="position === 0" class="story-narration">{{ page.narration }}</figcaption>
+        <p
+          v-if="page.lines[position - 1]"
+          class="story-bubble"
+          :class="{ hero: page.lines[position - 1].who === '{name}' }"
+        >
+          <b>{{ fill(page.lines[position - 1].who) }}</b>
+          {{ fill(page.lines[position - 1].text) }}
+        </p>
+      </figure>
+    </div>
+    <nav class="story-nav" aria-label="영웅담 장 넘기기">
+      <button class="quiet-button" type="button" :disabled="index === 0" @click="go(-1)">
+        ‹ 이전 장
+      </button>
+      <ol class="story-dots">
+        <li
+          v-for="(item, position) in HERO_STORY"
+          :key="item.id"
+          :class="{ current: position === index, locked: position >= opened }"
+          :title="item.title"
+        ></li>
+      </ol>
+      <button
+        class="primary"
+        type="button"
+        data-story-next
+        :disabled="index === HERO_STORY.length - 1"
+        @click="go(1)"
+      >
+        다음 장 ›
+      </button>
+    </nav>
+  </article>
+
+  <Teleport to="body">
+    <dialog
+      v-if="locked"
+      ref="lockDialog"
+      class="panel story-lock-dialog"
+      :aria-labelledby="lockTitle"
+      @cancel.prevent="closeLock"
+    >
+      <div class="panel-fabric" aria-hidden="true"></div>
+      <header class="panel-heading">
+        <h2 :id="lockTitle">아직 펼칠 수 없는 장</h2>
+      </header>
+      <div class="panel-content">
+        <p class="story-lock-title">「{{ locked.page.title }}」</p>
+        <p>
+          다음 장은 <strong>{{ locked.need.realm }} {{ locked.need.label }}단계</strong>를 채워야
+          열려요.
+        </p>
+        <p class="story-lock-progress">
+          지금 {{ stage.label }}단계 · 내공 {{ (stage.next.at - stage.power).toLocaleString() }} 더
+          쌓기
+        </p>
+        <div class="schedule-actions">
+          <button class="quiet-button" type="button" @click="closeLock">닫기</button>
+          <button class="primary" type="button" @click="train">수련하러 가기</button>
+        </div>
+      </div>
+    </dialog>
+  </Teleport>
+</template>

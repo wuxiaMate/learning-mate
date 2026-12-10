@@ -233,3 +233,60 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .growth-silhouette p { display: grid; margin: 0; }
 .growth-silhouette small { color: var(--soft); }
 
+/* ---------- 영웅담 ---------- */
+.panel[data-panel='story'] { width: min(900px, calc(100vw - 52px)); }
+.story-layout { display: grid; gap: 10px; }
+.story-heading { display: flex; align-items: baseline; gap: 12px; }
+.story-heading p { margin: 0; color: var(--cinnabar); font-size: 13px; font-weight: 700; }
+.story-heading h3 { margin: 0; font: 700 22px/1.3 var(--serif); }
+.story-heading span { margin-left: auto; color: var(--soft); font-size: 13px; }
+.story-cuts { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: 280px 190px; gap: 8px; }
+.story-cut {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border: 3px solid #2b211a;
+  background-color: #d8c7a8;
+  background-repeat: no-repeat;
+  box-shadow: 0 2px 0 #2b211a;
+}
+.story-cut.wide { grid-column: 1 / -1; }
+.story-figure { position: absolute; bottom: -4%; left: 34%; height: 104%; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 35%)); }
+.story-cut:not(.wide) .story-figure { left: 18%; height: 118%; }
+.story-narration {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: 46%;
+  padding: 8px 12px;
+  border: 2px solid #2b211a;
+  background: #fff8e6;
+  color: #2b211a;
+  font: 700 14px/1.55 var(--serif);
+}
+.story-bubble {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  max-width: 62%;
+  margin: 0;
+  padding: 9px 14px;
+  border: 2px solid #2b211a;
+  border-radius: 50% / 40%;
+  background: #fff;
+  color: #2b211a;
+  font: 15px/1.45 var(--serif);
+  text-align: center;
+}
+.story-bubble b { display: block; color: var(--cinnabar); font-size: 12px; }
+.story-bubble.hero { border-color: #9e3c32; }
+.story-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.story-dots { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.story-dots li { width: 10px; height: 10px; border: 1.5px solid #9e3c32; border-radius: 50%; }
+.story-dots li.current { background: #9e3c32; }
+.story-dots li.locked { border-color: #a99a85; border-style: dashed; }
+.story-lock-dialog { width: min(440px, calc(100vw - 32px)); }
+.story-lock-dialog p { margin: 0; }
+.story-lock-title { font: 700 20px/1.3 var(--serif); }
+.story-lock-progress { color: var(--cinnabar); font-weight: 700; }
+
