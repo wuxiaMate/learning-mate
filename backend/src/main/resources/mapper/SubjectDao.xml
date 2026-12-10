@@ -15,10 +15,13 @@
 		id, user_id, name, color_key, sort_order, created_at, updated_at
 	</sql>
 
-	<select id="findAllByUserIdOrderBySortOrderAscIdAsc" resultMap="subject">
+	<select id="findOrdered" resultMap="subject">
 		SELECT <include refid="columns"/>
 		FROM subjects
 		WHERE user_id = #{userId}
+		<if test="query != ''">
+			AND LOCATE(#{query}, name) &gt; 0
+		</if>
 		ORDER BY sort_order, id
 	</select>
 

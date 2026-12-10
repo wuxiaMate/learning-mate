@@ -8,7 +8,7 @@ import com.wuxiamate.subject.enums.SubjectColor;
 
 public interface SubjectService {
 
-	List<SubjectResponse> list(UUID userId);
+	List<SubjectResponse> list(UUID userId, String query);
 
 	SubjectResponse resolve(UUID userId, String name);
 

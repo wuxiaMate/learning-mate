@@ -113,7 +113,7 @@ public class ExamServiceImpl implements ExamService {
 		}
 		List<UUID> subjectIds = body.subjectIds() == null ? List.of() : body.subjectIds().stream().distinct().toList();
 		if (!subjectIds.isEmpty()) {
-			var ownedIds = subjectDao.findAllByUserIdOrderBySortOrderAscIdAsc(userId).stream()
+			var ownedIds = subjectDao.findOrdered(userId, "").stream()
 					.map(Subject::getId)
 					.collect(Collectors.toSet());
 			if (!ownedIds.containsAll(subjectIds)) {

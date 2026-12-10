@@ -1,5 +1,7 @@
 package com.wuxiamate.subject.service;
 
+import static com.wuxiamate.global.validation.InputLimits.SUBJECT_NAME_MAX;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,12 +42,17 @@ public class SubjectServiceImpl implements SubjectService {
 
 	/**
 	 * 내 과목 목록 반환
-	 * 1. 사용자별 과목을 저장된 순서로 조회
-	 * 2. 목록 응답으로 변환 (과목이 없으면 빈 목록)
+	 * 1. 검색어의 앞뒤 공백을 제거하고 입력 길이 검사 (40자 초과 400 VALIDATION_FAILED)
+	 * 2. 사용자 과목을 이름 검색 조건과 저장 순서에 맞춰 조회
+	 * 3. 목록 응답으로 변환 (과목이 없으면 빈 목록)
 	 */
 	@Override
-	public List<SubjectResponse> list(UUID userId) {
-		return subjectDao.findAllByUserIdOrderBySortOrderAscIdAsc(userId).stream()
+	public List<SubjectResponse> list(UUID userId, String query) {
+		String term = query.strip();
+		if (term.codePointCount(0, term.length()) > SUBJECT_NAME_MAX) {
+			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		}
+		return subjectDao.findOrdered(userId, term).stream()
 				.map(SubjectResponse::from)
 				.toList();
 	}
@@ -122,7 +129,7 @@ public class SubjectServiceImpl implements SubjectService {
 	public SubjectResponse update(UUID userId, UUID subjectId, String name, SubjectColor colorKey, int position) {
 		validateSubjectName(name);
 		lockUser(userId);
-		List<Subject> ordered = new ArrayList<>(subjectDao.findAllByUserIdOrderBySortOrderAscIdAsc(userId));
+		List<Subject> ordered = new ArrayList<>(subjectDao.findOrdered(userId, ""));
 		Subject subject = ordered.stream().filter(item -> item.getId().equals(subjectId)).findFirst()
 				.orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 		if (position < 1 || position > ordered.size()) {

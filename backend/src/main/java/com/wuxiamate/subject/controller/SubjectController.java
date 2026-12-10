@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.wuxiamate.global.annotation.LoginUser;
@@ -42,13 +43,16 @@ public class SubjectController {
 	/**
 	 * GET /api/subjects: 내 과목 목록 조회
 	 * 1. 세션으로 사용자 확인 (미로그인 401 UNAUTHENTICATED)
-	 * 2. 저장 순서대로 과목 ID·이름·색상을 200으로 반환 (과목이 없으면 빈 목록)
+	 * 2. 검색어 길이 검증 (40자 초과 400 VALIDATION_FAILED)
+	 * 3. 이름에 검색어를 포함하는 과목을 저장 순서대로 200 반환 (빈 검색어는 전체 목록)
 	 */
 	@GetMapping
-	public ResponseEntity<ApiResponse<List<SubjectResponse>>> list(@LoginUser UUID userId) {
+	public ResponseEntity<ApiResponse<List<SubjectResponse>>> list(
+			@LoginUser UUID userId,
+			@RequestParam(name = "q", defaultValue = "") String query) {
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
-				.body(ApiResponse.ok(subjectService.list(userId)));
+				.body(ApiResponse.ok(subjectService.list(userId, query)));
 	}
 
 	/**
