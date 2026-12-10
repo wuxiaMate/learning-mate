@@ -31,6 +31,7 @@ export const PANEL_TITLES = {
   'taxonomy-edit': '과목 추가',
   'exam-edit': '시험 추가',
   growth: '무인 성장',
+  quests: '퀘스트',
   story: '영웅담',
 }
 
@@ -83,6 +84,7 @@ export const NAV_GROUPS = [
 ]
 
 export const NAV_LINKS = [
+  { open: 'quests', icon: '◎', label: '퀘스트' },
   { open: 'story', icon: '❖', label: '영웅담' },
   { open: 'together', icon: '♧', label: '문파' },
   { open: 'settings', icon: '⚙', label: '설정' },

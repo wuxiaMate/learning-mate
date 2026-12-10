@@ -24,6 +24,7 @@ import TogetherRoomPanel from '@/components/panels/TogetherRoomPanel.vue'
 import SettingsPanel from '@/components/panels/SettingsPanel.vue'
 import ReferencePanel from '@/components/panels/ReferencePanel.vue'
 import GrowthPanel from '@/components/panels/GrowthPanel.vue'
+import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
 
 const emit = defineEmits(['closed'])
@@ -57,6 +58,7 @@ const PANELS = {
   'together-room': TogetherRoomPanel,
   settings: SettingsPanel,
   growth: GrowthPanel,
+  quests: QuestPanel,
   story: HeroStoryPanel,
 }
 

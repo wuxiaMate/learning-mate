@@ -233,6 +233,38 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .growth-silhouette p { display: grid; margin: 0; }
 .growth-silhouette small { color: var(--soft); }
 
+/* ---------- 퀘스트 ---------- */
+.panel[data-panel='quests'] { width: min(700px, calc(100vw - 52px)); }
+.quest-layout { display: grid; gap: 10px; }
+.quest-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.quest-summary p { margin: 0; }
+.quest-summary small { color: var(--soft); }
+.quest-count { color: var(--cinnabar); font-weight: 700; }
+.quest-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.quest-list-weekly { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+.quest-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.quest-list-weekly li { grid-template-columns: 14px minmax(0, 1fr) auto; padding-block: 5px; }
+.quest-list-weekly .quest-state { display: none; }
+.quest-list-weekly .quest-claim { grid-column: 3; }
+.quest-list-weekly li .quest-body strong { font-size: 13px; }
+.quest-mark { width: 10px; height: 10px; border: 1.5px solid #9e3c32; rotate: 45deg; justify-self: center; }
+.done .quest-mark { background: #9e3c32; }
+.quest-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.quest-body strong { grid-column: 1 / -1; font-size: 15px; }
+.quest-body progress { width: 100%; height: 6px; accent-color: #965342; }
+.quest-body small { color: var(--soft); font-size: 12px; white-space: nowrap; }
+.quest-reward { color: #8b5a1f; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.quest-state { color: var(--soft); font-size: 12px; white-space: nowrap; }
+.claimed { opacity: .6; }
+.panel .quest-claim { min-height: 32px; padding: 3px 12px; font-size: 13px; }
+
 /* ---------- 영웅담 ---------- */
 .panel[data-panel='story'] { width: min(900px, calc(100vw - 52px)); }
 .story-layout { display: grid; gap: 10px; }
