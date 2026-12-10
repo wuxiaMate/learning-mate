@@ -24,7 +24,7 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
   await expect(page.getByRole('button', { name: '운기 조식' })).toBeVisible()
 })
 
-test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 봐요', async ({ page }) => {
+test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 보고 수련을 준비해요', async ({ page }) => {
   const api = await enterYard(page, {
     exams: [
       { id: 'later', name: '정보처리기사 실기', examDate: '2026-12-05', subjectIds: [] },
@@ -47,6 +47,17 @@ test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 봐�
     /16:20\s*백준 DP 3문제\s*0분 \/ 40분/,
     /20:00\s*토익 RC 오답\s*0분 \/ 30분/,
   ])
+  const plan = board.getByRole('button', { name: /정규화 개념 정리/ })
+  await plan.click()
+  const dialog = panel(page)
+  await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await expect(dialog.getByLabel('수련 이름')).toHaveValue('정규화 개념 정리')
+  await expect(dialog.locator('input[name="subject"]')).toHaveValue('데이터베이스')
+  await expect(dialog.getByLabel('준비하는 시험')).toHaveValue('sql')
+  await expect(dialog.getByLabel('집중 시간 (분)')).toHaveValue('50')
+  await page.keyboard.press('Escape')
+  await expect(plan).toBeFocused()
 
   await next.click()
   await expect(board.locator('#yard-board-title')).toHaveText('다가오는 시험')
@@ -78,6 +89,24 @@ test.describe('브라우저 시간대가 한국과 다른 경우', () => {
     await page.clock.fastForward(60_000)
     await expect(list.getByText('다가오는 시험이 없어요.')).toBeVisible()
   })
+})
+
+test('폐관 수련 준비에서 계획 연결을 선택하거나 해제해요', async ({ page }) => {
+  await enterYard(page)
+  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '다음' }).click()
+  const plan = dialog.getByLabel('연결할 계획')
+
+  await expect(plan).toHaveValue('')
+  await plan.selectOption('dp')
+  await expect(dialog.getByLabel('수련 이름')).toHaveValue('백준 DP 3문제')
+  await expect(dialog.locator('input[name="subject"]')).toHaveValue('알고리즘')
+  await expect(dialog.getByLabel('집중 시간 (분)')).toHaveValue('40')
+
+  await plan.selectOption('')
+  await expect(dialog.getByLabel('수련 이름')).toHaveValue('폐관 수련')
+  await expect(dialog.getByLabel('집중 시간 (분)')).toHaveValue('50')
 })
 
 test('왼쪽 탐색은 접혀 시작하고, 묶음은 하나씩 펼치며, 키보드로 오가요', async ({ page }) => {
