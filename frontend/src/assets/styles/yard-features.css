@@ -322,3 +322,9 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .story-lock-title { font: 700 20px/1.3 var(--serif); }
 .story-lock-progress { color: var(--cinnabar); font-weight: 700; }
 
+/* ---------- 수련 일정: 계획 추가·수정 확인 창 ---------- */
+.schedule-editor-dialog { width: min(560px, calc(100vw - 32px)); }
+.schedule-editor-dialog::backdrop { background: rgb(28 21 15 / 42%); }
+.schedule-editor-dialog .panel-heading h2 { font-size: 24px; }
+.schedule-editor-dialog .panel-content { padding-inline: 6px; }
+

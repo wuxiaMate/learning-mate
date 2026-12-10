@@ -374,6 +374,7 @@ test('삭제 응답을 기다리는 동안 다른 날짜를 선택해도 삭제�
       .getByRole('button', { name: '삭제', exact: true })
       .click()
     await deleting
+    await page.keyboard.press('Escape')
     await dialog.getByRole('button', { name: '목 12/03', exact: true }).click()
   } finally {
     pending.resolve()
