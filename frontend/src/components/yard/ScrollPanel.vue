@@ -18,8 +18,7 @@ import EndPanel from '@/components/panels/EndPanel.vue'
 import RecoveryPanel from '@/components/panels/RecoveryPanel.vue'
 import TogetherPanel from '@/components/panels/TogetherPanel.vue'
 import TogetherCreatePanel from '@/components/panels/TogetherCreatePanel.vue'
-import TogetherInvitePanel from '@/components/panels/TogetherInvitePanel.vue'
-import TogetherConsentPanel from '@/components/panels/TogetherConsentPanel.vue'
+import TogetherJoinPanel from '@/components/panels/TogetherJoinPanel.vue'
 import TogetherRoomPanel from '@/components/panels/TogetherRoomPanel.vue'
 import SettingsPanel from '@/components/panels/SettingsPanel.vue'
 import ReferencePanel from '@/components/panels/ReferencePanel.vue'
@@ -54,8 +53,7 @@ const PANELS = {
   recovery: RecoveryPanel,
   together: TogetherPanel,
   'together-create': TogetherCreatePanel,
-  'together-invite': TogetherInvitePanel,
-  'together-consent': TogetherConsentPanel,
+  'together-join': TogetherJoinPanel,
   'together-room': TogetherRoomPanel,
   settings: SettingsPanel,
   growth: GrowthPanel,
