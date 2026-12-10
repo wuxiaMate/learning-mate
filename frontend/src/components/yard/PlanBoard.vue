@@ -1,7 +1,9 @@
 <script setup>
-// 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘 할 일 → 다가오는 시험을 오가요.
-import { computed, nextTick, ref } from 'vue'
-import { dateKey, dayFormatter, daysBetween, formatDuration, localDate } from '@/lib/dates'
+// 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
+import { computed, nextTick, ref, watch } from 'vue'
+import { usePlansForDate } from '@/composables/usePlansForDate'
+import { dayFormatter, daysBetween, formatDuration, localDate } from '@/lib/dates'
+import { planFocusLabel, scheduleDate } from '@/lib/plans'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
@@ -14,7 +16,7 @@ const yard = useYardStore()
 
 const PAGES = [
   { title: '수련 현황', id: 'journal-overview' },
-  { title: '오늘 할 일', id: 'yard-board-today' },
+  { title: '오늘의 계획', id: 'yard-board-today' },
   { title: '다가오는 시험', id: 'yard-board-exams' },
 ]
 
@@ -30,7 +32,28 @@ const progressText = computed(() =>
   ].join(' / '),
 )
 
-const today = computed(() => journal.dayPlans(dateKey()).filter((plan) => !plan.completed))
+const now = ref(Date.now())
+const planDay = computed(() => (yard.boardIndex === 1 ? scheduleDate(now.value) : null))
+const { plans, loading, error, refresh } = usePlansForDate(planDay)
+const today = computed(() => plans.value.filter((plan) => Date.parse(plan.endsAt) > now.value))
+
+watch(
+  () => yard.boardIndex,
+  (index, _, onCleanup) => {
+    if (index !== 1) return
+    now.value = Date.now()
+    const timer = window.setInterval(() => (now.value = Date.now()), 1000)
+    onCleanup(() => window.clearInterval(timer))
+  },
+  { immediate: true },
+)
+
+watch(
+  () => yard.panel.open,
+  (open) => {
+    if (!open && yard.panel.name === 'schedule' && planDay.value) refresh()
+  },
+)
 
 const upcoming = computed(() => {
   const day = journal.focusToday()
@@ -118,18 +141,21 @@ async function turn(step) {
     </div>
 
     <div id="yard-board-today" class="yard-plan-list" :hidden="yard.boardIndex !== 1">
-      <ul
-        class="plan-task-list"
-        :style="{ '--plan-rows': Math.max(today.length, 1) }"
-        :hidden="!today.length"
-      >
-        <li v-for="plan in today" :key="plan.id" class="plan-task">
-          <time :datetime="plan.time">{{ plan.time }}</time>
-          <strong :title="plan.name">{{ plan.name }}</strong>
-          <span>{{ plan.minutes }}분</span>
+      <ul v-if="today.length" class="plan-task-list" :style="{ '--plan-rows': today.length }">
+        <li v-for="plan in today" :key="plan.id">
+          <button class="plan-task" type="button" @click="yard.openPanel('prepare', { plan })">
+            <time :datetime="plan.startsAt">{{ plan.date < planDay ? '00:00' : plan.time }}</time>
+            <strong :title="plan.name">{{ plan.name }}</strong>
+            <span>{{ planFocusLabel(plan, journal.planFocusDuration(plan.id)) }}</span>
+          </button>
         </li>
       </ul>
-      <p class="journal-empty" :hidden="Boolean(today.length)">오늘 잡힌 일정이 없어요.</p>
+      <p v-else-if="loading" class="journal-empty" role="status">계획을 불러오는 중이에요.</p>
+      <template v-else-if="error">
+        <p class="journal-empty" role="alert">{{ error }}</p>
+        <button class="quiet-button" type="button" @click="refresh">다시 불러오기</button>
+      </template>
+      <p v-else class="journal-empty">오늘 남은 일정이 없어요.</p>
     </div>
 
     <div id="yard-board-exams" class="yard-exam-list" :hidden="yard.boardIndex !== 2">

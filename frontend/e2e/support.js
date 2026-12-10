@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { mockPlanApi } from './plan-fixtures.js'
 
 // 시안 캡처를 찍은 날(2026-12-02 수요일)의 오후 1시로 시계를 맞춰요.
 export const NOW = new Date('2026-12-02T13:00:00+09:00')
@@ -53,7 +54,14 @@ function fail(status, code, message) {
  */
 export async function mockApi(
   page,
-  { loggedIn = true, user = USER, callback = 'LOGGED_IN', time = NOW, exams = [] } = {},
+  {
+    loggedIn = true,
+    user = USER,
+    callback = 'LOGGED_IN',
+    time = NOW,
+    exams = [],
+    subjects = [],
+  } = {},
 ) {
   const effectiveFrom = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Seoul',
@@ -65,7 +73,7 @@ export async function mockApi(
     user,
     callback,
     calls: [],
-    subjects: [],
+    subjects: subjects.map((subject) => ({ ...subject })),
     exams,
     marketingConsent: {
       agreed: false,
@@ -95,9 +103,12 @@ export async function mockApi(
     state.subjects.push(item)
     return item
   }
-  await page.route('**/api/subjects', (route) => {
+  await page.route(/\/api\/subjects(?:\?|$)/, (route) => {
     if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
-    if (route.request().method() === 'GET') return route.fulfill(ok(state.subjects))
+    if (route.request().method() === 'GET') {
+      const query = new URL(route.request().url()).searchParams.get('q')?.trim() ?? ''
+      return route.fulfill(ok(state.subjects.filter(({ name }) => name.includes(query))))
+    }
     const { name, colorKey } = route.request().postDataJSON()
     if (state.subjects.some((item) => item.name === name)) {
       return route.fulfill(fail(409, 'SUBJECT_NAME_TAKEN', '같은 이름의 과목이 있어요.'))
@@ -148,8 +159,12 @@ export async function mockApi(
       return route.fulfill({ status: 204, body: '' })
     }
     state.exams[index] = { id, ...route.request().postDataJSON() }
+    for (const plan of state.plans) {
+      if (plan.examId === id) plan.examName = state.exams[index].name
+    }
     return route.fulfill(ok(state.exams[index]))
   })
+  await mockPlanApi(page, state, effectiveFrom, addSubject)
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {
     const { goalMinutes } = route.request().postDataJSON()
@@ -264,6 +279,28 @@ export function panelTitle(page) {
   return page.locator('#panel-title')
 }
 
+export async function selectSubject(page, name, form = panel(page)) {
+  const search = form.getByRole('combobox', { name: '과목', exact: true })
+  await search.fill(name)
+  await page.clock.runFor(200)
+  const option = form.getByRole('listbox', { name: '등록한 과목' }).getByRole('option', {
+    name,
+    exact: true,
+  })
+  const add = form.getByRole('button', { name: '+ 과목 등록' })
+  await expect(option.or(add)).toBeVisible()
+  if (await option.isVisible()) {
+    await option.click()
+  } else {
+    await add.click()
+    await page
+      .getByRole('dialog', { name: '과목 등록' })
+      .getByRole('button', { name: '등록', exact: true })
+      .click()
+  }
+  await expect(search).toHaveValue(name)
+}
+
 /** 수련 준비를 마치고 시작해요. (카메라 켜기 → 장소 → 과목 → 시간) */
 export async function startTraining(page, { kind = 'prepare', place, subject, minutes } = {}) {
   const dialog = panel(page)
@@ -275,7 +312,7 @@ export async function startTraining(page, { kind = 'prepare', place, subject, mi
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
   if (place) await dialog.getByLabel(place).check()
-  if (subject) await dialog.locator('input[name="subject"]').fill(subject)
+  if (subject) await selectSubject(page, subject, dialog)
   if (minutes) await dialog.locator('#minutes').fill(String(minutes))
   await dialog.getByRole('button', { name: '다음' }).click()
   await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeVisible()

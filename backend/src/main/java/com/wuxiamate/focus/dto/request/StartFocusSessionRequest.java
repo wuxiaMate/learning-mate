@@ -19,5 +19,6 @@ public record StartFocusSessionRequest(
 		@NotBlank @TextLength(max = 100) String title,
 		@Min(60) @Max(10800) Integer targetSeconds,
 		@NotNull SessionPlace placeCode,
-		@NotNull OffsetDateTime startedAt) {
+		@NotNull OffsetDateTime startedAt,
+		UUID planId) {
 }

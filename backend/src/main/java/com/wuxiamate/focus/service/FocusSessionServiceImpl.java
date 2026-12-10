@@ -18,6 +18,7 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.plan.dao.PlanDao;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dto.User;
 
@@ -31,8 +32,13 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;
+	private final PlanDao planDao;
 	private final AppTime appTime;
 
+	/** 1. 사용자 잠금 후 입관 재시도·진행 중 세션 확인
+	 *  2. 입력과 계획 소유권 검증 (400 VALIDATION_FAILED, 404 PLAN_NOT_FOUND)
+	 *  3. 사용자별 회차를 배정하고 세션과 시작 이벤트 저장
+	 */
 	@Transactional
 	@Override
 	public StartResult start(UUID userId, StartFocusSessionRequest request) {
@@ -62,11 +68,15 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 				|| !request.placeCode().supports(request.kind())) {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
+		UUID planId = request.planId();
+		if (planId != null && planDao.findVisible(userId, planId).isEmpty()) {
+			throw new BusinessException(ErrorCode.PLAN_NOT_FOUND);
+		}
 
 		int roundNo = focusSessionDao.findLatestRoundNo(userId) + 1;
 		FocusSession session = FocusSession.start(
 				user, roundNo, request.clientKey(), request.kind(), request.title(), request.targetSeconds(),
-				request.placeCode(), request.clientDeviceId(), startedAt, now);
+				request.placeCode(), request.clientDeviceId(), startedAt, now, planId);
 		try {
 			focusSessionDao.insert(session);
 		} catch (DuplicateKeyException ex) {

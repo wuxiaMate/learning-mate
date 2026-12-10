@@ -3,8 +3,8 @@ export const PANEL_PROPS = {
   name: { type: String, default: '' },
   // 방 id, 과목 위치, 예시 장면 번호
   itemKey: { type: [String, Number], default: undefined },
-  // 계획 id
-  plan: { type: String, default: undefined },
+  // 계획 ID 또는 일정 화면에서 조회한 계획 정보
+  plan: { type: [String, Object], default: undefined },
   recordDate: { type: String, default: undefined },
   // 수련록 기록의 위치
   record: { type: [String, Number], default: undefined },

@@ -191,11 +191,11 @@
 .journal-week-table::-webkit-scrollbar { width: 8px; height: 8px; }
 .journal-week-table::-webkit-scrollbar-track { background: #e6d2a8; }
 .journal-week-table::-webkit-scrollbar-thumb { border-radius: 8px; background: #a88458; }
-.journal-daily { min-width: 0; padding-inline-start: 16px; border-inline-start: 1px solid var(--line); }
+.journal-daily { min-width: 0; padding-inline-start: 16px; }
 .journal-daily h3 { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) {
   .journal-week-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .journal-daily { padding-inline-start: 0; border-inline-start: 0; }
+  .journal-daily { padding-inline-start: 0; }
 }
 .journal-schedule-status { margin: 8px 0 0; }
 .journal-schedule-status:empty { display: none; }
@@ -206,8 +206,6 @@
 #journal-schedule-list .side-plan-state { grid-column: 2; grid-row: 2; text-align: right; }
 .journal-editor :is(input, select) { width: 100%; min-width: 0; }
 .journal-editor .schedule-plan-identity { grid-template-columns: minmax(0, 1fr) 94px; }
-.journal-editor .schedule-when { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.journal-editor .schedule-when label:first-child { grid-column: 1 / -1; }
 .side-week-grid {
   width: 100%;
   min-width: 470px;
@@ -234,7 +232,7 @@
 .side-week-day[aria-current="date"] { color: #872f25; }
 .side-data .side-week-day[aria-pressed="true"] { color: #872f25; box-shadow: inset 0 -2px #872f25; }
 .side-week-selected { background: rgb(128 72 40 / 7%); }
-.side-week-grid td:has(> .side-week-add) { position: relative; height: 35px; }
+.side-week-grid td { position: relative; height: 39px; }
 .side-data .side-week-add {
   position: absolute;
   inset: 0;
@@ -251,22 +249,30 @@
 .side-data .side-week-add:focus-visible { opacity: 1; }
 .side-data .side-week-add:focus-visible { outline-offset: -2px; }
 .side-data .side-week-plan {
-  display: block;
-  width: calc(100% - 6px);
-  min-height: 30px;
-  margin: 2px 3px;
-  padding: 3px 4px;
+  position: absolute;
+  inset-inline: 0px;
+  inset-block-start: var(--schedule-offset);
+  block-size: var(--schedule-length);
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  padding: 0 4px;
   overflow: hidden;
-  border-inline-start: 2px solid #829373;
   background: #e5e8d1;
   color: #334832;
   font-size: 12px;
+  line-height: 14px;
   text-align: left;
+}
+.side-week-plan span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.side-week-plan small { display: block; font-size: 10px; }
-.side-week-plan.side-week-continuation { min-height: 14px; background: #e5e8d1a6; }
+.side-week-plan small { font-size: 10px; line-height: 12px; }
+.side-week-plan:focus-visible { outline-offset: -2px; }
+.side-week-plan.side-week-shared:not(.side-week-unplanned) { inset-inline-end: 29%; }
+.side-week-plan.side-week-shared.side-week-unplanned { inset-inline-start: 72%; }
 
 .stats-overview {
   display: flex;

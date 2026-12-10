@@ -223,6 +223,10 @@ export const useJournalStore = defineStore('journal', () => {
     return id ? plans.find((plan) => plan.id === id) : undefined
   }
 
+  function planFocusDuration(id) {
+    return totalDuration(records.filter((record) => record.planId === id))
+  }
+
   function planEnd(plan) {
     return plan.end || formatTime(timeMinutes(plan.time) + plan.minutes)
   }
@@ -635,6 +639,7 @@ export const useJournalStore = defineStore('journal', () => {
     weekRecords,
     timeBuckets,
     dayPlans,
+    planFocusDuration,
     getPlan,
     planEnd,
     planStatus,

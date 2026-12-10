@@ -3,9 +3,11 @@ package com.wuxiamate.subject;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,6 +90,32 @@ class SubjectListTest {
 				"\"name\":\"운영체제\"", "\"colorKey\":\"INK\"", "\"sortOrder\":2",
 				"\"name\":\"자료구조\"", "\"colorKey\":\"SAND\"", "\"sortOrder\":5");
 		assertThat(list.body()).doesNotContain("다른 사용자 과목");
+	}
+
+	/** 1. 내 과목의 이름에서 대소문자와 기호를 구분해 검색하고 목록 순서 유지 */
+	@Test
+	void 내_과목만_이름_일부로_검색한다() throws Exception {
+		String cookie = login(createUser());
+		String other = login(createUser());
+		for (String name : List.of("기초 자료구조", "고급 자료구조", "운영체제", "SQL_기초", "sqlX기초")) {
+			assertThat(send("POST", "/api/subjects", cookie,
+					"{\"name\":\"" + name + "\",\"colorKey\":\"PINE\"}").statusCode()).isEqualTo(201);
+		}
+		assertThat(send("POST", "/api/subjects", other,
+				"{\"name\":\"다른 사용자 자료구조\",\"colorKey\":\"PINE\"}").statusCode()).isEqualTo(201);
+
+		String query = URLEncoder.encode(" 자료구조 ", StandardCharsets.UTF_8);
+		var result = send("GET", "/api/subjects?q=" + query, cookie, null);
+		assertThat(result.statusCode()).isEqualTo(200);
+		assertThat(result.body()).containsSubsequence("기초 자료구조", "고급 자료구조")
+				.doesNotContain("운영체제", "다른 사용자 자료구조");
+		assertThat(send("GET", "/api/subjects?q=_", cookie, null).body())
+				.contains("SQL_기초").doesNotContain("sqlX기초");
+		assertThat(send("GET", "/api/subjects?q=sql", cookie, null).body())
+				.contains("sqlX기초").doesNotContain("SQL_기초");
+		assertThat(send("GET", "/api/subjects?q=missing", cookie, null).body()).contains("\"data\":[]");
+		assertThat(send("GET", "/api/subjects?q=" + "A".repeat(41), cookie, null).statusCode()).isEqualTo(400);
+		assertThat(send("GET", "/api/subjects?q=SQL", null, null).statusCode()).isEqualTo(401);
 	}
 
 	/**

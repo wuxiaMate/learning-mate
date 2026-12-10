@@ -24,6 +24,13 @@
 		)
 	</select>
 
+	<select id="existsUpcoming" resultType="boolean">
+		SELECT EXISTS (
+			SELECT 1 FROM exams
+			WHERE id = #{examId} AND user_id = #{userId} AND deleted_at IS NULL AND exam_date &gt;= #{today}
+		)
+	</select>
+
 	<insert id="insert">
 		INSERT INTO exams (id, user_id, name, exam_date, created_at, updated_at)
 		VALUES (#{exam.id}, #{userId}, #{exam.name}, #{exam.examDate}, #{now}, #{now})

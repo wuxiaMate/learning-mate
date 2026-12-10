@@ -1,9 +1,51 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, openFromNav, panel, panelTitle, selectSubject } from './support.js'
 
 function success(data) {
   return { json: { success: true, data, error: null } }
 }
+
+test('계획 편집에서 내 과목을 검색하고 결과가 없으면 등록한 뒤 바로 선택해요', async ({ page }) => {
+  const api = await enterYard(page, {
+    subjects: [
+      { id: 'db', name: '데이터베이스', colorKey: 'INK', sortOrder: 0 },
+      { id: 'english', name: '영어 문법', colorKey: 'SAND', sortOrder: 1 },
+    ],
+  })
+  await openFromNav(page, '수련 일정')
+  const dialog = panel(page)
+  await dialog.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
+  const form = dialog.locator('#schedule-form')
+  await form.locator('input[name="name"]').fill('오후 공부')
+  const search = form.getByRole('combobox', { name: '과목', exact: true })
+  await search.fill('베이스')
+  await expect(form.getByRole('listbox', { name: '등록한 과목' }).getByRole('option')).toHaveText(
+    '데이터베이스',
+  )
+  await search.press('ArrowDown')
+  await search.press('Enter')
+  await expect(search).toHaveValue('데이터베이스')
+
+  await search.fill('네트워크')
+  const add = form.getByRole('button', { name: '+ 과목 등록' })
+  await add.click()
+  const registration = page.getByRole('dialog', { name: '과목 등록' })
+  await expect(registration.getByRole('textbox', { name: '과목 이름' })).toHaveValue('네트워크')
+  await registration.getByRole('button', { name: '취소' }).click()
+  await expect(search).toBeFocused()
+  expect(api.subjects.map(({ name }) => name)).toEqual(['데이터베이스', '영어 문법'])
+
+  await add.click()
+  await registration.getByLabel('표시 색상').selectOption('CRIMSON')
+  await registration.getByRole('button', { name: '등록' }).click()
+  await expect(search).toHaveValue('네트워크')
+  await expect(form.locator('input[name="name"]')).toHaveValue('오후 공부')
+  const subject = api.subjects.find(({ name }) => name === '네트워크')
+  expect(subject?.colorKey).toBe('CRIMSON')
+  await form.getByRole('button', { name: '저장' }).click()
+  await expect(dialog.locator('#journal-schedule-list')).toContainText('네트워크')
+  expect(api.plans.find(({ title }) => title === '오후 공부').subjectId).toBe(subject.id)
+})
 
 test('빈 과목 탭에서 과목 추가 창에 들어갔다가 목록으로 돌아올 수 있어요', async ({ page }) => {
   await enterYard(page)
@@ -88,7 +130,7 @@ test('기록에서 만든 과목을 삭제하고 다시 등록해도 지난 회�
   const oldTime = await metrics.innerText()
   const oldReward = await reward.innerText()
   await body.getByRole('button', { name: '기록 수정' }).click()
-  await body.getByLabel('과목', { exact: true }).fill('자료구조')
+  await selectSubject(page, '자료구조', body)
   await body.getByRole('button', { name: '저장' }).click()
   await expect(body.locator('.record-inspect-meta')).toContainText('자료구조')
   const firstId = api.subjects[0].id

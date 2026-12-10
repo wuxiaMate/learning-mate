@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.growth.dao.UserGrowthDao;
+import com.wuxiamate.plan.dao.PlanDao;
+import com.wuxiamate.plan.dao.PlanSeriesDao;
 import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDailyGoalDao;
@@ -36,6 +38,8 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	private final UserSettingsDao settingsDao;
 	private final UserGrowthDao growthDao;
 	private final FocusSessionDao focusSessionDao;
+	private final PlanDao planDao;
+	private final PlanSeriesDao planSeriesDao;
 	private final ExamDao examDao;
 	private final SubjectDao subjectDao;
 	private final SocialAccountDao socialAccountDao;
@@ -45,7 +49,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	 * 사용자와 모든 하위 기록을 한 트랜잭션으로 삭제
 	 * 1. 사용자 행을 잠가 계정별 쓰기 작업과 삭제를 직렬화
 	 * 2. 약관 동의 이력, 하루 목표 이력, 설정, 성장
-	 * 3. 수련 세션 (수련 일지와 구간은 외래 키로 함께 삭제)
+	 * 3. 계획의 밀린 수련 참조 해제 후 수련 세션, 계획, 반복 규칙 삭제
 	 * 4. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
 	 * 5. 사용자
 	 */
@@ -71,7 +75,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	}
 
 	/**
-	 * 1. 수련 세션을 삭제한 뒤 시험을 삭제하고 시험·과목 연결을 함께 정리
+	 * 1. 수련 세션과 계획의 상호 참조를 해제하고 수련, 계획, 반복 규칙 순서로 삭제
 	 * 2. 남은 하위 데이터와 사용자를 외래 키 순서대로 삭제
 	 */
 	private void deleteLocked(UUID userId) {
@@ -79,7 +83,10 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 		dailyGoalDao.deleteAllOfUser(userId);
 		settingsDao.deleteAllOfUser(userId);
 		growthDao.deleteAllOfUser(userId);
+		planDao.clearPushedReferences(userId);
 		focusSessionDao.deleteAllOfUser(userId);
+		planDao.deleteAllOfUser(userId);
+		planSeriesDao.deleteAllOfUser(userId);
 		examDao.deleteAllOfUser(userId);
 		subjectDao.deleteAllOfUser(userId);
 		socialAccountDao.deleteAllOfUser(userId);

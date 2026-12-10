@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
-import { createSubject, deleteSubject, updateSubject } from '@/api/subjects'
+import { deleteSubject, updateSubject } from '@/api/subjects'
 import { SUBJECT_NAME_MAX } from '@/lib/inputLimits'
 import { PANEL_PROPS } from '@/lib/panel'
 import { SUBJECT_COLORS } from '@/lib/subjectColors'
@@ -55,10 +55,10 @@ async function apply(remove = false) {
       }
       subject = item
         ? await updateSubject(item.id, { ...draft, position: Number(position.value) })
-        : await createSubject(draft)
+        : await subjects.add(draft)
     }
     if (auth.user?.id !== owner) return
-    subjects.updateCached(subject?.id ?? item.id, subject)
+    if (item) subjects.updateCached(item.id, subject)
     if (yard.panel.open && yard.panel.key === panelKey) yard.openPanel('taxonomy')
   } catch (cause) {
     error.value = errorMessage(cause, '과목 변경을 저장하지 못했어요.')

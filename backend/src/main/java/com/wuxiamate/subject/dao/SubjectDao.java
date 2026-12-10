@@ -13,7 +13,8 @@ import com.wuxiamate.subject.dto.Subject;
 @Mapper
 public interface SubjectDao {
 
-	List<Subject> findAllByUserIdOrderBySortOrderAscIdAsc(@Param("userId") UUID userId);
+	/** 1. 사용자 과목을 이름으로 검색하고 저장 순서대로 조회 (검색어가 비면 전체 조회) */
+	List<Subject> findOrdered(@Param("userId") UUID userId, @Param("query") String query);
 
 	Optional<Subject> findByUserIdAndName(@Param("userId") UUID userId, @Param("name") String name);
 
