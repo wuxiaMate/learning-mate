@@ -23,6 +23,7 @@ export const PANEL_TITLES = {
   'together-create': '방 만들기',
   'together-join': '입장 준비',
   'together-room': '합동 수련방',
+  'together-notice': '방 소개와 공지',
   settings: '설정',
   end: '출관할까요?',
   'record-edit': '수련 기록 정리',
@@ -55,6 +56,7 @@ const OWNERS = {
   'together-create': 'together',
   'together-join': 'together',
   'together-room': 'together',
+  'together-notice': 'together',
   'together-reference': 'together',
   'study-agent': 'schedule',
 }
