@@ -1,0 +1,40 @@
+/* 추가 기능: 무인 성장, 절기 현황판, 영물 길잡이, 시험일정 조회, 퀘스트, 영웅담, 학습 에이전트 */
+
+/* ---------- 국가자격 시험일정 조회 ---------- */
+.qualification-dialog { width: min(780px, calc(100vw - 32px)); }
+.qualification-dialog::backdrop, .story-lock-dialog::backdrop { background: rgb(28 21 15 / 42%); }
+.qualification-source { margin: 0; color: var(--soft); font-size: 13px; }
+.qualification-search { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; align-items: end; gap: 10px; }
+.qualification-search input, .agent-form input:not([type='radio'], [type='checkbox']) {
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--overlay);
+  color: var(--paper);
+}
+.qualification-quick { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.qualification-quick button { border: 1px solid var(--line); border-radius: 14px; }
+.qualification-results { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; max-height: 330px; overflow-y: auto; scrollbar-width: thin; }
+.qualification-round { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: rgb(255 251 240 / 60%); }
+.qualification-round-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.qualification-round-title strong { font-size: 16px; }
+.qualification-round-title span { color: var(--soft); font-size: 13px; }
+.qualification-round table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qualification-round :is(th, td) { padding: 4px 6px; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.qualification-round thead th { border-top: 0; color: var(--soft); font-weight: 500; }
+.qualification-round tbody th { color: var(--cinnabar); }
+.qualification-round td:last-child { text-align: right; }
+.qualification-confirm {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1.5px solid #9e3c32;
+  border-radius: 6px;
+  background: #fff6e8;
+  box-shadow: 0 6px 18px rgb(80 40 20 / 18%);
+}
+.qualification-confirm p { margin: 0; }
+.qualification-confirm small { color: var(--soft); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
