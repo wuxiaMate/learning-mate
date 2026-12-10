@@ -1,5 +1,28 @@
 /* 추가 기능: 무인 성장, 절기 현황판, 영물 길잡이, 시험일정 조회, 퀘스트, 영웅담, 학습 에이전트 */
 
+/* ---------- 왼쪽 위 무인 상태판 (누르면 무인 성장) ---------- */
+button.yard-character-status {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+}
+button.yard-character-status:hover .yard-portrait { border-color: #f0cf8f; box-shadow: 0 0 0 4px rgb(240 207 143 / 26%), 0 5px 14px rgb(17 30 27 / 28%); }
+button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f; }
+.yard-rank-line { display: flex; align-items: baseline; gap: 7px; }
+.yard-stage {
+  padding: 0 6px;
+  border: 1px solid rgb(229 196 138 / 55%);
+  border-radius: 9px;
+  color: #ffe1a6;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 /* ---------- 수련 현황판: 날짜·시각과 24절기 ---------- */
 .status-today-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .status-clock { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -91,4 +114,122 @@
 .qualification-confirm p { margin: 0; }
 .qualification-confirm small { color: var(--soft); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- 무인 성장 ---------- */
+.panel[data-panel='growth'] { width: min(940px, calc(100vw - 52px)); }
+.growth-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px 22px; }
+.growth-layout h3 { margin: 0 0 6px; font: 700 18px/1.3 var(--serif); }
+.growth-hero { display: grid; grid-row: span 3; align-content: start; gap: 12px; }
+.side-data .growth-figure {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: 330px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #c7a46b;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 38%, #f8ecd0, #c5d0b3 45%, #617d6d 100%);
+}
+.growth-aura { position: absolute; inset: 18% 18% 6%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 232 180 / 85%), transparent); }
+.growth-figure img { position: relative; height: 300px; transform-origin: 50% 100%; }
+.growth-face-hint {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: rgb(57 41 28 / 75%);
+  color: #fff3da;
+  font-size: 12px;
+}
+.growth-motion-bubble {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  padding: 4px 12px;
+  translate: -50% 0;
+  border: 1.5px solid #9e3c32;
+  border-radius: 14px;
+  background: #fff8ea;
+  color: #9e3c32;
+  font: 700 14px/1.4 var(--serif);
+  animation: motion-bubble 1.8s ease-out both;
+}
+@keyframes motion-bubble {
+  0% { opacity: 0; translate: -50% 8px; }
+  15%, 75% { opacity: 1; translate: -50% 0; }
+  100% { opacity: 0; }
+}
+.motion-bow { animation: motion-bow 1.2s ease-in-out; }
+.motion-stance { animation: motion-stance 1.3s ease-in-out; }
+.motion-sway { animation: motion-sway 1.3s ease-in-out; }
+@keyframes motion-bow {
+  30%, 62% { transform: translateY(12px) scaleY(.9) rotate(-5deg); }
+}
+@keyframes motion-stance {
+  25%, 70% { transform: scale(1.1, .86) translateY(6px); }
+  85% { transform: scale(.97, 1.05) translateY(-10px); }
+}
+@keyframes motion-sway {
+  20% { transform: rotate(-9deg) translateX(-8px); }
+  50% { transform: rotate(9deg) translateX(10px); }
+  75% { transform: rotate(-4deg); }
+}
+.growth-figure:has(.motion-bow, .motion-stance, .motion-sway) .growth-aura {
+  background: radial-gradient(closest-side, rgb(255 214 160 / 95%), rgb(214 82 58 / 35%) 70%, transparent);
+  animation: motion-aura 1.3s ease-out;
+}
+@keyframes motion-aura {
+  0% { scale: .7; opacity: .4; }
+  40% { scale: 1.12; opacity: 1; }
+  100% { scale: 1; opacity: .8; }
+}
+.growth-current progress { width: 100%; height: 8px; accent-color: #965342; }
+.growth-name { margin: 0; color: var(--soft); font-size: 13px; }
+.growth-current h3 { font-size: 26px; }
+.growth-current h3 span { color: var(--cinnabar); font-size: 18px; }
+.growth-next { margin: 4px 0 0; color: var(--soft); font-size: 13px; }
+.growth-next strong { color: var(--paper); }
+.growth-realms { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.growth-realms li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(255 251 240 / 55%);
+  text-align: center;
+}
+.growth-realms strong { font-size: 13px; white-space: nowrap; }
+.growth-realms small { color: var(--soft); font-size: 11px; }
+.growth-realm-level { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #d9c7aa; font-weight: 700; }
+.growth-realms .realm-current { border-color: #9e3c32; background: #fff3e1; box-shadow: 0 0 0 2px rgb(158 60 50 / 25%); }
+.growth-realms .realm-current .growth-realm-level, .growth-realms .realm-passed .growth-realm-level { background: #9e3c32; color: #fff7e9; }
+.growth-realms .realm-locked { opacity: .62; }
+.growth-steps { display: flex; gap: 3px; }
+.growth-steps i { width: 7px; height: 7px; border: 1px solid #9e3c32; rotate: 45deg; }
+.growth-steps i.reached { background: #9e3c32; }
+.growth-motions ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.growth-motions li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.growth-motions li.locked { color: var(--soft); }
+.growth-motion-step { color: var(--cinnabar); font-weight: 700; }
+.growth-motions small { color: var(--soft); }
+.growth-silhouette { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; }
+.growth-silhouette h3 { grid-column: 1 / -1; }
+.growth-silhouette-card {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: 118px;
+  overflow: hidden;
+  border: 1px dashed #8e6a43;
+  border-radius: 6px;
+  background: linear-gradient(#efe0c4, #d8c3a0);
+}
+.growth-silhouette-card img { height: 112px; filter: brightness(0) opacity(.72); scale: 1.08; }
+.growth-silhouette-card span { position: absolute; top: 30%; color: #fff3da; font: 700 30px/1 var(--serif); }
+.growth-silhouette p { display: grid; margin: 0; }
+.growth-silhouette small { color: var(--soft); }
 

@@ -30,6 +30,7 @@ export const PANEL_TITLES = {
   taxonomy: '과목 관리',
   'taxonomy-edit': '과목 추가',
   'exam-edit': '시험 추가',
+  growth: '무인 성장',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들

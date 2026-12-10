@@ -23,6 +23,7 @@ import TogetherConsentPanel from '@/components/panels/TogetherConsentPanel.vue'
 import TogetherRoomPanel from '@/components/panels/TogetherRoomPanel.vue'
 import SettingsPanel from '@/components/panels/SettingsPanel.vue'
 import ReferencePanel from '@/components/panels/ReferencePanel.vue'
+import GrowthPanel from '@/components/panels/GrowthPanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
@@ -54,6 +55,7 @@ const PANELS = {
   'together-consent': TogetherConsentPanel,
   'together-room': TogetherRoomPanel,
   settings: SettingsPanel,
+  growth: GrowthPanel,
 }
 
 const name = computed(() => yard.panel.name)
