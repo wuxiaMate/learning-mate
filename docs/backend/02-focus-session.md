@@ -2,7 +2,7 @@
 
 > 관련 화면: PC05 폐관 준비 · PC06 폐관 수련 · PC07 상태 정의 · PC08 수련 결과
 > 관련 기능: M01 순공 타이머 · M05 카메라 상태 감지
-> 입관 API는 구현됐어요. 이어하기·측정 이벤트·출관·상세 조회는 이 문서에서 후속 설계로 다뤄요. 저장 구조와 최신 제품 결정은 [ERD 4-4장](00-erd.md)을 따라요.
+> 입관 API와 출관 보상 정산 서비스·조회 API는 구현됐어요. 이어하기·측정 이벤트·출관·상세 조회는 후속 설계예요. 저장 구조와 최신 제품 결정은 [ERD 4-4장](00-erd.md)을 따라요.
 > 처음 읽을 때는 **한눈에 보기 → 2. 상태 → 4. 시간 계산 → 6. API 목록**만 보면 돼요.
 
 ## 한눈에 보기
@@ -212,12 +212,24 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
   "startedAt": "2026-11-24T14:00:00+09:00", "endedAt": "2026-11-24T14:39:12+09:00",
   "focusSeconds": 2232, "awaySeconds": 120, "unknownSeconds": 0, "pausedSeconds": 0, "awayCount": 1 }
 ```
-- 보상(내공 +39)은 M12 명세에서 이 응답에 필드를 추가해요.
+- 수동·자동 출관 트랜잭션은 첫 DB 작업으로 사용자 행을 잠가요. 종료 시각과 순공·자리 비움·판정 불가 시간을 저장한 뒤, 같은 트랜잭션에서 `SessionRewardService.settle(userId, sessionId)`를 호출해 응답의 `reward`에 넣어요. 이미 `ENDED`인 재시도에서도 같은 서비스를 호출하면 저장된 판정과 당시의 경지 상승 정보가 돌아와요.
 
 | 상황 | 상태 | code |
 |---|---|---|
 | 내 세션 아님 | 404 | `SESSION_NOT_FOUND` |
 | endedAt이 마지막 이벤트보다 이전 | 400 | `INVALID_EVENT_TIME` |
+
+#### `GET /api/sessions/{sessionId}/reward` — 출관 보상 조회
+
+로그인한 사용자의 저장된 판정을 조회해요. 미로그인은 401, 타인의 수련이나 아직 정산되지 않은 수련은 404 `SESSION_REWARD_NOT_FOUND`를 반환해요.
+
+| `data` 필드 | 의미 |
+|---|---|
+| `sessionId`, `status` | 수련 ID와 지급 상태(`GRANTED` 또는 `NOT_ELIGIBLE`) |
+| `amount`, `baseMinutes`, `multiplier` | 지급 내공, 분 단위로 내림한 순공, 최종 배율 |
+| `goalReached`, `penalized` | 폐관 목표 달성 여부와 집중률 패널티 여부. 둘 다 참이면 0.5배 패널티 문구를 표시해요. |
+| `reasonCode` | 미지급 사유(`BELOW_MIN_FOCUS`, `BELOW_MIN_REWARD`, `SESSION_DISCARDED`). 지급 시 `null`. |
+| `promotion` | 이 수련으로 상승한 경지의 `realm` 코드와 `realmName` 이름. 상승이 없으면 `null`. |
 
 ### 7-5. `GET /api/sessions/{id}` — 결과 + 수련 일지
 
@@ -255,7 +267,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 
 - **과목·계획 연결 (M03, M06):** start 요청에 `subjectId`, `planId` 추가
 - **탭 이탈 (M09):** 화면이 숨겨지면 `PAUSE`와 사유 `HIDDEN`을 보내고 복귀 후 재개해요.
-- **보상 지급 (M12):** end에서 세션당 한 번만 지급
+- **보상 지급 (M12):** 수동·자동 출관 코드에서 구현된 보상 정산 서비스를 호출
 - **자정을 넘는 세션의 일간 통계 분리:** M02 통계 명세에서
 - **자동 종료:** 일시정지·무응답이 1시간을 넘긴 세션은 일시정지 시작 시각 또는 마지막 수신 시각으로 종료해요.
 - **네트워크 끊김:** 즉시 일시정지하고, 마지막 수신 시각부터 2분을 넘긴 공백은 순공에서 제외해요.
