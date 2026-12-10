@@ -1,41 +1,47 @@
 <script setup>
-// 문파: 방 이름, 인원, 입장 동작을 한 줄에서 보여 주고, 초대 코드와 링크는 한 입력 칸에서 받아요.
-import { ref } from 'vue'
+// 문파: 카테고리로 방을 고르고, 방마다 하루 목표·인원·수련 중 인원·잠금 여부를 보여 줌
+import { computed, ref } from 'vue'
 import { PANEL_PROPS } from '@/lib/panel'
-import { useJournalStore } from '@/stores/journal'
-import { useRoomsStore } from '@/stores/rooms'
+import { ROOM_CATEGORIES, useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
 
 defineProps(PANEL_PROPS)
-const journal = useJournalStore()
 const rooms = useRoomsStore()
 const yard = useYardStore()
+const category = ref('')
 
-const invitation = ref('')
-const invitationInput = ref(null)
-const status = ref('')
-
-// 방 목록으로 돌아오면 입장 상태를 비워요.
 rooms.leave()
 
+const list = computed(() =>
+  rooms.rooms.filter((room) => !category.value || room.category === category.value),
+)
+
+/**
+ * 방 입장 버튼
+ * 1. 이미 멤버인 방이면 바로 수련방으로 이동
+ * 2. 아니면 입장 준비(비밀번호·닉네임·자리 모습)로 이동
+ */
 function enterRoom(room) {
-  if (room.private) invitationInput.value?.focus()
-  else yard.openPanel('together-consent', { key: room.id })
+  const seat = rooms.myProfile(rooms.getRoom(room.id))
+  if (seat) {
+    rooms.enter(room, seat)
+    yard.openPanel('together-room', { key: room.id })
+  } else yard.openPanel('together-join', { key: room.id })
 }
 
-function join() {
-  const result = rooms.findInvitation(invitation.value, journal.focusToday())
-  if (result.error) status.value = result.error
-  else yard.openPanel('together-consent', { key: result.room.id })
+function isFull(room) {
+  return rooms.memberCount(room) >= room.capacity && !rooms.myProfile(room)
 }
 </script>
 
 <template>
   <section class="room-list-view">
     <header class="side-section-heading">
-      <h3>입장 가능한 방</h3>
+      <h3>
+        합동 수련방 <small>{{ list.length }}곳</small>
+      </h3>
       <button
-        class="side-text-button"
+        class="primary room-create-button"
         type="button"
         data-open="together-create"
         @click="yard.openPanel('together-create')"
@@ -43,37 +49,59 @@ function join() {
         + 방 만들기
       </button>
     </header>
-    <ul class="side-list room-list">
-      <li v-for="room in rooms.rooms" :key="room.id" class="room-list-row">
-        <strong>{{ room.name }}</strong>
-        <span class="room-list-status">{{ room.status }}</span>
-        <span class="room-list-count">{{ room.count }}/{{ room.capacity }}명</span>
+    <div class="room-categories" role="group" aria-label="카테고리">
+      <button
+        type="button"
+        :aria-pressed="category === ''"
+        data-room-category=""
+        @click="category = ''"
+      >
+        전체
+      </button>
+      <button
+        v-for="item in ROOM_CATEGORIES"
+        :key="item"
+        type="button"
+        :aria-pressed="category === item"
+        :data-room-category="item"
+        @click="category = item"
+      >
+        {{ item }}
+      </button>
+    </div>
+    <ul class="room-cards">
+      <li v-for="room in list" :key="room.id" class="room-card" :data-room="room.id">
+        <div class="room-card-head">
+          <span class="room-tag">{{ room.category }}</span>
+          <strong>{{ room.name }}</strong>
+          <span v-if="room.password" class="room-lock" title="비밀번호 방">비밀번호</span>
+        </div>
+        <p class="room-card-text">{{ room.description }}</p>
+        <dl class="room-card-meta">
+          <div>
+            <dt>하루 목표</dt>
+            <dd>{{ room.goalHours }}시간</dd>
+          </div>
+          <div>
+            <dt>수련 중</dt>
+            <dd class="room-live">{{ rooms.studyingCount(room) }}명</dd>
+          </div>
+          <div>
+            <dt>인원</dt>
+            <dd>{{ rooms.memberCount(room) }}/{{ room.capacity }}명</dd>
+          </div>
+        </dl>
         <button
-          class="side-text-button"
+          class="quiet-button room-enter"
           type="button"
-          :aria-label="room.name + ' ' + (room.private ? '코드 입력' : '입장')"
+          :disabled="isFull(room)"
+          :aria-label="room.name + ' 입장'"
           @click="enterRoom(room)"
         >
-          {{ room.private ? '코드 입력' : '입장' }}
+          {{ isFull(room) ? '정원 마감' : '입장' }}
         </button>
       </li>
     </ul>
+    <p v-if="!list.length" class="hint">이 카테고리에는 아직 방이 없어요. 첫 방을 만들어 보세요.</p>
   </section>
-  <form id="room-join-form" class="room-invitation" @submit.prevent.stop="join">
-    <label class="schedule-field"
-      >초대 코드 또는 링크
-      <input
-        ref="invitationInput"
-        v-model="invitation"
-        name="invitation"
-        placeholder="예) HWZ-24X"
-        autocomplete="off"
-        maxlength="240"
-        required
-        @input="status = ''"
-      />
-    </label>
-    <button class="quiet-button" type="submit">입장</button>
-    <p class="hint" role="status" :hidden="!status">{{ status }}</p>
-  </form>
 </template>
