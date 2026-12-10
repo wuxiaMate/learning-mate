@@ -1,5 +1,59 @@
 /* 추가 기능: 무인 성장, 절기 현황판, 영물 길잡이, 시험일정 조회, 퀘스트, 영웅담, 학습 에이전트 */
 
+/* ---------- 수련 현황판: 날짜·시각과 24절기 ---------- */
+.status-today-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.status-clock { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.solar-term-name { color: #b3271c; font-weight: 700; }
+.solar-term-bonus {
+  margin: -2px 0 6px;
+  padding: 2px 8px;
+  border-left: 3px solid #b3271c;
+  background: linear-gradient(90deg, rgb(201 47 34 / 16%), transparent);
+  color: #92241a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.yard-plan-board.solar-term-day::before {
+  filter: drop-shadow(0 0 10px rgb(214 46 30 / 75%)) drop-shadow(0 6px 12px rgb(44 30 17 / 30%)) sepia(.25) saturate(1.5) hue-rotate(-14deg);
+}
+.yard-plan-board.solar-term-day::after {
+  position: absolute;
+  z-index: -2;
+  inset: -22px -26px;
+  border-radius: 18px;
+  background: radial-gradient(closest-side, rgb(226 54 34 / 45%), transparent 75%);
+  pointer-events: none;
+  content: '';
+}
+.yard-plan-board.solar-term-day .status-today-values strong { color: #8e1f16; }
+.yard-plan-board.solar-term-day .status-progress-line progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #9f1d14, #e0452f, #ff8a5b);
+}
+.solar-term-seal {
+  position: absolute;
+  bottom: -32px;
+  left: -26px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #f7d7a6;
+  border-radius: 8px;
+  background: #b3271c;
+  box-shadow: 0 3px 10px rgb(90 15 8 / 45%);
+  color: #fff3dc;
+  font: 700 15px/1 var(--serif);
+  writing-mode: vertical-rl;
+  rotate: -8deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yard-plan-board.solar-term-day::after { animation: solar-glow 2.6s ease-in-out infinite; }
+}
+@keyframes solar-glow {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+
 /* ---------- 국가자격 시험일정 조회 ---------- */
 .qualification-dialog { width: min(780px, calc(100vw - 32px)); }
 .qualification-dialog::backdrop, .story-lock-dialog::backdrop { background: rgb(28 21 15 / 42%); }
