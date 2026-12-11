@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.statistics.dao.FocusStatisticsDao">
+	<resultMap id="segment" type="com.wuxiamate.statistics.dao.FocusStatisticsDao$Segment">
+		<constructor>
+			<arg column="started_at" javaType="java.time.Instant"/>
+			<arg column="ended_at" javaType="java.time.Instant"/>
+			<arg column="subject_id" javaType="java.util.UUID"/>
+			<arg column="name" javaType="string"/>
+			<arg column="color_key" javaType="com.wuxiamate.subject.enums.SubjectColor"/>
+		</constructor>
+	</resultMap>
+
+	<!-- 세션이나 구간이 조회 시작 전에 시작했어도 조회 범위와 겹치면 포함 -->
+	<select id="findFocusSegments" resultMap="segment">
+		SELECT g.started_at, g.ended_at, subject.id AS subject_id, subject.name, subject.color_key
+		FROM focus_sessions s
+		JOIN focus_segments g ON g.session_id = s.id
+		LEFT JOIN subjects subject ON subject.id = s.subject_id AND subject.user_id = s.user_id
+		WHERE s.user_id = #{userId} AND s.status = 'ENDED' AND g.state = 'FOCUS'
+		  AND s.started_at &lt; #{to} AND s.ended_at &gt; #{from}
+		  AND g.started_at &lt; #{to} AND g.ended_at &gt; #{from}
+	</select>
+</mapper>

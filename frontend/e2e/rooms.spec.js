@@ -1,6 +1,99 @@
 import { expect, test } from '@playwright/test'
 import { enterYard, openFromNav, panel, panelTitle } from './support.js'
 
+/**
+ * 1. 공동 순위와 집계 시각이 포함된 누적 응답으로 단상·내 순위 표시 확인
+ * 2. 주간 탭으로 전환해 내 주간 점수가 없을 때의 안내 확인
+ */
+test('랭킹은 서버 집계 시각과 공동 순위, 순위가 없는 상태를 표시해요', async ({ page }) => {
+  await enterYard(page)
+  await page.route('**/api/rankings/hwasan?*', (route) => {
+    const period = new URL(route.request().url()).searchParams.get('period')
+    const member = {
+      position: 1,
+      rank: 1,
+      changeType: 'NEW',
+      rankDelta: null,
+      nickname: '봄비',
+      realmCode: 'SAMRYU',
+      stageLabel: '1.3',
+      score: 350,
+      weekFocusSeconds: 600,
+      isMe: true,
+      topPercent: 50,
+    }
+    const inTotal = period === 'TOTAL'
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          period,
+          periodStart: period === 'WEEK' ? '2026-11-30' : null,
+          capturedAt: '2026-12-02T03:00:00Z',
+          memberCount: 2,
+          top: inTotal ? [member, { ...member, position: 2, nickname: '겨울비', isMe: false }] : [],
+          nearMe: [],
+          me: inTotal ? member : null,
+          emptyReason: inTotal ? null : 'NO_WEEK_SCORE',
+        },
+        error: null,
+      },
+    })
+  })
+  await openFromNav(page, '랭킹')
+  const dialog = panel(page)
+  await expect(dialog.locator('.ranking-updated')).toContainText('12:00 기준')
+  await expect(dialog.locator('.podium-rank')).toHaveText(['1', '1'])
+  await expect(dialog.locator('.ranking-mine')).toContainText('NEW')
+  await dialog.locator('#ranking-week-tab').click()
+  await expect(dialog.getByText('이번 주에 내공을 얻으면 순위에 올라요')).toBeVisible()
+})
+
+/**
+ * 1. 한국 시각 일요일 자정 직전에 전주 순위 표시
+ * 2. 월요일 0시를 넘긴 후 서버 응답이 전주 집계여도 해당 순위 미표시 확인
+ */
+test('한국 시간 월요일에는 전주 랭킹을 표시하지 않아요', async ({ page }) => {
+  const sunday = new Date('2026-12-06T23:59:30+09:00')
+  await enterYard(page, { time: sunday, paused: true })
+  const member = {
+    position: 1,
+    rank: 1,
+    changeType: 'NEW',
+    nickname: '지난주문하생',
+    realmCode: 'SAMRYU',
+    stageLabel: '1',
+    score: 50,
+    weekFocusSeconds: 600,
+    isMe: false,
+  }
+  await page.route('**/api/rankings/hwasan?*', (route) => {
+    const period = new URL(route.request().url()).searchParams.get('period')
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          period,
+          periodStart: period === 'WEEK' ? '2026-11-30' : null,
+          capturedAt: '2026-12-06T14:00:00Z',
+          memberCount: 1,
+          top: [member],
+          nearMe: [],
+          me: null,
+          emptyReason: 'NO_INNER_POWER',
+        },
+        error: null,
+      },
+    })
+  })
+  await openFromNav(page, '랭킹')
+  const dialog = panel(page)
+  await dialog.locator('#ranking-week-tab').click()
+  await expect(dialog.getByText(member.nickname)).toBeVisible()
+  await page.clock.fastForward(31_000)
+  await expect(dialog.getByText(member.nickname)).toHaveCount(0)
+})
+
 test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 메시지·영물로 들어가요', async ({
   page,
 }) => {

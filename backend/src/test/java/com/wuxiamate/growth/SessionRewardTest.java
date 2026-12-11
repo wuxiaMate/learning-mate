@@ -48,6 +48,17 @@ import com.wuxiamate.user.service.AccountPurgeService;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"local", "test"})
 class SessionRewardTest {
+	private static final String PREVIEW = "/api/growth/rewards/preview";
+	private static final String PROMOTION_EXAMPLE = """
+			{
+			  "kind": "SECLUSION",
+			  "focusSeconds": 3120,
+			  "targetSeconds": 3000,
+			  "focusRate": 82,
+			  "currentInnerPower": 950,
+			  "currentRealm": "SAMRYU"
+			}
+			""";
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final List<User> users = new ArrayList<>();
 
@@ -222,6 +233,60 @@ class SessionRewardTest {
 		assertThat(response.body()).contains(sessionId.toString(), "\"amount\":2", "\"status\":\"GRANTED\"");
 	}
 
+	/** 1. 수련이 없는 계정도 요청값으로 보상과 경지 상승을 계산하며 저장은 발생하지 않음 */
+	@Test
+	void 미리보기는_수련이나_성장_행_없이_내공과_경지를_계산한다() throws Exception {
+		assertThat(post(PREVIEW, PROMOTION_EXAMPLE, null).statusCode()).isEqualTo(401);
+		User user = createUser();
+		jdbc.update("DELETE FROM user_growth WHERE user_id = ?", user.getId().toString());
+		String cookie = login(user);
+
+		var response = post(PREVIEW, PROMOTION_EXAMPLE, cookie);
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains("\"amount\":62", "\"multiplier\":1.20", "\"goalReached\":true",
+				"\"projectedInnerPower\":1012", "\"projectedRealm\":\"IRYU\"", "\"promoted\":true");
+		assertThat(post(PREVIEW, PROMOTION_EXAMPLE, cookie).body()).isEqualTo(response.body());
+		assertThat(count("focus_sessions", user)).isZero();
+		assertThat(count("session_rewards", user)).isZero();
+		assertThat(count("inner_power_ledger", user)).isZero();
+		assertThat(userGrowthDao.findById(user.getId())).isEmpty();
+	}
+
+	/** 1. 기본·보너스 경계와 미지급을 계산하고 실제 잔액을 바꾸지 않음 */
+	@Test
+	void 미리보기는_목표_달성보다_집중률_패널티를_우선한다() throws Exception {
+		User user = createUser();
+		String cookie = login(user);
+		var penalized = post(PREVIEW, PROMOTION_EXAMPLE.replace("\"focusRate\": 82", "\"focusRate\": 65"), cookie);
+		assertThat(penalized.statusCode()).isEqualTo(200);
+		assertThat(penalized.body()).contains("\"amount\":26", "\"multiplier\":0.50", "\"goalReached\":true",
+				"\"penalized\":true", "\"projectedRealm\":\"SAMRYU\"", "\"promoted\":false");
+
+		var shortFocus = post(PREVIEW, """
+				{"kind":"BREATHING","focusSeconds":59,"currentInnerPower":0,"currentRealm":"IRYU"}
+				""", cookie);
+		assertThat(shortFocus.statusCode()).isEqualTo(200);
+		assertThat(shortFocus.body()).contains("\"amount\":0", "\"reasonCode\":\"BELOW_MIN_FOCUS\"",
+				"\"projectedRealm\":\"IRYU\"", "\"promoted\":false");
+		assertThat(userGrowthDao.findById(user.getId()).orElseThrow().getInnerPower()).isZero();
+	}
+
+	/** 1. 집중률 누락, 운기 목표 입력, 누적 내공 범위 초과를 400으로 반환 */
+	@Test
+	void 미리보기는_잘못된_수련_입력을_거부한다() throws Exception {
+		String cookie = login(createUser());
+		var invalidRequests = List.of(
+				PROMOTION_EXAMPLE.replace("\"focusRate\": 82,", ""),
+				PROMOTION_EXAMPLE.replace("\"focusRate\": 82", "\"focusRate\": 101"),
+				PROMOTION_EXAMPLE.replace("SECLUSION", "BREATHING"),
+				PROMOTION_EXAMPLE.replace("\"currentInnerPower\": 950", "\"currentInnerPower\": " + Long.MAX_VALUE));
+		for (String request : invalidRequests) {
+			var response = post(PREVIEW, request, cookie);
+			assertThat(response.statusCode()).isEqualTo(400);
+			assertThat(response.body()).contains("VALIDATION_FAILED");
+		}
+	}
+
 	private User createUser() {
 		Instant now = Instant.now();
 		User user = User.signUp("성장" + UUID.randomUUID().toString().substring(0, 8), User.Sect.HWASAN, now);
@@ -269,5 +334,16 @@ class SessionRewardTest {
 			request.header("Cookie", cookie);
 		}
 		return http.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
+	}
+
+	/** 1. 테스트 서버에 로그인 쿠키와 미리보기 입력을 전송 */
+	private HttpResponse<String> post(String path, String body, String cookie) throws Exception {
+		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+				.header("Content-Type", "application/json");
+		if (cookie != null) {
+			request.header("Cookie", cookie);
+		}
+		return http.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+				HttpResponse.BodyHandlers.ofString());
 	}
 }

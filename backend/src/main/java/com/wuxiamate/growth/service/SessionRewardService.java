@@ -1,7 +1,5 @@
 package com.wuxiamate.growth.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.focus.dto.FocusSession;
-import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.focus.enums.SessionStatus;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
@@ -20,25 +17,22 @@ import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.growth.dao.SessionRewardDao;
 import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.growth.dto.SessionReward;
-import com.wuxiamate.growth.dto.SessionReward.Reason;
 import com.wuxiamate.growth.dto.SessionReward.Status;
 import com.wuxiamate.growth.dto.UserGrowth;
+import com.wuxiamate.growth.dto.request.SessionRewardPreviewRequest;
+import com.wuxiamate.growth.dto.response.SessionRewardPreviewResponse;
 import com.wuxiamate.growth.dto.response.SessionRewardResponse;
 import com.wuxiamate.growth.enums.Realm;
+import com.wuxiamate.growth.service.SessionRewardPolicy.Decision;
+import com.wuxiamate.growth.service.SessionRewardPolicy.Progress;
 import com.wuxiamate.user.dao.UserDao;
 
 import lombok.RequiredArgsConstructor;
 
-/** 확정된 출관 결과의 내공 지급과 경지 상승 */
+/** 출관 보상 미리보기·정산·조회 */
 @Service
 @RequiredArgsConstructor
 public class SessionRewardService {
-	private static final String RULE_VERSION = "v1";
-	private static final BigDecimal STANDARD_MULTIPLIER = new BigDecimal("1.00");
-	private static final BigDecimal GOAL_MULTIPLIER = new BigDecimal("1.20");
-	private static final BigDecimal PENALTY_MULTIPLIER = new BigDecimal("0.50");
-	private static final int MIN_FOCUS_RATE = 70;
-
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionRewardDao rewardDao;
@@ -46,7 +40,33 @@ public class SessionRewardService {
 	private final AppTime appTime;
 
 	// ------------------------------------------------------------
-	// 1. 출관 보상 정산
+	// 1. 출관 보상 미리보기
+	// ------------------------------------------------------------
+
+	/** 1. 수련 유형에 필요한 결과값이 없으면 400 VALIDATION_FAILED
+	 *  2. 요청으로 받은 결과와 성장 상태로 지급량·상승 경지를 계산. 내공 범위 초과 시 400 VALIDATION_FAILED
+	 *  3. 수련·보상·내공 원장의 조회나 저장 없이 계산 결과 반환
+	 */
+	public SessionRewardPreviewResponse preview(SessionRewardPreviewRequest request) {
+		if (!SessionRewardPolicy.hasRequiredMetrics(
+				request.kind(), request.focusSeconds(), request.targetSeconds(), request.focusRate())) {
+			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		}
+		Decision decision = SessionRewardPolicy.calculate(
+				request.kind(), request.focusSeconds(), request.targetSeconds(), request.focusRate());
+		Progress progress;
+		try {
+			progress = SessionRewardPolicy.projectGrowth(request.currentInnerPower(), request.currentRealm(), decision.amount());
+		} catch (ArithmeticException exception) {
+			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		}
+		return new SessionRewardPreviewResponse(SessionRewardPolicy.RULE_VERSION, decision.amount(), decision.baseMinutes(),
+				decision.multiplier(), decision.goalReached(), decision.penalized(), decision.reason(),
+				progress.innerPower(), progress.realm(), progress.realm().displayName(), progress.promoted());
+	}
+
+	// ------------------------------------------------------------
+	// 2. 출관 보상 정산
 	// ------------------------------------------------------------
 
 	/** 1. 사용자 → 소유 수련 순으로 잠금 조회. 수련이 없으면 404 SESSION_NOT_FOUND
@@ -66,7 +86,7 @@ public class SessionRewardService {
 			return SessionRewardResponse.from(existing.get());
 		}
 
-		Decision decision = decide(session);
+		Decision decision = decideConfirmedResult(session);
 		Instant now = appTime.now();
 		Realm promotion = null;
 		if (decision.amount() > 0) {
@@ -76,7 +96,7 @@ public class SessionRewardService {
 				decision.amount() > 0 ? Status.GRANTED : Status.NOT_ELIGIBLE, decision.amount(),
 				decision.baseMinutes(), decision.multiplier(), decision.goalReached(), decision.penalized(),
 				decision.reason(), promotion);
-		rewardDao.insert(reward, session, RULE_VERSION, now);
+		rewardDao.insert(reward, session, SessionRewardPolicy.RULE_VERSION, now);
 		if (reward.status() == Status.GRANTED) {
 			rewardDao.insertLedger(UuidV7.next(), reward, session.getEndedAt());
 		}
@@ -84,42 +104,21 @@ public class SessionRewardService {
 	}
 
 	/** 1. 폐기된 수련은 미지급 판정
-	 *  2. 종료 결과가 미확정이면 409 SESSION_REWARD_NOT_READY, 순공 1분 미만이면 미지급
-	 *  3. 폐관은 집중률 패널티, 목표 달성 보너스 순으로 배율 결정. 운기는 기본 배율 적용
-	 *  4. 배율 적용 후 소수점 버림. 0이면 절사에 따른 미지급 판정
+	 *  2. 종료 결과가 미확정이면 409 SESSION_REWARD_NOT_READY
+	 *  3. 저장된 결과값을 보상 계산에 전달
 	 */
-	private Decision decide(FocusSession session) {
+	private Decision decideConfirmedResult(FocusSession session) {
 		if (session.getStatus() == SessionStatus.DISCARDED) {
-			return new Decision(0, 0, STANDARD_MULTIPLIER, false, false, Reason.SESSION_DISCARDED);
+			return SessionRewardPolicy.discarded();
 		}
 		Integer focus = session.getFocusSeconds();
-		if (session.getStatus() != SessionStatus.ENDED || session.getEndedAt() == null || focus == null || focus < 0) {
+		Integer target = session.getTargetSeconds();
+		Integer rate = session.getFocusRate();
+		if (session.getStatus() != SessionStatus.ENDED || session.getEndedAt() == null
+				|| !SessionRewardPolicy.hasRequiredMetrics(session.getKind(), focus, target, rate)) {
 			throw new BusinessException(ErrorCode.SESSION_REWARD_NOT_READY);
 		}
-		int minutes = focus / 60;
-		if (minutes == 0) {
-			return new Decision(0, 0, STANDARD_MULTIPLIER, false, false, Reason.BELOW_MIN_FOCUS);
-		}
-
-		boolean goalReached = false;
-		boolean penalized = false;
-		BigDecimal multiplier = STANDARD_MULTIPLIER;
-		if (session.getKind() == SessionKind.SECLUSION) {
-			Integer focusRate = session.getFocusRate();
-			if (focusRate == null || focusRate < 0 || focusRate > 100) {
-				throw new BusinessException(ErrorCode.SESSION_REWARD_NOT_READY);
-			}
-			goalReached = focus >= session.getTargetSeconds();
-			penalized = focusRate < MIN_FOCUS_RATE;
-			if (penalized) {
-				multiplier = PENALTY_MULTIPLIER;
-			} else if (goalReached) {
-				multiplier = GOAL_MULTIPLIER;
-			}
-		}
-		int amount = multiplier.multiply(BigDecimal.valueOf(minutes)).setScale(0, RoundingMode.DOWN).intValueExact();
-		Reason reason = amount == 0 ? Reason.BELOW_MIN_REWARD : null;
-		return new Decision(amount, minutes, multiplier, goalReached, penalized, reason);
+		return SessionRewardPolicy.calculate(session.getKind(), focus, target, rate);
 	}
 
 	/** 1. 잠근 사용자의 잔액을 조회하고 성장 행이 없는 기존 계정은 0부터 초기화
@@ -133,20 +132,15 @@ public class SessionRewardService {
 			growthDao.insert(initial);
 			return initial;
 		});
-		long innerPower = Math.addExact(growth.getInnerPower(), amount);
-		Realm realm = growth.getRealm().promote(innerPower);
-		if (growthDao.updateProgress(userId, growth.getVersion(), innerPower, realm, now) != 1) {
+		Progress progress = SessionRewardPolicy.projectGrowth(growth.getInnerPower(), growth.getRealm(), amount);
+		if (growthDao.updateProgress(userId, growth.getVersion(), progress.innerPower(), progress.realm(), now) != 1) {
 			throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
 		}
-		return realm == growth.getRealm() ? null : realm;
-	}
-
-	private record Decision(int amount, int baseMinutes, BigDecimal multiplier, boolean goalReached,
-			boolean penalized, Reason reason) {
+		return progress.promoted() ? progress.realm() : null;
 	}
 
 	// ------------------------------------------------------------
-	// 2. 출관 보상 조회
+	// 3. 출관 보상 조회
 	// ------------------------------------------------------------
 
 	/** 1. 사용자 소유의 저장된 보상 반환. 타인 수련이나 미정산이면 404 SESSION_REWARD_NOT_FOUND */

@@ -8,6 +8,10 @@ import {
   startTraining,
 } from './support.js'
 
+/**
+ * 1. 수련 중 연무장에 돌아와도 오늘 순공은 서버의 확정 시간 유지
+ * 2. 로컬 출관 상세를 확인한 뒤에도 서버 응답이 바뀌기 전에는 확정 시간 유지
+ */
 test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → 수련 → 연무장 → 복구 → 목표 달성 → 출관 → 상세', async ({
   page,
 }) => {
@@ -95,7 +99,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await bar.getByRole('button', { name: '연무장' }).click()
   await expect(yard).not.toHaveClass(/focus-mode/)
   await expect(actions.getByRole('button', { name: '폐관 수련' })).toBeFocused()
-  await expect(page.locator('#status-today-duration')).toHaveText('1시간 36분')
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
 
   await actions.getByRole('button', { name: '운기 조식' }).click()
   await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')
@@ -181,7 +185,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await expect(panelTitle(page)).toHaveText('폐관 수련')
   await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#status-today-duration')).toHaveText('1시간 52분')
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
   await openFromNav(page, '수련 일정')
   const record = dialog.locator('.schedule-record', { hasText: '폐관 수련' })
   await expect(record).toContainText('계획 없이 한 수련')
@@ -317,6 +321,7 @@ test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마�
   await expect(dialog.locator('[data-record-finish-actions]')).toBeHidden()
 })
 
+/** 1. 새로고침으로 복구한 진행 중 시간은 복구 화면에 표시하고 확정 순공에는 미반영 */
 test('새로고침해도 하던 수련을 일시정지 상태로 되살려요', async ({ page }) => {
   await enterYard(page, { paused: true })
   await startTraining(page, { subject: '알고리즘', minutes: 30 })
@@ -325,7 +330,7 @@ test('새로고침해도 하던 수련을 일시정지 상태로 되살려요', 
   await page.reload()
   await expect(page.locator('main.yard')).toBeVisible()
   await expect(page.locator('main.yard')).not.toHaveClass(/focus-mode/)
-  await expect(page.locator('#status-today-duration')).toHaveText('1시간 33분')
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
 
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')

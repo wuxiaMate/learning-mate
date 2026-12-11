@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { mockPlanApi } from './plan-fixtures.js'
+import { mockStatisticsApi } from './statistics-fixtures.js'
 
 // 시안 캡처를 찍은 날(2026-12-02 수요일)의 오후 1시로 시계를 맞춰요.
 export const NOW = new Date('2026-12-02T13:00:00+09:00')
@@ -324,6 +325,7 @@ export async function mockApi(
     state.activeSession = session
     return route.fulfill({ status: 201, ...ok(session) })
   })
+  await mockStatisticsApi(page, state, effectiveFrom)
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {
     const { goalMinutes } = route.request().postDataJSON()

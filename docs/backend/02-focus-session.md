@@ -2,7 +2,7 @@
 
 > 관련 화면: PC05 폐관 준비 · PC06 폐관 수련 · PC07 상태 정의 · PC08 수련 결과
 > 관련 기능: M01 순공 타이머 · M05 카메라 상태 감지
-> 입관, 진행 중 수련 조회, 복구 중 자동 종료 결과 조회, 이벤트 묶음 전송, 수동 출관, 수련 자동 종료, 출관 보상 정산 서비스와 조회 API를 구현했어요. 일반 상세 조회는 후속 설계로 다뤄요. 저장 구조와 최신 제품 결정은 [ERD 4-4장](00-erd.md)을 따라요.
+> 입관 API와 출관 보상 미리보기·조회 API, 정산 서비스는 구현됐어요. 이어하기·측정 이벤트·출관·상세 조회는 후속 설계예요. 저장 구조와 최신 제품 결정은 [ERD 4-4장](00-erd.md)을 따라요.
 > 처음 읽을 때는 **한눈에 보기 → 2. 상태 → 4. 시간 계산 → 6. API 목록**만 보면 돼요.
 
 ## 한눈에 보기
@@ -260,6 +260,23 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 | `goalReached`, `penalized` | 폐관 목표 달성 여부와 집중률 패널티 여부. 둘 다 참이면 0.5배 패널티 문구를 표시해요. |
 | `reasonCode` | 미지급 사유(`BELOW_MIN_FOCUS`, `BELOW_MIN_REWARD`, `SESSION_DISCARDED`). 지급 시 `null`. |
 | `promotion` | 이 수련으로 상승한 경지의 `realm` 코드와 `realmName` 이름. 상승이 없으면 `null`. |
+
+#### `POST /api/growth/rewards/preview` — 수련 결과로 출관 보상 미리보기
+
+로그인 후 JSON으로 수련 결과와 판정 전 성장 상태를 입력해요. 수련·성장 기록 없이 실행할 수 있어요. 실제 정산과 같은 규칙을 적용하며, 결과를 확인해도 내공은 적립되지 않아요.
+
+```json
+{
+  "kind": "SECLUSION",
+  "focusSeconds": 3120,
+  "targetSeconds": 3000,
+  "focusRate": 82,
+  "currentInnerPower": 950,
+  "currentRealm": "SAMRYU"
+}
+```
+
+이 예시의 응답은 `amount` 62, `multiplier` 1.20, `projectedInnerPower` 1012, `projectedRealm` `IRYU`, `promoted` true예요. 운기 조식은 `targetSeconds`를 생략하고, 폐관 수련은 순공이 1분 이상이면 `focusRate`를 넣어요. 잘못된 입력은 400 `VALIDATION_FAILED`를 반환해요.
 
 ### 7-5. `GET /api/sessions/{id}` — 결과 + 수련 일지
 
