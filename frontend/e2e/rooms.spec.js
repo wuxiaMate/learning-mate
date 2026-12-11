@@ -155,6 +155,68 @@ test('서버의 카테고리별 방 목록과 정원 마감을 표시해요', as
   await expect(dialog.locator('.room-card')).toContainText('2/2명')
 })
 
+test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async ({ page }) => {
+  await enterYard(page)
+  const room = {
+    id: '31a42e39-e612-41af-a2b2-31baa23f62a5',
+    name: '서버 비밀방',
+    category: 'CODING',
+    description: '',
+    capacity: 2,
+    goalMinutes: 120,
+    passwordProtected: true,
+    memberCount: 1,
+    studyingCount: 0,
+    member: false,
+  }
+  const entry = { room, passwordRequired: true, owned: false, nicknameRule: '과목을 붙여 주세요' }
+  await page.route('**/api/rooms', (route) =>
+    route.fulfill({ json: { success: true, data: { rooms: [room], totalCount: 1 } } }),
+  )
+  await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
+    route.fulfill({ json: { success: true, data: entry } }),
+  )
+  await page.route(`**/api/rooms/${room.id}/participations`, (route) => {
+    const request = route.request().postDataJSON()
+    if (request.password !== '0042') {
+      return route.fulfill({
+        status: 403,
+        json: { success: false, error: { code: 'ROOM_PASSWORD_MISMATCH' } },
+      })
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          participationId: '79066869-78fe-42e8-8e6f-8297b79bfc81',
+          displayMode: 'PET',
+          entry: {
+            ...entry,
+            passwordRequired: false,
+            member: {
+              id: '79a788ba-d8d8-43d4-9dbf-caf93ddce120',
+              nickname: request.nickname,
+              petLook: 'GOLD',
+            },
+            room: { ...room, member: true, memberCount: 2 },
+          },
+        },
+      },
+    })
+  })
+  await openFromNav(page, '문파')
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '서버 비밀방 입장' }).click()
+  await expect(dialog.locator('.room-rules li').first()).toHaveText('과목을 붙여 주세요')
+  await dialog.locator('input[name="password"]').fill('4477')
+  await dialog.getByRole('button', { name: '입장하기' }).click()
+  await expect(dialog.locator('.room-join-error')).toHaveText('비밀번호가 맞지 않아요.')
+  await dialog.locator('input[name="password"]').fill('0042')
+  await dialog.getByRole('button', { name: '입장하기' }).click()
+  await expect(panelTitle(page)).toHaveText('서버 비밀방')
+  await expect(dialog.locator('.room-footer')).toContainText('영물로 앉음')
+})
+
 test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 메시지·영물로 들어가요', async ({
   page,
 }) => {
@@ -230,6 +292,19 @@ test('방을 서버에 만들고 방장 입장 준비로 이동해요', async ({
   await enterYard(page)
   await mockExampleRoomDirectory(page)
   let createdRoom
+  await page.route('**/api/rooms/*/entry', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          room: createdRoom,
+          passwordRequired: false,
+          owned: true,
+          member: { nickname: '청연', petLook: 'WHITE' },
+        },
+      },
+    }),
+  )
   await page.route('**/api/rooms', async (route) => {
     if (route.request().method() === 'POST') {
       const { name, category, goalMinutes, capacity } = route.request().postDataJSON()

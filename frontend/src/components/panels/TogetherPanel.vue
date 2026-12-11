@@ -1,7 +1,7 @@
 <script setup>
 // 문파: 카테고리로 방을 고르고, 방마다 하루 목표·인원·수련 중 인원·잠금 여부를 보여 줌
-import { ref, watch } from 'vue'
-import { ROOM_CATEGORY_LABELS, listRooms } from '@/api/rooms'
+import { onScopeDispose, ref, watch } from 'vue'
+import { ROOM_CATEGORY_LABELS, joinRoom, listRooms } from '@/api/rooms'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useRoomsStore } from '@/stores/rooms'
@@ -16,6 +16,10 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref('')
 const retry = ref(0)
+const joining = ref(false)
+const entryError = ref('')
+const entryController = new AbortController()
+onScopeDispose(() => entryController.abort())
 
 rooms.leave()
 
@@ -48,8 +52,25 @@ watch(
  * 1. 이미 멤버인 방이면 바로 수련방으로 이동
  * 2. 아니면 입장 준비(비밀번호·닉네임·자리 모습)로 이동
  */
-function enterRoom(room) {
+async function enterRoom(room) {
+  if (joining.value) return
+  entryError.value = ''
   const entryRoom = rooms.rememberDirectoryRoom(room)
+  if (entryRoom.directoryOnly && room.member) {
+    joining.value = true
+    try {
+      const result = await joinRoom(room.id, {}, entryController.signal)
+      if (entryController.signal.aborted) return
+      rooms.acceptParticipation(result)
+      yard.openPanel('together-room', { key: room.id })
+    } catch (cause) {
+      if (!entryController.signal.aborted)
+        entryError.value = errorMessage(cause, '수련방에 들어가지 못했어요.')
+    } finally {
+      joining.value = false
+    }
+    return
+  }
   const seat = rooms.myProfile(entryRoom)
   if (seat) {
     rooms.enter(entryRoom, { ...seat, display: 'pet', cameraAgreed: false })
@@ -97,6 +118,7 @@ function isFull(room) {
         {{ label }}
       </button>
     </div>
+    <p v-if="entryError" class="hint" role="alert">{{ entryError }}</p>
     <ul class="room-cards">
       <li v-for="room in list" :key="room.id" class="room-card" :data-room="room.id">
         <div class="room-card-head">
@@ -122,7 +144,7 @@ function isFull(room) {
         <button
           class="quiet-button room-enter"
           type="button"
-          :disabled="isFull(room)"
+          :disabled="joining || isFull(room)"
           :aria-label="room.name + ' 입장'"
           @click="enterRoom(room)"
         >

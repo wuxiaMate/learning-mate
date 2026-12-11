@@ -7,6 +7,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -55,14 +58,101 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void checksPasswordAndCapacityAndStoresConsentPerEntry() throws Exception {
+		var host = user();
+		var guest = user();
+		var visitor = user();
+		String hostCookie = cookie(host);
+		String guestCookie = cookie(guest);
+		String visitorCookie = cookie(visitor);
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"합동방","category":"CODING","goalMinutes":180,"capacity":2,
+				 "password":"0042","nicknameRule":"과목 붙이기"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String entry = "/api/rooms/" + roomId + "/entry";
+		String join = "/api/rooms/" + roomId + "/participations";
+		try {
+			var summary = get(entry, guestCookie, 200).path("data");
+			assertThat(summary.path("nicknameRule").asText()).isEqualTo("과목 붙이기");
+			assertThat(summary.path("passwordRequired").asBoolean()).isTrue();
+			assertThat(get(entry, hostCookie, 200).path("data").path("passwordRequired").asBoolean()).isFalse();
+
+			String camera = """
+					{"nickname":"도전자","password":"0042","displayMode":"CAMERA","petLook":"WHITE","videoAgreed":true}
+					""";
+			var wrongPassword = post(guestCookie, join, camera.replace("0042", "4477"), 403);
+			assertThat(wrongPassword.path("error").path("code").asText()).isEqualTo("ROOM_PASSWORD_MISMATCH");
+			var noConsent = post(guestCookie, join, camera.replace("true", "false"), 400);
+			assertThat(noConsent.path("error").path("code").asText()).isEqualTo("ROOM_VIDEO_CONSENT_REQUIRED");
+			var joined = post(guestCookie, join, camera, 200).path("data");
+			String participationId = joined.path("participationId").asText();
+			assertThat(joined.path("displayMode").asText()).isEqualTo("CAMERA");
+			assertThat(post(guestCookie, join, "{}", 200).path("data").path("participationId").asText())
+					.isEqualTo(participationId);
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT video_consented_at IS NOT NULL FROM room_participations WHERE id = ?
+					""", Boolean.class, participationId)).isTrue();
+			assertThat(post(visitorCookie, join, camera.replace("도전자", "새 사람"), 409)
+					.path("error").path("code").asText()).isEqualTo("ROOM_FULL");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
+	@Test
+	void onlyOneConcurrentRequestGetsTheLastMemberSeat() throws Exception {
+		var host = user();
+		String hostCookie = cookie(host);
+		String firstGuest = cookie(user());
+		String secondGuest = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"두 자리","category":"CODING","goalMinutes":120,"capacity":2}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String join = "/api/rooms/" + roomId + "/participations";
+		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+			var start = new CountDownLatch(1);
+			var first = executor.submit(() -> {
+				start.await();
+				return postRaw(firstGuest, join, "{\"nickname\":\"첫 지원\"}").statusCode();
+			});
+			var second = executor.submit(() -> {
+				start.await();
+				return postRaw(secondGuest, join, "{\"nickname\":\"둘 지원\"}").statusCode();
+			});
+			start.countDown();
+			assertThat(java.util.List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(200, 409);
+			assertThat(get("/api/rooms/" + roomId + "/entry", hostCookie, 200)
+					.path("data").path("room").path("memberCount").asInt()).isEqualTo(2);
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private JsonNode postRoom(String cookie, String body, int expectedStatus) throws Exception {
-		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/rooms"))
+		return post(cookie, "/api/rooms", body, expectedStatus);
+	}
+
+	private JsonNode post(String cookie, String path, String body, int expectedStatus) throws Exception {
+		var response = postRaw(cookie, path, body);
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
+		return JsonMapper.builder().build().readTree(response.body());
+	}
+
+	private HttpResponse<String> postRaw(String cookie, String path, String body) throws Exception {
+		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 				.header("Content-Type", "application/json")
 				.header("Cookie", cookie)
 				.POST(HttpRequest.BodyPublishers.ofString(body)).build();
-		var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
-		return JsonMapper.builder().build().readTree(response.body());
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
 	@Test

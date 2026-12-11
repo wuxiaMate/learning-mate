@@ -7,6 +7,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class RoomController {
 	private final RoomDao roomDao;
 	private final RoomService roomService;
+	private final RoomAdmission roomAdmission;
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
@@ -38,6 +40,17 @@ public class RoomController {
 	public ResponseEntity<ApiResponse<RoomSummary>> create(@LoginUser UUID userId,
 			@Valid @RequestBody RoomCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(roomService.create(userId, request)));
+	}
+
+	@GetMapping("/{roomId}/entry")
+	public ResponseEntity<ApiResponse<RoomEntry>> entry(@LoginUser UUID userId, @PathVariable UUID roomId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(roomAdmission.entry(roomId, userId)));
+	}
+
+	@PostMapping("/{roomId}/participations")
+	public ApiResponse<RoomEntry.Participation> join(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@Valid @RequestBody RoomJoinRequest request) {
+		return ApiResponse.ok(roomAdmission.join(roomId, userId, request));
 	}
 
 	public record Directory(List<RoomSummary> rooms, int totalCount) {

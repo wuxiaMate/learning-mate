@@ -227,6 +227,40 @@ export const useRoomsStore = defineStore('rooms', () => {
     return getRoom(summary.id)
   }
 
+  function rememberEntry(entry) {
+    const room = rememberDirectoryRoom(entry.room)
+    Object.assign(room, {
+      owned: entry.owned,
+      nicknameRule: entry.nicknameRule,
+      passwordRequired: entry.passwordRequired,
+      memberCount: entry.room.memberCount,
+      member: Boolean(entry.member),
+    })
+    return room
+  }
+
+  function acceptParticipation(result) {
+    const room = rememberEntry(result.entry)
+    const participant = result.entry.member
+    if (!participant) return room
+    const seat = {
+      id: participant.id,
+      nickname: participant.nickname,
+      status: participant.statusMessage ?? '',
+      display: result.displayMode.toLowerCase(),
+      look: participant.petLook.toLowerCase(),
+      owner: room.owned,
+      cameraAgreed: result.displayMode === 'CAMERA',
+      me: true,
+      today: 0,
+      state: 'offline',
+    }
+    room.members = [...room.members.filter((item) => !item.me), seat]
+    room.participationId = result.participationId
+    joinedRoom.value = room.id
+    return room
+  }
+
   /**
    * 방 나가기
    * 1. 들어가 있던 방의 내 자리를 오프라인으로 변경 (멤버 자격은 유지)
@@ -317,6 +351,8 @@ export const useRoomsStore = defineStore('rooms', () => {
     me,
     getRoom,
     rememberDirectoryRoom,
+    rememberEntry,
+    acceptParticipation,
     leave,
     memberCount,
     studyingCount,

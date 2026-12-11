@@ -51,4 +51,59 @@
         INSERT INTO room_activity_logs (id, room_id, user_id, type, created_at)
         VALUES (#{id}, #{roomId}, #{userId}, #{type}, #{now})
     </insert>
+    <select id="findSummary" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.id = #{roomId}
+    </select>
+
+    <sql id="roomById">
+        SELECT id, host_id, capacity, password_hash, nickname_rule, status
+        FROM study_rooms WHERE id = #{roomId}
+    </sql>
+    <select id="findRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+        <include refid="roomById"/>
+    </select>
+    <select id="lockRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+        <include refid="roomById"/>
+        FOR UPDATE
+    </select>
+
+    <select id="findMember" resultType="com.wuxiamate.room.RoomEntry$Member">
+        SELECT id, nickname, status_message, display_mode, pet_look, version
+        FROM room_members WHERE active_room_id = #{roomId} AND user_id = #{userId}
+    </select>
+
+    <select id="findActiveParticipation" resultType="com.wuxiamate.room.RoomDao$ActiveParticipation">
+        SELECT id, room_id, video_consented_at
+        FROM room_participations WHERE present_user_id = #{userId}
+    </select>
+
+    <select id="countMembers" resultType="int">
+        SELECT COUNT(*) FROM room_members WHERE active_room_id = #{roomId}
+    </select>
+
+    <insert id="insertMember">
+        INSERT INTO room_members (id, room_id, user_id, nickname, status_message, display_mode, pet_look,
+                                  joined_at, last_entered_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{nickname}, #{statusMessage}, #{displayMode}, #{petLook},
+                #{now}, #{now}, #{now})
+    </insert>
+
+    <update id="updateMemberSeat">
+        UPDATE room_members
+        SET nickname = #{nickname}, status_message = #{statusMessage}, display_mode = #{displayMode},
+            pet_look = #{petLook}, updated_at = #{now}, version = version + 1
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="touchMember">
+        UPDATE room_members SET last_entered_at = #{now}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <insert id="insertParticipation">
+        INSERT INTO room_participations (id, room_id, user_id, member_id, video_consented_at, joined_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{memberId}, #{consentedAt}, #{now})
+    </insert>
 </mapper>

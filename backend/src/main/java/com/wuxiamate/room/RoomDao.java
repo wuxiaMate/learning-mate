@@ -24,6 +24,39 @@ public interface RoomDao {
 	void insertActivity(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
 			@Param("type") String type, @Param("now") Instant now);
 
+	Optional<RoomSummary> findSummary(@Param("roomId") UUID roomId, @Param("viewerId") UUID viewerId);
+
+	Optional<RoomRow> findRoom(UUID roomId);
+
+	Optional<RoomRow> lockRoom(UUID roomId);
+
+	Optional<RoomEntry.Member> findMember(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
+
+	Optional<ActiveParticipation> findActiveParticipation(UUID userId);
+
+	int countMembers(UUID roomId);
+
+	void insertMember(NewMember member);
+
+	void updateMemberSeat(@Param("id") UUID id, @Param("nickname") String nickname,
+			@Param("statusMessage") String statusMessage, @Param("displayMode") RoomSeatChoice.Mode displayMode,
+			@Param("petLook") RoomSeatChoice.PetLook petLook, @Param("now") Instant now);
+
+	void touchMember(@Param("id") UUID id, @Param("now") Instant now);
+
+	void insertParticipation(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
+			@Param("memberId") UUID memberId, @Param("consentedAt") Instant consentedAt, @Param("now") Instant now);
+
+	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status) {
+	}
+
+	record ActiveParticipation(UUID id, UUID roomId, Instant videoConsentedAt) {
+	}
+
+	record NewMember(UUID id, UUID roomId, UUID userId, String nickname, String statusMessage,
+			RoomSeatChoice.Mode displayMode, RoomSeatChoice.PetLook petLook, Instant now) {
+	}
+
 	record Creation(UUID id, UUID hostId, UUID requestKey, String name, RoomCategory category, int goalMinutes,
 			int capacity, String passwordHash, String description, String nicknameRule, Instant now) {
 	}
