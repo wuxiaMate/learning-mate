@@ -293,6 +293,71 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(panelTitle(page)).toHaveText('문파')
 })
 
+test('방장은 방 설정을 저장하고 수련방 정보를 갱신해요', async ({ page }) => {
+  await enterYard(page)
+  const room = {
+    id: 'df880544-a5b7-4ef1-9535-76d01a70dc67',
+    name: '설정 전 방',
+    category: 'CODING',
+    description: '기존 소개',
+    capacity: 4,
+    goalMinutes: 120,
+    memberCount: 1,
+    studyingCount: 0,
+    passwordProtected: true,
+    member: true,
+  }
+  const host = { id: 'ae1d9b35-4bf9-4552-881d-86d6603eadf9', nickname: '청연', petLook: 'WHITE' }
+  let version = 0
+  await page.route('**/api/rooms', (route) =>
+    route.fulfill({ json: { success: true, data: { rooms: [room], totalCount: 1 } } }),
+  )
+  await page.route(`**/api/rooms/${room.id}/participations`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          participationId: '831397e2-2a18-4721-8fff-42204d5290ed',
+          displayMode: 'PET',
+          entry: { room, member: host, owned: true },
+        },
+      },
+    }),
+  )
+  await page.route(`**/api/rooms/${room.id}`, (route) => {
+    if (route.request().method() === 'PATCH') {
+      const request = route.request().postDataJSON()
+      expect(request).toMatchObject({ name: '설정 후 방', passwordAction: 'KEEP', version: 0 })
+      expect(request.password).toBeNull()
+      room.name = request.name
+      version++
+      return route.fulfill({ json: { success: true, data: room } })
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          room,
+          roomVersion: version,
+          hostNickname: '청연',
+          achievedCount: 0,
+          studyingCount: 0,
+          seats: [
+            { ...host, me: true, host: true, state: 'IDLE', displayMode: 'PET', todaySeconds: 0 },
+          ],
+        },
+      },
+    })
+  })
+  await openFromNav(page, '문파')
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '설정 전 방 입장' }).click()
+  await dialog.getByText('방 설정', { exact: true }).click()
+  await dialog.getByLabel('방 이름', { exact: true }).fill('설정 후 방')
+  await dialog.getByRole('button', { name: '방 설정 저장' }).click()
+  await expect(panelTitle(page)).toHaveText('설정 후 방')
+})
+
 test('방장이 다른 멤버에게 방장 권한을 넘겨요', async ({ page }) => {
   await enterYard(page)
   const room = {

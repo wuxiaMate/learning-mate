@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -33,6 +34,7 @@ public class RoomController {
 	private final RoomSnapshotService roomSnapshotService;
 	private final RoomAdministration roomAdministration;
 	private final RoomActivityService roomActivities;
+	private final RoomSignalHandler signals;
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
@@ -64,6 +66,14 @@ public class RoomController {
 			@Valid @RequestBody RoomJoinRequest request) {
 		roomPresence.expireBeforeJoining(roomId, userId);
 		return ApiResponse.ok(roomAdmission.join(roomId, userId, request));
+	}
+
+	@PatchMapping("/{roomId}")
+	public ApiResponse<RoomSummary> updateSettings(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@Valid @RequestBody RoomSettingsRequest request) {
+		RoomSummary updated = roomAdministration.updateSettings(roomId, userId, request);
+		signals.notifyChanged(roomId);
+		return ApiResponse.ok(updated);
 	}
 
 	@PutMapping("/{roomId}/host")

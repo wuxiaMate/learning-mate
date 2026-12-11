@@ -25,6 +25,10 @@ export async function quitRoom(id, memberId, signal) {
   await client.delete(`/rooms/${id}/members/me`, { params: { memberId }, signal })
 }
 
+export async function updateRoomSettings(id, settings, signal) {
+  await client.patch(`/rooms/${id}`, settings, { signal })
+}
+
 export async function transferRoomHost(id, memberId, version, signal) {
   await client.put(`/rooms/${id}/host`, { memberId, version }, { signal })
 }

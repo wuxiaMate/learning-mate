@@ -160,6 +160,10 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		if (client != null) terminate(client, CloseStatus.SERVER_ERROR);
 	}
 
+	void notifyChanged(UUID roomId) {
+		broadcast(roomId);
+	}
+
 	private void broadcast(UUID roomId) {
 		var clients = peers.values().stream().filter(peer -> roomId.equals(peer.identity.roomId())).toList();
 		var members = clients.stream().filter(peer -> peer.camera).map(peer -> peer.memberId).toList();

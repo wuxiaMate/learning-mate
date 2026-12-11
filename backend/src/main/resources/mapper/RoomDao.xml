@@ -220,4 +220,11 @@
         UPDATE study_rooms SET status = 'CLOSED', closed_at = #{now}, updated_at = #{now}, version = version + 1
         WHERE id = #{roomId} AND status = 'OPEN'
     </update>
+    <update id="updateSettings">
+        UPDATE study_rooms
+        SET name = #{name}, category = #{category}, goal_minutes = #{goalMinutes}, capacity = #{capacity},
+            description = #{description}, nickname_rule = #{nicknameRule}, password_hash = #{passwordHash},
+            updated_at = #{now}, version = version + 1
+        WHERE id = #{roomId}
+    </update>
 </mapper>

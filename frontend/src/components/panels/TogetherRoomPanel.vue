@@ -10,6 +10,7 @@ import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
 import RoomActivityPanel from './RoomActivityPanel.vue'
 import RoomSeatAvatar from './RoomSeatAvatar.vue'
+import RoomSettingsForm from './RoomSettingsForm.vue'
 
 const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
@@ -241,6 +242,11 @@ function clock(ms) {
       v-if="room.directoryOnly"
       :room-id="room.id"
       :revision="media.rosterRevision"
+    />
+    <RoomSettingsForm
+      v-if="room.directoryOnly && room.owned"
+      :room="room"
+      @updated="loadSnapshot(true)"
     />
 
     <form

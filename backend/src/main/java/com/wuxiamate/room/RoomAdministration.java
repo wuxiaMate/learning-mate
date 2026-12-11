@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,7 @@ public class RoomAdministration {
 	private final RoomDao roomDao;
 	private final UserDao userDao;
 	private final AppTime appTime;
+	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
 	@Transactional
 	public HostTransferResult transferHost(UUID roomId, UUID actorId, HostTransferRequest request) {
@@ -48,6 +50,27 @@ public class RoomAdministration {
 		roomDao.updateHost(roomId, targetUserId, now);
 		roomDao.insertHostChanged(UUID.randomUUID(), roomId, actorId, request.memberId(), "MANUAL", now);
 		return new HostTransferResult(request.memberId(), room.version() + 1);
+	}
+
+	@Transactional
+	public RoomSummary updateSettings(UUID roomId, UUID actorId, RoomSettingsRequest request) {
+		var room = requireHost(roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound), actorId);
+		if (room.version() != request.version()) {
+			throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+		}
+		if (request.capacity() < roomDao.countMembers(roomId)) {
+			throw new BusinessException(ErrorCode.ROOM_CAPACITY_BELOW_MEMBERS);
+		}
+		String passwordHash = switch (request.passwordAction()) {
+			case KEEP -> room.passwordHash();
+			case SET -> passwordEncoder.encode(request.password());
+			case REMOVE -> null;
+		};
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		roomDao.updateSettings(new RoomDao.SettingsUpdate(roomId, request.name(), request.category(), request.goalMinutes(),
+				request.capacity(), request.description(), request.nicknameRule(), passwordHash, now));
+		roomDao.insertActivity(UUID.randomUUID(), roomId, actorId, "ROOM_UPDATED", now);
+		return roomDao.findSummary(roomId, actorId).orElseThrow(RoomAdministration::roomNotFound);
 	}
 
 	@Transactional

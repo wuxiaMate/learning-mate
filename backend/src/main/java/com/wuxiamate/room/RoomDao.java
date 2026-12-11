@@ -85,6 +85,12 @@ public interface RoomDao {
 
 	void closeRoom(@Param("roomId") UUID roomId, @Param("now") Instant now);
 
+	void updateSettings(SettingsUpdate settings);
+
+	record SettingsUpdate(UUID roomId, String name, RoomCategory category, int goalMinutes, int capacity,
+			String description, String nicknameRule, String passwordHash, Instant now) {
+	}
+
 	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status,
 			int version) {
 	}

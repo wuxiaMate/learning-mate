@@ -401,6 +401,49 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void hostCanUpdateSettingsWithoutInvalidatingExistingMembers() throws Exception {
+		String hostCookie = cookie(user());
+		String guestCookie = cookie(user());
+		String otherCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"설정 전","category":"CODING","goalMinutes":120,"capacity":3,"password":"0246"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		try {
+			post(hostCookie, path + "/participations", "{}", 200);
+			post(guestCookie, path + "/participations", "{\"nickname\":\"첫손님\",\"password\":\"0246\"}", 200);
+			post(otherCookie, path + "/participations", "{\"nickname\":\"둘손님\",\"password\":\"0246\"}", 200);
+			String originalHash = jdbcTemplate.queryForObject("SELECT password_hash FROM study_rooms WHERE id = ?", String.class, roomId);
+			String settings = """
+					{"name":"설정 후","category":"LANGUAGE","goalMinutes":180,"capacity":4,
+					"description":"새 소개","nicknameRule":"시간 표시","passwordAction":"KEEP","version":0}
+					""";
+			write("PATCH", guestCookie, path, settings, 403);
+			assertThat(write("PATCH", hostCookie, path, settings.replace("\"capacity\":4", "\"capacity\":2"), 409)
+					.path("error").path("code").asText()).isEqualTo("ROOM_CAPACITY_BELOW_MEMBERS");
+			var updated = write("PATCH", hostCookie, path, settings, 200).path("data");
+			assertThat(updated.path("name").asText()).isEqualTo("설정 후");
+			assertThat(updated.path("category").asText()).isEqualTo("LANGUAGE");
+			assertThat(jdbcTemplate.queryForObject("SELECT password_hash FROM study_rooms WHERE id = ?", String.class, roomId))
+					.isEqualTo(originalHash);
+			assertThat(write("PATCH", hostCookie, path, settings, 409).path("error").path("code").asText())
+					.isEqualTo("CONCURRENT_MODIFICATION");
+			String changedPassword = settings.replace("\"passwordAction\":\"KEEP\"", "\"passwordAction\":\"SET\",\"password\":\"0042\"")
+					.replace("\"version\":0", "\"version\":1");
+			write("PATCH", hostCookie, path, changedPassword, 200);
+			assertThat(get(path + "/entry", guestCookie, 200).path("data").path("passwordRequired").asBoolean()).isFalse();
+			assertThat(get(path, hostCookie, 200).path("data").path("nicknameRule").asText()).isEqualTo("시간 표시");
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND type = 'ROOM_UPDATED'",
+					Integer.class, roomId)).isEqualTo(2);
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
 			throws Exception {
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)

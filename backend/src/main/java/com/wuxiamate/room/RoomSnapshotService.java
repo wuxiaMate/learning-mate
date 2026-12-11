@@ -37,7 +37,7 @@ public class RoomSnapshotService {
 				.map(RoomSnapshot.Seat::nickname).findFirst().orElse("");
 		int studying = (int) seats.stream().filter(seat -> seat.state() == RoomSnapshot.State.STUDYING).count();
 		int achieved = (int) seats.stream().filter(seat -> seat.todaySeconds() >= summary.goalMinutes() * 60L).count();
-		return new RoomSnapshot(summary, room.version(), hostNickname, roomDao.findPinnedNotice(roomId).orElse(null),
+		return new RoomSnapshot(summary, room.version(), hostNickname, room.nicknameRule(), roomDao.findPinnedNotice(roomId).orElse(null),
 				studying, achieved, seats);
 	}
 
