@@ -27,6 +27,23 @@ public enum Realm {
 		return displayName;
 	}
 
+	/**
+	 * 1. 현재 경지와 다음 경지의 내공 차이를 구간으로 계산, 최종 경지는 40,000 사용
+	 * 2. 구간의 90·60·30% 경계를 높은 순서로 검사하고 충족한 세부 단계 반환
+	 * 3. 세부 단계에 도달하지 못하면 현재 경지의 정수 단계 반환
+	 */
+	public String stageLabel(long innerPower) {
+		var next = ordinal() + 1;
+		var realms = values();
+		long span = next < realms.length ? realms[next].requiredInnerPower - requiredInnerPower : 40_000;
+		for (int tenth = 9; tenth >= 3; tenth -= 3) {
+			if (innerPower >= requiredInnerPower + span * tenth / 10) {
+				return next + "." + tenth;
+			}
+		}
+		return Integer.toString(next);
+	}
+
 	/** 1. 누적 내공으로 도달한 상위 경지 중 가장 높은 경지를 반환
 	 *  2. 도달한 상위 경지가 없으면 현재 경지를 유지
 	 */
