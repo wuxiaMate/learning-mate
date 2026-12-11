@@ -185,6 +185,7 @@ export const useYardStore = defineStore('yard', () => {
         }
         training.restoreActive(remote)
         if (resume?.id === remote.id) {
+          if (import.meta.env.DEV && resume.skipCamera) return resumeSession(undefined, true)
           const camera = resume.takeCamera()
           return camera ? resumeSession(camera) : false
         }
@@ -306,11 +307,16 @@ export const useYardStore = defineStore('yard', () => {
    * 하던 수련으로 돌아가요. 이미 목표를 채웠다면 출관해요.
    * @returns {boolean} 수련 풍경으로 돌아갔는지
    */
-  function resumeSession(camera) {
+  function resumeSession(camera, skipCamera = false) {
     const training = useTrainingStore()
     const current = training.session
     if (!current) return false
-    if (camera) training.attachCamera(camera)
+    if (camera) {
+      training.attachCamera(camera)
+      current.mode = 'camera-connected'
+    } else if (import.meta.env.DEV && skipCamera) {
+      current.mode = 'dev-no-camera'
+    }
     closePanel()
     navOpen.value = false
     training.sceneActive = true

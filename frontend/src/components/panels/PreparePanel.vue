@@ -110,6 +110,8 @@ const cameraStatus = ref('')
 const cameraBusy = ref(false)
 const cameras = ref([])
 const selectedCamera = ref('')
+const devCameraBypass = import.meta.env.DEV
+const cameraSkipped = ref(false)
 let deviceId = previous?.deviceId || ''
 let cameraRequest = 0
 let active = true
@@ -163,6 +165,14 @@ const connected = computed(() => {
     stream.value?.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
   )
 })
+
+const cameraReady = computed(() => connected.value || cameraSkipped.value)
+
+function skipCameraForTest() {
+  if (!devCameraBypass) return
+  stopPreview()
+  cameraSkipped.value = true
+}
 
 function hasLiveCamera() {
   return Boolean(
@@ -251,6 +261,7 @@ async function connectCamera() {
 }
 
 function toggleCamera() {
+  cameraSkipped.value = false
   if (stream.value) stopPreview()
   else connectCamera()
 }
@@ -276,7 +287,7 @@ async function showStep(index, focus = true) {
 
 async function submit() {
   if (starting.value) return
-  if (step.value > 0 && !hasLiveCamera()) {
+  if (step.value > 0 && !cameraSkipped.value && !hasLiveCamera()) {
     cameraTick.value += 1
     return
   }
@@ -308,7 +319,7 @@ async function submit() {
       return
     }
 
-    if (!active || !hasLiveCamera() || auth.user?.id !== owner) return
+    if (!active || auth.user?.id !== owner || (!cameraSkipped.value && !hasLiveCamera())) return
     const selected = {
       place: form.place,
       sound: form.sound,
@@ -341,7 +352,7 @@ async function submit() {
       startError.value = '이전 수련은 이미 끝났어요. 시작을 다시 눌러 주세요.'
       return
     }
-    if (!hasLiveCamera()) {
+    if (!cameraSkipped.value && !hasLiveCamera()) {
       startError.value = '카메라를 다시 연결한 뒤 시작을 다시 눌러 주세요.'
       return
     }
@@ -366,7 +377,7 @@ async function submit() {
         planId: session.planId ?? selectedPlan?.id,
         target: session.targetSeconds === null ? null : session.targetSeconds * 1000,
         environment: selected,
-        mode: 'camera-connected',
+        mode: cameraSkipped.value ? 'dev-no-camera' : 'camera-connected',
         sessionId: session.id,
         startedAt: Date.parse(session.startedAt),
       },
@@ -465,7 +476,7 @@ onBeforeUnmount(() => {
       <fieldset class="field prepare-camera">
         <legend>
           연결 카메라
-          <span class="prepare-camera-hint" :hidden="connected"
+          <span class="prepare-camera-hint" :hidden="cameraReady"
             >카메라가 연결되면 다음 단계로 갈 수 있어요.</span
           >
         </legend>
@@ -491,6 +502,14 @@ onBeforeUnmount(() => {
           >
             {{ stream ? '카메라 끄기' : '카메라 켜기' }}
           </button>
+          <button
+            v-if="devCameraBypass && !cameraReady"
+            class="quiet-button"
+            type="button"
+            @click="skipCameraForTest"
+          >
+            카메라 없이 테스트
+          </button>
         </div>
         <video
           ref="preview"
@@ -500,6 +519,7 @@ onBeforeUnmount(() => {
           aria-label="카메라 미리보기"
           :hidden="!stream"
         ></video>
+        <p v-if="cameraSkipped" class="hint" role="status">카메라 확인을 건너뛰었어요.</p>
         <p class="hint" role="status" :hidden="!cameraStatus">{{ cameraStatus }}</p>
       </fieldset>
 
@@ -616,7 +636,7 @@ onBeforeUnmount(() => {
           <figcaption>빛이 얼굴 쪽을 비추도록 하고, 휴대폰은 거치대에 고정해 주세요.</figcaption>
         </figure>
       </div>
-      <p id="prepare-camera-required" class="hint" role="status" :hidden="connected">
+      <p id="prepare-camera-required" class="hint" role="status" :hidden="cameraReady">
         시작하려면 이전 단계에서 카메라를 연결해 주세요.
       </p>
     </section>
@@ -636,7 +656,7 @@ onBeforeUnmount(() => {
       <button
         class="primary prepare-start"
         type="submit"
-        :disabled="starting || (step > 0 && !connected)"
+        :disabled="starting || (step > 0 && !cameraReady)"
       >
         {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
       </button>

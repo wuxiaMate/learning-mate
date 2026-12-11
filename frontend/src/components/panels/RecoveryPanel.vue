@@ -16,6 +16,7 @@ const session = computed(() => training.session)
 const outcome = computed(() => yard.autoEndedSession)
 const cameraError = ref('')
 const checkingCamera = ref(false)
+const devCameraBypass = import.meta.env.DEV
 const closingPrevious = ref(false)
 const closeError = ref('')
 let previousEndedAt
@@ -78,13 +79,16 @@ async function closeOtherSession() {
   }
 }
 
-async function resume() {
+async function resume(skipCamera = false) {
   if (!session.value || checkingCamera.value) return
   const expected = session.value
   checkingCamera.value = true
   cameraError.value = ''
   try {
-    stream = await navigator.mediaDevices?.getUserMedia({ video: true, audio: false })
+    if (skipCamera && !devCameraBypass) return
+    if (!skipCamera) {
+      stream = await navigator.mediaDevices?.getUserMedia({ video: true, audio: false })
+    }
     if (disposed || session.value !== expected) return
     const takeCamera = () => {
       if (disposed) return
@@ -96,10 +100,10 @@ async function resume() {
       cameraError.value = '카메라를 확인한 뒤 다시 시도해 주세요.'
     }
     if (expected.sessionId) {
-      await yard.checkTraining(undefined, {}, { id: expected.sessionId, takeCamera })
+      await yard.checkTraining(undefined, {}, { id: expected.sessionId, takeCamera, skipCamera })
     } else {
-      const camera = takeCamera()
-      if (camera) yard.resumeSession(camera)
+      const camera = skipCamera ? undefined : takeCamera()
+      if (camera || skipCamera) yard.resumeSession(camera, skipCamera)
     }
   } catch {
     if (!disposed) cameraError.value = '카메라 권한과 연결을 확인한 뒤 다시 시도해 주세요.'
@@ -193,9 +197,18 @@ async function resume() {
         type="button"
         data-action="resume-session"
         :disabled="checkingCamera || yard.trainingLookup"
-        @click="resume"
+        @click="resume()"
       >
         카메라 확인 후 이어하기
+      </button>
+      <button
+        v-if="devCameraBypass"
+        class="quiet-button"
+        type="button"
+        :disabled="checkingCamera || yard.trainingLookup"
+        @click="resume(true)"
+      >
+        카메라 없이 이어하기
       </button>
     </div>
   </div>
