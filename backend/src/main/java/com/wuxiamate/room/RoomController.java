@@ -89,6 +89,14 @@ public class RoomController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@PatchMapping("/{roomId}/members/me")
+	public ApiResponse<RoomEntry.Participation> updateSeat(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@Valid @RequestBody RoomSeatUpdateRequest request) {
+		RoomEntry.Participation updated = roomAdmission.updateSeat(roomId, userId, request);
+		signals.notifySeatChanged(roomId, updated.entry().member().id(), updated.displayMode() == RoomSeatChoice.Mode.CAMERA);
+		return ApiResponse.ok(updated);
+	}
+
 	@DeleteMapping("/{roomId}/members/me")
 	public ResponseEntity<Void> quit(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@RequestParam(required = false) UUID memberId) {

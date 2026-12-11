@@ -48,6 +48,11 @@ export async function getRoomEntry(id, signal) {
   return response.data.data
 }
 
+export async function updateRoomSeat(id, request, signal) {
+  const response = await client.patch(`/rooms/${id}/members/me`, request, { signal })
+  return response.data.data
+}
+
 export async function joinRoom(id, request, signal) {
   const response = await client.post(`/rooms/${id}/participations`, request, { signal })
   return response.data.data

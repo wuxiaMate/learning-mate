@@ -160,6 +160,15 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		if (client != null) terminate(client, CloseStatus.SERVER_ERROR);
 	}
 
+	void notifySeatChanged(UUID roomId, UUID memberId, boolean canShare) {
+		var peer = peers.get(memberId);
+		if (peer != null && peer.camera && !canShare) {
+			camera(peer, false, false);
+		} else {
+			broadcast(roomId);
+		}
+	}
+
 	void notifyChanged(UUID roomId) {
 		broadcast(roomId);
 	}

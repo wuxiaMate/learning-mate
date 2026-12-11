@@ -79,7 +79,7 @@ public class RoomAdmission {
 		} else {
 			memberId = member.id();
 			if (request.specifiesSeat()) {
-				updateSeat(member, nickname(request.nickname(), member.nickname()), request, choice, now);
+				writeSeat(member, nickname(request.nickname(), member.nickname()), request.statusMessage(), choice, now);
 			}
 			roomDao.touchMember(memberId, now);
 		}
@@ -90,6 +90,24 @@ public class RoomAdmission {
 		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "JOINED", now);
 		if (reconnecting) roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "RECONNECTED", now);
 		return new RoomEntry.Participation(participationId, entry(room, userId), choice.displayMode());
+	}
+
+	@Transactional
+	public RoomEntry.Participation updateSeat(UUID roomId, UUID userId, RoomSeatUpdateRequest request) {
+		userDao.findByIdForUpdate(userId).filter(user -> user.getStatus() == User.Status.ACTIVE)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+		var room = open(roomDao.lockRoom(roomId).orElseThrow(RoomAdmission::notFound));
+		var participation = roomDao.findActiveParticipation(userId)
+				.filter(active -> roomId.equals(active.roomId()) && request.participationId().equals(active.id()))
+				.orElseThrow(RoomAdmission::notFound);
+		var member = roomDao.findMember(roomId, userId).orElseThrow(RoomAdmission::notFound);
+		if (request.version() != member.version()) throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		var choice = request.seatChoice();
+		Instant consentedAt = choice.consentedAt(now);
+		writeSeat(member, nickname(request.nickname(), member.nickname()), request.statusMessage(), choice, now);
+		roomDao.updateParticipationConsent(participation.id(), consentedAt);
+		return new RoomEntry.Participation(participation.id(), entry(room, userId), choice.displayMode());
 	}
 
 	private RoomEntry entry(RoomDao.RoomRow room, UUID userId) {
@@ -109,24 +127,24 @@ public class RoomAdmission {
 	private void saveMember(UUID roomId, UUID userId, UUID memberId, String nickname, RoomJoinRequest request,
 			RoomSeatChoice choice, Instant now) {
 		try {
-			roomDao.insertMember(new RoomDao.NewMember(memberId, roomId, userId, nickname, status(request),
+			roomDao.insertMember(new RoomDao.NewMember(memberId, roomId, userId, nickname, trimStatus(request.statusMessage()),
 					choice.displayMode(), choice.petLook(), now));
 		} catch (DuplicateKeyException exception) {
 			throw new BusinessException(ErrorCode.ROOM_NICKNAME_TAKEN);
 		}
 	}
 
-	private void updateSeat(RoomEntry.Member member, String nickname, RoomJoinRequest request, RoomSeatChoice choice,
+	private void writeSeat(RoomEntry.Member member, String nickname, String statusMessage, RoomSeatChoice choice,
 			Instant now) {
 		try {
-			roomDao.updateMemberSeat(member.id(), nickname, status(request), choice.displayMode(), choice.petLook(), now);
+			roomDao.updateMemberSeat(member.id(), nickname, trimStatus(statusMessage), choice.displayMode(), choice.petLook(), now);
 		} catch (DuplicateKeyException exception) {
 			throw new BusinessException(ErrorCode.ROOM_NICKNAME_TAKEN);
 		}
 	}
 
-	private static String status(RoomJoinRequest request) {
-		return request.statusMessage() == null ? null : request.statusMessage().strip();
+	private static String trimStatus(String statusMessage) {
+		return statusMessage == null ? null : statusMessage.strip();
 	}
 
 	private static String nickname(String requested, String fallback) {

@@ -25,6 +25,8 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   const peers = new Map()
   let socket
   let memberId
+  let participationId
+  let cameraGeneration = 0
   let retryTimer
   let expiryTimer
   let disconnectedAt = null
@@ -49,6 +51,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   }
 
   function clearMedia() {
+    cameraGeneration++
     stopTracks(localStream.value)
     localStream.value = null
     for (const id of peers.keys()) closePeer(id)
@@ -64,6 +67,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     const previous = socket
     socket = undefined
     memberId = undefined
+    participationId = undefined
     roomId.value = null
     connectionState.value = 'idle'
     error.value = ''
@@ -148,9 +152,15 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   }
 
   async function startCamera(current) {
+    const generation = ++cameraGeneration
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-      if (socket !== current || current.readyState !== WebSocket.OPEN || !wantsCamera) {
+      if (
+        generation !== cameraGeneration ||
+        socket !== current ||
+        current.readyState !== WebSocket.OPEN ||
+        !wantsCamera
+      ) {
         stopTracks(stream)
         return
       }
@@ -162,7 +172,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
       }
       send({ type: 'camera', enabled: true })
     } catch {
-      if (socket === current) {
+      if (socket === current && generation === cameraGeneration) {
         wantsCamera = false
         error.value = '카메라를 사용할 수 없어요. 영물 자리로 수련을 계속할 수 있어요.'
       }
@@ -170,9 +180,23 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   }
 
   function connect(entry) {
+    if (
+      participationId === entry.participationId &&
+      socket &&
+      connectionState.value === 'connected'
+    ) {
+      if (!entry.videoAgreed && wantsCamera) stopCamera()
+      if (entry.videoAgreed && !wantsCamera) {
+        wantsCamera = true
+        error.value = ''
+        startCamera(socket)
+      }
+      return
+    }
     disconnect()
     if (!entry.participationId) return
     roomId.value = entry.roomId
+    participationId = entry.participationId
     wantsCamera = entry.videoAgreed
     openSocket(entry)
   }

@@ -1,7 +1,7 @@
 <script setup>
 // 입장 준비: 비밀번호(잠긴 방), 닉네임 규칙 안내, 방 안 닉네임·상태 메시지, 자리 모습(카메라·영물) 선택
 import { computed, onMounted, onScopeDispose, reactive, ref } from 'vue'
-import { getRoomEntry, joinRoom } from '@/api/rooms'
+import { getRoomEntry, joinRoom, updateRoomSeat } from '@/api/rooms'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { validNickname } from '@/lib/inputLimits'
@@ -18,6 +18,7 @@ const yard = useYardStore()
 const room = computed(() => rooms.getRoom(props.itemKey))
 const seat = rooms.myProfile(room.value)
 const editing = Boolean(seat)
+const seatVersion = ref(seat?.version ?? 0)
 const form = reactive({
   password: '',
   nickname: seat?.nickname ?? rooms.me.nickname ?? '',
@@ -42,6 +43,7 @@ async function loadEntry() {
     if (controller.signal.aborted) return
     rooms.rememberEntry(entry)
     if (entry.member) {
+      seatVersion.value = entry.member.version ?? seatVersion.value
       form.nickname = entry.member.nickname
       form.status = entry.member.statusMessage ?? ''
       form.look = entry.member.petLook?.toLowerCase() ?? 'white'
@@ -94,24 +96,41 @@ async function enter() {
     saving.value = true
     error.value = ''
     try {
-      const result = await joinRoom(
-        room.value.id,
-        {
-          password: locked.value ? form.password : null,
-          nickname,
-          statusMessage: form.status.trim(),
-          displayMode: form.display.toUpperCase(),
-          petLook: form.look.toUpperCase(),
-          videoAgreed: form.display === 'camera' && form.cameraAgreed,
-        },
-        controller.signal,
-      )
+      const choice = {
+        nickname,
+        statusMessage: form.status.trim(),
+        displayMode: form.display.toUpperCase(),
+        petLook: form.look.toUpperCase(),
+        videoAgreed: form.display === 'camera' && form.cameraAgreed,
+      }
+      if (editing && !choice.videoAgreed) rooms.stopSharing()
+      const result = editing
+        ? await updateRoomSeat(
+            room.value.id,
+            {
+              ...choice,
+              participationId: room.value.participationId,
+              version: seatVersion.value,
+            },
+            controller.signal,
+          )
+        : await joinRoom(
+            room.value.id,
+            {
+              ...choice,
+              password: locked.value ? form.password : null,
+            },
+            controller.signal,
+          )
       if (controller.signal.aborted) return
       rooms.acceptParticipation(result)
       yard.openPanel('together-room', { key: room.value.id })
     } catch (cause) {
       if (!controller.signal.aborted)
-        error.value = errorMessage(cause, '수련방에 들어가지 못했어요.')
+        error.value = errorMessage(
+          cause,
+          editing ? '내 자리를 저장하지 못했어요.' : '수련방에 들어가지 못했어요.',
+        )
     } finally {
       saving.value = false
     }

@@ -170,6 +170,7 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
     member: false,
   }
   const entry = { room, passwordRequired: true, owned: false, nicknameRule: '과목을 붙여 주세요' }
+  let myNickname = '청연'
   await page.route(`**/api/rooms/${room.id}`, (route) =>
     route.fulfill({
       json: {
@@ -194,7 +195,7 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
             },
             {
               id: 'seat-me',
-              nickname: '청연',
+              nickname: myNickname,
               host: false,
               me: true,
               displayMode: 'PET',
@@ -214,6 +215,31 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
     route.fulfill({ json: { success: true, data: entry } }),
   )
+  await page.route(`**/api/rooms/${room.id}/members/me`, (route) => {
+    expect(route.request().method()).toBe('PATCH')
+    const request = route.request().postDataJSON()
+    expect(request).toMatchObject({
+      participationId: '79066869-78fe-42e8-8e6f-8297b79bfc81',
+      version: 0,
+      nickname: '새좌석',
+    })
+    expect(request).not.toHaveProperty('password')
+    myNickname = request.nickname
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          participationId: request.participationId,
+          displayMode: 'PET',
+          entry: {
+            ...entry,
+            room: { ...room, member: true, memberCount: 2 },
+            member: { id: 'seat-me', nickname: myNickname, petLook: 'GOLD', version: 1 },
+          },
+        },
+      },
+    })
+  })
   await page.route(`**/api/rooms/${room.id}/activities**`, (route) =>
     route.fulfill({
       json: {
@@ -280,6 +306,11 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')
   await dialog.getByText('방 활동', { exact: true }).click()
   await expect(dialog.getByText('검수님이 입장했어요.')).toBeVisible()
+  await dialog.getByRole('button', { name: '내 자리 설정' }).click()
+  await expect(dialog.locator('input[name="password"]')).toHaveCount(0)
+  await dialog.locator('input[name="nickname"]').fill('새좌석')
+  await dialog.getByRole('button', { name: '내 자리 저장' }).click()
+  await expect(dialog.locator('[data-seat="me"]')).toContainText('새좌석')
   const [exitRequest] = await Promise.all([
     page.waitForRequest(
       (request) => request.method() === 'DELETE' && request.url().includes('/participations/me'),

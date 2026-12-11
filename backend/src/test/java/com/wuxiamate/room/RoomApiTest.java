@@ -444,6 +444,42 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void seatSettingsKeepTheEntryAndRevokeCameraWhenMovingToAPet() throws Exception {
+		String hostCookie = cookie(user());
+		String guestCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"자리 설정","category":"CODING","goalMinutes":120,"password":"2468"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		try {
+			post(hostCookie, path + "/participations", "{}", 200);
+			var joined = post(guestCookie, path + "/participations", """
+					{"nickname":"편집전","password":"2468","displayMode":"CAMERA","videoAgreed":true}
+					""", 200).path("data");
+			String participationId = joined.path("participationId").asText();
+			String settings = """
+					{"participationId":"%s","version":0,"nickname":"편집후","statusMessage":"문제 풀이 중",
+					 "displayMode":"PET","petLook":"GOLD","videoAgreed":false}
+					""".formatted(participationId);
+			String seat = path + "/members/me";
+			var result = write("PATCH", guestCookie, seat, settings, 200).path("data");
+			assertThat(result.path("participationId").asText()).isEqualTo(participationId);
+			assertThat(result.path("displayMode").asText()).isEqualTo("PET");
+			assertThat(result.path("entry").path("member").path("nickname").asText()).isEqualTo("편집후");
+			assertThat(jdbcTemplate.queryForObject("SELECT video_consented_at IS NULL FROM room_participations WHERE id = ?",
+					Boolean.class, participationId)).isTrue();
+			assertThat(write("PATCH", guestCookie, seat, settings, 409).path("error").path("code").asText())
+					.isEqualTo("CONCURRENT_MODIFICATION");
+			assertThat(get(path, hostCookie, 200).path("data").path("seats").toString()).contains("문제 풀이 중", "편집후");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
 			throws Exception {
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)

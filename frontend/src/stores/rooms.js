@@ -253,6 +253,7 @@ export const useRoomsStore = defineStore('rooms', () => {
       look: participant.petLook.toLowerCase(),
       owner: room.owned,
       cameraAgreed: result.displayMode === 'CAMERA',
+      version: participant.version,
       me: true,
       today: 0,
       state: 'offline',
@@ -307,6 +308,15 @@ export const useRoomsStore = defineStore('rooms', () => {
    * 1. 들어가 있던 방의 내 자리를 오프라인으로 변경 (멤버 자격은 유지)
    * 2. 입장 상태 비움
    */
+  function stopSharing() {
+    const seat = myProfile(getRoom(joinedRoom.value))
+    if (seat) {
+      seat.cameraAgreed = false
+      seat.display = 'pet'
+    }
+    media.stopCamera()
+  }
+
   function leave() {
     media.disconnect()
     const seat = myProfile(rooms.find((item) => item.id === joinedRoom.value))
@@ -410,6 +420,7 @@ export const useRoomsStore = defineStore('rooms', () => {
     applySnapshot,
     leave,
     finishExit,
+    stopSharing,
     memberCount,
     studyingCount,
     joinError,

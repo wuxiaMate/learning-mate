@@ -328,7 +328,7 @@ function clock(ms) {
         v-if="media.roomId === room.id && media.localStream"
         class="quiet-button"
         type="button"
-        @click="media.stopCamera"
+        @click="rooms.stopSharing"
       >
         영상 끄기
       </button>

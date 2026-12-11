@@ -227,4 +227,8 @@
             updated_at = #{now}, version = version + 1
         WHERE id = #{roomId}
     </update>
+    <update id="updateParticipationConsent">
+        UPDATE room_participations SET video_consented_at = #{consentedAt}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
 </mapper>

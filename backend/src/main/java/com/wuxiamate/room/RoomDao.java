@@ -91,6 +91,8 @@ public interface RoomDao {
 			String description, String nicknameRule, String passwordHash, Instant now) {
 	}
 
+	void updateParticipationConsent(@Param("id") UUID id, @Param("consentedAt") Instant consentedAt);
+
 	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status,
 			int version) {
 	}
