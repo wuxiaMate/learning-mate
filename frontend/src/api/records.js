@@ -10,6 +10,16 @@ export async function getRecordCalendar(month, signal) {
   return data.data
 }
 
+export async function searchRecordDates(params, signal) {
+  const { data } = await client.get('/records/search/dates', { params, signal })
+  return data.data
+}
+
+export async function searchRecords(params, signal) {
+  const { data } = await client.get('/records/search', { params, signal })
+  return data.data
+}
+
 export async function getRecords(date, signal) {
   const { data } = await client.get('/records', { params: { date }, signal })
   return data.data

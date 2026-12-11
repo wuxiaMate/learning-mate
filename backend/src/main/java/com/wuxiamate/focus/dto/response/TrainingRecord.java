@@ -18,6 +18,9 @@ public record TrainingRecord(UUID id, int roundNo, String title, String kind, UU
 	public record Detail(TrainingRecord record, java.util.List<Segment> segments, java.util.List<Event> events) {
 	}
 
+	public record Dates(java.util.List<Day> days, long totalDays, int page, int size) {
+	}
+
 	public record Day(LocalDate date, int sessionCount, long focusSeconds) {
 	}
 }
