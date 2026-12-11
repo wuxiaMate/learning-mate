@@ -8,7 +8,6 @@ import { ROOM_CATEGORY_LABELS } from '@/api/rooms'
  * - 입장 시 방 안 닉네임·상태 메시지·자리 모습(카메라 또는 영물) 설정
  * - TODO(API 연결): 방 API가 생기기 전까지 예시 방과 멤버를 메모리에서만 다룸
  */
-export const ROOM_CATEGORIES = ['자격증', '어학', '공무원', 'NCS·취업', '코딩', '자기계발']
 export const ROOM_CAPACITY_MAX = 30
 export const ROOM_STATUS_MAX = 30
 export const ROOM_DESCRIPTION_MAX = 200
@@ -212,14 +211,15 @@ export const useRoomsStore = defineStore('rooms', () => {
     return room
   }
 
-  function rememberDirectoryRoom(summary) {
+  function rememberDirectoryRoom(summary, { owned = false, nicknameRule = '' } = {}) {
     const existing = getRoom(summary.id)
     if (existing) return existing
     rooms.push({
       ...summary,
       category: ROOM_CATEGORY_LABELS[summary.category],
       goalHours: summary.goalMinutes / 60,
-      count: summary.memberCount,
+      owned,
+      nicknameRule,
       directoryOnly: true,
       members: [],
       notices: [],
@@ -239,6 +239,7 @@ export const useRoomsStore = defineStore('rooms', () => {
   }
 
   function memberCount(room) {
+    if (room.directoryOnly) return room.memberCount
     return room.members ? room.members.length : (room.count ?? 0)
   }
 
@@ -246,42 +247,6 @@ export const useRoomsStore = defineStore('rooms', () => {
     return room.members
       ? room.members.filter((item) => item.state === 'studying').length
       : (room.studying ?? 0)
-  }
-
-  /**
-   * 방 만들기
-   * 1. 입력값으로 방 생성 (방장은 나, 멤버는 아직 없음)
-   * 2. 첫 공지가 있으면 방장 공지로 등록
-   * 3. 만든 방 반환
-   */
-  function createRoom(form, owner, at) {
-    const room = {
-      id: crypto.randomUUID(),
-      name: form.name,
-      category: form.category,
-      goalHours: Number(form.goalHours),
-      capacity: Number(form.capacity),
-      password: form.password,
-      owner,
-      owned: true,
-      description: form.description,
-      nicknameRule: form.nicknameRule,
-      members: [],
-      notices: form.notice
-        ? [
-            {
-              id: crypto.randomUUID(),
-              author: owner,
-              at,
-              pinned: true,
-              text: form.notice,
-              replies: [],
-            },
-          ]
-        : [],
-    }
-    rooms.unshift(room)
-    return getRoom(room.id)
   }
 
   /**
@@ -351,7 +316,6 @@ export const useRoomsStore = defineStore('rooms', () => {
     leave,
     memberCount,
     studyingCount,
-    createRoom,
     joinError,
     enter,
     myProfile,

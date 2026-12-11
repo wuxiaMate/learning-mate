@@ -218,9 +218,36 @@ test('카메라 모습은 영상 공유 동의가 있어야 들어가고, 공지
   await expect(panelTitle(page)).toHaveText('정처기 실기 D-11 합숙')
 })
 
-test('방을 만들고 방장으로 들어가 공지를 올려요', async ({ page }) => {
+test('방을 서버에 만들고 방장 입장 준비로 이동해요', async ({ page }) => {
   await enterYard(page)
   await mockExampleRoomDirectory(page)
+  let createdRoom
+  await page.route('**/api/rooms', async (route) => {
+    if (route.request().method() === 'POST') {
+      const { name, category, goalMinutes, capacity } = route.request().postDataJSON()
+      createdRoom = {
+        id: 'f3ca8311-e0a0-4f37-8e61-3b5a1f083710',
+        name,
+        category,
+        goalMinutes,
+        capacity,
+        description: '',
+        passwordProtected: true,
+        memberCount: 1,
+        studyingCount: 0,
+        member: true,
+      }
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        data:
+          route.request().method() === 'POST'
+            ? createdRoom
+            : { rooms: createdRoom ? [createdRoom] : [], totalCount: createdRoom ? 1 : 0 },
+      },
+    })
+  })
   await openFromNav(page, '문파')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '+ 방 만들기' }).click()
@@ -230,7 +257,7 @@ test('방을 만들고 방장으로 들어가 공지를 올려요', async ({ pag
   await dialog.getByRole('button', { name: '방 만들기' }).click()
   expect(await name.evaluate((input) => input.validationMessage)).toBe('방 이름을 적어 주세요.')
   await name.fill('새벽 수련')
-  await dialog.locator('select[name="category"]').selectOption('어학')
+  await dialog.locator('select[name="category"]').selectOption('LANGUAGE')
   await dialog.locator('input[name="capacity"]').fill('31')
   await dialog.getByRole('button', { name: '방 만들기' }).click()
   await expect(panelTitle(page)).toHaveText('방 만들기')
@@ -241,22 +268,26 @@ test('방을 만들고 방장으로 들어가 공지를 올려요', async ({ pag
   expect(
     await dialog.locator('input[name="password"]').evaluate((input) => input.validationMessage),
   ).toBe('비밀번호는 숫자 4~8자리로 정해 주세요.')
-  await dialog.locator('input[name="password"]').fill('1234')
-  await dialog.getByRole('button', { name: '방 만들기' }).click()
-
+  await dialog.locator('input[name="password"]').fill('0042')
+  await dialog.locator('textarea[name="notice"]').fill('내일은 6시에 모여요')
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (request) => request.url().endsWith('/api/rooms') && request.method() === 'POST',
+      { timeout: 5000 },
+    ),
+    dialog.getByRole('button', { name: '방 만들기' }).click(),
+  ])
+  expect(request.postDataJSON()).toMatchObject({
+    category: 'LANGUAGE',
+    capacity: 4,
+    password: '0042',
+    firstNotice: '내일은 6시에 모여요',
+  })
   await expect(panelTitle(page)).toHaveText('입장 준비')
   await expect(dialog.locator('input[name="password"]')).toHaveCount(0)
-  await dialog.getByRole('button', { name: '입장하기' }).click()
-  await expect(panelTitle(page)).toHaveText('새벽 수련')
-  await expect(dialog.locator('.room-seat')).toHaveCount(4)
-  await dialog.locator('.room-notice-bar').click()
-  await dialog.locator('textarea[name="notice"]').fill('내일은 6시에 모여요')
-  await dialog.getByRole('button', { name: '공지 올리기' }).click()
-  await expect(dialog.locator('.room-notice-body').first()).toHaveText('내일은 6시에 모여요')
-
-  await dialog.getByRole('button', { name: '‹ 수련방으로' }).click()
-  await dialog.getByRole('button', { name: '‹ 문파로 나가기' }).click()
-  await expect(panelTitle(page)).toHaveText('문파')
+  await dialog.getByRole('button', { name: '문파로', exact: true }).click()
+  await expect(panel(page).locator('.room-card')).toContainText('새벽 수련')
+  await expect(panel(page).locator('.room-card')).toContainText('1/4명')
 })
 
 test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요', async ({ page }) => {

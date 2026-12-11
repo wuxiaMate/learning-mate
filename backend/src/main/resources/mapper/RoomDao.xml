@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wuxiamate.room.RoomDao">
-    <select id="list" resultType="com.wuxiamate.room.RoomSummary">
+    <sql id="directoryColumns">
         SELECT r.id, r.name, r.category, r.goal_minutes, r.capacity, r.description,
                r.password_hash IS NOT NULL AS password_protected,
                (SELECT COUNT(*) FROM room_members m WHERE m.active_room_id = r.id) AS member_count,
@@ -12,6 +12,9 @@
                 WHERE m.active_room_id = r.id) AS studying_count,
                EXISTS(SELECT 1 FROM room_members m
                       WHERE m.active_room_id = r.id AND m.user_id = #{viewerId}) AS `member`
+    </sql>
+    <select id="list" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.status = 'OPEN'
         <if test="category != null">
@@ -19,4 +22,33 @@
         </if>
         ORDER BY r.created_at DESC, r.id DESC
     </select>
+    <select id="findCreated" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.created_by = #{viewerId} AND r.creation_key = #{requestKey}
+    </select>
+
+    <insert id="insertRoom">
+        INSERT INTO study_rooms
+            (id, host_id, created_by, creation_key, name, category, goal_minutes, capacity,
+             password_hash, description, nickname_rule, created_at, updated_at)
+        VALUES
+            (#{id}, #{hostId}, #{hostId}, #{requestKey}, #{name}, #{category}, #{goalMinutes}, #{capacity},
+             #{passwordHash}, #{description}, #{nicknameRule}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertHostMember">
+        INSERT INTO room_members (id, room_id, user_id, nickname, joined_at, last_entered_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{nickname}, #{now}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertFirstNotice">
+        INSERT INTO room_notices (id, room_id, author_member_id, body, pinned, created_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{memberId}, #{body}, TRUE, #{now}, #{now})
+    </insert>
+
+    <insert id="insertActivity">
+        INSERT INTO room_activity_logs (id, room_id, user_id, type, created_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{type}, #{now})
+    </insert>
 </mapper>

@@ -82,25 +82,23 @@ describe('문파 합동 수련방', () => {
     expect(rooms.myProfile(civil).state).toBe('offline')
   })
 
-  it('방장은 비밀번호 없이 들어가고, 첫 공지가 고정돼요', () => {
+  it('서버에서 만들어진 방의 정원과 방장 여부를 입장 준비에 넘겨요', () => {
     const rooms = useRoomsStore()
-    const room = rooms.createRoom(
+    const room = rooms.rememberDirectoryRoom(
       {
+        id: 'f3ca8311-e0a0-4f37-8e61-3b5a1f083710',
         name: '새 방',
-        category: '어학',
-        goalHours: '3',
-        capacity: '2',
-        password: '1234',
-        description: '',
-        notice: '첫 공지',
-        nicknameRule: '',
+        category: 'LANGUAGE',
+        goalMinutes: 180,
+        capacity: 2,
+        passwordProtected: true,
+        memberCount: 1,
       },
-      '청연',
-      '12.2 (수) 13:00',
+      { owned: true },
     )
-    expect(room).toMatchObject({ owner: '청연', owned: true, goalHours: 3, capacity: 2 })
+    expect(room).toMatchObject({ owned: true, category: '어학', goalHours: 3, capacity: 2 })
+    expect(rooms.memberCount(room)).toBe(1)
     expect(room).not.toHaveProperty('code')
-    expect(room.notices[0]).toMatchObject({ text: '첫 공지', pinned: true })
-    expect(rooms.joinError(room, { password: '', nickname: '청연' })).toBe('')
+    expect(room).not.toHaveProperty('password')
   })
 })

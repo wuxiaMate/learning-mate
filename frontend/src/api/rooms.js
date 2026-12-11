@@ -16,3 +16,8 @@ export async function listRooms(category, signal) {
   })
   return response.data.data
 }
+
+export async function createRoom(request, signal) {
+  const response = await client.post('/rooms', request, { signal })
+  return response.data.data
+}
