@@ -1,0 +1,18 @@
+import client from './client'
+
+export const ROOM_CATEGORY_LABELS = {
+  CERTIFICATE: '자격증',
+  LANGUAGE: '어학',
+  CIVIL_SERVICE: '공무원',
+  NCS_JOB: 'NCS·취업',
+  CODING: '코딩',
+  SELF_GROWTH: '자기계발',
+}
+
+export async function listRooms(category, signal) {
+  const response = await client.get('/rooms', {
+    params: { category: category || undefined },
+    signal,
+  })
+  return response.data.data
+}

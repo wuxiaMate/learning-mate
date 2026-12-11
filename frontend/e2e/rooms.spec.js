@@ -94,10 +94,72 @@ test('한국 시간 월요일에는 전주 랭킹을 표시하지 않아요', as
   await expect(dialog.getByText(member.nickname)).toHaveCount(0)
 })
 
+async function mockExampleRoomDirectory(page) {
+  const exampleRooms = [
+    ['engineer', '정처기 실기 D-11 합숙', 'CERTIFICATE', 18, 11],
+    ['toeic', '새벽 토익 900 문파', 'LANGUAGE', 30, 24],
+    ['civil', '공시 합격 기원 화산방', 'CIVIL_SERVICE', 20, 17],
+    ['ncs', 'NCS 모듈형 하루 2세트', 'NCS_JOB', 12, 8],
+    ['coding', '코테 매일 두 문제', 'CODING', 10, 6],
+    ['reading', '아침 독서 한 시간', 'SELF_GROWTH', 15, 4],
+  ]
+  await page.route('**/api/rooms**', (route) => {
+    const selected = new URL(route.request().url()).searchParams.get('category')
+    const rooms = exampleRooms
+      .filter(([, , category]) => !selected || category === selected)
+      .map(([id, name, category, capacity, memberCount]) => ({
+        id,
+        name,
+        category,
+        capacity,
+        memberCount,
+        description: '',
+        goalMinutes: 240,
+        studyingCount: 0,
+        passwordProtected: id === 'civil' || id === 'ncs',
+        member: false,
+      }))
+    return route.fulfill({ json: { success: true, data: { rooms, totalCount: rooms.length } } })
+  })
+}
+
+test('서버의 카테고리별 방 목록과 정원 마감을 표시해요', async ({ page }) => {
+  await enterYard(page)
+  await page.route('**/api/rooms**', (route) => {
+    const category = new URL(route.request().url()).searchParams.get('category')
+    const rooms =
+      category === 'CODING'
+        ? [
+            {
+              id: 'd59aa201-903f-4a40-9241-cea337e97a20',
+              name: '서버의 코딩방',
+              category: 'CODING',
+              description: '함께 문제를 풀어요',
+              passwordProtected: true,
+              capacity: 2,
+              goalMinutes: 180,
+              memberCount: 2,
+              studyingCount: 1,
+              member: false,
+            },
+          ]
+        : []
+    return route.fulfill({ json: { success: true, data: { rooms, totalCount: rooms.length } } })
+  })
+  await openFromNav(page, '문파')
+  const dialog = panel(page)
+  await expect(dialog.getByText(/첫 방을 만들어 보세요/)).toBeVisible()
+  await dialog.locator('[data-room-category="코딩"]').click()
+  await expect(dialog.locator('.room-card')).toHaveCount(1)
+  await expect(dialog.getByRole('button', { name: '서버의 코딩방 입장' })).toBeDisabled()
+  await expect(dialog.locator('.room-card')).toContainText('2/2명')
+})
+
 test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 메시지·영물로 들어가요', async ({
   page,
 }) => {
   await enterYard(page)
+  await mockExampleRoomDirectory(page)
   await openFromNav(page, '문파')
   const dialog = panel(page)
   await expect(dialog.locator('.room-card')).toHaveCount(6)
@@ -129,6 +191,7 @@ test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 �
 
 test('카메라 모습은 영상 공유 동의가 있어야 들어가고, 공지에 답변을 달아요', async ({ page }) => {
   await enterYard(page)
+  await mockExampleRoomDirectory(page)
   await openFromNav(page, '문파')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '정처기 실기 D-11 합숙 입장' }).click()
@@ -157,6 +220,7 @@ test('카메라 모습은 영상 공유 동의가 있어야 들어가고, 공지
 
 test('방을 만들고 방장으로 들어가 공지를 올려요', async ({ page }) => {
   await enterYard(page)
+  await mockExampleRoomDirectory(page)
   await openFromNav(page, '문파')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '+ 방 만들기' }).click()
@@ -192,8 +256,7 @@ test('방을 만들고 방장으로 들어가 공지를 올려요', async ({ pag
 
   await dialog.getByRole('button', { name: '‹ 수련방으로' }).click()
   await dialog.getByRole('button', { name: '‹ 문파로 나가기' }).click()
-  await expect(dialog.locator('.room-card').first()).toContainText('새벽 수련')
-  await expect(dialog.locator('.room-card').first()).toContainText('1/4명')
+  await expect(panelTitle(page)).toHaveText('문파')
 })
 
 test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요', async ({ page }) => {

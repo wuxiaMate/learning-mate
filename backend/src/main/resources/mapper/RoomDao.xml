@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.room.RoomDao">
+    <select id="list" resultType="com.wuxiamate.room.RoomSummary">
+        SELECT r.id, r.name, r.category, r.goal_minutes, r.capacity, r.description,
+               r.password_hash IS NOT NULL AS password_protected,
+               (SELECT COUNT(*) FROM room_members m WHERE m.active_room_id = r.id) AS member_count,
+               (SELECT COUNT(*)
+                FROM room_members m
+                JOIN room_participations p ON p.room_id = r.id AND p.present_user_id = m.user_id
+                JOIN focus_sessions f ON f.active_user_id = m.user_id AND f.current_state = 'FOCUS'
+                WHERE m.active_room_id = r.id) AS studying_count,
+               EXISTS(SELECT 1 FROM room_members m
+                      WHERE m.active_room_id = r.id AND m.user_id = #{viewerId}) AS `member`
+        FROM study_rooms r
+        WHERE r.status = 'OPEN'
+        <if test="category != null">
+            AND r.category = #{category}
+        </if>
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+</mapper>

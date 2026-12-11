@@ -27,7 +27,10 @@ const form = reactive({
 if (!form.nickname) form.nickname = auth.user?.nickname || '청연'
 const error = ref('')
 
-const locked = computed(() => Boolean(room.value?.password) && !room.value.owned && !editing)
+const locked = computed(
+  () =>
+    Boolean(room.value?.passwordProtected ?? room.value?.password) && !room.value.owned && !editing,
+)
 const rules = computed(() =>
   room.value?.nicknameRule
     ? [room.value.nicknameRule, ...COMMON_NICKNAME_RULES]

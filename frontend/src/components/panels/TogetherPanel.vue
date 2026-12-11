@@ -1,19 +1,46 @@
 <script setup>
 // 문파: 카테고리로 방을 고르고, 방마다 하루 목표·인원·수련 중 인원·잠금 여부를 보여 줌
-import { computed, ref } from 'vue'
+import { ref, watch } from 'vue'
+import { ROOM_CATEGORY_LABELS, listRooms } from '@/api/rooms'
+import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
-import { ROOM_CATEGORIES, useRoomsStore } from '@/stores/rooms'
+import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
 
 defineProps(PANEL_PROPS)
 const rooms = useRoomsStore()
 const yard = useYardStore()
 const category = ref('')
+const list = ref([])
+const total = ref(0)
+const loading = ref(false)
+const error = ref('')
+const retry = ref(0)
 
 rooms.leave()
 
-const list = computed(() =>
-  rooms.rooms.filter((room) => !category.value || room.category === category.value),
+watch(
+  [category, retry],
+  async ([requestedCategory], _, onCleanup) => {
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    loading.value = true
+    error.value = ''
+    list.value = []
+    total.value = 0
+    try {
+      const directory = await listRooms(requestedCategory, controller.signal)
+      if (controller.signal.aborted) return
+      list.value = directory.rooms
+      total.value = directory.totalCount
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        error.value = errorMessage(cause, '방 목록을 불러오지 못했어요.')
+    } finally {
+      if (!controller.signal.aborted) loading.value = false
+    }
+  },
+  { immediate: true },
 )
 
 /**
@@ -22,15 +49,16 @@ const list = computed(() =>
  * 2. 아니면 입장 준비(비밀번호·닉네임·자리 모습)로 이동
  */
 function enterRoom(room) {
-  const seat = rooms.myProfile(rooms.getRoom(room.id))
+  const entryRoom = rooms.rememberDirectoryRoom(room)
+  const seat = rooms.myProfile(entryRoom)
   if (seat) {
-    rooms.enter(room, seat)
+    rooms.enter(entryRoom, seat)
     yard.openPanel('together-room', { key: room.id })
   } else yard.openPanel('together-join', { key: room.id })
 }
 
 function isFull(room) {
-  return rooms.memberCount(room) >= room.capacity && !rooms.myProfile(room)
+  return room.memberCount >= room.capacity && !room.member
 }
 </script>
 
@@ -38,7 +66,7 @@ function isFull(room) {
   <section class="room-list-view">
     <header class="side-section-heading">
       <h3>
-        합동 수련방 <small>{{ list.length }}곳</small>
+        합동 수련방 <small>{{ total }}곳</small>
       </h3>
       <button
         class="primary room-create-button"
@@ -59,36 +87,36 @@ function isFull(room) {
         전체
       </button>
       <button
-        v-for="item in ROOM_CATEGORIES"
-        :key="item"
+        v-for="(label, code) in ROOM_CATEGORY_LABELS"
+        :key="code"
         type="button"
-        :aria-pressed="category === item"
-        :data-room-category="item"
-        @click="category = item"
+        :aria-pressed="category === code"
+        :data-room-category="label"
+        @click="category = code"
       >
-        {{ item }}
+        {{ label }}
       </button>
     </div>
     <ul class="room-cards">
       <li v-for="room in list" :key="room.id" class="room-card" :data-room="room.id">
         <div class="room-card-head">
-          <span class="room-tag">{{ room.category }}</span>
+          <span class="room-tag">{{ ROOM_CATEGORY_LABELS[room.category] }}</span>
           <strong>{{ room.name }}</strong>
-          <span v-if="room.password" class="room-lock" title="비밀번호 방">비밀번호</span>
+          <span v-if="room.passwordProtected" class="room-lock" title="비밀번호 방">비밀번호</span>
         </div>
         <p class="room-card-text">{{ room.description }}</p>
         <dl class="room-card-meta">
           <div>
             <dt>하루 목표</dt>
-            <dd>{{ room.goalHours }}시간</dd>
+            <dd>{{ room.goalMinutes / 60 }}시간</dd>
           </div>
           <div>
             <dt>수련 중</dt>
-            <dd class="room-live">{{ rooms.studyingCount(room) }}명</dd>
+            <dd class="room-live">{{ room.studyingCount }}명</dd>
           </div>
           <div>
             <dt>인원</dt>
-            <dd>{{ rooms.memberCount(room) }}/{{ room.capacity }}명</dd>
+            <dd>{{ room.memberCount }}/{{ room.capacity }}명</dd>
           </div>
         </dl>
         <button
@@ -102,6 +130,12 @@ function isFull(room) {
         </button>
       </li>
     </ul>
-    <p v-if="!list.length" class="hint">이 카테고리에는 아직 방이 없어요. 첫 방을 만들어 보세요.</p>
+    <p v-if="loading" class="hint" role="status">방 목록을 불러오는 중이에요.</p>
+    <div v-else-if="error" class="hint" role="alert">
+      {{ error }} <button type="button" class="quiet-button" @click="retry++">다시 시도</button>
+    </div>
+    <p v-else-if="!list.length" class="hint">
+      이 카테고리에는 아직 방이 없어요. 첫 방을 만들어 보세요.
+    </p>
   </section>
 </template>

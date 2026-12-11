@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { ROOM_CATEGORY_LABELS } from '@/api/rooms'
 
 /**
  * 문파 합동 수련방 (그룹 스터디)
@@ -211,6 +212,21 @@ export const useRoomsStore = defineStore('rooms', () => {
     return room
   }
 
+  function rememberDirectoryRoom(summary) {
+    const existing = getRoom(summary.id)
+    if (existing) return existing
+    rooms.push({
+      ...summary,
+      category: ROOM_CATEGORY_LABELS[summary.category],
+      goalHours: summary.goalMinutes / 60,
+      count: summary.memberCount,
+      directoryOnly: true,
+      members: [],
+      notices: [],
+    })
+    return getRoom(summary.id)
+  }
+
   /**
    * 방 나가기
    * 1. 들어가 있던 방의 내 자리를 오프라인으로 변경 (멤버 자격은 유지)
@@ -276,6 +292,7 @@ export const useRoomsStore = defineStore('rooms', () => {
    * @returns {string} 오류 문구, 통과하면 빈 문자열
    */
   function joinError(room, { password, nickname }) {
+    if (room.directoryOnly) return '수련방 입장을 아직 이용할 수 없어요.'
     const inside = room.members.some((item) => item.me)
     if (!inside && memberCount(room) >= room.capacity) return '방 정원이 모두 찼어요.'
     if (!inside && !room.owned && room.password && room.password !== password)
@@ -330,6 +347,7 @@ export const useRoomsStore = defineStore('rooms', () => {
     joinedRoom,
     me,
     getRoom,
+    rememberDirectoryRoom,
     leave,
     memberCount,
     studyingCount,

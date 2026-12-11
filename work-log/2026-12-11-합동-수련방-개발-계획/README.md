@@ -172,7 +172,8 @@ flowchart LR
 
 | 기능 ID | 변경 파일 | 검증 |
 | --- | --- | --- |
-| `FC-RM-100-002` | [rooms.js](FC-RM-100-002/rooms.js.md) · [setup-rooms.spec.js](FC-RM-100-002/setup-rooms.spec.js.md) | 제거 전 생성 결과의 `code`로 회귀 테스트 실패. 제거 후 전체 Vitest 100건, 방 화면 Playwright 파일 6건 통과. |
+| `FC-RM-100-002` | [rooms.js](FC-RM-100-002/rooms.js.md) · [setup-rooms.spec.js](FC-RM-100-002/setup-rooms.spec.js.md) | 제거 전 생성 결과의 `code`로 회귀 테스트 실패. 제거 후 전체 Vitest 100건, 방 화면 Playwright 6건은 기존 개발 서버에서 실행됐고, 작업 브랜치 브라우저 회귀는 다음 행에서 다시 확인. |
+| `FC-RM-100-014` | [V9__room_directory.sql](FC-RM-100-014/V9__room_directory.sql.md) · [RoomCategory.java](FC-RM-100-014/RoomCategory.java.md) · [RoomDao.java](FC-RM-100-014/RoomDao.java.md) · [RoomSummary.java](FC-RM-100-014/RoomSummary.java.md) · [RoomController.java](FC-RM-100-014/RoomController.java.md) · [RoomDao.xml](FC-RM-100-014/RoomDao.xml.md) · [RoomApiTest.java](FC-RM-100-014/RoomApiTest.java.md) · [방 목록 API rooms.js](FC-RM-100-014/rooms-api.js.md) · [TogetherPanel.vue](FC-RM-100-014/TogetherPanel.vue.md) · [TogetherJoinPanel.vue](FC-RM-100-014/TogetherJoinPanel.vue.md) · [방 스토어 rooms.js](FC-RM-100-014/rooms.js.md) · [rooms.spec.js](FC-RM-100-014/rooms.spec.js.md) | API 연결 전 로그인 요청 404와 브라우저 빈 목록 실패를 확인. 전용 MySQL에서 V8→V9 적용과 스키마·목록 테스트 4건, 백엔드 전체 131건, Vitest 100건, 작업 브랜치 Vite에서 방 화면 Playwright 7건 통과. 서버 방 입장 저장은 FC-RM-120-015에서 연결한다. |
 
 ## 이번 작업의 변경과 검증 결과
 
