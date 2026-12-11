@@ -1,8 +1,10 @@
 <script setup>
 // 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { getTodayFocus } from '@/api/statistics'
+import { useApiQuery } from '@/composables/useApiQuery'
 import { usePlansForDate } from '@/composables/usePlansForDate'
-import { dayFormatter, daysBetween, formatDuration, localDate } from '@/lib/dates'
+import { dayFormatter, daysBetween, formatDuration, localDate, MINUTE } from '@/lib/dates'
 import { planFocusLabel, scheduleDate } from '@/lib/plans'
 import { SOLAR_TERM_BONUS, solarTermOn } from '@/lib/solarTerms'
 import { useExamStore } from '@/stores/exams'
@@ -45,12 +47,42 @@ const previous = ref(null)
 const next = ref(null)
 
 const overview = computed(() => journal.overview(training.session, training.elapsed))
+/** 1. 한국 날짜, 적용 목표 또는 수련 결과 변경 시 확정 순공 재조회 */
+const focusQuery = computed(() => [journal.focusToday(), journal.todayGoalMinutes, training.result])
+const {
+  data: todayFocus,
+  loading: loadingTodayFocus,
+  error: todayFocusError,
+  refresh: refreshTodayFocus,
+} = useApiQuery(focusQuery, (_, signal) => getTodayFocus(signal), '오늘 순공을 불러오지 못했어요.')
+/**
+ * 1. 서버 응답 날짜가 현재 한국 날짜와 일치하는 경우에만 오늘 값 사용
+ * 2. 순공과 목표를 화면 표시 단위로 변환하고 서버 달성 상태에 따라 남은 시간 또는 달성 문구 선택
+ */
+const todayStatus = computed(() => {
+  const day = todayFocus.value
+  if (day?.date !== journal.focusToday()) return null
+  const duration = day.focusSeconds * 1000
+  const goal = day.goalSeconds * 1000
+  const remaining = day.goalAchieved
+    ? '오늘 목표 달성'
+    : '목표까지 ' + formatDuration(Math.ceil((goal - duration) / MINUTE) * MINUTE)
+  return {
+    duration,
+    goal,
+    remaining,
+    percent: day.achievementPercent,
+    goalLabel: '오늘 목표 ' + formatDuration(goal),
+  }
+})
 const progressText = computed(() =>
-  [
-    formatDuration(overview.value.duration),
-    overview.value.goalLabel,
-    overview.value.remaining,
-  ].join(' / '),
+  todayStatus.value
+    ? [
+        formatDuration(todayStatus.value.duration),
+        todayStatus.value.goalLabel,
+        todayStatus.value.remaining,
+      ].join(' / ')
+    : '',
 )
 
 const now = ref(Date.now())
@@ -141,11 +173,7 @@ async function turn(step) {
 
     <div id="journal-overview" class="status-today" :hidden="yard.boardIndex !== 0">
       <div class="status-today-heading">
-        <label
-          v-if="overview.goal !== null"
-          class="status-today-title"
-          for="journal-focus-progress"
-        >
+        <label v-if="todayStatus" class="status-today-title" for="journal-focus-progress">
           오늘 순공
         </label>
         <span v-else class="status-today-title">오늘 순공</span>
@@ -153,21 +181,31 @@ async function turn(step) {
           {{ clockLabel }}<b v-if="solarTerm" class="solar-term-name"> ({{ solarTerm }})</b>
         </time>
       </div>
-      <div class="status-today-values">
-        <strong id="status-today-duration">{{ formatDuration(overview.duration) }}</strong>
-        <span id="status-goal-notice">{{ overview.remaining }}</span>
+      <div v-if="todayStatus" class="status-today-values">
+        <strong id="status-today-duration">{{ formatDuration(todayStatus.duration) }}</strong>
+        <span id="status-goal-notice">{{ todayStatus.remaining }}</span>
       </div>
+      <p v-if="todayFocusError" class="journal-empty" role="alert">
+        {{ todayFocusError }}
+        <button class="side-text-button" type="button" @click="refreshTodayFocus">
+          다시 불러오기
+        </button>
+      </p>
+      <p v-else-if="loadingTodayFocus && !todayStatus" class="journal-empty" role="status">
+        오늘 순공을 불러오는 중이에요.
+      </p>
       <p v-if="solarTerm" class="solar-term-bonus" role="note">
         {{ solarTerm }} 수련 · 오늘 쌓는 내공 {{ SOLAR_TERM_BONUS }}배
       </p>
-      <div v-if="overview.goal !== null" class="status-progress-line">
+      <div v-if="todayStatus" class="status-progress-line">
         <progress
           id="journal-focus-progress"
-          :max="overview.goal"
-          :value="Math.min(overview.duration, overview.goal)"
-          :title="overview.goalLabel"
+          :max="todayStatus.goal"
+          :value="Math.min(todayStatus.duration, todayStatus.goal)"
+          :title="todayStatus.goalLabel"
           :aria-valuetext="progressText"
         ></progress>
+        <span class="status-goal-percent">{{ todayStatus.percent }}%</span>
       </div>
       <dl id="status-totals" class="status-totals">
         <div v-for="[label, value] in overview.totals" :key="label">

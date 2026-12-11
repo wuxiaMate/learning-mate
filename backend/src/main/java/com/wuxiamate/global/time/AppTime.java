@@ -1,10 +1,12 @@
 package com.wuxiamate.global.time;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 
 import org.springframework.stereotype.Component;
 
@@ -37,6 +39,14 @@ public class AppTime {
 
     public LocalDate dateAt(Instant instant) {
         return LocalDate.ofInstant(instant, zone);
+    }
+
+    /**
+     * 1. 주어진 시각을 서비스 시간대의 날짜로 변환
+     * 2. 해당 날짜가 속한 주의 월요일 반환
+     */
+    public LocalDate weekStartAt(Instant instant) {
+        return dateAt(instant).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     /** 1. 서비스 지역의 날짜와 시각을 저장·비교용 UTC 시각으로 변환 */
