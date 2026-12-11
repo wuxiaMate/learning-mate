@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 import tools.jackson.databind.JsonNode;
@@ -27,6 +28,8 @@ import com.wuxiamate.support.FocusDataApiTestSupport;
 class RoomApiTest extends FocusDataApiTestSupport {
 	@LocalServerPort
 	private int port;
+	@Autowired
+	private RoomSignalHandler roomSignals;
 
 	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
@@ -307,6 +310,66 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void roomSocketReconnectRetainsMembershipAndExpiresOnlyTheEntry() throws Exception {
+		String hostCookie = cookie(user());
+		String guestCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"접속 복구","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String room = "/api/rooms/" + roomId;
+		var now = testClock.instant();
+		WebSocket initial = null, restored = null, watcher = null;
+		try {
+			var first = post(hostCookie, room + "/participations", "{}", 200).path("data");
+			var guest = post(guestCookie, room + "/participations", "{}", 200).path("data");
+			String participation = first.path("participationId").asText();
+			String member = first.path("entry").path("member").path("id").asText();
+			var watch = new SocketInbox();
+			watcher = connectSocket(guestCookie, roomId, guest.path("participationId").asText(), watch);
+			var host = new SocketInbox();
+			initial = connectSocket(hostCookie, roomId, participation, host);
+			host.next("hello");
+
+			initial.sendClose(WebSocket.NORMAL_CLOSURE, "test").join();
+			watch.nextMatching(message -> message.path("disconnecting").toString().contains(member));
+			assertThat(get(room, guestCookie, 200).path("data").path("seats").toString()).contains("DISCONNECTING");
+
+			testClock.set(now.plusSeconds(119));
+			var recovered = new SocketInbox();
+			restored = connectSocket(hostCookie, roomId, participation, recovered);
+			recovered.next("hello");
+			assertThat(get(room + "/entry", hostCookie, 200).path("data").path("member").path("id").asText())
+					.isEqualTo(member);
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND type = 'RECONNECTED'",
+					Integer.class, roomId)).isEqualTo(1);
+
+			restored.sendClose(WebSocket.NORMAL_CLOSURE, "test").join();
+			watch.nextMatching(message -> message.path("disconnecting").toString().contains(member));
+			testClock.set(now.plusSeconds(239));
+			roomSignals.checkActiveSockets();
+			assertThat(jdbcTemplate.queryForObject("SELECT leave_reason FROM room_participations WHERE id = ?",
+					String.class, participation)).isEqualTo("DISCONNECTED");
+			assertThat(get(room, hostCookie, 404).path("success").asBoolean()).isFalse();
+
+			var newEntry = post(hostCookie, room + "/participations", "{}", 200).path("data");
+			assertThat(newEntry.path("participationId").asText()).isNotEqualTo(participation);
+			assertThat(newEntry.path("entry").path("member").path("id").asText()).isEqualTo(member);
+			assertThat(newEntry.path("entry").path("owned").asBoolean()).isTrue();
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND type = 'RECONNECTED'",
+					Integer.class, roomId)).isEqualTo(2);
+		} finally {
+			testClock.set(now);
+			if (initial != null) initial.abort();
+			if (restored != null) restored.abort();
+			if (watcher != null) watcher.abort();
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
 			throws Exception {
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)
@@ -330,12 +393,16 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 
 		JsonNode next(String type) throws InterruptedException {
+			return nextMatching(message -> type.equals(message.path("type").asText()));
+		}
+
+		JsonNode nextMatching(java.util.function.Predicate<JsonNode> test) throws InterruptedException {
 			for (int i = 0; i < 12; i++) {
 				var message = messages.poll(5, TimeUnit.SECONDS);
 				if (message == null) break;
-				if (type.equals(message.path("type").asText())) return message;
+				if (test.test(message)) return message;
 			}
-			throw new AssertionError("No WebSocket message with type " + type);
+			throw new AssertionError("No matching WebSocket message");
 		}
 	}
 

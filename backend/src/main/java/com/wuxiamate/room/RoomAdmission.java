@@ -84,9 +84,11 @@ public class RoomAdmission {
 			roomDao.touchMember(memberId, now);
 		}
 
+		boolean reconnecting = roomDao.findLastLeaveReason(roomId, userId).filter("DISCONNECTED"::equals).isPresent();
 		UUID participationId = UUID.randomUUID();
 		roomDao.insertParticipation(participationId, roomId, userId, memberId, consentedAt, now);
 		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "JOINED", now);
+		if (reconnecting) roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "RECONNECTED", now);
 		return new RoomEntry.Participation(participationId, entry(room, userId), choice.displayMode());
 	}
 

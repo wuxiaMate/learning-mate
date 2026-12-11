@@ -2,7 +2,7 @@
 // 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
-import { getRoomSnapshot, leaveRoom, quitRoom, transferRoomHost } from '@/api/rooms'
+import { getRoomSnapshot, joinRoom, leaveRoom, quitRoom, transferRoomHost } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomMediaStore } from '@/stores/roomMedia'
@@ -22,6 +22,7 @@ const STATE_LABELS = {
   studying: '수련 중',
   away: '자리 비움',
   idle: '오늘 아직',
+  disconnecting: '연결 끊김',
   offline: '오프라인',
 }
 
@@ -107,6 +108,7 @@ const transferError = ref('')
 const confirmingQuit = ref(false)
 const exiting = ref(false)
 const exitError = ref('')
+const rejoining = ref(false)
 
 async function transferHost() {
   if (!nextHost.value || transferring.value) return
@@ -145,6 +147,22 @@ async function exitRoom(quit = false) {
       exitError.value = errorMessage(cause, '수련방에서 나가지 못했어요.')
   } finally {
     exiting.value = false
+  }
+}
+
+async function rejoin() {
+  if (rejoining.value || !room.value) return
+  rejoining.value = true
+  exitError.value = ''
+  try {
+    const result = await joinRoom(room.value.id, {}, controller.signal)
+    if (controller.signal.aborted) return
+    rooms.acceptParticipation(result)
+    await loadSnapshot()
+  } catch (cause) {
+    if (!controller.signal.aborted) exitError.value = errorMessage(cause, '다시 입장하지 못했어요.')
+  } finally {
+    rejoining.value = false
   }
 }
 
@@ -207,7 +225,11 @@ function clock(ms) {
             ><small v-else-if="seat.owner"> 방장</small></strong
           >
           <span class="room-seat-time">{{ clock(seat.today) }}</span>
-          <span class="room-seat-status">{{ seat.status || STATE_LABELS[seat.state] }}</span>
+          <span class="room-seat-status">{{
+            seat.state === 'disconnecting'
+              ? STATE_LABELS.disconnecting
+              : seat.status || STATE_LABELS[seat.state]
+          }}</span>
           <span v-if="seat.today >= room.goalHours * HOUR" class="room-seat-goal">목표 달성</span>
         </template>
         <span v-else class="room-seat-empty">빈 자리</span>
@@ -233,6 +255,28 @@ function clock(ms) {
       </button>
       <p v-if="transferError" class="hint" role="alert">{{ transferError }}</p>
     </form>
+    <p
+      v-if="media.roomId === room.id && media.connectionState === 'reconnecting'"
+      class="hint"
+      role="status"
+    >
+      연결이 끊겼어요. 수련방에 다시 연결하는 중이에요.
+    </p>
+    <div
+      v-if="media.roomId === room.id && ['expired', 'replaced'].includes(media.connectionState)"
+      class="schedule-actions"
+    >
+      <p class="hint" role="status">
+        {{
+          media.connectionState === 'replaced'
+            ? '다른 탭에서 수련방에 연결했어요.'
+            : '연결이 종료됐어요. 멤버 자리는 남아 있어요.'
+        }}
+      </p>
+      <button type="button" class="quiet-button" :disabled="rejoining" @click="rejoin">
+        다시 입장
+      </button>
+    </div>
     <p v-if="media.roomId === room.id && media.error" class="hint" role="status">
       {{ media.error }}
     </p>

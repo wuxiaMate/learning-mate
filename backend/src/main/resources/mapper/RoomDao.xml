@@ -105,6 +105,17 @@
         WHERE p.id = #{participationId} AND p.room_id = #{roomId} AND p.present_user_id = #{userId}
     </select>
 
+    <select id="findEntriesOlderThan" resultType="com.wuxiamate.room.RoomDao$EntryRef">
+        SELECT id, room_id, user_id FROM room_participations
+        WHERE left_at IS NULL AND joined_at &lt;= #{cutoff}
+    </select>
+
+    <select id="findLastLeaveReason" resultType="string">
+        SELECT leave_reason FROM room_participations
+        WHERE room_id = #{roomId} AND user_id = #{userId} AND left_at IS NOT NULL
+        ORDER BY left_at DESC, joined_at DESC, id DESC LIMIT 1
+    </select>
+
     <sql id="roomById">
         SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
         FROM study_rooms WHERE id = #{roomId}

@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 public class RoomSnapshotService {
 	private final RoomDao roomDao;
 	private final AppTime appTime;
+	private final RoomPresence roomPresence;
 
 	@Transactional(readOnly = true)
 	public RoomSnapshot snapshot(UUID roomId, UUID userId) {
@@ -27,7 +28,11 @@ public class RoomSnapshotService {
 				.orElseThrow(RoomSnapshotService::notFound);
 		var room = roomDao.findRoom(roomId).orElseThrow(RoomSnapshotService::notFound);
 		var today = appTime.dayRange(appTime.today());
-		var seats = roomDao.listSeats(roomId, userId, today.from(), today.to());
+		var disconnecting = roomPresence.disconnecting(roomId);
+		var seats = roomDao.listSeats(roomId, userId, today.from(), today.to()).stream()
+				.map(seat -> seat.state() != RoomSnapshot.State.OFFLINE && disconnecting.contains(seat.id())
+						? seat.disconnecting() : seat)
+				.toList();
 		String hostNickname = seats.stream().filter(RoomSnapshot.Seat::host)
 				.map(RoomSnapshot.Seat::nickname).findFirst().orElse("");
 		int studying = (int) seats.stream().filter(seat -> seat.state() == RoomSnapshot.State.STUDYING).count();

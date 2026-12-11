@@ -37,6 +37,13 @@ public interface RoomDao {
 	record SocketSeat(UUID memberId, boolean cameraAllowed) {
 	}
 
+	List<EntryRef> findEntriesOlderThan(@Param("cutoff") Instant cutoff);
+
+	Optional<String> findLastLeaveReason(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
+
+	record EntryRef(UUID id, UUID roomId, UUID userId) {
+	}
+
 	Optional<RoomRow> findRoom(UUID roomId);
 
 	Optional<RoomRow> lockRoom(UUID roomId);

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 
+const reconnectWindow = 120_000
 const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]
 
 function socketAddress(roomId, participationId) {
@@ -20,9 +21,14 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   const remoteStreams = shallowRef({})
   const error = ref('')
   const rosterRevision = ref(0)
+  const connectionState = ref('idle')
   const peers = new Map()
   let socket
   let memberId
+  let retryTimer
+  let expiryTimer
+  let disconnectedAt = null
+  let wantsCamera = false
 
   function streamFor(member, ownSeat) {
     return ownSeat ? localStream.value : remoteStreams.value[member]
@@ -42,11 +48,16 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     remoteStreams.value = streams
   }
 
-  function stopCamera() {
-    send({ type: 'camera', enabled: false })
+  function clearMedia() {
     stopTracks(localStream.value)
     localStream.value = null
     for (const id of peers.keys()) closePeer(id)
+  }
+
+  function stopCamera() {
+    wantsCamera = false
+    send({ type: 'camera', enabled: false })
+    clearMedia()
   }
 
   function disconnect() {
@@ -54,8 +65,13 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     socket = undefined
     memberId = undefined
     roomId.value = null
+    connectionState.value = 'idle'
     error.value = ''
-    stopCamera()
+    clearTimeout(retryTimer)
+    clearTimeout(expiryTimer)
+    disconnectedAt = null
+    wantsCamera = false
+    clearMedia()
     previous?.close()
   }
 
@@ -134,7 +150,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   async function startCamera(current) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-      if (socket !== current || current.readyState !== WebSocket.OPEN) {
+      if (socket !== current || current.readyState !== WebSocket.OPEN || !wantsCamera) {
         stopTracks(stream)
         return
       }
@@ -146,8 +162,10 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
       }
       send({ type: 'camera', enabled: true })
     } catch {
-      if (socket === current)
+      if (socket === current) {
+        wantsCamera = false
         error.value = '카메라를 사용할 수 없어요. 영물 자리로 수련을 계속할 수 있어요.'
+      }
     }
   }
 
@@ -155,6 +173,12 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     disconnect()
     if (!entry.participationId) return
     roomId.value = entry.roomId
+    wantsCamera = entry.videoAgreed
+    openSocket(entry)
+  }
+
+  function openSocket(entry) {
+    connectionState.value = disconnectedAt === null ? 'connecting' : 'reconnecting'
     const current = new WebSocket(socketAddress(entry.roomId, entry.participationId))
     socket = current
     current.onmessage = ({ data }) => {
@@ -162,7 +186,10 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
       const message = JSON.parse(data)
       if (message.type === 'hello') {
         memberId = message.memberId
-        if (entry.videoAgreed) startCamera(current)
+        connectionState.value = 'connected'
+        clearTimeout(expiryTimer)
+        disconnectedAt = null
+        if (wantsCamera) startCamera(current)
       } else if (message.type === 'peers') {
         updatePeers(message.members)
         rosterRevision.value++
@@ -173,12 +200,53 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         error.value = '영상 공유 동의를 다시 확인해 주세요.'
       }
     }
-    current.onclose = () => {
+    current.onclose = ({ reason }) => {
       if (socket !== current) return
-      stopCamera()
-      if (entry.videoAgreed) error.value = '영상 연결이 끊겼어요.'
+      clearMedia()
+      if (reason === 'replaced') {
+        clearTimeout(expiryTimer)
+        connectionState.value = 'replaced'
+        return
+      }
+      if (disconnectedAt === null) {
+        disconnectedAt = Date.now()
+        expiryTimer = setTimeout(expireConnection, reconnectWindow)
+      }
+      const remaining = reconnectWindow - (Date.now() - disconnectedAt)
+      if (remaining <= 0) {
+        expireConnection()
+        return
+      }
+      connectionState.value = 'reconnecting'
+      retryTimer = setTimeout(
+        () => {
+          if (socket !== current) return
+          if (Date.now() - disconnectedAt >= reconnectWindow) expireConnection()
+          else openSocket(entry)
+        },
+        Math.min(2500, remaining),
+      )
     }
   }
 
-  return { roomId, localStream, error, rosterRevision, connect, disconnect, stopCamera, streamFor }
+  function expireConnection() {
+    const previous = socket
+    socket = undefined
+    clearTimeout(retryTimer)
+    clearTimeout(expiryTimer)
+    previous?.close()
+    connectionState.value = 'expired'
+  }
+
+  return {
+    roomId,
+    localStream,
+    error,
+    rosterRevision,
+    connectionState,
+    connect,
+    disconnect,
+    stopCamera,
+    streamFor,
+  }
 })

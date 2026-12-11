@@ -1,6 +1,7 @@
 package com.wuxiamate.room;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,12 +13,15 @@ import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.wuxiamate.global.constant.SessionConst;
+import com.wuxiamate.global.time.AppTime;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.core.JacksonException;
@@ -32,6 +36,8 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private static final int MESSAGE_LIMIT = 65536;
 
 	private final RoomDao roomDao;
+	private final RoomPresence presence;
+	private final AppTime appTime;
 	private final SessionRepository<? extends Session> sessions;
 	private final JsonMapper json = JsonMapper.builder().build();
 	private final ConcurrentMap<UUID, Peer> peers = new ConcurrentHashMap<>();
@@ -48,13 +54,13 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	public void afterConnectionEstablished(WebSocketSession session) throws IOException {
 		var identity = (Identity) session.getAttributes().get(IDENTITY);
 		var seat = seat(identity);
-		if (seat.isEmpty()) {
+		if (seat.isEmpty() || !presence.attach(identity, seat.get().memberId(), session.getId())) {
 			session.close(CloseStatus.POLICY_VIOLATION);
 			return;
 		}
 		session.setTextMessageSizeLimit(MESSAGE_LIMIT);
 		var client = new Peer(identity, seat.get().memberId(),
-				new ConcurrentWebSocketSessionDecorator(session, 3000, 2 * MESSAGE_LIMIT));
+				new ConcurrentWebSocketSessionDecorator(session, 3000, 2 * MESSAGE_LIMIT), appTime.now());
 		session.getAttributes().put(PEER, client);
 		var previous = peers.put(client.memberId, client);
 		if (previous != null) terminate(previous, CloseStatus.NORMAL.withReason("replaced"));
@@ -66,6 +72,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	protected void handleTextMessage(WebSocketSession session, TextMessage text) {
 		var source = (Peer) session.getAttributes().get(PEER);
 		if (source == null || peers.get(source.memberId) != source) return;
+		source.lastResponse = appTime.now();
 		var current = seat(source.identity);
 		if (current.isEmpty()) {
 			terminate(source, CloseStatus.POLICY_VIOLATION);
@@ -106,19 +113,38 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		send(target, Map.of("type", "signal", "from", source.memberId, "payload", payload));
 	}
 
+	@Override
+	protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+		var client = (Peer) session.getAttributes().get(PEER);
+		if (client != null) client.lastResponse = appTime.now();
+	}
+
 	@Scheduled(fixedDelay = 5000)
 	void checkActiveSockets() {
+		Instant staleAt = appTime.now().minusSeconds(45);
 		for (var peer : peers.values()) {
 			var current = seat(peer.identity);
-			if (current.isEmpty()) terminate(peer, CloseStatus.POLICY_VIOLATION);
-			else if (peer.camera && !current.get().cameraAllowed()) camera(peer, false, false);
+			if (current.isEmpty() || !peer.lastResponse.isAfter(staleAt)) {
+				terminate(peer, CloseStatus.POLICY_VIOLATION);
+			} else {
+				if (peer.camera && !current.get().cameraAllowed()) camera(peer, false, false);
+				try {
+					peer.socket.sendMessage(new PingMessage());
+				} catch (IOException | RuntimeException exception) {
+					terminate(peer, CloseStatus.SERVER_ERROR);
+				}
+			}
 		}
+		presence.expireDue().forEach(this::broadcast);
 	}
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
 		var client = (Peer) session.getAttributes().get(PEER);
-		if (client != null && peers.remove(client.memberId, client)) broadcast(client.identity.roomId());
+		if (client != null) {
+			presence.detach(client.identity.participationId(), client.socket.getId());
+			if (peers.remove(client.memberId, client)) broadcast(client.identity.roomId());
+		}
 	}
 
 	@Override
@@ -130,7 +156,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private void broadcast(UUID roomId) {
 		var clients = peers.values().stream().filter(peer -> roomId.equals(peer.identity.roomId())).toList();
 		var members = clients.stream().filter(peer -> peer.camera).map(peer -> peer.memberId).toList();
-		var message = Map.of("type", "peers", "members", members);
+		var message = Map.of("type", "peers", "members", members, "disconnecting", presence.disconnecting(roomId));
 		for (var client : clients) send(client, message);
 	}
 
@@ -148,6 +174,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	}
 
 	private void terminate(Peer client, CloseStatus status) {
+		presence.detach(client.identity.participationId(), client.socket.getId());
 		boolean removed = peers.remove(client.memberId, client);
 		try {
 			client.socket.close(status);
@@ -165,11 +192,13 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		private final UUID memberId;
 		private final ConcurrentWebSocketSessionDecorator socket;
 		private volatile boolean camera;
+		private volatile Instant lastResponse;
 
-		private Peer(Identity identity, UUID memberId, ConcurrentWebSocketSessionDecorator socket) {
+		private Peer(Identity identity, UUID memberId, ConcurrentWebSocketSessionDecorator socket, Instant lastResponse) {
 			this.identity = identity;
 			this.memberId = memberId;
 			this.socket = socket;
+			this.lastResponse = lastResponse;
 		}
 	}
 }

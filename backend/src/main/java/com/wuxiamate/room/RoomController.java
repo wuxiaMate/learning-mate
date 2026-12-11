@@ -29,6 +29,7 @@ public class RoomController {
 	private final RoomDao roomDao;
 	private final RoomService roomService;
 	private final RoomAdmission roomAdmission;
+	private final RoomPresence roomPresence;
 	private final RoomSnapshotService roomSnapshotService;
 	private final RoomAdministration roomAdministration;
 
@@ -60,6 +61,7 @@ public class RoomController {
 	@PostMapping("/{roomId}/participations")
 	public ApiResponse<RoomEntry.Participation> join(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@Valid @RequestBody RoomJoinRequest request) {
+		roomPresence.expireBeforeJoining(roomId, userId);
 		return ApiResponse.ok(roomAdmission.join(roomId, userId, request));
 	}
 
