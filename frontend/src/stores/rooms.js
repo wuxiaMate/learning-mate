@@ -307,6 +307,18 @@ export const useRoomsStore = defineStore('rooms', () => {
     joinedRoom.value = null
   }
 
+  function finishExit(roomId, quit) {
+    const room = getRoom(roomId)
+    if (joinedRoom.value === roomId) leave()
+    if (!room) return
+    room.participationId = null
+    if (quit) {
+      room.member = false
+      room.owned = false
+      room.members = room.members.filter((seat) => !seat.me)
+    }
+  }
+
   function memberCount(room) {
     if (room.directoryOnly) return room.memberCount
     return room.members ? room.members.length : (room.count ?? 0)
@@ -387,6 +399,7 @@ export const useRoomsStore = defineStore('rooms', () => {
     acceptParticipation,
     applySnapshot,
     leave,
+    finishExit,
     memberCount,
     studyingCount,
     joinError,

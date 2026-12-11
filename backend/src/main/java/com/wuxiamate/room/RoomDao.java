@@ -61,6 +61,12 @@ public interface RoomDao {
 	void insertHostChanged(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
 			@Param("memberId") UUID memberId, @Param("reason") String reason, @Param("now") Instant now);
 
+	int endParticipation(@Param("id") UUID id, @Param("reason") String reason, @Param("now") Instant now);
+
+	void endMember(@Param("id") UUID id, @Param("reason") String reason, @Param("now") Instant now);
+
+	void closeRoom(@Param("roomId") UUID roomId, @Param("now") Instant now);
+
 	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status,
 			int version) {
 	}

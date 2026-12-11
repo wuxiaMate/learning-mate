@@ -1,5 +1,6 @@
 package com.wuxiamate.room;
 
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -47,6 +48,51 @@ public class RoomAdministration {
 		roomDao.updateHost(roomId, targetUserId, now);
 		roomDao.insertHostChanged(UUID.randomUUID(), roomId, actorId, request.memberId(), "MANUAL", now);
 		return new HostTransferResult(request.memberId(), room.version() + 1);
+	}
+
+	@Transactional
+	public void leave(UUID roomId, UUID userId, UUID expectedParticipationId) {
+		lockActiveUser(userId);
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		endPresence(roomId, userId, expectedParticipationId, "LEFT", now);
+	}
+
+	@Transactional
+	public void quit(UUID roomId, UUID userId, UUID expectedMemberId) {
+		lockActiveUser(userId);
+		var room = roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound);
+		var member = roomDao.findMember(roomId, userId).orElse(null);
+		if (member == null || (expectedMemberId != null && !expectedMemberId.equals(member.id()))) {
+			return;
+		}
+		boolean last = roomDao.countMembers(roomId) == 1;
+		if (userId.equals(room.hostId()) && !last) {
+			throw new BusinessException(ErrorCode.ROOM_HOST_TRANSFER_REQUIRED);
+		}
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		endPresence(roomId, userId, null, "QUIT", now);
+		roomDao.endMember(member.id(), "QUIT", now);
+		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "MEMBER_QUIT", now);
+		if (last) {
+			roomDao.closeRoom(roomId, now);
+			roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "ROOM_CLOSED", now);
+		}
+	}
+
+	private void lockActiveUser(UUID userId) {
+		userDao.findByIdForUpdate(userId)
+				.filter(user -> user.getStatus() == User.Status.ACTIVE)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+	}
+
+	private void endPresence(UUID roomId, UUID userId, UUID expectedParticipationId, String reason, Instant now) {
+		roomDao.findActiveParticipation(userId).filter(active -> roomId.equals(active.roomId()))
+				.filter(active -> expectedParticipationId == null || expectedParticipationId.equals(active.id()))
+				.ifPresent(active -> {
+					if (roomDao.endParticipation(active.id(), reason, now) == 1) {
+						roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "LEFT", now);
+					}
+				});
 	}
 
 	static RoomDao.RoomRow requireHost(RoomDao.RoomRow room, UUID actorId) {

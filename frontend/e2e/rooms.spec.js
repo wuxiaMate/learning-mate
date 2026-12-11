@@ -214,6 +214,9 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
     route.fulfill({ json: { success: true, data: entry } }),
   )
+  await page.route(`**/api/rooms/${room.id}/participations/me**`, (route) =>
+    route.fulfill({ status: 204 }),
+  )
   await page.route(`**/api/rooms/${room.id}/participations`, (route) => {
     const request = route.request().postDataJSON()
     if (request.password !== '0042') {
@@ -257,6 +260,17 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(dialog.locator('.room-seat').first()).toContainText('2:00:00')
   await expect(dialog.locator('.room-seat').first()).toContainText('목표 달성')
   await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')
+  const [exitRequest] = await Promise.all([
+    page.waitForRequest(
+      (request) => request.method() === 'DELETE' && request.url().includes('/participations/me'),
+      { timeout: 5000 },
+    ),
+    dialog.getByRole('button', { name: '‹ 문파로 나가기' }).click(),
+  ])
+  expect(new URL(exitRequest.url()).searchParams.get('participationId')).toBe(
+    '79066869-78fe-42e8-8e6f-8297b79bfc81',
+  )
+  await expect(panelTitle(page)).toHaveText('문파')
 })
 
 test('방장이 다른 멤버에게 방장 권한을 넘겨요', async ({ page }) => {

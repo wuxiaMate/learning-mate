@@ -23,6 +23,7 @@ const MESSAGES = {
   USER_NOT_FOUND: '사용자를 찾을 수 없어요.',
   SUBJECT_NOT_FOUND: '과목을 찾을 수 없어요.',
   SUBJECT_NAME_TAKEN: '같은 이름의 과목이 있어요.',
+  ROOM_HOST_TRANSFER_REQUIRED: '방을 그만두려면 먼저 다른 멤버에게 방장을 넘겨 주세요.',
   ROOM_HOST_REQUIRED: '방장만 할 수 있어요.',
   ROOM_MEMBER_NOT_FOUND: '방 멤버를 찾을 수 없어요.',
   ROOM_CLOSED: '이미 닫힌 수련방이에요.',

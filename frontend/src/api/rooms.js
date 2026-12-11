@@ -17,6 +17,14 @@ export async function listRooms(category, signal) {
   return response.data.data
 }
 
+export async function leaveRoom(id, participationId, signal) {
+  await client.delete(`/rooms/${id}/participations/me`, { params: { participationId }, signal })
+}
+
+export async function quitRoom(id, memberId, signal) {
+  await client.delete(`/rooms/${id}/members/me`, { params: { memberId }, signal })
+}
+
 export async function transferRoomHost(id, memberId, version, signal) {
   await client.put(`/rooms/${id}/host`, { memberId, version }, { signal })
 }

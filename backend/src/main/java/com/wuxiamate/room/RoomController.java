@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,6 +67,20 @@ public class RoomController {
 	public ApiResponse<RoomAdministration.HostTransferResult> transferHost(@LoginUser UUID userId,
 			@PathVariable UUID roomId, @Valid @RequestBody RoomAdministration.HostTransferRequest request) {
 		return ApiResponse.ok(roomAdministration.transferHost(roomId, userId, request));
+	}
+
+	@DeleteMapping("/{roomId}/participations/me")
+	public ResponseEntity<Void> leave(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@RequestParam(required = false) UUID participationId) {
+		roomAdministration.leave(roomId, userId, participationId);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/{roomId}/members/me")
+	public ResponseEntity<Void> quit(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@RequestParam(required = false) UUID memberId) {
+		roomAdministration.quit(roomId, userId, memberId);
+		return ResponseEntity.noContent().build();
 	}
 
 	public record Directory(List<RoomSummary> rooms, int totalCount) {

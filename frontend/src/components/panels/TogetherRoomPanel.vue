@@ -2,7 +2,7 @@
 // 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
-import { getRoomSnapshot, transferRoomHost } from '@/api/rooms'
+import { getRoomSnapshot, leaveRoom, quitRoom, transferRoomHost } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
@@ -91,6 +91,9 @@ const candidates = computed(() => room.value?.members.filter((seat) => !seat.me)
 const nextHost = ref('')
 const transferring = ref(false)
 const transferError = ref('')
+const confirmingQuit = ref(false)
+const exiting = ref(false)
+const exitError = ref('')
 
 async function transferHost() {
   if (!nextHost.value || transferring.value) return
@@ -107,6 +110,28 @@ async function transferHost() {
     if (errorCode(cause) === 'CONCURRENT_MODIFICATION') await loadSnapshot()
   } finally {
     transferring.value = false
+  }
+}
+
+async function exitRoom(quit = false) {
+  if (exiting.value) return
+  const current = room.value
+  if (!current) return
+  exiting.value = true
+  exitError.value = ''
+  try {
+    if (current.directoryOnly) {
+      if (quit) await quitRoom(current.id, mine.value?.id, controller.signal)
+      else await leaveRoom(current.id, current.participationId, controller.signal)
+      if (controller.signal.aborted) return
+    }
+    rooms.finishExit(current.id, quit)
+    yard.openPanel('together')
+  } catch (cause) {
+    if (!controller.signal.aborted)
+      exitError.value = errorMessage(cause, '수련방에서 나가지 못했어요.')
+  } finally {
+    exiting.value = false
   }
 }
 
@@ -194,6 +219,21 @@ function clock(ms) {
       </button>
       <p v-if="transferError" class="hint" role="alert">{{ transferError }}</p>
     </form>
+    <p v-if="exitError" class="hint" role="alert">{{ exitError }}</p>
+    <div v-if="confirmingQuit" class="schedule-actions">
+      <p class="hint">방을 그만두면 멤버 자리가 비고, 다시 들어오려면 입장 준비부터 해야 해요.</p>
+      <button
+        class="quiet-button"
+        type="button"
+        :disabled="exiting"
+        @click="confirmingQuit = false"
+      >
+        취소
+      </button>
+      <button class="quiet-button" type="button" :disabled="exiting" @click="exitRoom(true)">
+        그만두기 확인
+      </button>
+    </div>
     <footer class="room-footer">
       <p v-if="mine">
         내 자리 <strong>{{ mine.nickname }}</strong>
@@ -203,9 +243,19 @@ function clock(ms) {
         class="side-text-button"
         type="button"
         data-open="together"
-        @click="yard.openPanel('together')"
+        :disabled="exiting"
+        @click="exitRoom()"
       >
         ‹ 문파로 나가기
+      </button>
+      <button
+        v-if="room.directoryOnly"
+        class="quiet-button"
+        type="button"
+        :disabled="exiting || confirmingQuit"
+        @click="confirmingQuit = true"
+      >
+        방 그만두기
       </button>
       <button
         class="quiet-button"

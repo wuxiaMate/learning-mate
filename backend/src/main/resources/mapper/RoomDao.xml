@@ -164,4 +164,18 @@
         VALUES (#{id}, #{roomId}, #{userId}, 'HOST_CHANGED',
                 JSON_OBJECT('reason', #{reason}, 'memberId', #{memberId}), #{now})
     </insert>
+    <update id="endParticipation">
+        UPDATE room_participations SET left_at = #{now}, leave_reason = #{reason}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="endMember">
+        UPDATE room_members SET left_at = #{now}, leave_reason = #{reason}, updated_at = #{now}, version = version + 1
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="closeRoom">
+        UPDATE study_rooms SET status = 'CLOSED', closed_at = #{now}, updated_at = #{now}, version = version + 1
+        WHERE id = #{roomId} AND status = 'OPEN'
+    </update>
 </mapper>

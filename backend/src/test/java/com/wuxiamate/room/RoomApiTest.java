@@ -214,6 +214,43 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void exitKeepsMembershipWhileQuitFreesSeatAndClosesEmptyRoom() throws Exception {
+		var host = user();
+		String hostCookie = cookie(host);
+		String guestCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"나가기 방","category":"CODING","goalMinutes":120,
+				 "capacity":2,"password":"0042"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		try {
+			var first = post(hostCookie, path + "/participations", "{}", 200).path("data");
+			post(guestCookie, path + "/participations", "{\"nickname\":\"손님\",\"password\":\"0042\"}", 200);
+
+			assertThat(send("DELETE", hostCookie, path + "/participations/me", "").statusCode()).isEqualTo(204);
+			var afterExit = get(path + "/entry", hostCookie, 200).path("data");
+			assertThat(afterExit.path("room").path("memberCount").asInt()).isEqualTo(2);
+			var again = post(hostCookie, path + "/participations", "{}", 200).path("data");
+			assertThat(again.path("participationId").asText()).isNotEqualTo(first.path("participationId").asText());
+			assertThat(again.path("entry").path("member").path("id").asText())
+					.isEqualTo(first.path("entry").path("member").path("id").asText());
+
+			assertThat(write("DELETE", hostCookie, path + "/members/me", "", 409).path("error").path("code").asText())
+					.isEqualTo("ROOM_HOST_TRANSFER_REQUIRED");
+			assertThat(send("DELETE", guestCookie, path + "/members/me", "").statusCode()).isEqualTo(204);
+			assertThat(get(path + "/entry", guestCookie, 200).path("data").path("passwordRequired").asBoolean()).isTrue();
+			assertThat(send("DELETE", hostCookie, path + "/members/me", "").statusCode()).isEqualTo(204);
+			assertThat(send("DELETE", hostCookie, path + "/members/me", "").statusCode()).isEqualTo(204);
+			assertThat(get(path + "/entry", hostCookie, 409).path("error").path("code").asText()).isEqualTo("ROOM_CLOSED");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private JsonNode write(String method, String cookie, String path, String body, int expectedStatus) throws Exception {
 		var response = send(method, cookie, path, body);
 		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
