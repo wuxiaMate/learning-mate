@@ -116,6 +116,27 @@
         ORDER BY left_at DESC, joined_at DESC, id DESC LIMIT 1
     </select>
 
+    <select id="activityKey" resultType="com.wuxiamate.room.RoomActivityService$Key">
+        SELECT id, created_at AS occurred_at FROM room_activity_logs WHERE room_id = #{roomId} AND id = #{id}
+    </select>
+
+    <select id="listActivities" resultType="com.wuxiamate.room.RoomActivityService$Item">
+        SELECT l.id, l.type,
+               (SELECT m.nickname
+                FROM room_members m
+                WHERE m.room_id = l.room_id AND m.user_id = l.user_id AND m.joined_at &lt;= l.created_at
+                ORDER BY m.joined_at DESC, m.id DESC LIMIT 1) AS nickname,
+               l.created_at AS occurred_at
+        FROM room_activity_logs l
+        WHERE l.room_id = #{roomId} AND l.type &lt;&gt; 'INVITE_REISSUED'
+        <if test="before != null">
+            AND (l.created_at &lt; #{before.occurredAt}
+                 OR (l.created_at = #{before.occurredAt} AND l.id &lt; #{before.id}))
+        </if>
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT #{limit}
+    </select>
+
     <sql id="roomById">
         SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
         FROM study_rooms WHERE id = #{roomId}

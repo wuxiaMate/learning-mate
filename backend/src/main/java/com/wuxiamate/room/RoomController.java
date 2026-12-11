@@ -32,6 +32,7 @@ public class RoomController {
 	private final RoomPresence roomPresence;
 	private final RoomSnapshotService roomSnapshotService;
 	private final RoomAdministration roomAdministration;
+	private final RoomActivityService roomActivities;
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
@@ -83,6 +84,14 @@ public class RoomController {
 			@RequestParam(required = false) UUID memberId) {
 		roomAdministration.quit(roomId, userId, memberId);
 		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/{roomId}/activities")
+	public ResponseEntity<ApiResponse<RoomActivityService.Page>> activity(@LoginUser UUID userId,
+			@PathVariable UUID roomId, @RequestParam(required = false) UUID beforeId,
+			@RequestParam(defaultValue = "20") int size) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(roomActivities.recent(roomId, userId, beforeId, size)));
 	}
 
 	public record Directory(List<RoomSummary> rooms, int totalCount) {

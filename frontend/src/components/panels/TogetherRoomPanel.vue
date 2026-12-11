@@ -8,6 +8,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useRoomMediaStore } from '@/stores/roomMedia'
 import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
+import RoomActivityPanel from './RoomActivityPanel.vue'
 import RoomSeatAvatar from './RoomSeatAvatar.vue'
 
 const props = defineProps(PANEL_PROPS)
@@ -235,6 +236,12 @@ function clock(ms) {
         <span v-else class="room-seat-empty">빈 자리</span>
       </li>
     </ul>
+
+    <RoomActivityPanel
+      v-if="room.directoryOnly"
+      :room-id="room.id"
+      :revision="media.rosterRevision"
+    />
 
     <form
       v-if="room.directoryOnly && room.owned && candidates.length"

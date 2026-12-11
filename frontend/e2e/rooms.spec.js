@@ -214,6 +214,24 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
     route.fulfill({ json: { success: true, data: entry } }),
   )
+  await page.route(`**/api/rooms/${room.id}/activities**`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'activity-1',
+              type: 'JOINED',
+              nickname: '검수',
+              occurredAt: '2026-12-11T06:10:00Z',
+            },
+          ],
+          nextBeforeId: null,
+        },
+      },
+    }),
+  )
   await page.route(`**/api/rooms/${room.id}/participations/me**`, (route) =>
     route.fulfill({ status: 204 }),
   )
@@ -260,6 +278,8 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(dialog.locator('.room-seat').first()).toContainText('2:00:00')
   await expect(dialog.locator('.room-seat').first()).toContainText('목표 달성')
   await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')
+  await dialog.getByText('방 활동', { exact: true }).click()
+  await expect(dialog.getByText('검수님이 입장했어요.')).toBeVisible()
   const [exitRequest] = await Promise.all([
     page.waitForRequest(
       (request) => request.method() === 'DELETE' && request.url().includes('/participations/me'),

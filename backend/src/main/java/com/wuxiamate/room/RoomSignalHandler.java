@@ -91,7 +91,14 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	}
 
 	private void camera(Peer source, boolean allowed, boolean enabled) {
-		source.camera = enabled && allowed;
+		boolean sharing = enabled && allowed;
+		synchronized (source) {
+			if (source.camera != sharing) {
+				roomDao.insertActivity(UUID.randomUUID(), source.identity.roomId(), source.identity.userId(),
+						sharing ? "SHARE_ON" : "SHARE_OFF", appTime.now());
+				source.camera = sharing;
+			}
+		}
 		if (enabled && !allowed) error(source, "CAMERA_REQUIRED");
 		broadcast(source.identity.roomId());
 	}

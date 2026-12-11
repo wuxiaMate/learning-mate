@@ -29,6 +29,11 @@ export async function transferRoomHost(id, memberId, version, signal) {
   await client.put(`/rooms/${id}/host`, { memberId, version }, { signal })
 }
 
+export async function listRoomActivities(id, beforeId, signal) {
+  const response = await client.get(`/rooms/${id}/activities`, { params: { beforeId }, signal })
+  return response.data.data
+}
+
 export async function getRoomSnapshot(id, signal) {
   const response = await client.get(`/rooms/${id}`, { signal })
   return response.data.data

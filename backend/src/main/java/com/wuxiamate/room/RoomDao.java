@@ -44,6 +44,11 @@ public interface RoomDao {
 	record EntryRef(UUID id, UUID roomId, UUID userId) {
 	}
 
+	Optional<RoomActivityService.Key> activityKey(@Param("roomId") UUID roomId, @Param("id") UUID id);
+
+	List<RoomActivityService.Item> listActivities(@Param("roomId") UUID roomId,
+			@Param("before") RoomActivityService.Key before, @Param("limit") int limit);
+
 	Optional<RoomRow> findRoom(UUID roomId);
 
 	Optional<RoomRow> lockRoom(UUID roomId);

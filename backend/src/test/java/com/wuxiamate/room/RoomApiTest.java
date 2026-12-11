@@ -370,6 +370,37 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void activityHistoryUsesRoomNamesAndPaginatesWithoutExposingOtherRooms() throws Exception {
+		String hostCookie = cookie(user());
+		String outsiderCookie = cookie(user());
+		var originalTime = testClock.instant();
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"활동 확인","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		try {
+			testClock.set(originalTime.plusSeconds(1));
+			post(hostCookie, path + "/participations", "{\"nickname\":\"방안이름\"}", 200);
+			assertThat(get(path + "/activities", outsiderCookie, 404).path("success").asBoolean()).isFalse();
+			var result = get(path + "/activities?size=1", hostCookie, 200).path("data");
+			var newest = result.path("items").get(0);
+			assertThat(newest.path("type").asText()).isEqualTo("JOINED");
+			assertThat(newest.path("nickname").asText()).isEqualTo("방안이름");
+			assertThat(newest.has("userId")).isFalse();
+			var older = get(path + "/activities?size=1&beforeId=" + result.path("nextBeforeId").asText(),
+					hostCookie, 200).path("data");
+			assertThat(older.path("items").get(0).path("type").asText()).isEqualTo("ROOM_CREATED");
+			assertThat(older.path("nextBeforeId").asText("")).isEmpty();
+		} finally {
+			testClock.set(originalTime);
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
 	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
 			throws Exception {
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)
