@@ -119,6 +119,7 @@ test('기록에서 만든 과목을 삭제하고 다시 등록해도 지난 회�
   const dialog = panel(page)
   async function openRecord() {
     await openFromNav(page, '수련록')
+    await dialog.locator('[data-record-day][aria-current="date"]').click()
     await dialog.locator('.record-entry', { hasText: 'DB 기출 풀이' }).click()
     await dialog.getByRole('button', { name: '상세히 보기 ›' }).click()
     return dialog.locator('.record-detail-body')

@@ -62,7 +62,8 @@ async function submit() {
         examId: draft.exam || null,
       })
       if (!active) return
-      if (props.index >= 0) journal.updateRecord(props.index, { ...draft, ...linked, tag: current.tag })
+      if (props.index >= 0)
+        journal.updateRecord(props.index, { ...draft, ...linked, tag: current.tag })
       emit('saved')
       return
     }

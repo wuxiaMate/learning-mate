@@ -70,10 +70,13 @@ const metrics = computed(() => {
 })
 
 const events = computed(() => recordEvents(props.record))
-const endReason = computed(() => ({
-  PAUSE_TIMEOUT: '일시정지 1시간 초과',
-  CONNECTION_LOST: '연결 끊김 1시간 초과',
-})[props.record?.endReason])
+const endReason = computed(
+  () =>
+    ({
+      PAUSE_TIMEOUT: '일시정지 1시간 초과',
+      CONNECTION_LOST: '연결 끊김 1시간 초과',
+    })[props.record?.endReason],
+)
 const isServerRecord = computed(() => Array.isArray(props.record?.segments))
 const stateTotals = computed(() => [
   ['집중', props.record.duration],
@@ -84,9 +87,11 @@ const stateTotals = computed(() => [
 const eventRows = computed(() => {
   const clock = clockFormatter(SERVICE_TIME_ZONE, true)
   return events.value.map((event, position) => {
-    const duration = event.duration ?? (event.label === '목표 달성'
-      ? 0
-      : (events.value[position + 1]?.time ?? event.time) - event.time)
+    const duration =
+      event.duration ??
+      (event.label === '목표 달성'
+        ? 0
+        : (events.value[position + 1]?.time ?? event.time) - event.time)
     return {
       key: position,
       time: clock.format(event.time),
@@ -175,7 +180,7 @@ async function onVideoDeleted() {
     <section v-if="isServerRecord || hasTimeline(events)" class="record-detail-section">
       <h4>수련 구간</h4>
       <RecordTimeline :events="events" :server-segments="record.segments" />
-      <dl v-if="isServerRecord" class="overview-totals record-detail-metrics">
+      <dl v-if="isServerRecord" class="overview-totals record-state-totals">
         <div v-for="[label, value] in stateTotals" :key="label">
           <dt>{{ label }}</dt>
           <dd>{{ formatDuration(value) }}</dd>

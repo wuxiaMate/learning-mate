@@ -1,6 +1,6 @@
 <script setup>
 // 수련록의 한 회차: 시작 시각, 이름, 분량을 한 줄에 두고, 펼치면 구간 띠와 내공을 보여요.
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getRecord } from '@/api/records'
 import { useApiQuery } from '@/composables/useApiQuery'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
@@ -22,6 +22,11 @@ const emit = defineEmits(['toggle'])
 
 const journal = useJournalStore()
 const yard = useYardStore()
+const detailButton = ref(null)
+
+onMounted(() => {
+  if (props.restoring && props.open) detailButton.value?.focus({ preventScroll: true })
+})
 
 const clock = computed(() => clockFormatter(SERVICE_TIME_ZONE).format(props.record.startedAt))
 const detailQuery = useApiQuery(
@@ -35,7 +40,7 @@ const detail = computed(() =>
     : props.record,
 )
 const events = computed(() => recordEvents(detail.value))
-const note = computed(() => rewardNote(props.record).trim())
+const note = computed(() => rewardNote(detail.value).trim())
 
 function onSummaryClick(event) {
   // 한 번에 한 회차만 펼쳐요.
@@ -70,10 +75,11 @@ function onSummaryClick(event) {
       </p>
       <div class="record-inspect-stats">
         <div class="record-earned">
-          <strong>내공 +{{ record.reward ?? 0 }}</strong>
+          <strong>내공 +{{ detail.reward ?? 0 }}</strong>
           <span v-if="note">{{ note }}</span>
         </div>
         <button
+          ref="detailButton"
           class="side-text-button"
           type="button"
           data-open="record-detail"
