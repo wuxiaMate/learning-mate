@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { resolveEnvironment, validMinutes } from '../setup'
 import { hasTimeline, recordEvents } from '../records'
+import { sideReferences } from '../references'
 import { useRoomsStore } from '@/stores/rooms'
 
 describe('수련 환경 기본값', () => {
@@ -80,6 +81,12 @@ describe('문파 합동 수련방', () => {
     rooms.leave()
     expect(rooms.joinedRoom).toBeNull()
     expect(rooms.myProfile(civil).state).toBe('offline')
+  })
+
+  it('합동방 참조 화면에서 초대 링크 대신 방 목록을 안내해요', () => {
+    const reference = sideReferences[32].markup
+    expect(reference).not.toMatch(/초대 복사|초대 링크/)
+    expect(reference).toContain('수련방 목록에서 입장')
   })
 
   it('서버에서 만들어진 방의 정원과 방장 여부를 입장 준비에 넘겨요', () => {
