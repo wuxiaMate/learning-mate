@@ -14,3 +14,9 @@ export async function getFocusStatistics(params, signal) {
   const response = await client.get('/stats/focus', { params, signal })
   return response.data.data
 }
+
+/** 1. 지정한 누적·주간 탭의 최신 화산파 순위표를 요청하고 데이터 반환 */
+export async function getHwasanRanking(period, signal) {
+  const response = await client.get('/rankings/hwasan', { params: { period }, signal })
+  return response.data.data
+}

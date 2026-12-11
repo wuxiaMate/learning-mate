@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.ranking.dao.RankingDao">
+	<resultMap id="run" type="com.wuxiamate.ranking.dao.RankingDao$Run">
+		<constructor>
+			<arg column="hour_slot" javaType="java.time.Instant"/>
+			<arg column="captured_at" javaType="java.time.Instant"/>
+			<arg column="week_start" javaType="java.time.LocalDate"/>
+			<arg column="member_count" javaType="_int"/>
+		</constructor>
+	</resultMap>
+
+	<resultMap id="candidate" type="com.wuxiamate.ranking.dao.RankingDao$Candidate">
+		<constructor>
+			<arg column="period_type" javaType="com.wuxiamate.ranking.RankingPeriod"/>
+			<arg column="user_id" javaType="java.util.UUID"/>
+			<arg column="display_position" javaType="_int"/>
+			<arg column="ranking" javaType="_int"/>
+			<arg column="score" javaType="_long"/>
+			<arg column="total_inner_power" javaType="_long"/>
+			<arg column="realm_code" javaType="com.wuxiamate.growth.enums.Realm"/>
+			<arg column="week_focus_seconds" javaType="_long"/>
+		</constructor>
+	</resultMap>
+
+	<resultMap id="standing" type="com.wuxiamate.ranking.dao.RankingDao$Standing">
+		<constructor>
+			<arg column="user_id" javaType="java.util.UUID"/>
+			<arg column="display_position" javaType="_int"/>
+			<arg column="ranking" javaType="_int"/>
+			<arg column="previous_rank" javaType="java.lang.Integer"/>
+			<arg column="nickname" javaType="string"/>
+			<arg column="score" javaType="_long"/>
+			<arg column="total_inner_power" javaType="_long"/>
+			<arg column="realm_code" javaType="com.wuxiamate.growth.enums.Realm"/>
+			<arg column="week_focus_seconds" javaType="_long"/>
+		</constructor>
+	</resultMap>
+
+	<sql id="eligible">
+		u.sect_code = 'HWASAN' AND u.status = 'ACTIVE' AND u.role = 'USER'
+	</sql>
+
+	<select id="countEligibleMembers" resultType="int">
+		SELECT COUNT(*) FROM users u WHERE <include refid="eligible"/>
+	</select>
+
+	<insert id="insertRun">
+		INSERT INTO ranking_snapshot_runs (hour_slot, captured_at, week_start, member_count)
+		VALUES (#{hourSlot}, #{capturedAt}, #{weekStart}, #{memberCount})
+	</insert>
+
+	<!-- 동일 점수의 공동 순위와 사용자 식별자로 고정한 표시 위치를 별도로 계산 -->
+	<select id="rankMembers" resultMap="candidate">
+		WITH eligible AS (
+			SELECT u.id, COALESCE(g.inner_power, 0) AS total_inner_power,
+			       COALESCE(g.realm_code, 'SAMRYU') AS realm_code
+			FROM users u LEFT JOIN user_growth g ON g.user_id = u.id
+			WHERE <include refid="eligible"/>
+		), weekly_power AS (
+			SELECT l.user_id, SUM(l.amount) AS amount FROM inner_power_ledger l
+			JOIN eligible e ON e.id = l.user_id
+			WHERE l.created_at &gt;= #{weekFrom} AND l.created_at &lt; #{capturedAt}
+			GROUP BY l.user_id HAVING SUM(l.amount) &gt; 0
+		), scores AS (
+			SELECT 'TOTAL' AS period_type, id AS user_id, total_inner_power AS score, total_inner_power, realm_code
+			FROM eligible WHERE total_inner_power &gt; 0
+			UNION ALL
+			SELECT 'WEEK', e.id, w.amount, e.total_inner_power, e.realm_code
+			FROM eligible e JOIN weekly_power w ON w.user_id = e.id
+		), weekly_focus AS (
+			SELECT s.user_id, SUM(TIMESTAMPDIFF(SECOND,
+			       GREATEST(g.started_at, #{weekFrom}), LEAST(g.ended_at, #{capturedAt}))) AS seconds
+			FROM focus_sessions s
+			JOIN (SELECT DISTINCT user_id FROM scores) ranked ON ranked.user_id = s.user_id
+			JOIN focus_segments g ON g.session_id = s.id AND g.state = 'FOCUS'
+			WHERE s.status = 'ENDED' AND s.ended_at &gt; #{weekFrom} AND s.ended_at &lt;= #{capturedAt}
+			  AND g.started_at &lt; #{capturedAt} AND g.ended_at &gt; #{weekFrom}
+			GROUP BY s.user_id
+		)
+		SELECT s.period_type, s.user_id,
+		       ROW_NUMBER() OVER (PARTITION BY s.period_type ORDER BY s.score DESC, s.user_id) AS display_position,
+		       RANK() OVER (PARTITION BY s.period_type ORDER BY s.score DESC) AS ranking,
+		       s.score, s.total_inner_power, s.realm_code, COALESCE(w.seconds, 0) AS week_focus_seconds
+		FROM scores s LEFT JOIN weekly_focus w ON w.user_id = s.user_id
+	</select>
+
+	<insert id="insertRows">
+		INSERT INTO ranking_snapshots
+		    (hour_slot, period_type, user_id, display_position, ranking, score, total_inner_power,
+		     realm_code, week_focus_seconds)
+		VALUES
+		<foreach collection="rows" item="row" separator=",">
+			(#{hourSlot}, #{row.period}, #{row.userId}, #{row.position}, #{row.rank}, #{row.score},
+			 #{row.totalInnerPower}, #{row.realm}, #{row.weekFocusSeconds})
+		</foreach>
+	</insert>
+
+	<select id="recentRuns" resultMap="run">
+		SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs
+		<where>
+			<if test="weekStart != null">week_start = #{weekStart}</if>
+		</where>
+		ORDER BY hour_slot DESC LIMIT 2
+	</select>
+
+	<!-- 상위 목록과 내 주변을 한 조건으로 조회해 겹치는 행의 중복 반환 방지 -->
+	<select id="findVisibleStandings" resultMap="standing">
+		SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank,
+		       u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds
+		FROM ranking_snapshots s
+		JOIN users u ON u.id = s.user_id
+		LEFT JOIN ranking_snapshots mine
+		  ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = #{viewer}
+		LEFT JOIN ranking_snapshots previous
+		  ON previous.hour_slot = #{previousSlot,jdbcType=TIMESTAMP}
+		 AND previous.period_type = s.period_type AND previous.user_id = s.user_id
+		WHERE s.hour_slot = #{hourSlot} AND s.period_type = #{period}
+		  AND <include refid="eligible"/>
+		  AND (s.display_position &lt;= 10
+		       OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2)
+		ORDER BY s.display_position
+	</select>
+
+	<delete id="deleteOlderThan">
+		DELETE FROM ranking_snapshot_runs WHERE captured_at &lt; #{threshold}
+	</delete>
+</mapper>
