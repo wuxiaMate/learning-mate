@@ -28,6 +28,8 @@ public enum ErrorCode {
     PLAN_OCCURRENCE_PROTECTED(HttpStatus.CONFLICT, "지난 반복 계획이나 이미 수련한 계획은 삭제할 수 없어요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    ROOM_HOST_REQUIRED(HttpStatus.FORBIDDEN, "방장만 할 수 있어요."),
+    ROOM_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "방 멤버를 찾을 수 없어요."),
     ROOM_CLOSED(HttpStatus.CONFLICT, "이미 닫힌 수련방이에요."),
     ROOM_FULL(HttpStatus.CONFLICT, "방 정원이 모두 찼어요."),
     ROOM_ALREADY_PRESENT(HttpStatus.CONFLICT, "다른 방에서 먼저 나가 주세요."),

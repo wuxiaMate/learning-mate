@@ -96,7 +96,7 @@
     </select>
 
     <sql id="roomById">
-        SELECT id, host_id, capacity, password_hash, nickname_rule, status
+        SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
         FROM study_rooms WHERE id = #{roomId}
     </sql>
     <select id="findRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
@@ -143,5 +143,25 @@
     <insert id="insertParticipation">
         INSERT INTO room_participations (id, room_id, user_id, member_id, video_consented_at, joined_at)
         VALUES (#{id}, #{roomId}, #{userId}, #{memberId}, #{consentedAt}, #{now})
+    </insert>
+    <sql id="targetUser">
+        SELECT user_id FROM room_members WHERE id = #{memberId} AND active_room_id = #{roomId}
+    </sql>
+    <select id="findTargetUser" resultType="java.util.UUID">
+        <include refid="targetUser"/>
+    </select>
+    <select id="lockTargetUser" resultType="java.util.UUID">
+        <include refid="targetUser"/>
+        FOR UPDATE
+    </select>
+
+    <update id="updateHost">
+        UPDATE study_rooms SET host_id = #{hostId}, updated_at = #{now}, version = version + 1 WHERE id = #{roomId}
+    </update>
+
+    <insert id="insertHostChanged">
+        INSERT INTO room_activity_logs (id, room_id, user_id, type, payload, created_at)
+        VALUES (#{id}, #{roomId}, #{userId}, 'HOST_CHANGED',
+                JSON_OBJECT('reason', #{reason}, 'memberId', #{memberId}), #{now})
     </insert>
 </mapper>

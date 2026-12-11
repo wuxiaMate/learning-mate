@@ -275,6 +275,8 @@ export const useRoomsStore = defineStore('rooms', () => {
       achieved: snapshot.achievedCount,
       pinnedNotice: snapshot.pinnedNotice,
       owner: snapshot.hostNickname,
+      owned: snapshot.seats.some((seat) => seat.me && seat.host),
+      version: snapshot.roomVersion,
       members: snapshot.seats.map((seat) => ({
         id: seat.id,
         nickname: seat.nickname,

@@ -178,6 +178,48 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	@Test
+	void hostCanTransferOnceToAnActiveMember() throws Exception {
+		var host = user();
+		String hostCookie = cookie(host);
+		String guestCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"위임 방","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		try {
+			post(hostCookie, path + "/participations", "{}", 200);
+			var guest = post(guestCookie, path + "/participations", "{\"nickname\":\"다음 방장\"}", 200)
+					.path("data").path("entry").path("member");
+			String transfer = """
+					{"memberId":"%s","version":0}
+					""".formatted(guest.path("id").asText());
+			assertThat(write("PUT", guestCookie, path + "/host", transfer, 403)
+					.path("error").path("code").asText()).isEqualTo("ROOM_HOST_REQUIRED");
+			assertThat(write("PUT", hostCookie, path + "/host", transfer.replace("\"version\":0", "\"version\":1"), 409)
+					.path("error").path("code").asText()).isEqualTo("CONCURRENT_MODIFICATION");
+			write("PUT", hostCookie, path + "/host", transfer, 200);
+			assertThat(get(path, hostCookie, 200).path("data").path("hostNickname").asText())
+					.isEqualTo("다음 방장");
+			assertThat(write("PUT", hostCookie, path + "/host", transfer, 403)
+					.path("error").path("code").asText()).isEqualTo("ROOM_HOST_REQUIRED");
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND type = 'HOST_CHANGED'
+					""", Integer.class, roomId)).isEqualTo(1);
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
+	private JsonNode write(String method, String cookie, String path, String body, int expectedStatus) throws Exception {
+		var response = send(method, cookie, path, body);
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
+		return JsonMapper.builder().build().readTree(response.body());
+	}
+
 	private JsonNode postRoom(String cookie, String body, int expectedStatus) throws Exception {
 		return post(cookie, "/api/rooms", body, expectedStatus);
 	}
@@ -189,10 +231,14 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	}
 
 	private HttpResponse<String> postRaw(String cookie, String path, String body) throws Exception {
+		return send("POST", cookie, path, body);
+	}
+
+	private HttpResponse<String> send(String method, String cookie, String path, String body) throws Exception {
 		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 				.header("Content-Type", "application/json")
 				.header("Cookie", cookie)
-				.POST(HttpRequest.BodyPublishers.ofString(body)).build();
+				.method(method, HttpRequest.BodyPublishers.ofString(body)).build();
 		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 	}
 

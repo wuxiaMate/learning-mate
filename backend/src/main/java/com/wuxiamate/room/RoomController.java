@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +29,7 @@ public class RoomController {
 	private final RoomService roomService;
 	private final RoomAdmission roomAdmission;
 	private final RoomSnapshotService roomSnapshotService;
+	private final RoomAdministration roomAdministration;
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
@@ -58,6 +60,12 @@ public class RoomController {
 	public ApiResponse<RoomEntry.Participation> join(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@Valid @RequestBody RoomJoinRequest request) {
 		return ApiResponse.ok(roomAdmission.join(roomId, userId, request));
+	}
+
+	@PutMapping("/{roomId}/host")
+	public ApiResponse<RoomAdministration.HostTransferResult> transferHost(@LoginUser UUID userId,
+			@PathVariable UUID roomId, @Valid @RequestBody RoomAdministration.HostTransferRequest request) {
+		return ApiResponse.ok(roomAdministration.transferHost(roomId, userId, request));
 	}
 
 	public record Directory(List<RoomSummary> rooms, int totalCount) {

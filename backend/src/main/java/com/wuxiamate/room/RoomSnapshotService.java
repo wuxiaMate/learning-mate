@@ -25,13 +25,14 @@ public class RoomSnapshotService {
 		var summary = roomDao.findSummary(presence.roomId(), userId)
 				.filter(RoomSummary::member)
 				.orElseThrow(RoomSnapshotService::notFound);
+		var room = roomDao.findRoom(roomId).orElseThrow(RoomSnapshotService::notFound);
 		var today = appTime.dayRange(appTime.today());
 		var seats = roomDao.listSeats(roomId, userId, today.from(), today.to());
 		String hostNickname = seats.stream().filter(RoomSnapshot.Seat::host)
 				.map(RoomSnapshot.Seat::nickname).findFirst().orElse("");
 		int studying = (int) seats.stream().filter(seat -> seat.state() == RoomSnapshot.State.STUDYING).count();
 		int achieved = (int) seats.stream().filter(seat -> seat.todaySeconds() >= summary.goalMinutes() * 60L).count();
-		return new RoomSnapshot(summary, hostNickname, roomDao.findPinnedNotice(roomId).orElse(null),
+		return new RoomSnapshot(summary, room.version(), hostNickname, roomDao.findPinnedNotice(roomId).orElse(null),
 				studying, achieved, seats);
 	}
 

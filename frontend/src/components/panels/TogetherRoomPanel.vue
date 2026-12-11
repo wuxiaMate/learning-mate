@@ -1,8 +1,8 @@
 <script setup>
 // 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
-import { errorMessage } from '@/api/errors'
-import { getRoomSnapshot } from '@/api/rooms'
+import { errorCode, errorMessage } from '@/api/errors'
+import { getRoomSnapshot, transferRoomHost } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
@@ -87,6 +87,28 @@ const achieved = computed(() =>
     : seats.value.filter((item) => item && item.today >= room.value.goalHours * HOUR).length,
 )
 const mine = computed(() => rooms.myProfile(room.value))
+const candidates = computed(() => room.value?.members.filter((seat) => !seat.me) ?? [])
+const nextHost = ref('')
+const transferring = ref(false)
+const transferError = ref('')
+
+async function transferHost() {
+  if (!nextHost.value || transferring.value) return
+  transferring.value = true
+  transferError.value = ''
+  try {
+    await transferRoomHost(room.value.id, nextHost.value, room.value.version, controller.signal)
+    if (controller.signal.aborted) return
+    nextHost.value = ''
+    await loadSnapshot()
+  } catch (cause) {
+    if (controller.signal.aborted) return
+    transferError.value = errorMessage(cause, '방장을 넘기지 못했어요.')
+    if (errorCode(cause) === 'CONCURRENT_MODIFICATION') await loadSnapshot()
+  } finally {
+    transferring.value = false
+  }
+}
 
 function clock(ms) {
   const total = Math.floor(ms / 1000)
@@ -153,6 +175,25 @@ function clock(ms) {
       </li>
     </ul>
 
+    <form
+      v-if="room.directoryOnly && room.owned && candidates.length"
+      class="side-form-line"
+      @submit.prevent="transferHost"
+    >
+      <label class="schedule-field">
+        새 방장
+        <select v-model="nextHost">
+          <option value="">멤버 선택</option>
+          <option v-for="seat in candidates" :key="seat.id" :value="seat.id">
+            {{ seat.nickname }}
+          </option>
+        </select>
+      </label>
+      <button class="quiet-button" type="submit" :disabled="!nextHost || transferring">
+        방장 넘기기
+      </button>
+      <p v-if="transferError" class="hint" role="alert">{{ transferError }}</p>
+    </form>
     <footer class="room-footer">
       <p v-if="mine">
         내 자리 <strong>{{ mine.nickname }}</strong>

@@ -52,7 +52,17 @@ public interface RoomDao {
 	void insertParticipation(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
 			@Param("memberId") UUID memberId, @Param("consentedAt") Instant consentedAt, @Param("now") Instant now);
 
-	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status) {
+	Optional<UUID> findTargetUser(@Param("roomId") UUID roomId, @Param("memberId") UUID memberId);
+
+	Optional<UUID> lockTargetUser(@Param("roomId") UUID roomId, @Param("memberId") UUID memberId);
+
+	void updateHost(@Param("roomId") UUID roomId, @Param("hostId") UUID hostId, @Param("now") Instant now);
+
+	void insertHostChanged(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
+			@Param("memberId") UUID memberId, @Param("reason") String reason, @Param("now") Instant now);
+
+	record RoomRow(UUID id, UUID hostId, int capacity, String passwordHash, String nicknameRule, String status,
+			int version) {
 	}
 
 	record ActiveParticipation(UUID id, UUID roomId, Instant videoConsentedAt) {

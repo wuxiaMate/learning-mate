@@ -259,6 +259,91 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')
 })
 
+test('방장이 다른 멤버에게 방장 권한을 넘겨요', async ({ page }) => {
+  await enterYard(page)
+  const room = {
+    id: '9ef4f5fb-56f1-49e2-b1c9-6d47181bc25c',
+    name: '위임 검증 방',
+    category: 'CODING',
+    goalMinutes: 120,
+    capacity: 2,
+    memberCount: 2,
+    studyingCount: 0,
+    member: true,
+  }
+  const hostMemberId = 'a058d47b-d954-4e0c-ac77-bcd850ea2ee8'
+  const guestMemberId = '9527a193-cdf6-48c7-bacd-41a04973de8b'
+  let transferred = false
+  await page.route('**/api/rooms', (route) =>
+    route.fulfill({ json: { success: true, data: { rooms: [room], totalCount: 1 } } }),
+  )
+  await page.route(`**/api/rooms/${room.id}/participations`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          participationId: '80fcce6f-8f66-4b9d-b976-3de14207a0ec',
+          displayMode: 'PET',
+          entry: {
+            room,
+            owned: true,
+            member: { id: hostMemberId, nickname: '청연', petLook: 'WHITE' },
+          },
+        },
+      },
+    }),
+  )
+  await page.route(`**/api/rooms/${room.id}`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          room,
+          roomVersion: transferred ? 1 : 0,
+          hostNickname: transferred ? '새 방장' : '청연',
+          studyingCount: 0,
+          achievedCount: 0,
+          seats: [
+            {
+              id: hostMemberId,
+              nickname: '청연',
+              host: !transferred,
+              me: true,
+              displayMode: 'PET',
+              petLook: 'WHITE',
+              todaySeconds: 0,
+              state: 'IDLE',
+            },
+            {
+              id: guestMemberId,
+              nickname: '새 방장',
+              host: transferred,
+              me: false,
+              displayMode: 'PET',
+              petLook: 'GOLD',
+              todaySeconds: 0,
+              state: 'IDLE',
+            },
+          ],
+        },
+      },
+    }),
+  )
+  await page.route(`**/api/rooms/${room.id}/host`, (route) => {
+    expect(route.request().method()).toBe('PUT')
+    expect(route.request().postDataJSON()).toEqual({ memberId: guestMemberId, version: 0 })
+    transferred = true
+    return route.fulfill({ json: { success: true, data: { memberId: guestMemberId, version: 1 } } })
+  })
+  await openFromNav(page, '문파')
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '위임 검증 방 입장' }).click()
+  await dialog.getByLabel('새 방장').selectOption(guestMemberId)
+  await dialog.getByRole('button', { name: '방장 넘기기' }).click()
+  await expect(dialog.locator('.room-status-meta')).toContainText('방장 새 방장')
+  await expect(dialog.getByRole('button', { name: '방장 넘기기' })).toHaveCount(0)
+})
+
 test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 메시지·영물로 들어가요', async ({
   page,
 }) => {
