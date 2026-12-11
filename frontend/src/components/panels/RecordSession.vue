@@ -2,6 +2,7 @@
 // 수련록의 한 회차: 시작 시각, 이름, 분량을 한 줄에 두고, 펼치면 구간 띠와 내공을 보여요.
 import { computed } from 'vue'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
+import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { recordEvents } from '@/lib/records'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
@@ -10,7 +11,7 @@ import RecordTimeline from './RecordTimeline.vue'
 
 const props = defineProps({
   record: { type: Object, required: true },
-  index: { type: Number, required: true },
+  index: { type: [String, Number], required: true },
   open: { type: Boolean, default: false },
   restoring: { type: Boolean, default: false },
   origin: { type: String, required: true },
@@ -51,6 +52,9 @@ function onSummaryClick(event) {
     </summary>
     <div v-if="open" class="record-inspect">
       <RecordTimeline :events="events" />
+      <p v-if="typeof index === 'string'" class="record-inspect-meta">
+        {{ record.subject || `과목 없음 (${FREE_TRAINING})` }}
+      </p>
       <div class="record-inspect-stats">
         <div class="record-earned">
           <strong>내공 +{{ record.reward ?? 0 }}</strong>
