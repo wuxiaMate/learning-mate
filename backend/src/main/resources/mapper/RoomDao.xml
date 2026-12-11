@@ -95,6 +95,24 @@
         LIMIT 1
     </select>
 
+    <select id="listNotices" resultType="com.wuxiamate.room.RoomNoticeService$NoticeRow">
+        SELECT n.id, COALESCE(m.nickname, '탈퇴한 멤버') AS author, n.body AS text, n.pinned, n.created_at, n.version
+        FROM room_notices n
+        LEFT JOIN room_members m ON m.id = n.author_member_id
+        WHERE n.room_id = #{roomId} AND n.deleted_at IS NULL
+        ORDER BY n.pinned DESC, n.created_at DESC, n.id DESC
+    </select>
+
+    <select id="listNoticeReplies" resultType="com.wuxiamate.room.RoomNoticeService$Reply">
+        SELECT a.id, a.notice_id, a.author_member_id, COALESCE(m.nickname, '탈퇴한 멤버') AS author,
+               a.body AS text, a.created_at
+        FROM room_notices n
+        JOIN room_notice_replies a ON a.notice_id = n.id
+        LEFT JOIN room_members m ON m.id = a.author_member_id
+        WHERE n.room_id = #{roomId} AND n.deleted_at IS NULL AND a.deleted_at IS NULL
+        ORDER BY a.created_at, a.id
+    </select>
+
     <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
         SELECT m.id AS member_id,
                m.display_mode = 'CAMERA' AND p.video_consented_at IS NOT NULL AS camera_allowed

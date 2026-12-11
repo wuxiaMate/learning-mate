@@ -38,6 +38,11 @@ export async function listRoomActivities(id, beforeId, signal) {
   return response.data.data
 }
 
+export async function getRoomNotices(id, signal) {
+  const response = await client.get(`/rooms/${id}/notices`, { signal })
+  return response.data.data
+}
+
 export async function getRoomSnapshot(id, signal) {
   const response = await client.get(`/rooms/${id}`, { signal })
   return response.data.data

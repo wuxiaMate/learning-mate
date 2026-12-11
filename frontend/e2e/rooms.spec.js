@@ -215,6 +215,30 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
     route.fulfill({ json: { success: true, data: entry } }),
   )
+  await page.route(`**/api/rooms/${room.id}/notices`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          room: { ...room, description: '매일 저녁 모여요.', memberCount: 2 },
+          hostNickname: '방장님',
+          nicknameRule: entry.nicknameRule,
+          owned: false,
+          myMemberId: 'seat-me',
+          notices: [
+            {
+              id: 'notice-1',
+              author: '방장님',
+              text: '오늘 공지',
+              pinned: true,
+              createdAt: '2026-12-11T06:10:00Z',
+              replies: [{ id: 'reply-1', author: '다른 멤버', text: '확인했어요.' }],
+            },
+          ],
+        },
+      },
+    }),
+  )
   await page.route(`**/api/rooms/${room.id}/members/me`, (route) => {
     expect(route.request().method()).toBe('PATCH')
     const request = route.request().postDataJSON()
@@ -301,6 +325,18 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await expect(panelTitle(page)).toHaveText('서버 비밀방')
   await expect(dialog.locator('.room-footer')).toContainText('영물로 앉음')
   await expect(dialog.locator('.room-notice-bar')).toContainText('오늘 공지')
+  await dialog.getByRole('button', { name: /방 소개·공지/ }).click()
+  await expect(dialog.locator('.room-board-info')).toContainText('매일 저녁 모여요.')
+  await expect(dialog.locator('.room-board-info')).toContainText('방장님')
+  await expect(dialog.locator('.room-board-info')).toContainText('비밀번호')
+  await expect(dialog.locator('.room-board-info')).toContainText(entry.nicknameRule)
+  await expect(dialog.locator('.room-notice')).toContainText('고정')
+  await expect(dialog.locator('.room-notice time')).toHaveAttribute(
+    'datetime',
+    '2026-12-11T06:10:00Z',
+  )
+  await expect(dialog.locator('.room-replies')).toContainText('확인했어요.')
+  await dialog.getByRole('button', { name: '‹ 수련방으로' }).click()
   await expect(dialog.locator('.room-seat').first()).toContainText('2:00:00')
   await expect(dialog.locator('.room-seat').first()).toContainText('목표 달성')
   await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')

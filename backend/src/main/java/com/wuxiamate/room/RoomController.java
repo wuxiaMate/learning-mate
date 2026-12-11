@@ -34,6 +34,7 @@ public class RoomController {
 	private final RoomSnapshotService roomSnapshotService;
 	private final RoomAdministration roomAdministration;
 	private final RoomActivityService roomActivities;
+	private final RoomNoticeService roomNotices;
 	private final RoomSignalHandler signals;
 
 	@GetMapping
@@ -102,6 +103,13 @@ public class RoomController {
 			@RequestParam(required = false) UUID memberId) {
 		roomAdministration.quit(roomId, userId, memberId);
 		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/{roomId}/notices")
+	public ResponseEntity<ApiResponse<RoomNoticeService.Board>> notices(@LoginUser UUID userId,
+			@PathVariable UUID roomId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(roomNotices.board(roomId, userId)));
 	}
 
 	@GetMapping("/{roomId}/activities")

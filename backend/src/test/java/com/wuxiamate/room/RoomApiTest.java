@@ -67,6 +67,57 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	}
 
 	@Test
+	void noticeBoardReturnsRoomDetailsAndVisibleNoticesToMembers() throws Exception {
+		String host = cookie(user());
+		String guest = cookie(user());
+		String id = postRoom(host, """
+				{"requestKey":"%s","name":"공지 수련방","category":"CODING","goalMinutes":120,
+				 "description":"함께 공부","nicknameRule":"과목 붙이기","firstNotice":"고정 공지"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String room = "/api/rooms/" + id;
+		try {
+			var board = get(room + "/notices", host, 200).path("data");
+			assertThat(board.path("room").path("description").asText()).isEqualTo("함께 공부");
+			assertThat(board.path("nicknameRule").asText()).isEqualTo("과목 붙이기");
+			assertThat(board.path("hostNickname").asText()).isNotBlank();
+			assertThat(board.path("owned").asBoolean()).isTrue();
+			var pinned = board.path("notices").get(0);
+			assertThat(pinned.path("pinned").asBoolean()).isTrue();
+			assertThat(pinned.path("text").asText()).isEqualTo("고정 공지");
+			get(room + "/notices", guest, 404);
+			post(guest, room + "/participations", "{\"nickname\":\"새멤버\"}", 200);
+
+			String member = board.path("myMemberId").asText();
+			String notice = pinned.path("id").asText();
+			jdbcTemplate.update("""
+					INSERT INTO room_notices
+					    (id, room_id, author_member_id, body, created_at, updated_at, deleted_at)
+					VALUES (UUID(), ?, ?, '일반 공지', NOW(6) + INTERVAL 1 DAY, NOW(6), NULL),
+					       (UUID(), ?, ?, '숨김 공지', NOW(6), NOW(6), NOW(6))
+					""", id, member, id, member);
+			jdbcTemplate.update("""
+					INSERT INTO room_notice_replies (id, notice_id, author_member_id, body, created_at, deleted_at)
+					VALUES (UUID(), ?, ?, '둘째', NOW(6), NULL),
+					       (UUID(), ?, ?, '첫째', NOW(6) - INTERVAL 1 MINUTE, NULL),
+					       (UUID(), ?, ?, '숨김 답변', NOW(6), NOW(6))
+					""", notice, member, notice, member, notice, member);
+			var memberBoard = get(room + "/notices", guest, 200).path("data");
+			assertThat(memberBoard.path("owned").asBoolean()).isFalse();
+			var notices = memberBoard.path("notices");
+			assertThat(notices).extracting(item -> item.path("text").asText())
+					.containsExactly("고정 공지", "일반 공지");
+			assertThat(notices.get(0).path("replies")).extracting(item -> item.path("text").asText())
+					.containsExactly("첫째", "둘째");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
 	void checksPasswordAndCapacityAndStoresConsentPerEntry() throws Exception {
 		var host = user();
 		var guest = user();

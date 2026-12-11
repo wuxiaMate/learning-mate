@@ -31,6 +31,10 @@ public interface RoomDao {
 
 	Optional<String> findPinnedNotice(UUID roomId);
 
+	List<RoomNoticeService.NoticeRow> listNotices(UUID roomId);
+
+	List<RoomNoticeService.Reply> listNoticeReplies(UUID roomId);
+
 	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
 			@Param("userId") UUID userId, @Param("participationId") UUID participationId);
 

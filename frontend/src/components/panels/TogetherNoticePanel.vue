@@ -1,6 +1,8 @@
 <script setup>
 // 방 소개와 공지: 방 정보·닉네임 규칙, 방장 공지 작성, 공지마다 멤버 답변
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { errorMessage } from '@/api/errors'
+import { getRoomNotices, ROOM_CATEGORY_LABELS } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { COMMON_NICKNAME_RULES, ROOM_NOTICE_MAX, useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
@@ -10,6 +12,61 @@ const rooms = useRoomsStore()
 const yard = useYardStore()
 
 const room = computed(() => rooms.getRoom(props.itemKey))
+const serverRoom = computed(() => room.value?.directoryOnly)
+const board = ref(null)
+const loading = ref(false)
+const error = ref('')
+const retry = ref(0)
+
+watch(
+  [() => (serverRoom.value ? room.value.id : null), retry],
+  async ([id], _, onCleanup) => {
+    board.value = null
+    error.value = ''
+    loading.value = Boolean(id)
+    if (!id) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const result = await getRoomNotices(id, controller.signal)
+      if (!controller.signal.aborted) board.value = result
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        error.value = errorMessage(cause, '방 소개와 공지를 불러오지 못했어요.')
+    } finally {
+      if (!controller.signal.aborted) loading.value = false
+    }
+  },
+  { immediate: true },
+)
+
+const details = computed(() => {
+  if (!serverRoom.value) {
+    const local = room.value
+    return (
+      local && {
+        ...local,
+        memberCount: rooms.memberCount(local),
+        passwordProtected: !!local.password,
+      }
+    )
+  }
+  if (!board.value) return null
+  const { room: summary, hostNickname, nicknameRule, notices } = board.value
+  return {
+    ...summary,
+    category: ROOM_CATEGORY_LABELS[summary.category],
+    goalHours: summary.goalMinutes / 60,
+    owner: hostNickname,
+    nicknameRule,
+    notices,
+  }
+})
+const formatTime = new Intl.DateTimeFormat('ko-KR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Seoul',
+})
 const mine = computed(() => rooms.myProfile(room.value))
 const isOwner = computed(() => Boolean(room.value?.owned))
 const draft = ref('')
@@ -47,38 +104,50 @@ function reply(notice) {
 </script>
 
 <template>
-  <div v-if="room" class="room-board">
+  <p v-if="loading" class="hint" role="status">방 소개와 공지를 불러오는 중이에요.</p>
+  <p v-else-if="error" class="hint" role="alert">
+    {{ error }}
+    <button type="button" class="quiet-button" @click="retry += 1">다시 시도</button>
+    <button
+      type="button"
+      class="quiet-button"
+      @click="yard.openPanel('together-room', { key: room.id })"
+    >
+      ‹ 수련방으로
+    </button>
+  </p>
+  <div v-else-if="details" class="room-board">
     <aside class="room-board-info">
       <section>
         <h3>방 소개</h3>
-        <p>{{ room.description || '아직 소개가 없어요.' }}</p>
+        <p>{{ details.description || '아직 소개가 없어요.' }}</p>
       </section>
       <dl class="room-board-meta">
         <div>
           <dt>카테고리</dt>
-          <dd>{{ room.category }}</dd>
+          <dd>{{ details.category }}</dd>
         </div>
         <div>
           <dt>하루 목표</dt>
-          <dd>{{ room.goalHours }}시간</dd>
+          <dd>{{ details.goalHours }}시간</dd>
         </div>
         <div>
           <dt>인원</dt>
-          <dd>{{ rooms.memberCount(room) }}/{{ room.capacity }}명</dd>
+          <dd>{{ details.memberCount }}/{{ details.capacity }}명</dd>
         </div>
         <div>
           <dt>방장</dt>
-          <dd>{{ room.owner }}</dd>
+          <dd>{{ details.owner }}</dd>
         </div>
         <div>
           <dt>입장</dt>
-          <dd>{{ room.password ? '비밀번호' : '누구나' }}</dd>
+          <dd>{{ details.passwordProtected ? '비밀번호' : '누구나' }}</dd>
         </div>
       </dl>
       <section class="room-rules">
         <h3>닉네임 규칙</h3>
         <ol>
-          <li v-if="room.nicknameRule" class="room-rule-own">{{ room.nicknameRule }}</li>
+          <li v-if="details.nicknameRule" class="room-rule-own">{{ details.nicknameRule }}</li>
           <li v-for="rule in COMMON_NICKNAME_RULES" :key="rule">{{ rule }}</li>
         </ol>
       </section>
@@ -87,9 +156,9 @@ function reply(notice) {
     <section class="room-board-notices" aria-labelledby="room-notices-title">
       <header class="side-section-heading">
         <h3 id="room-notices-title">공지와 답변</h3>
-        <small>{{ room.notices.length }}개</small>
+        <small>{{ details.notices.length }}개</small>
       </header>
-      <form v-if="isOwner" class="room-notice-compose" @submit.prevent.stop="post">
+      <form v-if="!serverRoom && isOwner" class="room-notice-compose" @submit.prevent.stop="post">
         <label class="schedule-field">
           <span>멤버에게 알릴 공지 <small>(방장)</small></span>
           <textarea
@@ -104,7 +173,7 @@ function reply(notice) {
       </form>
       <ol class="room-notices">
         <li
-          v-for="notice in room.notices"
+          v-for="notice in details.notices"
           :key="notice.id"
           class="room-notice"
           :data-notice="notice.id"
@@ -112,16 +181,19 @@ function reply(notice) {
           <p class="room-notice-head">
             <span v-if="notice.pinned" class="room-tag">고정</span>
             <strong>{{ notice.author }}</strong>
-            <time>{{ notice.at }}</time>
+            <time v-if="notice.createdAt" :datetime="notice.createdAt">{{
+              formatTime.format(new Date(notice.createdAt))
+            }}</time>
+            <time v-else>{{ notice.at }}</time>
           </p>
           <p class="room-notice-body">{{ notice.text }}</p>
           <ul v-if="notice.replies.length" class="room-replies">
-            <li v-for="(item, index) in notice.replies" :key="index">
+            <li v-for="(item, index) in notice.replies" :key="item.id ?? index">
               <strong>{{ item.author }}</strong>
               <span>{{ item.text }}</span>
             </li>
           </ul>
-          <form class="room-reply" @submit.prevent.stop="reply(notice)">
+          <form v-if="!serverRoom" class="room-reply" @submit.prevent.stop="reply(notice)">
             <input
               v-model="replies[notice.id]"
               name="reply"
@@ -134,7 +206,7 @@ function reply(notice) {
           </form>
         </li>
       </ol>
-      <p v-if="!room.notices.length" class="hint">아직 공지가 없어요.</p>
+      <p v-if="!details.notices.length" class="hint">아직 공지가 없어요.</p>
     </section>
 
     <div class="schedule-actions room-board-actions">
