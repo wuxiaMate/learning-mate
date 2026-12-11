@@ -444,8 +444,15 @@ export const useJournalStore = defineStore('journal', () => {
 
   /** 1초보다 짧은 수련은 남기지 않아요. 이미 들어 있는 기록이면 다시 저장만 해요. */
   function addRecord(record) {
-    if (record.duration < 1000) return true
-    if (records.includes(record)) return save()
+    if (record.status === 'DISCARDED' || (record.duration < 1000 && record.status !== 'ENDED')) {
+      return true
+    }
+    if (
+      records.includes(record) ||
+      (record.sessionId && records.some((entry) => entry.sessionId === record.sessionId))
+    ) {
+      return save()
+    }
     if (record.exam) record.examName = examName(record.exam, record.examName)
     records.push(record)
     if (!save()) {

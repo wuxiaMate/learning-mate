@@ -37,6 +37,7 @@ const navigation = ref(null)
 const sessionBar = ref(null)
 const prepareButton = ref(null)
 let focusDayTimer
+let sessionHeartbeat
 
 const environment = computed(() => {
   const session = training.session
@@ -88,9 +89,18 @@ async function visitYard() {
   prepareButton.value?.focus({ preventScroll: true })
 }
 
-// 두루마리를 닫으면 열기 전의 자리, 탐색의 현재 항목, 수련 조작이나 폐관 수련 버튼 순으로 초점을 돌려요.
-function onPanelClosed(target) {
-  if (target) {
+// 입관·이어하기 뒤에는 수련 조작으로, 그 외에는 두루마리를 열었던 자리로 초점을 돌려요.
+async function onPanelClosed(target) {
+  await nextTick()
+  if (
+    training.sceneActive &&
+    training.session &&
+    ['prepare', 'breathing', 'recovery'].includes(yard.panel.name)
+  ) {
+    sessionBar.value?.focusPrimary()
+    return
+  }
+  if (target?.getClientRects().length) {
     target.focus({ preventScroll: true })
     return
   }
@@ -114,25 +124,48 @@ function onKeydown(event) {
 }
 
 function onPageHide() {
+  training.pauseServerSession('HIDDEN', false)
   training.save()
+  void training.syncSessionEvents({ keepalive: true })
+}
+
+function onVisibilityChange() {
+  journal.syncFocusDay()
+  if (document.hidden) training.pauseServerSession('HIDDEN')
+}
+
+function onOnline() {
+  if (!document.hidden) void training.syncSessionEvents({ heartbeat: true })
+}
+
+function onOffline() {
+  training.pauseServerSession('OFFLINE', false)
 }
 
 onMounted(() => {
   if (owner) void subjects.refresh()
   if (owner) void exams.refresh()
   if (owner) void journal.refreshDailyGoals()
+  if (owner && !training.sceneActive) void yard.checkTraining()
   focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)
-  document.addEventListener('visibilitychange', journal.syncFocusDay)
+  sessionHeartbeat = window.setInterval(onOnline, 30_000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
   yardElement.value?.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
+  yard.cancelTrainingLookup()
   window.clearInterval(focusDayTimer)
-  document.removeEventListener('visibilitychange', journal.syncFocusDay)
+  window.clearInterval(sessionHeartbeat)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
   stopAmbience?.()
   stopAmbience = undefined
 })
@@ -208,6 +241,12 @@ onBeforeUnmount(() => {
         :hidden="!training.sceneActive || !training.session"
         @visit-yard="visitYard"
       />
+      <p v-if="training.eventSyncMessage && !yard.panel.open" class="hint" role="status">
+        {{ training.eventSyncMessage }}
+      </p>
+      <p v-if="yard.recoveryError && !yard.panel.open" class="hint" role="alert">
+        {{ yard.recoveryError }}
+      </p>
     </footer>
   </main>
 

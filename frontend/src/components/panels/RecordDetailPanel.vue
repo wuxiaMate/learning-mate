@@ -34,7 +34,7 @@ function back() {
 
 // 방금 마친 수련이면 저장 실패 안내, 계획 완료 처리, 다음 계획 수련 준비를 보여 줘요.
 const finish = computed(() => {
-  if (!finished || !training.result) return null
+  if (!finished || !training.result || training.result.entry.status === 'DISCARDED') return null
   const { entry: record, saved, completed } = training.result
   const plan = saved ? journal.getPlan(record.planId) : undefined
   const next = saved && record.target !== null ? journal.nextPlan(record.planId) : undefined
@@ -56,7 +56,8 @@ function retry() {
   >
     {{ backLabel }}
   </button>
-  <div class="record-detail-body">
+  <p v-if="entry?.status === 'DISCARDED'" class="hint">1초 미만 수련은 수련록에 남기지 않아요.</p>
+  <div v-else class="record-detail-body">
     <RoundDetail :record="entry ?? null" :index="index" />
   </div>
   <div class="side-inline-links" data-record-finish-actions :hidden="!finish || finish.hidden">

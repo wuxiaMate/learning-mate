@@ -2,7 +2,8 @@
 // 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 장소, 배경음, 과목, 집중 시간) → 카메라 배치 안내
 // 카메라가 연결되어야 다음 단계로 넘어가고 수련을 시작할 수 있어요. (시안 training-setup.js)
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
-import { errorMessage } from '@/api/errors'
+import { errorCode, errorMessage } from '@/api/errors'
+import { clearSessionStart, prepareSessionStart, startFocusSession } from '@/api/sessions'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { usePlansForDate } from '@/composables/usePlansForDate'
 import { placeImages } from '@/lib/assets'
@@ -20,11 +21,13 @@ import {
 } from '@/lib/setup'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useExamStore } from '@/stores/exams'
+import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
 const props = defineProps(PANEL_PROPS)
+const auth = useAuthStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
 const exams = useExamStore()
@@ -42,6 +45,7 @@ const preview = ref(null)
 const step = ref(0)
 const starting = ref(false)
 const subjectError = ref('')
+const startError = ref('')
 const STEPS = ['intro', 'environment', 'guide']
 const configuring = computed(() => STEPS[step.value] === 'environment')
 const defaultName = breathing ? '운기 조식' : '폐관 수련'
@@ -241,46 +245,87 @@ async function submit() {
     return
   }
   subjectError.value = ''
+  startError.value = ''
   starting.value = true
-  let linked
+  const owner = auth.user?.id
   try {
-    linked = await subjects.link(form.subject)
-  } catch (cause) {
-    if (active) {
-      subjectError.value = errorMessage(cause, '과목을 연결하지 못했어요.')
-      await showStep(1)
+    let linked
+    try {
+      linked = await subjects.link(form.subject)
+    } catch (cause) {
+      if (active) {
+        subjectError.value = errorMessage(cause, '과목을 연결하지 못했어요.')
+        await showStep(1)
+      }
+      return
     }
-    return
+
+    if (!active || !hasLiveCamera() || auth.user?.id !== owner) return
+    const selected = {
+      place: form.place,
+      sound: form.sound,
+      volume: Number(form.volume),
+      skyTime: form.skyTime,
+      incense: form.incense,
+    }
+    const name = form.name.trim() || defaultName
+    const selectedPlan = plan.value
+    const request = prepareSessionStart(owner, {
+      title: name,
+      kind: breathing ? 'BREATHING' : 'SECLUSION',
+      targetSeconds: duration === null ? null : duration * 60,
+      placeCode: selected.place.toUpperCase(),
+      ...(selectedPlan?.startsAt ? { planId: selectedPlan.id } : {}),
+    })
+
+    let session
+    try {
+      session = await startFocusSession(request)
+    } catch (cause) {
+      if ([400, 409].includes(cause.response?.status)) clearSessionStart(owner, request)
+      if (active && errorCode(cause) === 'SESSION_ALREADY_ACTIVE' && (await yard.checkTraining()))
+        return
+      throw cause
+    }
+    if (!active || auth.user?.id !== owner) return
+    if (session.status !== 'ACTIVE') {
+      clearSessionStart(owner, request)
+      startError.value = '이전 수련은 이미 끝났어요. 시작을 다시 눌러 주세요.'
+      return
+    }
+    if (!hasLiveCamera()) {
+      startError.value = '카메라를 다시 연결한 뒤 시작을 다시 눌러 주세요.'
+      return
+    }
+
+    journal.settings.trainingSetup = {
+      ...journal.settings.trainingSetup,
+      [kind]: { minutes: duration, ...linked, deviceId, environment: selected },
+    }
+    journal.save()
+    yard.startSession({
+      name: session.title,
+      ...linked,
+      tag: selectedPlan?.tag,
+      exam: form.exam,
+      examName: journal.examName(
+        form.exam,
+        linkedExam.value?.id === form.exam ? linkedExam.value.name : undefined,
+      ),
+      planId: session.planId ?? selectedPlan?.id,
+      target: session.targetSeconds === null ? null : session.targetSeconds * 1000,
+      environment: selected,
+      sessionId: session.id,
+      startedAt: Date.parse(session.startedAt),
+    })
+    clearSessionStart(owner, request)
+    stopPreview()
+  } catch (cause) {
+    if (active)
+      startError.value = errorMessage(cause, '입관을 확인하지 못했어요. 다시 시도해 주세요.')
   } finally {
     starting.value = false
   }
-  if (!active || !hasLiveCamera()) return
-  const selected = {
-    place: form.place,
-    sound: form.sound,
-    volume: Number(form.volume),
-    skyTime: form.skyTime,
-    incense: form.incense,
-  }
-  journal.settings.trainingSetup = {
-    ...journal.settings.trainingSetup,
-    [kind]: { minutes: duration, ...linked, deviceId, environment: selected },
-  }
-  journal.save()
-  yard.startSession({
-    name: form.name.trim() || defaultName,
-    ...linked,
-    tag: plan.value?.tag,
-    exam: form.exam,
-    examName: journal.examName(
-      form.exam,
-      linkedExam.value?.id === form.exam ? linkedExam.value.name : undefined,
-    ),
-    planId: plan.value?.id,
-    target: duration === null ? null : duration * 60000,
-    environment: selected,
-  })
-  stopPreview()
 }
 
 onBeforeUnmount(() => {
@@ -522,6 +567,7 @@ onBeforeUnmount(() => {
       </p>
     </section>
 
+    <p v-if="startError" class="hint" role="alert">{{ startError }}</p>
     <div class="prepare-actions">
       <button
         class="quiet-button"

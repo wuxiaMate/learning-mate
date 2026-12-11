@@ -38,6 +38,19 @@ public class SessionEvent extends BaseTimeEntity {
 		this.id = UuidV7.next();
 	}
 
+	public static SessionEvent record(UUID sessionId, UUID eventId, int seq, EventType type,
+			EventSource source, EventReason reason, Instant occurredAt, Instant receivedAt) {
+		SessionEvent event = new SessionEvent(receivedAt);
+		event.sessionId = sessionId;
+		event.eventId = eventId;
+		event.seq = seq;
+		event.type = type;
+		event.source = source;
+		event.reason = reason;
+		event.occurredAt = occurredAt;
+		return event;
+	}
+
 	public static SessionEvent start(FocusSession session) {
 		SessionEvent event = new SessionEvent(session.getCreatedAt());
 		event.sessionId = session.getId();

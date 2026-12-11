@@ -64,6 +64,13 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
 
   await expect(yard).toHaveClass(/focus-mode/)
   expect(api.subjects).toEqual([expect.objectContaining({ name: '알고리즘' })])
+  expect(api.calls.find(({ type }) => type === 'start-session').body).toMatchObject({
+    kind: 'SECLUSION',
+    placeCode: 'WATERFALL',
+    targetSeconds: 1500,
+    clientPlatform: 'PC_WEB',
+    clientAppVersion: expect.any(String),
+  })
   await expect(yard).toHaveAttribute('aria-label', '폐관 수련')
   await expect(page.locator('[data-static-place="waterfall"]')).toBeVisible()
   await expect(page.locator('.yard-top')).toBeHidden()
@@ -100,7 +107,8 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
     '마지막 저장',
   ])
   await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('10분')
-  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(dialog).toBeHidden()
   await expect(yard).toHaveClass(/focus-mode/)
   await expect(bar.getByRole('button', { name: '일시정지' })).toBeFocused()
 
@@ -130,9 +138,9 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   ])
   await expect(body.locator('.record-detail-metrics dd')).toHaveText([
     '25분',
-    '25분',
-    '100%',
-    '+30 (폐관 보너스 +5)',
+    '26분',
+    '104%',
+    '+31 (폐관 보너스 +5)',
   ])
   await expect(body.locator('.record-segments span')).toHaveCount(3)
   await expect(body.locator('.record-legend span')).toHaveText(['집중', '일시정지'])
@@ -152,15 +160,16 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   ])
   const finish = dialog.locator('[data-record-finish-actions]')
   await expect(finish.getByRole('button', { name: '계획 완료 처리' })).toBeHidden()
+  expect(api.activeSession).toBeNull()
   await finish.getByRole('button', { name: '다음 계획 수련 준비 ›' }).click()
   await expect(panelTitle(page)).toHaveText('폐관 수련')
   await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#status-today-duration')).toHaveText('1시간 51분')
+  await expect(page.locator('#status-today-duration')).toHaveText('1시간 52분')
   await openFromNav(page, '수련 일정')
   const record = dialog.locator('.schedule-record', { hasText: '폐관 수련' })
   await expect(record).toContainText('계획 없이 한 수련')
-  await expect(record).toContainText('25분')
+  await expect(record).toContainText('26분')
 })
 
 test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패널티, 계획 완료 처리', async ({
@@ -193,7 +202,8 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   ).toHaveText('수련 중')
   await page.keyboard.press('Escape')
   await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
-  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(dialog).toBeHidden()
   await page.keyboard.press('Escape')
   await dialog.getByRole('button', { name: '출관' }).click()
 
@@ -299,11 +309,11 @@ test('새로고침해도 하던 수련을 일시정지 상태로 되살려요', 
   await expect(page.locator('main.yard')).not.toHaveClass(/focus-mode/)
   await expect(page.locator('#status-today-duration')).toHaveText('1시간 33분')
 
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')
   await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('7분')
-  await dialog.getByRole('button', { name: '수련 이어하기' }).click()
+  await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(dialog).toBeHidden()
   await expect(page.locator('#elapsed')).toHaveText('07:00')
   await page.clock.fastForward('01:00')
   await expect(page.locator('#elapsed')).toHaveText('08:00')
@@ -355,4 +365,215 @@ test('과목을 고르지 않으면 수련 환경에서 멈춰요', async ({ pag
   expect(
     await dialog.locator('input[name="subject"]').evaluate((input) => input.validity.valueMissing),
   ).toBe(true)
+})
+
+test('입관 응답을 받지 못하면 같은 요청으로 재시도해요', async ({ page }) => {
+  const api = await enterYard(page, { paused: true })
+  let firstRequest
+  await page.route('**/api/sessions', async (route) => {
+    if (firstRequest) {
+      await route.fallback()
+      return
+    }
+    firstRequest = route.request().postDataJSON()
+    await route.abort('failed')
+  })
+
+  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
+  await selectSubject(page, '알고리즘', dialog)
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '시작' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    '입관을 확인하지 못했어요. 다시 시도해 주세요.',
+  )
+  await expect(page.locator('main.yard')).not.toHaveClass(/focus-mode/)
+  await dialog.getByRole('button', { name: '시작' }).click()
+  await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
+  expect(api.calls.find(({ type }) => type === 'start-session').body).toEqual(firstRequest)
+  expect(firstRequest).toMatchObject({ kind: 'BREATHING', targetSeconds: null })
+})
+
+test('서버의 같은 기기 수련을 로컬 기록 없이 복구하고 오래 끊긴 시간과 카메라 오류를 안내해요', async ({
+  page,
+}) => {
+  const api = await enterYard(page, { paused: true })
+  const device = await page.evaluate(() => localStorage.getItem('learning-mate-client-device-id'))
+  const began = new Date('2026-12-02T12:00:00+09:00').toISOString()
+  api.activeSession = {
+    id: '660ab044-0707-430b-b21b-7d1296a5af7f',
+    clientDeviceId: device,
+    title: '서버에 남은 수련',
+    startedAt: began,
+    lastSeenAt: new Date('2026-12-02T12:02:00+09:00').toISOString(),
+    focusSecondsSoFar: 120,
+    targetSeconds: null,
+    placeCode: 'PLUM',
+  }
+  await page.reload()
+  const dialog = panel(page)
+  await expect(dialog.getByRole('heading', { name: '서버에 남은 수련' })).toBeVisible()
+  await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('2분')
+  await expect(
+    dialog.getByText('2분 넘게 연결되지 않은 시간은 순공에 포함하지 않았어요.'),
+  ).toBeVisible()
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new DOMException('denied', 'NotAllowedError'))
+  })
+  await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    '카메라 권한과 연결을 확인한 뒤 다시 시도해 주세요.',
+  )
+  await expect(page.locator('main.yard')).not.toHaveClass(/focus-mode/)
+
+  // 이전 새로고침에서 저장한 시각이 있어도 서버 공백을 안내해요.
+  await page.reload()
+  await expect(dialog.locator('#recovery-totals dd').first()).toHaveText('2분')
+  await expect(
+    dialog.getByText('2분 넘게 연결되지 않은 시간은 순공에 포함하지 않았어요.'),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(page.locator('#elapsed')).toHaveText('02:00')
+  await page.clock.runFor(3000)
+  await expect(page.locator('#elapsed')).toHaveText('02:03')
+})
+
+test('입관 중 다른 기기에 먼저 생성된 수련은 안내만 표시해요', async ({ page }) => {
+  const api = await enterYard(page)
+  await page.route('**/api/sessions', async (route) => {
+    api.activeSession = { clientDeviceId: '다른 기기' }
+    await route.fallback()
+  })
+  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+  await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
+  await selectSubject(page, '알고리즘', dialog)
+  await dialog.getByRole('button', { name: '다음' }).click()
+  await dialog.getByRole('button', { name: '시작' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('다른 기기에서 수련 중이에요.')
+  await expect(dialog.getByRole('button', { name: '카메라 확인 후 이어하기' })).toHaveCount(0)
+})
+
+test('출관 응답을 잃으면 새로고침 뒤 같은 시각으로 재시도하고 다시 입관할 수 있어요', async ({
+  page,
+}) => {
+  const api = await enterYard(page, { paused: true })
+  let firstEnd
+  await page.route('**/api/sessions/*/end', async (route) => {
+    if (!firstEnd) {
+      firstEnd = route.request().postDataJSON().endedAt
+      await route.abort('failed')
+      return
+    }
+    await route.fallback()
+  })
+  await startTraining(page, { kind: 'breathing', subject: '알고리즘' })
+  const firstSession = api.activeSession.id
+  await page.clock.fastForward('02:00')
+  const bar = page.locator('.session-bar')
+  await bar.getByRole('button', { name: '마치기', exact: true }).click()
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '마치기', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    '출관을 확인하지 못했어요. 다시 시도해 주세요.',
+  )
+  await expect(dialog.getByRole('button', { name: '계속 재기' })).toBeDisabled()
+
+  await page.reload()
+  await expect(panelTitle(page)).toHaveText('운기 조식을 마칠까요?')
+  await dialog.getByRole('button', { name: '마치기', exact: true }).click()
+  await expect(panelTitle(page)).toHaveText('수련 상세')
+  expect(api.calls.filter(({ type }) => type === 'end-session')).toEqual([
+    {
+      type: 'end-session',
+      sessionId: firstSession,
+      clientDeviceId: await page.evaluate(() =>
+        localStorage.getItem('learning-mate-client-device-id'),
+      ),
+      endedAt: firstEnd,
+    },
+  ])
+  expect(api.activeSession).toBeNull()
+  await dialog.getByRole('button', { name: '창 닫기' }).click()
+  await startTraining(page, { kind: 'breathing', subject: '알고리즘' })
+  expect(api.activeSession.id).not.toBe(firstSession)
+})
+
+test('1초 미만 수련을 마치면 수련록에 남기지 않아요', async ({ page }) => {
+  const api = await enterYard(page, { paused: true })
+  await startTraining(page, { kind: 'breathing', subject: '알고리즘' })
+  await page.locator('.session-bar').getByRole('button', { name: '마치기', exact: true }).click()
+  const dialog = panel(page)
+  await dialog.getByRole('button', { name: '마치기', exact: true }).click()
+  await expect(dialog.getByText('1초 미만 수련은 수련록에 남기지 않아요.')).toBeVisible()
+  expect(api.activeSession).toBeNull()
+})
+
+test('저장했던 수련이 자동 종료됐으면 새로고침할 때 서버 결과를 보여 줘요', async ({ page }) => {
+  const api = await enterYard(page, { paused: true })
+  await startTraining(page, { kind: 'breathing', subject: '알고리즘' })
+  api.autoEndedSession = {
+    ...api.activeSession,
+    focusSeconds: 120,
+    endReason: 'CONNECTION_LOST',
+  }
+  api.activeSession = null
+  await page.reload()
+  const dialog = panel(page)
+  await expect(panelTitle(page)).toHaveText('자동 종료된 수련 결과')
+  await expect(dialog.getByText('연결이 오래 끊겨 수련이 자동으로 끝났어요.')).toBeVisible()
+  await expect(dialog.getByText('2분', { exact: true })).toBeVisible()
+})
+
+test('수련 이벤트를 즉시 재전송하고 빈 하트비트와 페이지 종료 이벤트를 보내요', async ({
+  page,
+}) => {
+  const api = await enterYard(page, { paused: true })
+  await startTraining(page, { kind: 'breathing', subject: '알고리즘' })
+  await page.clock.fastForward(30_000)
+  const batches = () =>
+    api.calls.filter(({ type }) => type === 'session-events').map(({ body }) => body)
+  await expect.poll(() => batches().some(({ events }) => !events.length)).toBe(true)
+
+  let lost
+  await page.route('**/api/sessions/*/events', async (route) => {
+    const body = route.request().postDataJSON()
+    if (!lost && body.events[0]?.type === 'PAUSE') {
+      lost = body.events[0]
+      await route.abort('failed')
+      return
+    }
+    await route.fallback()
+  })
+  const bar = page.locator('.session-bar')
+  await bar.getByRole('button', { name: '일시정지', exact: true }).click()
+  await expect(page.getByText('연결이 끊겨 일시정지했어요.')).toBeVisible()
+  expect(lost).toMatchObject({ type: 'PAUSE', source: 'USER' })
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => batches().flatMap(({ events }) => events)).toContainEqual(lost)
+
+  await bar.getByRole('button', { name: '이어서 수련', exact: true }).click()
+  await expect
+    .poll(() => batches().flatMap(({ events }) => events))
+    .toContainEqual(expect.objectContaining({ type: 'FOCUS', source: 'USER' }))
+  await page.evaluate(() => {
+    const fetch = window.fetch.bind(window)
+    window.fetch = (input, options) => {
+      if (options?.keepalive && String(input).endsWith('/events')) {
+        document.documentElement.dataset.eventKeepalive = 'true'
+      }
+      return fetch(input, options)
+    }
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+  })
+  await expect(page.locator('html')).toHaveAttribute('data-event-keepalive', 'true')
+  await expect
+    .poll(() => batches().flatMap(({ events }) => events))
+    .toContainEqual(expect.objectContaining({ type: 'PAUSE', source: 'SYSTEM', reason: 'HIDDEN' }))
 })

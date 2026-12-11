@@ -3,11 +3,13 @@ package com.wuxiamate.focus.dto.response;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wuxiamate.focus.dto.FocusSession;
 import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.focus.enums.SessionPlace;
 import com.wuxiamate.focus.enums.SessionState;
 import com.wuxiamate.focus.enums.SessionStatus;
+import com.wuxiamate.focus.service.FocusSessionService.ActiveResult;
 
 public record StartFocusSessionResponse(
 		UUID id,
@@ -19,12 +21,22 @@ public record StartFocusSessionResponse(
 		Integer targetSeconds,
 		SessionPlace placeCode,
 		Instant startedAt,
-		UUID planId) {
+		UUID planId,
+		Instant lastSeenAt,
+		@JsonInclude(JsonInclude.Include.NON_NULL) Integer focusSecondsSoFar) {
 
 	public static StartFocusSessionResponse from(FocusSession session) {
+		return from(session, null);
+	}
+
+	public static StartFocusSessionResponse fromActive(ActiveResult result) {
+		return from(result.session(), result.focusSecondsSoFar());
+	}
+
+	private static StartFocusSessionResponse from(FocusSession session, Integer focusSecondsSoFar) {
 		return new StartFocusSessionResponse(
 				session.getId(), session.getRoundNo(), session.getKind(), session.getStatus(),
 				session.getCurrentState(), session.getTitle(), session.getTargetSeconds(),
-				session.getPlaceCode(), session.getStartedAt(), session.getPlanId());
+				session.getPlaceCode(), session.getStartedAt(), session.getPlanId(), session.getLastSeenAt(), focusSecondsSoFar);
 	}
 }

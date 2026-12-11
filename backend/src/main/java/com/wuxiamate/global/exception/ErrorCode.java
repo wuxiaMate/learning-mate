@@ -28,10 +28,13 @@ public enum ErrorCode {
     PLAN_OCCURRENCE_PROTECTED(HttpStatus.CONFLICT, "지난 반복 계획이나 이미 수련한 계획은 삭제할 수 없어요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
-    SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),
     SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "수련을 찾을 수 없어요."),
+    SESSION_ON_OTHER_DEVICE(HttpStatus.CONFLICT, "다른 기기에서 수련 중이에요."),
+    SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),
     SESSION_REWARD_NOT_FOUND(HttpStatus.NOT_FOUND, "저장된 수련 보상을 찾을 수 없어요."),
     SESSION_REWARD_NOT_READY(HttpStatus.CONFLICT, "수련 결과가 아직 확정되지 않았어요."),
+    SESSION_ALREADY_ENDED(HttpStatus.CONFLICT, "이미 끝난 수련이에요."),
+    INVALID_EVENT_TIME(HttpStatus.BAD_REQUEST, "수련 이벤트 시각을 확인해 주세요."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요.");
 

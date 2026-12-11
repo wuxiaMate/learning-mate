@@ -1,0 +1,38 @@
+# errors.js
+
+[원본 파일](../../../frontend/src/api/errors.js)
+
+## 역할과 변경 내용
+
+수련을 찾을 수 없는 상황과 다른 기기의 수련 충돌에 대응하는 한국어 메시지를 등록한다.
+
+## 핵심 코드
+
+```javascript
+// 수정 또는 추가
+const MESSAGES = {
+  UNSUPPORTED_PROVIDER: '지원하지 않는 로그인 제공자예요.',
+  INVALID_OAUTH_STATE: '로그인을 처음부터 다시 시도해 주세요.',
+  OAUTH_FAILED: '소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요.',
+  OAUTH_PROVIDER_ERROR: '소셜 로그인 제공자에 연결할 수 없어요.',
+  OAUTH_NOT_CONFIGURED: '이 소셜 로그인을 아직 사용할 수 없어요.',
+  SIGNUP_SESSION_EXPIRED: '가입 시간이 만료됐어요. 로그인부터 다시 해 주세요.',
+  SOCIAL_ACCOUNT_ALREADY_LINKED: '이미 가입된 계정이에요. 다시 로그인해 주세요.',
+  RECOVERY_SESSION_EXPIRED: '복구할 수 있는 시간이 지났어요. 로그인부터 다시 해 주세요.',
+  TERMS_AGREEMENT_REQUIRED: '약관 동의부터 해 주세요.',
+  REQUIRED_TERMS_NOT_AGREED: '필수 항목에 모두 동의해 주세요.',
+  TERMS_VERSION_OUTDATED: '약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요.',
+  VALIDATION_FAILED: '입력값을 확인해 주세요.',
+  UNAUTHENTICATED: '로그인이 필요해요.',
+  NICKNAME_TAKEN: '이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요.',
+  USER_NOT_FOUND: '사용자를 찾을 수 없어요.',
+  SUBJECT_NOT_FOUND: '과목을 찾을 수 없어요.',
+  SUBJECT_NAME_TAKEN: '같은 이름의 과목이 있어요.',
+  SESSION_ALREADY_ACTIVE: '이미 진행 중인 수련이 있어요.',
+  SESSION_NOT_FOUND: '수련을 찾을 수 없어요.',
+  SESSION_ON_OTHER_DEVICE: '다른 기기에서 수련 중이에요.',
+  SUBJECT_LIMIT: '과목이 너무 많아요.',
+  NOT_FOUND: '찾을 수 없는 주소예요.',
+  METHOD_NOT_ALLOWED: '지원하지 않는 요청이에요.',
+  CONCURRENT_MODIFICATION: '다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요.',
+```

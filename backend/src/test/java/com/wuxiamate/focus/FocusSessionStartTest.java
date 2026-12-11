@@ -73,6 +73,12 @@ class FocusSessionStartTest {
 		assertThat(replayed.session().getId()).isEqualTo(created.session().getId());
 		assertThat(replayed.session().getStartedAt()).isEqualTo(created.session().getStartedAt());
 		assertThat(replayed.session().getRoundNo()).isEqualTo(1);
+		assertThat(replayed.session().getClientPlatform()).isEqualTo("PC_WEB");
+		assertThat(replayed.session().getClientAppVersion()).isEqualTo("test-build");
+		assertThat(jdbc.queryForMap("SELECT client_platform, client_app_version FROM focus_sessions WHERE id = ?",
+				created.session().getId().toString()))
+				.containsEntry("client_platform", "PC_WEB")
+				.containsEntry("client_app_version", "test-build");
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM session_events WHERE session_id = ? AND type = 'START'",
 				Integer.class, created.session().getId().toString())).isEqualTo(1);
 		assertThatThrownBy(() -> focusSessionService.start(userId, request(request.clientKey(), UUID.randomUUID())))
@@ -110,6 +116,45 @@ class FocusSessionStartTest {
 				Integer.class, sessionId)).isZero();
 	}
 
+	@Test
+	void 활성_수련은_내_계정과_시작한_기기에서만_조회한다() {
+		UUID deviceId = UUID.randomUUID();
+		assertThat(focusSessionService.active(userId, deviceId)).isEmpty();
+		var started = focusSessionService.start(userId, request(UUID.randomUUID(), deviceId)).session();
+
+		assertThat(focusSessionService.active(userId, deviceId))
+				.map(result -> result.session().getId()).contains(started.getId());
+		assertThat(focusSessionService.active(UUID.randomUUID(), deviceId)).isEmpty();
+		assertThatThrownBy(() -> focusSessionService.active(userId, UUID.randomUUID()))
+				.isInstanceOfSatisfying(BusinessException.class,
+						error -> assertThat(error.code()).isEqualTo(ErrorCode.SESSION_ON_OTHER_DEVICE));
+	}
+
+	@Test
+	void 자동_종료된_결과는_수련_소유자에게만_반환한다() {
+		UUID deviceId = UUID.randomUUID();
+		var started = focusSessionService.start(userId, request(UUID.randomUUID(), deviceId)).session();
+		assertThatThrownBy(() -> focusSessionService.autoEnded(userId, started.getId()))
+				.isInstanceOfSatisfying(BusinessException.class,
+						error -> assertThat(error.code()).isEqualTo(ErrorCode.SESSION_NOT_FOUND));
+
+		jdbc.update("""
+				UPDATE focus_sessions
+				SET status = 'ENDED', ended_at = started_at, end_reason = 'CONNECTION_LOST',
+					focus_seconds = 0, calc_version = 1
+				WHERE id = ?
+				""", started.getId().toString());
+
+		assertThat(focusSessionService.active(userId, deviceId)).isEmpty();
+		var ended = focusSessionService.autoEnded(userId, started.getId());
+		assertThat(ended.getEndedAt()).isEqualTo(started.getStartedAt());
+		assertThat(ended.getFocusSeconds()).isZero();
+		assertThat(ended.getEndReason()).isEqualTo("CONNECTION_LOST");
+		assertThatThrownBy(() -> focusSessionService.autoEnded(UUID.randomUUID(), started.getId()))
+				.isInstanceOfSatisfying(BusinessException.class,
+						error -> assertThat(error.code()).isEqualTo(ErrorCode.SESSION_NOT_FOUND));
+	}
+
 	private String startAfter(CountDownLatch startTogether) throws InterruptedException {
 		startTogether.await();
 		try {
@@ -124,6 +169,6 @@ class FocusSessionStartTest {
 		var startedAt = OffsetDateTime.ofInstant(Instant.now().minusSeconds(10), ZoneOffset.ofHours(9))
 				.withNano(123_456_789);
 		return new StartFocusSessionRequest(clientKey, deviceId, SessionKind.SECLUSION,
-				"집중 수련", 120, SessionPlace.CAVE, startedAt, null);
+				"집중 수련", 120, SessionPlace.CAVE, startedAt, "PC_WEB", "test-build", null);
 	}
 }

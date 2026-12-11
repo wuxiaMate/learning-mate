@@ -1,6 +1,9 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { scheduleDate } from '@/lib/plans'
+import { errorCode, errorMessage } from '@/api/errors'
+import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
+import { useAuthStore } from './auth'
 import { useJournalStore } from './journal'
 import { useTrainingStore } from './training'
 
@@ -14,6 +17,9 @@ export const PANEL_TITLES = {
   schedule: '수련 일정',
   stats: '순공 통계',
   recovery: '진행 중인 수련 복구',
+  'recovery-other-device': '진행 중인 수련',
+  'recovery-awaiting-end': '서버에 남아 있는 수련',
+  'recovery-auto-ended': '자동 종료된 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
   records: '수련록',
@@ -115,6 +121,10 @@ export const useYardStore = defineStore('yard', () => {
     selectedDay: undefined,
   })
   const recordView = ref(null)
+  const trainingLookup = ref(false)
+  const recoveryError = ref('')
+  const autoEndedSession = ref(null)
+  let lookupGeneration = 0
 
   function setCurrent(route, origin) {
     const own =
@@ -137,13 +147,94 @@ export const useYardStore = defineStore('yard', () => {
    * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
-    const training = useTrainingStore()
-    const journal = useJournalStore()
-    const preparing = name === 'prepare' || name === 'breathing'
-    if (preparing && training.session) {
-      openPanel('recovery')
-      return
+    if (name === 'prepare' || name === 'breathing') {
+      if (useAuthStore().user?.id) return checkTraining(name, options)
+      if (useTrainingStore().session) return showPanel('recovery')
     }
+    return showPanel(name, options)
+  }
+
+  async function checkTraining(requested, options = {}, resume) {
+    const auth = useAuthStore()
+    const owner = auth.user?.id
+    if (!owner) return false
+
+    const training = useTrainingStore()
+    if (training.session?.pendingEndAt) {
+      showPanel('end')
+      return true
+    }
+    const generation = ++lookupGeneration
+    const { key, open } = panel
+    const isCurrent = () =>
+      generation === lookupGeneration &&
+      owner === auth.user?.id &&
+      key === panel.key &&
+      open === panel.open
+    trainingLookup.value = true
+    recoveryError.value = ''
+    try {
+      const remote = await getActiveFocusSession()
+      if (!isCurrent()) return false
+      if (remote) {
+        if (training.wasFinishedLocally(remote.id)) {
+          showPanel('recovery-awaiting-end', { key: remote.id })
+          return true
+        }
+        training.restoreActive(remote)
+        if (resume?.id === remote.id) return resume.cameraReady() && resumeSession()
+        showPanel('recovery')
+        return true
+      }
+
+      const staleId = training.session?.sessionId
+      if (staleId) {
+        try {
+          const outcome = await getAutoEndedFocusSession(staleId)
+          if (!isCurrent()) return false
+          autoEndedSession.value = outcome
+          training.discardRecovery()
+          showPanel('recovery-auto-ended')
+          return true
+        } catch (cause) {
+          if (!isCurrent()) return false
+          if (cause.response?.status !== 404) throw cause
+          training.discardRecovery()
+          if (panel.name === 'recovery') closePanel()
+        }
+      }
+      if (training.session) {
+        showPanel('recovery')
+        return true
+      }
+      if (requested) showPanel(requested, options)
+      return false
+    } catch (cause) {
+      if (!isCurrent()) return false
+      if (errorCode(cause) === 'SESSION_ON_OTHER_DEVICE') {
+        if (training.session?.sessionId) training.discardRecovery()
+        showPanel('recovery-other-device')
+        return true
+      }
+      recoveryError.value = errorMessage(
+        cause,
+        '진행 중인 수련을 확인하지 못했어요. 다시 시도해 주세요.',
+      )
+      return false
+    } finally {
+      if (generation === lookupGeneration) trainingLookup.value = false
+    }
+  }
+
+  function cancelTrainingLookup() {
+    lookupGeneration += 1
+    trainingLookup.value = false
+    recoveryError.value = ''
+    autoEndedSession.value = null
+  }
+
+  function showPanel(name, options = {}) {
+    const journal = useJournalStore()
     if (!isKnown(name)) return
     const { plan, recordDate, key, record, origin, subject, exam, tab } = options
     if (RECORD_PANELS.has(name)) {
@@ -177,6 +268,7 @@ export const useYardStore = defineStore('yard', () => {
   }
 
   function closePanel() {
+    if (panel.name === 'end' && useTrainingStore().ending) return
     panel.open = false
   }
 
@@ -191,8 +283,16 @@ export const useYardStore = defineStore('yard', () => {
   function finishSession() {
     const training = useTrainingStore()
     if (!training.session) return
-    training.finish()
-    openPanel('record-detail', { origin: 'session-finish' })
+    if (!training.session.sessionId) {
+      training.finish()
+      openPanel('record-detail', { origin: 'session-finish' })
+      return
+    }
+    if (training.ending) return
+    if (panel.name !== 'end' || !panel.open) showPanel('end')
+    return training.finishOnServer().then((result) => {
+      if (result) openPanel('record-detail', { origin: 'session-finish' })
+    })
   }
 
   /**
@@ -246,6 +346,11 @@ export const useYardStore = defineStore('yard', () => {
     stats,
     recordView,
     openPanel,
+    checkTraining,
+    cancelTrainingLookup,
+    trainingLookup,
+    recoveryError,
+    autoEndedSession,
     closePanel,
     startSession,
     finishSession,

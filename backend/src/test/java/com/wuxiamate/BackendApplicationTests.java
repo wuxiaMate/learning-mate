@@ -34,9 +34,13 @@ class BackendApplicationTests {
 					var result = statement.executeQuery("SELECT COUNT(*) FROM information_schema.tables "
 							+ "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")) {
 				assertThat(result.next()).isTrue();
-				assertThat(result.getInt(1)).isEqualTo(22);
+				assertThat(result.getInt(1)).isEqualTo(23);
 			}
 		}
+		assertThat(jdbc.queryForObject("""
+				SELECT COUNT(*) FROM information_schema.tables
+				WHERE table_schema = DATABASE() AND table_name = 'shedlock'
+				""", Integer.class)).isEqualTo(1);
 	}
 
 	@Test

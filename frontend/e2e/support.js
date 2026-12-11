@@ -96,6 +96,8 @@ export async function mockApi(
     calls: [],
     subjects: subjects.map((subject) => ({ ...subject })),
     exams,
+    activeSession: null,
+    autoEndedSession: null,
     marketingConsent: {
       agreed: false,
       version: marketingTerms.version,
@@ -195,6 +197,106 @@ export async function mockApi(
     )
   })
   await mockPlanApi(page, state, effectiveFrom, addSubject)
+  const sessions = new Map()
+  const sessionEvents = new Map()
+  const endedSessions = new Map()
+  await page.route(/\/api\/sessions\/active\?/, (route) => {
+    const device = new URL(route.request().url()).searchParams.get('clientDeviceId')
+    const active = state.activeSession
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    if (!active) return route.fulfill(ok(null))
+    if (active.clientDeviceId !== device) {
+      return route.fulfill(fail(409, 'SESSION_ON_OTHER_DEVICE', '다른 기기에서 수련 중이에요.'))
+    }
+    return route.fulfill(ok(active))
+  })
+  await page.route('**/api/sessions/*/events', (route) => {
+    const body = route.request().postDataJSON()
+    state.calls.push({ type: 'session-events', body })
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    const recorded = sessionEvents.get(sessionId) ?? new Map()
+    for (const event of body.events) recorded.set(event.eventId, event)
+    sessionEvents.set(sessionId, recorded)
+    if (state.activeSession?.id === sessionId) {
+      state.activeSession.lastSeenAt =
+        body.events.at(-1)?.occurredAt ?? state.activeSession.lastSeenAt
+    }
+    return route.fulfill(ok({ currentState: 'FOCUS' }))
+  })
+  await page.route('**/api/sessions/*/end', (route) => {
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    const { clientDeviceId, endedAt } = route.request().postDataJSON()
+    state.calls.push({ type: 'end-session', sessionId, clientDeviceId, endedAt })
+    const existing = endedSessions.get(sessionId)
+    const sessionDevice = (existing ?? state.activeSession)?.clientDeviceId
+    if (sessionDevice && clientDeviceId !== sessionDevice) {
+      return route.fulfill(fail(409, 'SESSION_ON_OTHER_DEVICE', '다른 기기에서 수련 중이에요.'))
+    }
+    if (existing) return route.fulfill(ok(existing.result))
+    const session = state.activeSession
+    if (session?.id !== sessionId) {
+      return route.fulfill(fail(404, 'SESSION_NOT_FOUND', '수련을 찾을 수 없어요.'))
+    }
+
+    const discarded = Date.parse(endedAt) - Date.parse(session.startedAt) < 1000
+    let focusSeconds = 0
+    let cursor = Math.floor(Date.parse(session.startedAt) / 1000)
+    let focused = true
+    const events = sessionEvents.get(sessionId)?.values() ?? []
+    for (const event of events) {
+      if (event.type !== 'PAUSE' && event.type !== 'FOCUS') continue
+      const time = Math.floor(Date.parse(event.occurredAt) / 1000)
+      if (focused) focusSeconds += time - cursor
+      focused = event.type === 'FOCUS'
+      cursor = time
+    }
+    if (focused) focusSeconds += Math.floor(Date.parse(endedAt) / 1000) - cursor
+    const result = {
+      id: sessionId,
+      status: discarded ? 'DISCARDED' : 'ENDED',
+      startedAt: session.startedAt,
+      endedAt,
+      endReason: 'USER',
+      focusSeconds: discarded ? 0 : focusSeconds,
+    }
+    endedSessions.set(sessionId, { clientDeviceId, result })
+    state.activeSession = null
+    return route.fulfill(ok(result))
+  })
+  await page.route('**/api/sessions/*/recovery-result', (route) => {
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    if (state.autoEndedSession?.id === sessionId) {
+      return route.fulfill(ok(state.autoEndedSession))
+    }
+    return route.fulfill(fail(404, 'SESSION_NOT_FOUND', '수련을 찾을 수 없어요.'))
+  })
+  await page.route('**/api/sessions', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    const body = route.request().postDataJSON()
+    state.calls.push({ type: 'start-session', body })
+    const existing = sessions.get(body.clientKey)
+    if (existing) return route.fulfill(ok(existing))
+    if (state.activeSession) {
+      return route.fulfill(fail(409, 'SESSION_ALREADY_ACTIVE', '이미 진행 중인 수련이 있어요.'))
+    }
+    const { clientDeviceId, kind, placeCode, planId, startedAt, targetSeconds, title } = body
+    const session = {
+      id: body.clientKey,
+      roundNo: sessions.size + 1,
+      status: 'ACTIVE',
+      clientDeviceId,
+      lastSeenAt: startedAt,
+      kind,
+      placeCode,
+      planId,
+      startedAt,
+      targetSeconds,
+      title,
+    }
+    sessions.set(body.clientKey, session)
+    state.activeSession = session
+    return route.fulfill({ status: 201, ...ok(session) })
+  })
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {
     const { goalMinutes } = route.request().postDataJSON()

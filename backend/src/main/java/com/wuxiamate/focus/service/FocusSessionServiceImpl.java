@@ -1,6 +1,8 @@
 package com.wuxiamate.focus.service;
 
 import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -34,6 +36,25 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	private final SessionEventDao sessionEventDao;
 	private final PlanDao planDao;
 	private final AppTime appTime;
+	private final SessionResultService sessionResultService;
+
+	@Transactional(readOnly = true)
+	@Override
+	public Optional<ActiveResult> active(UUID userId, UUID clientDeviceId) {
+		Optional<FocusSession> active = focusSessionDao.findActive(userId);
+		if (active.isPresent() && !active.get().getClientDeviceId().equals(clientDeviceId.toString())) {
+			throw new BusinessException(ErrorCode.SESSION_ON_OTHER_DEVICE,
+					Map.of("sessionId", active.get().getId()));
+		}
+		return active.map(session -> new ActiveResult(session, sessionResultService.currentFocusSeconds(session)));
+	}
+
+	@Transactional(readOnly = true)
+	@Override
+	public FocusSession autoEnded(UUID userId, UUID sessionId) {
+		return focusSessionDao.findAutoEnded(userId, sessionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
+	}
 
 	/** 1. 사용자 잠금 후 입관 재시도·진행 중 세션 확인
 	 *  2. 입력과 계획 소유권 검증 (400 VALIDATION_FAILED, 404 PLAN_NOT_FOUND)
@@ -76,7 +97,8 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 		int roundNo = focusSessionDao.findLatestRoundNo(userId) + 1;
 		FocusSession session = FocusSession.start(
 				user, roundNo, request.clientKey(), request.kind(), request.title(), request.targetSeconds(),
-				request.placeCode(), request.clientDeviceId(), startedAt, now, planId);
+				request.placeCode(), request.clientDeviceId(), request.clientPlatform(), request.clientAppVersion(),
+				startedAt, now, planId);
 		try {
 			focusSessionDao.insert(session);
 		} catch (DuplicateKeyException ex) {

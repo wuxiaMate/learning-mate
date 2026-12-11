@@ -1,5 +1,8 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
+import { errorCode, errorMessage, NETWORK_ERROR } from '@/api/errors'
+import { createSessionEventOutbox } from '@/api/sessionEvents'
+import { endFocusSession } from '@/api/sessions'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
 import { useJournalStore } from './journal'
 
@@ -11,6 +14,7 @@ import { useJournalStore } from './journal'
 export const SESSION_STORAGE_KEY = 'learning-mate-pc-active-session'
 const TICK_MS = 250
 const CHECKPOINT_MS = 5000
+const RECOVERY_GAP_MS = 120_000
 
 /** 폐관 수련은 목표의 70% 미만이면 내공 0.5배, 목표를 채우면 1.2배(보너스 +20%)를 받아요. */
 export function trainingReward(duration, target) {
@@ -35,6 +39,10 @@ export const useTrainingStore = defineStore('training', () => {
   // 방금 마친 수련의 저장 결과 (수련 상세에서 '다시 저장', '계획 완료 처리'에 써요)
   const result = shallowRef(null)
   const storageKey = ref(SESSION_STORAGE_KEY)
+  const eventSyncMessage = ref('')
+  const ending = ref(false)
+  const endError = ref('')
+  const outbox = createSessionEventOutbox()
   let timer = null
   let lastCheckpoint = 0
 
@@ -72,6 +80,60 @@ export const useTrainingStore = defineStore('training', () => {
     }
   }
 
+  function eventKey(sessionId) {
+    return storageKey.value + ':events:' + sessionId
+  }
+
+  function recordEvent(current, type, source = 'USER', reason = null) {
+    if (current.sessionId) outbox.add(eventKey(current.sessionId), type, source, reason)
+  }
+
+  async function syncSessionEvents(options = {}) {
+    const currentId = session.value?.sessionId
+    const sessionId = options.sessionId ?? currentId ?? result.value?.sessionId
+    if (!sessionId || (options.heartbeat && session.value?.pendingEndAt)) return
+    const key = eventKey(sessionId)
+    try {
+      await outbox.flush(key, sessionId, {
+        ...options,
+        heartbeat: options.heartbeat && sessionId === currentId,
+      })
+      if (!options.keepalive && session.value?.sessionId === sessionId) eventSyncMessage.value = ''
+    } catch (cause) {
+      if (
+        options.keepalive ||
+        session.value?.sessionId !== sessionId ||
+        key !== eventKey(sessionId)
+      ) {
+        return
+      }
+      const code = errorCode(cause)
+      if (code === NETWORK_ERROR || cause.response?.status >= 500) {
+        pauseServerSession('OFFLINE', false)
+        eventSyncMessage.value = '연결이 끊겨 일시정지했어요.'
+      } else {
+        eventSyncMessage.value = errorMessage(cause, '수련 상태를 서버에 보내지 못했어요.')
+      }
+    }
+  }
+
+  function pauseServerSession(reason, send = true) {
+    const current = session.value
+    if (!current?.sessionId || current.started === null) return
+    const now = Date.now()
+    current.accumulated = currentElapsed()
+    current.started = null
+    current.events.push({
+      label: reason === 'HIDDEN' ? '화면을 떠나 일시정지' : '연결이 끊겨 일시정지',
+      time: now,
+    })
+    recordEvent(current, 'PAUSE', 'SYSTEM', reason)
+    if (reason === 'OFFLINE') eventSyncMessage.value = '연결이 끊겨 일시정지했어요.'
+    tick.value = performance.now()
+    save()
+    if (send) void syncSessionEvents({ keepalive: reason === 'HIDDEN' })
+  }
+
   function runTick() {
     const current = session.value
     if (!current) return
@@ -81,6 +143,7 @@ export const useTrainingStore = defineStore('training', () => {
       current.accumulated = duration
       current.started = null
       current.events.push({ label: '목표 달성', time: Date.now() })
+      recordEvent(current, 'GOAL_REACHED')
       save()
     }
     if (Date.now() - lastCheckpoint >= CHECKPOINT_MS && current.started !== null) {
@@ -111,9 +174,14 @@ export const useTrainingStore = defineStore('training', () => {
     target = null,
     mode = 'manual',
     environment,
+    sessionId,
+    startedAt,
   }) {
-    const now = Date.now()
+    const now = startedAt ?? Date.now()
+    eventSyncMessage.value = ''
+    endError.value = ''
     session.value = {
+      ...(sessionId === undefined ? {} : { sessionId }),
       name,
       subject,
       ...(subjectId === undefined ? {} : { subjectId }),
@@ -137,18 +205,27 @@ export const useTrainingStore = defineStore('training', () => {
 
   function togglePause() {
     const current = session.value
-    if (!current) return
+    if (!current || current.pendingEndAt) return
     if (current.target !== null && currentElapsed() >= current.target) return
     if (current.started === null) {
+      if (current.sessionId && navigator.onLine === false) {
+        eventSyncMessage.value = '인터넷에 연결한 뒤 수련을 이어가 주세요.'
+        return
+      }
       current.started = performance.now()
+      current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
+      recordEvent(current, 'FOCUS')
+      if (timer === null) runTimer()
     } else {
       current.accumulated = currentElapsed()
       current.started = null
       current.events.push({ label: '수동 일시정지', time: Date.now() })
+      recordEvent(current, 'PAUSE')
     }
     tick.value = performance.now()
     save()
+    if (current.sessionId) void syncSessionEvents()
   }
 
   /** 수련을 멈추고 연무장으로 나가요. 수련은 일시정지 상태로 남아요. */
@@ -157,12 +234,62 @@ export const useTrainingStore = defineStore('training', () => {
     sceneActive.value = false
   }
 
+  async function finishOnServer() {
+    const current = session.value
+    if (!current?.sessionId || ending.value) return null
+    const key = eventKey(current.sessionId)
+    ending.value = true
+    endError.value = ''
+    if (!current.pendingEndAt) {
+      current.accumulated = currentElapsed()
+      current.started = null
+      current.pendingEndAt = new Date().toISOString()
+      tick.value = performance.now()
+      save()
+    }
+    try {
+      try {
+        await outbox.flush(key, current.sessionId)
+      } catch (cause) {
+        // 다른 곳에서 먼저 끝낸 수련이라면 출관 API에서 그 결과를 다시 읽어요.
+        if (errorCode(cause) !== 'SESSION_ALREADY_ENDED') throw cause
+      }
+      let outcome
+      try {
+        outcome = await endFocusSession(current.sessionId, current.pendingEndAt)
+      } catch (cause) {
+        if (errorCode(cause) === 'INVALID_EVENT_TIME' && session.value === current) {
+          delete current.pendingEndAt
+          save()
+        }
+        throw cause
+      }
+      outbox.discard(key)
+      if (session.value !== current || key !== eventKey(current.sessionId)) return null
+      return finish(outcome)
+    } catch (cause) {
+      if (session.value === current) {
+        endError.value = errorMessage(cause, '출관을 확인하지 못했어요. 다시 시도해 주세요.')
+      }
+      return null
+    } finally {
+      ending.value = false
+    }
+  }
+
   /** 수련을 마치고 수련록에 남겨요. 저장 결과는 result에 담겨요. */
-  function finish() {
+  function finish(outcome) {
     const current = session.value
     if (!current) return null
     const journal = useJournalStore()
-    const duration = currentElapsed()
+    const duration = outcome ? outcome.focusSeconds * 1000 : currentElapsed()
+    if (current.sessionId) {
+      try {
+        localStorage.setItem(storageKey.value + ':finished', current.sessionId)
+      } catch {
+        // 저장소가 막히면 현재 화면의 출관 결과로만 식별해요.
+      }
+    }
     const { name, subject, subjectId, startedAt, tag, exam, target, mode, planId, events } = current
     const plan = journal.getPlan(planId)
     const savedExamName = (plan?.exam === exam ? plan?.examName : undefined) ?? current.examName
@@ -170,6 +297,7 @@ export const useTrainingStore = defineStore('training', () => {
     session.value = null
     const { reward, bonus, penalized } = trainingReward(duration, target)
     const entry = {
+      ...(outcome ? { sessionId: outcome.id, status: outcome.status } : {}),
       name,
       subject,
       ...(subjectId === undefined ? {} : { subjectId }),
@@ -184,12 +312,25 @@ export const useTrainingStore = defineStore('training', () => {
       reward,
       bonus,
       penalized,
-      events: [...events, { label: target === null ? '운기 조식 종료' : '출관', time: Date.now() }],
+      events: [
+        ...events,
+        {
+          label: target === null ? '운기 조식 종료' : '출관',
+          time: outcome ? Date.parse(outcome.endedAt) : Date.now(),
+        },
+      ],
     }
     const saved = journal.addRecord(entry)
     // 수련록에 들어간 기록(반응형)을 붙잡아 두면 상세 화면에서 고친 내용이 바로 보여요.
-    const index = journal.records.indexOf(entry)
-    result.value = { entry: index >= 0 ? journal.records[index] : entry, saved, completed: false }
+    const index = entry.sessionId
+      ? journal.records.findIndex((record) => record.sessionId === entry.sessionId)
+      : journal.records.indexOf(entry)
+    result.value = {
+      entry: index >= 0 ? journal.records[index] : entry,
+      sessionId: current.sessionId,
+      saved,
+      completed: false,
+    }
     save()
     sceneActive.value = false
     return result.value
@@ -211,6 +352,7 @@ export const useTrainingStore = defineStore('training', () => {
   /** 새로고침이나 다시 로그인한 뒤 저장해 둔 수련을 일시정지 상태로 되살려요. */
   function restore(owner = '') {
     storageKey.value = owner ? SESSION_STORAGE_KEY + ':' + owner : SESSION_STORAGE_KEY
+    eventSyncMessage.value = ''
     stopTimer()
     sceneActive.value = false
     let saved
@@ -221,11 +363,58 @@ export const useTrainingStore = defineStore('training', () => {
     }
     session.value = saved
     if (!saved) return
-    if (saved.events.at(-1)?.label !== '수동 일시정지') {
+    if (!saved.pendingEndAt && saved.events.at(-1)?.label !== '수동 일시정지') {
       saved.events.push({ label: '복구 대기 (일시정지)', time: saved.savedAt })
     }
     tick.value = performance.now()
     runTimer()
+  }
+
+  function wasFinishedLocally(sessionId) {
+    if (result.value?.sessionId === sessionId) return true
+    try {
+      return localStorage.getItem(storageKey.value + ':finished') === sessionId
+    } catch {
+      return false
+    }
+  }
+
+  function restoreActive(remote) {
+    const matching = session.value?.sessionId === remote.id ? session.value : null
+    const lastSeen = Date.parse(remote.lastSeenAt) || matching?.savedAt || Date.now()
+    const gapExcluded = Date.now() - lastSeen > RECOVERY_GAP_MS
+    const serverElapsed = Number.isFinite(remote.focusSecondsSoFar)
+      ? remote.focusSecondsSoFar * 1000
+      : null
+    if (!matching) {
+      const startedAt = Date.parse(remote.startedAt)
+      session.value = {
+        sessionId: remote.id,
+        name: remote.title,
+        ...(remote.planId ? { planId: remote.planId } : {}),
+        mode: 'manual',
+        target: remote.targetSeconds === null ? null : remote.targetSeconds * 1000,
+        environment: { place: remote.placeCode.toLowerCase() },
+        startedAt,
+        savedAt: lastSeen,
+        accumulated: serverElapsed ?? 0,
+        started: null,
+        events: [{ label: '수련 시작', time: startedAt }],
+      }
+    } else if (gapExcluded && serverElapsed !== null) {
+      // 오래 끊긴 동안 저장된 로컬 시간이 서버에서 제외한 공백을 되살리지 않게 해요.
+      matching.accumulated = serverElapsed
+    }
+    session.value.gapExcluded ||= gapExcluded
+    sceneActive.value = false
+    stopTimer()
+  }
+
+  function discardRecovery() {
+    stopTimer()
+    sceneActive.value = false
+    session.value = null
+    save()
   }
 
   /** 로그아웃할 때 진행 중인 수련을 멈춰 저장하고 화면 상태를 비워요. */
@@ -236,6 +425,7 @@ export const useTrainingStore = defineStore('training', () => {
     sceneActive.value = false
     session.value = null
     result.value = null
+    eventSyncMessage.value = ''
   }
 
   /**
@@ -258,13 +448,22 @@ export const useTrainingStore = defineStore('training', () => {
     paused,
     achieved,
     currentElapsed,
+    eventSyncMessage,
+    syncSessionEvents,
+    pauseServerSession,
     start,
     togglePause,
     visitYard,
     finish,
     retrySave,
     markPlanCompleted,
+    ending,
+    endError,
+    finishOnServer,
     restore,
+    restoreActive,
+    wasFinishedLocally,
+    discardRecovery,
     suspend,
     syncSubjectLinks,
     save,
