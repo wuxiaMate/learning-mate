@@ -261,6 +261,36 @@ export const useRoomsStore = defineStore('rooms', () => {
     return room
   }
 
+  function applySnapshot(snapshot) {
+    const room = rememberDirectoryRoom(snapshot.room)
+    const myConsent = myProfile(room)?.cameraAgreed === true
+    Object.assign(room, {
+      name: snapshot.room.name,
+      category: ROOM_CATEGORY_LABELS[snapshot.room.category],
+      goalHours: snapshot.room.goalMinutes / 60,
+      capacity: snapshot.room.capacity,
+      description: snapshot.room.description,
+      memberCount: snapshot.room.memberCount,
+      studying: snapshot.studyingCount,
+      achieved: snapshot.achievedCount,
+      pinnedNotice: snapshot.pinnedNotice,
+      owner: snapshot.hostNickname,
+      members: snapshot.seats.map((seat) => ({
+        id: seat.id,
+        nickname: seat.nickname,
+        status: seat.statusMessage ?? '',
+        owner: seat.host,
+        me: seat.me,
+        display: seat.me && !myConsent ? 'pet' : seat.displayMode.toLowerCase(),
+        look: seat.petLook.toLowerCase(),
+        today: seat.todaySeconds * 1000,
+        state: seat.state.toLowerCase(),
+        version: seat.version,
+        cameraAgreed: seat.me && myConsent,
+      })),
+    })
+  }
+
   /**
    * 방 나가기
    * 1. 들어가 있던 방의 내 자리를 오프라인으로 변경 (멤버 자격은 유지)
@@ -353,6 +383,7 @@ export const useRoomsStore = defineStore('rooms', () => {
     rememberDirectoryRoom,
     rememberEntry,
     acceptParticipation,
+    applySnapshot,
     leave,
     memberCount,
     studyingCount,

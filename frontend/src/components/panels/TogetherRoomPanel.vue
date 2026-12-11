@@ -1,6 +1,8 @@
 <script setup>
 // 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
-import { computed } from 'vue'
+import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { errorMessage } from '@/api/errors'
+import { getRoomSnapshot } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
@@ -13,14 +15,45 @@ const rooms = useRoomsStore()
 const yard = useYardStore()
 
 const HOUR = 3_600_000
-const STATE_ORDER = { studying: 0, away: 1, offline: 2 }
-const STATE_LABELS = { studying: '수련 중', away: '자리 비움', offline: '오늘 아직' }
+const STATE_ORDER = { studying: 0, away: 1, idle: 2, offline: 3 }
+const STATE_LABELS = {
+  studying: '수련 중',
+  away: '자리 비움',
+  idle: '오늘 아직',
+  offline: '오프라인',
+}
 
 const room = computed(() => rooms.getRoom(props.itemKey))
-const notice = computed(
-  () => room.value?.notices.find((item) => item.pinned) ?? room.value?.notices[0],
-)
-const myToday = journal.overview().duration
+const notice = computed(() => {
+  if (!room.value) return ''
+  if (room.value.directoryOnly) return room.value.pinnedNotice ?? room.value.description
+  return (
+    (room.value.notices.find((item) => item.pinned) ?? room.value.notices[0])?.text ??
+    room.value.description
+  )
+})
+const loading = ref(Boolean(room.value?.directoryOnly))
+const loadError = ref('')
+const controller = new AbortController()
+onScopeDispose(() => controller.abort())
+
+async function loadSnapshot() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const snapshot = await getRoomSnapshot(props.itemKey, controller.signal)
+    if (!controller.signal.aborted) rooms.applySnapshot(snapshot)
+  } catch (cause) {
+    if (!controller.signal.aborted)
+      loadError.value = errorMessage(cause, '수련방 정보를 불러오지 못했어요.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  if (room.value?.directoryOnly) loadSnapshot()
+})
 
 /**
  * 자리 목록
@@ -30,18 +63,28 @@ const myToday = journal.overview().duration
  */
 const seats = computed(() => {
   if (!room.value) return []
-  const members = room.value.members
-    .map((item) => (item.me ? { ...item, today: Math.max(item.today, myToday) } : item))
-    .toSorted((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.today - a.today)
+  const members = room.value.directoryOnly
+    ? room.value.members
+    : room.value.members
+        .map((item) =>
+          item.me ? { ...item, today: Math.max(item.today, journal.overview().duration) } : item,
+        )
+        .toSorted((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.today - a.today)
   const empty = Array.from(
     { length: Math.max(0, room.value.capacity - members.length) },
     () => null,
   )
   return [...members, ...empty]
 })
-const studying = computed(() => seats.value.filter((item) => item?.state === 'studying').length)
-const achieved = computed(
-  () => seats.value.filter((item) => item && item.today >= room.value.goalHours * HOUR).length,
+const studying = computed(() =>
+  room.value?.directoryOnly
+    ? room.value.studying
+    : seats.value.filter((item) => item?.state === 'studying').length,
+)
+const achieved = computed(() =>
+  room.value?.directoryOnly
+    ? room.value.achieved
+    : seats.value.filter((item) => item && item.today >= room.value.goalHours * HOUR).length,
 )
 const mine = computed(() => rooms.myProfile(room.value))
 
@@ -53,7 +96,13 @@ function clock(ms) {
 </script>
 
 <template>
-  <div v-if="room" class="room-view">
+  <p v-if="loading" class="hint" role="status">수련방을 불러오는 중이에요.</p>
+  <div v-else-if="loadError" class="hint" role="alert">
+    {{ loadError }}
+    <button type="button" class="quiet-button" @click="loadSnapshot">다시 시도</button>
+    <button type="button" class="quiet-button" @click="yard.openPanel('together')">문파로</button>
+  </div>
+  <div v-else-if="room" class="room-view">
     <button
       class="room-notice-bar"
       type="button"
@@ -62,7 +111,7 @@ function clock(ms) {
     >
       <span class="room-notice-icon" aria-hidden="true">告</span>
       <span class="room-notice-label">방 소개·공지</span>
-      <span class="room-notice-text">{{ notice?.text ?? room.description }}</span>
+      <span class="room-notice-text">{{ notice }}</span>
       <span aria-hidden="true">›</span>
     </button>
 
@@ -81,7 +130,7 @@ function clock(ms) {
     <ul class="room-seats" aria-label="수련방 자리">
       <li
         v-for="(seat, index) in seats"
-        :key="seat?.nickname ?? 'empty-' + index"
+        :key="seat?.id ?? seat?.nickname ?? 'empty-' + index"
         class="room-seat"
         :class="[seat ? `state-${seat.state}` : 'state-empty', { 'is-me': seat?.me }]"
         :data-seat="seat?.me ? 'me' : seat ? 'member' : 'empty'"

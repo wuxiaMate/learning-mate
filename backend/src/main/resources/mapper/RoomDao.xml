@@ -54,7 +54,45 @@
     <select id="findSummary" resultType="com.wuxiamate.room.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r
-        WHERE r.id = #{roomId}
+        WHERE r.id = #{roomId} AND r.status = 'OPEN'
+    </select>
+
+    <select id="listSeats" resultType="com.wuxiamate.room.RoomSnapshot$Seat">
+        SELECT m.id, m.nickname, m.status_message, m.user_id = r.host_id AS host, m.user_id = #{viewerId} AS me,
+               CASE WHEN p.video_consented_at IS NOT NULL THEN m.display_mode ELSE 'PET' END AS display_mode,
+               m.pet_look, COALESCE(history.focus_seconds, 0) AS today_seconds,
+               CASE
+                   WHEN p.id IS NULL THEN 'OFFLINE'
+                   WHEN active.current_state = 'FOCUS' THEN 'STUDYING'
+                   WHEN active.id IS NOT NULL THEN 'AWAY'
+                   ELSE 'IDLE'
+               END AS state,
+               m.version
+        FROM room_members m
+        JOIN study_rooms r ON r.id = m.active_room_id
+        LEFT JOIN room_participations p ON p.room_id = r.id AND p.present_user_id = m.user_id
+        LEFT JOIN focus_sessions active ON active.active_user_id = m.user_id
+        LEFT JOIN (
+            SELECT s.user_id,
+                   SUM(TIMESTAMPDIFF(SECOND, GREATEST(g.started_at, #{from}), LEAST(g.ended_at, #{to}))) AS focus_seconds
+            FROM room_members day_members
+            JOIN focus_sessions s ON s.user_id = day_members.user_id
+            JOIN focus_segments g ON g.session_id = s.id
+            WHERE day_members.active_room_id = #{roomId}
+              AND s.status = 'ENDED' AND g.state = 'FOCUS'
+              AND s.started_at &lt; #{to} AND s.ended_at &gt; #{from}
+              AND g.started_at &lt; #{to} AND g.ended_at &gt; #{from}
+            GROUP BY s.user_id
+        ) history ON history.user_id = m.user_id
+        WHERE m.active_room_id = #{roomId}
+        ORDER BY FIELD(state, 'STUDYING', 'AWAY', 'IDLE', 'OFFLINE'), today_seconds DESC, m.id
+    </select>
+
+    <select id="findPinnedNotice" resultType="string">
+        SELECT body FROM room_notices
+        WHERE room_id = #{roomId} AND pinned = TRUE AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
     </select>
 
     <sql id="roomById">

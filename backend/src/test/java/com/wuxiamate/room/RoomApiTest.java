@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -132,6 +133,46 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		} finally {
 			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
+	@Test
+	void snapshotRequiresPresenceAndClipsFocusAtKoreanMidnight() throws Exception {
+		var host = user();
+		var other = user();
+		String hostCookie = cookie(host);
+		String otherCookie = cookie(other);
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"자정 방","category":"CODING","goalMinutes":120,
+				 "description":"소개","firstNotice":"고정 공지"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + roomId;
+		Instant original = testClock.instant();
+		try {
+			get(path, otherCookie, 404);
+			testClock.set(Instant.parse("2026-12-10T18:00:00Z"));
+			post(hostCookie, path + "/participations", "{}", 200);
+			var start = Instant.parse("2026-12-10T14:00:00Z");
+			var end = Instant.parse("2026-12-10T17:00:00Z");
+			UUID finished = session(host, 1, "ENDED", start, end);
+			segment(finished, 1, "FOCUS", start, end);
+			session(host, 2, "ACTIVE", end, null);
+
+			var data = get(path, hostCookie, 200).path("data");
+			assertThat(data.path("pinnedNotice").asText()).isEqualTo("고정 공지");
+			assertThat(data.path("studyingCount").asInt()).isEqualTo(1);
+			assertThat(data.path("achievedCount").asInt()).isEqualTo(1);
+			var seat = data.path("seats").get(0);
+			assertThat(seat.path("todaySeconds").asLong()).isEqualTo(7200);
+			assertThat(seat.path("state").asText()).isEqualTo("STUDYING");
+			assertThat(seat.path("me").asBoolean()).isTrue();
+		} finally {
+			testClock.set(original);
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", roomId);
 			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
 		}

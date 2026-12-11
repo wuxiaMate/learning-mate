@@ -17,6 +17,11 @@ export async function listRooms(category, signal) {
   return response.data.data
 }
 
+export async function getRoomSnapshot(id, signal) {
+  const response = await client.get(`/rooms/${id}`, { signal })
+  return response.data.data
+}
+
 export async function getRoomEntry(id, signal) {
   const response = await client.get(`/rooms/${id}/entry`, { signal })
   return response.data.data

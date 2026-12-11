@@ -26,6 +26,11 @@ public interface RoomDao {
 
 	Optional<RoomSummary> findSummary(@Param("roomId") UUID roomId, @Param("viewerId") UUID viewerId);
 
+	List<RoomSnapshot.Seat> listSeats(@Param("roomId") UUID roomId, @Param("viewerId") UUID viewerId,
+			@Param("from") Instant from, @Param("to") Instant to);
+
+	Optional<String> findPinnedNotice(UUID roomId);
+
 	Optional<RoomRow> findRoom(UUID roomId);
 
 	Optional<RoomRow> lockRoom(UUID roomId);

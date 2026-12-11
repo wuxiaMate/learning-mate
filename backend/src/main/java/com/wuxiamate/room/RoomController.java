@@ -27,6 +27,7 @@ public class RoomController {
 	private final RoomDao roomDao;
 	private final RoomService roomService;
 	private final RoomAdmission roomAdmission;
+	private final RoomSnapshotService roomSnapshotService;
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
@@ -40,6 +41,12 @@ public class RoomController {
 	public ResponseEntity<ApiResponse<RoomSummary>> create(@LoginUser UUID userId,
 			@Valid @RequestBody RoomCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(roomService.create(userId, request)));
+	}
+
+	@GetMapping("/{roomId}")
+	public ResponseEntity<ApiResponse<RoomSnapshot>> snapshot(@LoginUser UUID userId, @PathVariable UUID roomId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(roomSnapshotService.snapshot(roomId, userId)));
 	}
 
 	@GetMapping("/{roomId}/entry")

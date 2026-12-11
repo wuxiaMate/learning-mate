@@ -170,6 +170,44 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
     member: false,
   }
   const entry = { room, passwordRequired: true, owned: false, nicknameRule: '과목을 붙여 주세요' }
+  await page.route(`**/api/rooms/${room.id}`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          room: { ...room, member: true, memberCount: 2 },
+          hostNickname: '방장님',
+          pinnedNotice: '오늘 공지',
+          studyingCount: 1,
+          achievedCount: 1,
+          seats: [
+            {
+              id: 'seat-host',
+              nickname: '방장님',
+              host: true,
+              me: false,
+              displayMode: 'PET',
+              petLook: 'WHITE',
+              todaySeconds: 7200,
+              state: 'STUDYING',
+              version: 0,
+            },
+            {
+              id: 'seat-me',
+              nickname: '청연',
+              host: false,
+              me: true,
+              displayMode: 'PET',
+              petLook: 'GOLD',
+              todaySeconds: 0,
+              state: 'IDLE',
+              version: 0,
+            },
+          ],
+        },
+      },
+    }),
+  )
   await page.route('**/api/rooms', (route) =>
     route.fulfill({ json: { success: true, data: { rooms: [room], totalCount: 1 } } }),
   )
@@ -215,6 +253,10 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await dialog.getByRole('button', { name: '입장하기' }).click()
   await expect(panelTitle(page)).toHaveText('서버 비밀방')
   await expect(dialog.locator('.room-footer')).toContainText('영물로 앉음')
+  await expect(dialog.locator('.room-notice-bar')).toContainText('오늘 공지')
+  await expect(dialog.locator('.room-seat').first()).toContainText('2:00:00')
+  await expect(dialog.locator('.room-seat').first()).toContainText('목표 달성')
+  await expect(dialog.locator('[data-room-studying]')).toHaveText('1명')
 })
 
 test('카테고리로 방을 고르고, 비밀번호 방에 닉네임·상태 메시지·영물로 들어가요', async ({
