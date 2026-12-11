@@ -17,18 +17,17 @@ npm run build   # 배포용 빌드 → dist/
 
 `/api` 요청은 Vite 프록시가 `http://localhost:8080`(Spring)으로 넘겨요.
 
-### 개발용 admin 입장 버튼
+### 개발용 계정 입장 버튼
 
-소셜 로그인 없이 연무장을 보려면 정문(`/login`)에 **admin 계정으로 입장** 버튼을 붙일 수 있어요.
-local 프로필 백엔드의 테스트 로그인(`POST /api/dev/login`, 본문 `{ "nickname": "admin" }`)을 그대로 써요.
+`npm run dev`로 정문(`/login`)을 열면 **테스트 계정 A로 입장**, **테스트 계정 B로 입장** 버튼이 보여요.
+local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 두 테스트 계정과 `admin` 계정을 준비해요.
+각 버튼은 선택한 무호로 `POST /api/dev/login`을 호출해서 연무장으로 들어가요.
 
-1. 백엔드를 local 프로필로 켜면 시더(`LocalDataSeeder`)가 admin 계정(무호 `admin`, role `ADMIN`)을 만들어요.
-   이미 있으면 그대로 둬요. id(UUID)는 DB를 다시 만들 때마다 바뀌어서 무호로 들어가요.
-2. `frontend/.env.development.local` 파일에 그 무호를 적어요. 이 파일은 PC마다 따로 두고 git에 올리지 않아요(`*.local`).
-   ```sh
-   VITE_DEV_ADMIN_NICKNAME=admin
-   ```
-3. `npm run dev`를 하면 정문 아래에 버튼이 생겨요. env를 바꿨다면 `npm run dev`를 다시 켜요.
+**admin 계정으로 입장** 버튼도 표시하려면 Git에서 제외되는 `frontend/.env.development.local`에 다음 값을 추가하고 개발 서버를 다시 켜요.
+
+```sh
+VITE_DEV_ADMIN_NICKNAME=admin
+```
 
 버튼은 `npm run dev`에서만 보여요. 배포용 빌드(`npm run build`)에는 버튼 코드가 들어가지 않고,
 백엔드도 local 프로필이 아니면 `/api/dev/login` 주소 자체가 없어요.

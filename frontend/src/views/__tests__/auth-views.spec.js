@@ -135,8 +135,8 @@ describe('화산 정문 (로그인)', () => {
   })
 })
 
-describe('개발용 admin 입장 (npm run dev 전용)', () => {
-  // admin 버튼은 비동기 컴포넌트라 불러올 때까지 기다려요.
+describe('개발용 계정 입장 (npm run dev 전용)', () => {
+  // 개발용 버튼은 비동기 컴포넌트라 불러올 때까지 기다려요.
   async function mountLogin() {
     const mounted = await mountAt('/login', LoginView)
     await vi.dynamicImportSettled()
@@ -144,9 +144,38 @@ describe('개발용 admin 입장 (npm run dev 전용)', () => {
     return mounted
   }
 
-  it('admin 계정 무호가 없으면 버튼을 붙이지 않아요', async () => {
+  it('배포 환경에서는 개발용 버튼을 붙이지 않아요', async () => {
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('VITE_DEV_ADMIN_NICKNAME', 'admin')
     const { wrapper } = await mountLogin()
     expect(wrapper.find('.dev-login').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['테스트 계정 A', '테스트 계정 B'])(
+    'admin 설정 없이 %s 버튼으로 입장해요',
+    async (nickname) => {
+      vi.stubEnv('VITE_DEV_ADMIN_NICKNAME', '')
+      api.devLogin.mockResolvedValue({ nickname })
+      const { wrapper, router } = await mountLogin()
+      const buttons = wrapper.findAll('.dev-login button')
+      expect(buttons.map((button) => button.text())).toEqual([
+        '테스트 계정 A로 입장',
+        '테스트 계정 B로 입장',
+      ])
+
+      await buttons.find((button) => button.text() === `${nickname}로 입장`).trigger('click')
+      await flushPromises()
+      expect(api.devLogin).toHaveBeenCalledExactlyOnceWith(nickname)
+      expect(router.currentRoute.value.name).toBe('yard')
+      wrapper.unmount()
+    },
+  )
+
+  it('admin 설정에 테스트 계정 무호가 적혀 있어도 버튼을 중복해서 붙이지 않아요', async () => {
+    vi.stubEnv('VITE_DEV_ADMIN_NICKNAME', '테스트 계정 A')
+    const { wrapper } = await mountLogin()
+    expect(wrapper.findAll('.dev-login button')).toHaveLength(2)
     wrapper.unmount()
   })
 
@@ -157,9 +186,10 @@ describe('개발용 admin 입장 (npm run dev 전용)', () => {
       nickname: 'admin',
     })
     const { wrapper, router } = await mountLogin()
-    const button = wrapper.find('.dev-login button')
+    const buttons = wrapper.findAll('.dev-login button')
+    const [button] = buttons
+    expect(buttons).toHaveLength(3)
     expect(button.text()).toBe('admin 계정으로 입장')
-    expect(wrapper.find('.dev-login p').text()).toBe('개발용 · local 백엔드 admin 계정')
     // 정문에 들어오면 초점은 여전히 첫 소셜 로그인 버튼에 있어요.
     expect(document.activeElement).toBe(wrapper.find('[data-provider="google"]').element)
 

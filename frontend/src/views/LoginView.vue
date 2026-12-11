@@ -25,12 +25,11 @@ const loginMessages = new Map([
   ['logged-out', '로그아웃했어요.'],
 ])
 
-// 개발 서버(npm run dev)에서 admin 계정 무호를 정해 두면 정문 아래에 바로 들어가는 버튼을 붙여요.
-// 배포용 빌드에서는 import.meta.env.DEV가 false라 이 버튼 코드가 통째로 빠져요.
-const devAdminNickname = import.meta.env.DEV ? import.meta.env.VITE_DEV_ADMIN_NICKNAME : undefined
-const DevAdminLogin = devAdminNickname
-  ? defineAsyncComponent(() => import('@/components/gate/DevAdminLogin.vue'))
+// 배포용 빌드에서는 개발용 로그인 컴포넌트를 불러오지 않아요.
+const DevLogin = import.meta.env.DEV
+  ? defineAsyncComponent(() => import('@/components/gate/DevLogin.vue'))
   : null
+const devAdminNickname = import.meta.env.VITE_DEV_ADMIN_NICKNAME
 
 const route = useRoute()
 const reason = route.query.reason
@@ -123,6 +122,6 @@ async function login(provider) {
     <p class="feedback" :class="{ error: Boolean(error) }" :role="error ? 'alert' : 'status'">
       {{ feedback }}
     </p>
-    <component :is="DevAdminLogin" v-if="DevAdminLogin" :nickname="devAdminNickname" />
+    <component :is="DevLogin" v-if="DevLogin" :admin-nickname="devAdminNickname" />
   </GateLayout>
 </template>
