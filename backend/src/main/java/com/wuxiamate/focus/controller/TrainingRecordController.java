@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,6 +25,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TrainingRecordController {
 	private final TrainingRecordService service;
+
+	@GetMapping("/{id}")
+	public ApiResponse<TrainingRecord.Detail> detail(@LoginUser UUID userId, @PathVariable UUID id) {
+		return ApiResponse.ok(service.detail(userId, id));
+	}
 
 	@GetMapping("/calendar")
 	public ApiResponse<List<TrainingRecord.Day>> calendar(@LoginUser UUID userId,

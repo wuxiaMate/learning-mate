@@ -69,18 +69,29 @@ const metrics = computed(() => {
 })
 
 const events = computed(() => recordEvents(props.record))
+const endReason = computed(() => ({
+  PAUSE_TIMEOUT: '일시정지 1시간 초과',
+  CONNECTION_LOST: '연결 끊김 1시간 초과',
+})[props.record?.endReason])
+const isServerRecord = computed(() => Array.isArray(props.record?.segments))
+const stateTotals = computed(() => [
+  ['집중', props.record.duration],
+  ['자리 비움', props.record.awaySeconds * 1000],
+  ['판정 불가', props.record.unknownSeconds * 1000],
+  ['일시정지', props.record.pausedSeconds * 1000],
+])
 const eventRows = computed(() => {
   const clock = clockFormatter(SERVICE_TIME_ZONE, true)
   return events.value.map((event, position) => {
-    const duration =
-      event.label === '목표 달성'
-        ? 0
-        : (events.value[position + 1]?.time ?? event.time) - event.time
+    const duration = event.duration ?? (event.label === '목표 달성'
+      ? 0
+      : (events.value[position + 1]?.time ?? event.time) - event.time)
     return {
       key: position,
       time: clock.format(event.time),
       iso: new Date(event.time).toISOString(),
       label: event.label,
+      state: event.state,
       duration: duration <= 0 ? '—' : duration < 1000 ? '1초 미만' : formatDuration(duration),
     }
   })
@@ -117,7 +128,7 @@ async function onVideoDeleted() {
   <template v-else>
     <div class="record-detail-heading">
       <div>
-        <h3>{{ record.name }}</h3>
+        <h3>{{ record.roundNo ? '제 ' + record.roundNo + '회 수련 · ' : '' }}{{ record.name }}</h3>
         <p class="record-inspect-meta">
           <time :datetime="new Date(record.startedAt).toISOString()">{{ started }}</time>
           <span v-for="label in labels" :key="label">{{ label }}</span>
@@ -157,9 +168,16 @@ async function onVideoDeleted() {
         <dd>{{ value }}</dd>
       </div>
     </dl>
-    <section v-if="hasTimeline(events)" class="record-detail-section">
+    <p v-if="endReason" class="hint" role="status">자동 종료 · {{ endReason }}</p>
+    <section v-if="isServerRecord || hasTimeline(events)" class="record-detail-section">
       <h4>수련 구간</h4>
-      <RecordTimeline :events="events" />
+      <RecordTimeline :events="events" :server-segments="record.segments" />
+      <dl v-if="isServerRecord" class="overview-totals record-detail-metrics">
+        <div v-for="[label, value] in stateTotals" :key="label">
+          <dt>{{ label }}</dt>
+          <dd>{{ formatDuration(value) }}</dd>
+        </div>
+      </dl>
     </section>
     <section class="record-detail-section record-events">
       <h4 id="record-event-title">이벤트 기록</h4>
@@ -170,6 +188,7 @@ async function onVideoDeleted() {
             <th scope="col">시각</th>
             <th scope="col">이벤트</th>
             <th scope="col">구간 길이</th>
+            <th v-if="isServerRecord" scope="col">측정 상태</th>
           </tr>
         </thead>
         <tbody>
@@ -179,6 +198,7 @@ async function onVideoDeleted() {
             </td>
             <td>{{ row.label }}</td>
             <td>{{ row.duration }}</td>
+            <td v-if="isServerRecord">{{ row.state }}</td>
           </tr>
         </tbody>
       </table>

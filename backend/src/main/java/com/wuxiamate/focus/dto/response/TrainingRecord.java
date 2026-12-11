@@ -9,6 +9,15 @@ public record TrainingRecord(UUID id, int roundNo, String title, String kind, UU
 		Integer targetSeconds, int focusSeconds, Integer focusRate, int awaySeconds, int unknownSeconds,
 		int pausedSeconds, String endReason) {
 
+	public record Segment(String state, Instant startedAt, Instant endedAt, int seconds) {
+	}
+
+	public record Event(String type, String reason, Instant occurredAt) {
+	}
+
+	public record Detail(TrainingRecord record, java.util.List<Segment> segments, java.util.List<Event> events) {
+	}
+
 	public record Day(LocalDate date, int sessionCount, long focusSeconds) {
 	}
 }

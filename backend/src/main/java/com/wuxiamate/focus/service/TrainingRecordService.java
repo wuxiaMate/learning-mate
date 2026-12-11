@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.focus.dao.TrainingRecordDao;
 import com.wuxiamate.focus.dto.response.TrainingRecord;
+import com.wuxiamate.global.exception.BusinessException;
+import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,18 @@ import lombok.RequiredArgsConstructor;
 public class TrainingRecordService {
 	private final TrainingRecordDao dao;
 	private final AppTime time;
+
+	public TrainingRecord.Detail detail(UUID userId, UUID id) {
+		return new TrainingRecord.Detail(ownedRecord(userId, id), dao.findSegments(id), dao.findEvents(id));
+	}
+
+	private TrainingRecord ownedRecord(UUID userId, UUID id) {
+		TrainingRecord record = dao.findOne(userId, id);
+		if (record == null) {
+			throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);
+		}
+		return record;
+	}
 
 	public List<TrainingRecord.Day> calendar(UUID userId, YearMonth month) {
 		var from = time.dayRange(month.atDay(1)).from();

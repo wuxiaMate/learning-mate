@@ -1,5 +1,10 @@
 import client from './client'
 
+export async function getRecord(id, signal) {
+  const { data } = await client.get('/records/' + id, { signal })
+  return data.data
+}
+
 export async function getRecordCalendar(month, signal) {
   const { data } = await client.get('/records/calendar', { params: { month }, signal })
   return data.data
