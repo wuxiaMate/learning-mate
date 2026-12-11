@@ -89,6 +89,19 @@ describe('문파 합동 수련방', () => {
     expect(reference).toContain('수련방 목록에서 입장')
   })
 
+  it('계정 탈퇴 시 이전 계정의 접속과 방 캐시를 지워요', () => {
+    const rooms = useRoomsStore()
+    const civil = rooms.getRoom('civil')
+    const id = '70f71952-b391-4b38-847b-e80116832f14'
+    rooms.rememberDirectoryRoom({ id, member: true, category: 'CODING', goalMinutes: 120 })
+    rooms.enter(civil, { nickname: '청연_일행', status: '', display: 'pet', look: 'gold' })
+    rooms.clearWithdrawnAccount()
+    expect(rooms.joinedRoom).toBeNull()
+    expect(rooms.getRoom(id)).toBeUndefined()
+    expect(rooms.myProfile(rooms.getRoom('civil'))).toBeNull()
+    expect(rooms.me.nickname).toBe('')
+  })
+
   it('서버에서 만들어진 방의 정원과 방장 여부를 입장 준비에 넘겨요', () => {
     const rooms = useRoomsStore()
     const room = rooms.rememberDirectoryRoom(

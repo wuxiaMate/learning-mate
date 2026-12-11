@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.PongMessage;
@@ -167,6 +168,15 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		} else {
 			broadcast(roomId);
 		}
+	}
+
+	@TransactionalEventListener
+	void userWithdrew(RoomAdministration.MembershipsWithdrawn withdrawal) {
+		presence.forgetUser(withdrawal.userId());
+		for (var peer : peers.values()) {
+			if (peer.identity.userId().equals(withdrawal.userId())) terminate(peer, CloseStatus.POLICY_VIOLATION);
+		}
+		withdrawal.roomIds().forEach(this::broadcast);
 	}
 
 	void notifyChanged(UUID roomId) {

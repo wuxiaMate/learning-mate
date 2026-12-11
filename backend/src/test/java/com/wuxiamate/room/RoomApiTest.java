@@ -1,6 +1,7 @@
 package com.wuxiamate.room;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,6 +17,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.wuxiamate.support.FocusDataApiTestSupport;
+import com.wuxiamate.user.service.AccountPurgeService;
 
 class RoomApiTest extends FocusDataApiTestSupport {
 	@LocalServerPort
@@ -35,6 +38,8 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private RoomActivityCleanupJob roomActivityCleanup;
 	@Autowired
 	private RoomInactiveHostJob roomInactiveHostJob;
+	@Autowired
+	private AccountPurgeService accountPurgeService;
 
 	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
@@ -297,6 +302,120 @@ class RoomApiTest extends FocusDataApiTestSupport {
 				jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
 				jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
 			}
+		}
+	}
+
+	@Test
+	void withdrawalEndsAllMembershipsAndPurgeKeepsSharedRoomRecords() throws Exception {
+		var leaving = user();
+		var staying = user();
+		String actor = cookie(leaving);
+		String survivor = cookie(staying);
+		String request = """
+				{"requestKey":"%s","name":"탈퇴 확인","category":"CODING","goalMinutes":120,"firstNotice":"유지할 공지"}
+				""";
+		String owned = postRoom(actor, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String solo = postRoom(actor, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String guestRoom = postRoom(survivor, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		WebSocket socket = null;
+		try {
+			String guestPath = "/api/rooms/" + guestRoom;
+			post(actor, guestPath + "/participations", "{\"nickname\":\"탈퇴할 멤버\"}", 200);
+			String guestNotice = get(guestPath + "/notices", actor, 200).path("data").path("notices")
+					.get(0).path("id").asText();
+			post(actor, guestPath + "/notices/" + guestNotice + "/replies",
+					"{\"text\":\"보존할 답변\"}", 201);
+			assertThat(send("DELETE", actor, guestPath + "/participations/me", "").statusCode()).isEqualTo(204);
+
+			String ownedPath = "/api/rooms/" + owned;
+			post(survivor, ownedPath + "/participations", "{\"nickname\":\"남을 멤버\"}", 200);
+			String presenceId = post(actor, ownedPath + "/participations", "{}", 200)
+					.path("data").path("participationId").asText();
+			var inbox = new SocketInbox();
+			socket = connectSocket(actor, owned, presenceId, inbox);
+			inbox.next("hello");
+
+			assertThat(send("DELETE", actor, "/api/users/me", "").statusCode()).isEqualTo(204);
+			get("/api/rooms", actor, 401);
+			String userId = leaving.getId().toString();
+			assertThat(jdbcTemplate.queryForList("""
+					SELECT leave_reason FROM room_members WHERE user_id = ?
+					""", String.class, userId)).containsExactly("WITHDRAWN", "WITHDRAWN", "WITHDRAWN");
+			assertThat(jdbcTemplate.queryForObject("SELECT leave_reason FROM room_participations WHERE id = ?",
+					String.class, presenceId)).isEqualTo("WITHDRAWN");
+			assertThat(inbox.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+			assertThat(get(ownedPath + "/entry", survivor, 200).path("data").path("owned").asBoolean()).isTrue();
+			assertThat(jdbcTemplate.queryForObject("SELECT status FROM study_rooms WHERE id = ?",
+					String.class, solo)).isEqualTo("CLOSED");
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT JSON_UNQUOTE(JSON_EXTRACT(payload, '$.reason')) FROM room_activity_logs
+					WHERE room_id = ? AND type = 'HOST_CHANGED'
+					""", String.class, owned)).isEqualTo("WITHDRAWN");
+
+			assertThat(accountPurgeService.purgeWithdrawn(leaving.getId(),
+					testClock.instant().truncatedTo(ChronoUnit.MICROS))).isTrue();
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE id = ?",
+					Integer.class, userId)).isZero();
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM room_members WHERE user_id = ?",
+					Integer.class, userId)).isZero();
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM room_participations WHERE user_id = ?",
+					Integer.class, userId)).isZero();
+			var notice = get(ownedPath + "/notices", survivor, 200).path("data").path("notices").get(0);
+			assertThat(notice.path("text").asText()).isEqualTo("유지할 공지");
+			assertThat(notice.path("author").asText()).isEqualTo("탈퇴한 멤버");
+			var reply = get(guestPath + "/notices", survivor, 200).path("data").path("notices").get(0)
+					.path("replies").get(0);
+			assertThat(reply.path("text").asText()).isEqualTo("보존할 답변");
+			assertThat(reply.path("author").asText()).isEqualTo("탈퇴한 멤버");
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND user_id IS NULL AND type = 'HOST_CHANGED'
+					""", Integer.class, owned)).isEqualTo(1);
+		} finally {
+			if (socket != null) socket.abort();
+			for (String id : java.util.List.of(owned, solo, guestRoom)) {
+				jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+			}
+		}
+	}
+
+	@Test
+	void concurrentWithdrawalsRetryWhenSuccessorsAccountIsLocked() throws Exception {
+		String hostCookie = cookie(user());
+		var guest = user();
+		String guestCookie = cookie(guest);
+		String id = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"동시 탈퇴 확인","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + id;
+		post(guestCookie, path + "/participations", "{\"nickname\":\"나갈 멤버\"}", 200);
+		try (var executor = Executors.newVirtualThreadPerTaskExecutor();
+				var lock = jdbcTemplate.getDataSource().getConnection()) {
+			lock.setAutoCommit(false);
+			try (var query = lock.prepareStatement("SELECT id FROM users WHERE id = ? FOR UPDATE")) {
+				query.setString(1, guest.getId().toString());
+				try (var row = query.executeQuery()) {
+					assertThat(row.next()).isTrue();
+				}
+			}
+			var host = executor.submit(() -> send("DELETE", hostCookie, "/api/users/me", "").statusCode());
+			assertThatThrownBy(() -> host.get(180, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+			var member = executor.submit(() -> send("DELETE", guestCookie, "/api/users/me", "").statusCode());
+			lock.commit();
+			assertThat(host.get(6, TimeUnit.SECONDS)).isEqualTo(204);
+			assertThat(member.get(6, TimeUnit.SECONDS)).isEqualTo(204);
+			assertThat(jdbcTemplate.queryForObject("SELECT status FROM study_rooms WHERE id = ?",
+					String.class, id)).isEqualTo("CLOSED");
+			assertThat(jdbcTemplate.queryForList("SELECT leave_reason FROM room_members WHERE room_id = ?",
+					String.class, id)).containsExactly("WITHDRAWN", "WITHDRAWN");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
 		}
 	}
 
@@ -724,6 +843,13 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private static class SocketInbox implements WebSocket.Listener {
 		private final LinkedBlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
 		private final StringBuilder packet = new StringBuilder();
+		private final CompletableFuture<Integer> closed = new CompletableFuture<>();
+
+		@Override
+		public java.util.concurrent.CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+			closed.complete(code);
+			return CompletableFuture.completedFuture(null);
+		}
 
 		@Override
 		public java.util.concurrent.CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {

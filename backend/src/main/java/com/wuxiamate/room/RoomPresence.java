@@ -58,6 +58,10 @@ public class RoomPresence {
 				new Connection(current.entry(), current.memberId(), socketId, now().plusSeconds(GRACE_SECONDS)));
 	}
 
+	synchronized void forgetUser(UUID userId) {
+		connections.values().removeIf(connection -> userId.equals(connection.entry().userId()));
+	}
+
 	List<UUID> disconnecting(UUID roomId) {
 		return connections.values().stream()
 				.filter(connection -> connection.deadline() != null && connection.entry().roomId().equals(roomId))

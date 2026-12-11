@@ -29,8 +29,10 @@ const router = useRouter()
 const goal = ref(journal.todayGoalMinutes)
 const status = ref('')
 const signingOut = ref(false)
+const checkingActiveEnd = ref(false)
 const logoutConfirm = ref(null)
 const logoutTrigger = ref(null)
+const withdrawalTrigger = ref(null)
 const logoutError = ref('')
 const accountAction = ref('logout')
 const activeEnd = ref(null)
@@ -85,13 +87,16 @@ async function requestLogout() {
   activeEnd.value = null
   logoutError.value = ''
   logoutConfirm.value.showModal()
-  signingOut.value = true
+  checkingActiveEnd.value = true
   try {
-    activeEnd.value = await findActiveEnd()
+    const current = await findActiveEnd()
+    if (accountAction.value === 'logout' && logoutConfirm.value?.open) activeEnd.value = current
   } catch (error) {
-    logoutError.value = errorMessage(error)
+    if (accountAction.value === 'logout' && logoutConfirm.value?.open) {
+      logoutError.value = errorMessage(error)
+    }
   } finally {
-    signingOut.value = false
+    checkingActiveEnd.value = false
   }
 }
 
@@ -114,8 +119,9 @@ function onLogoutCancel(event) {
  * 확인 창 닫기 후 초점 복귀
  * 1. 설정 화면의 로그아웃 버튼에 초점 이동
  */
-function focusLogoutTrigger() {
-  logoutTrigger.value?.focus({ preventScroll: true })
+function focusAccountTrigger() {
+  const trigger = accountAction.value === 'withdraw' ? withdrawalTrigger.value : logoutTrigger.value
+  trigger?.focus({ preventScroll: true })
 }
 
 /**
@@ -158,7 +164,8 @@ async function logout() {
   yard.closePanel()
   training.suspend()
   yard.reset()
-  rooms.leave()
+  if (accountAction.value === 'withdraw') rooms.clearWithdrawnAccount()
+  else rooms.leave()
   await router.replace({ name: 'login', query: { reason: 'logged-out' } })
 }
 </script>
@@ -213,7 +220,7 @@ async function logout() {
         class="side-text-button"
         type="button"
         data-action="logout"
-        :disabled="signingOut"
+        :disabled="signingOut || checkingActiveEnd"
         @click="requestLogout"
       >
         로그아웃
@@ -221,7 +228,14 @@ async function logout() {
     </div>
     <NicknameChangeForm />
     <MarketingConsentSetting />
-    <button class="side-text-button" type="button" @click="requestWithdrawal">회원 탈퇴</button>
+    <button
+      ref="withdrawalTrigger"
+      class="side-text-button"
+      type="button"
+      @click="requestWithdrawal"
+    >
+      회원 탈퇴
+    </button>
   </section>
 
   <dialog
@@ -229,13 +243,14 @@ async function logout() {
     class="logout-confirm"
     aria-labelledby="settings-logout-title"
     @cancel="onLogoutCancel"
-    @close="focusLogoutTrigger"
+    @close="focusAccountTrigger"
   >
     <h3 id="settings-logout-title">
       {{ accountAction === 'withdraw' ? '회원 탈퇴를 신청할까요?' : '로그아웃할까요?' }}
     </h3>
     <p v-if="accountAction === 'withdraw'">
-      진행 중인 수련은 출관 처리돼요. 30일 이내 같은 계정으로 로그인하면 계정을 복구할 수 있어요.
+      진행 중인 수련은 출관 처리되고 모든 합동 수련방의 멤버십이 종료돼요. 30일 이내 같은 계정으로
+      로그인하면 계정을 복구할 수 있어요.
     </p>
     <p v-else-if="activeEnd">수련 중에는 출관한 뒤 로그아웃할 수 있어요.</p>
     <p v-if="logoutError" class="hint" role="alert">{{ logoutError }}</p>
@@ -249,7 +264,12 @@ async function logout() {
       >
         취소
       </button>
-      <button class="primary" type="button" :disabled="signingOut" @click="logout">
+      <button
+        class="primary"
+        type="button"
+        :disabled="signingOut || (accountAction === 'logout' && checkingActiveEnd)"
+        @click="logout"
+      >
         {{
           signingOut
             ? '처리 중…'

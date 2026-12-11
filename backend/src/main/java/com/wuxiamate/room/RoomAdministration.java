@@ -2,10 +2,13 @@ package com.wuxiamate.room;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.global.exception.BusinessException;
@@ -24,6 +27,7 @@ public class RoomAdministration {
 	private final RoomDao roomDao;
 	private final UserDao userDao;
 	private final AppTime appTime;
+	private final ApplicationEventPublisher events;
 	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
 	@Transactional
@@ -35,10 +39,11 @@ public class RoomAdministration {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
 
-		// Lock the target account before the room, following the same order as account withdrawal.
-		userDao.findByIdForUpdate(targetUserId)
-				.filter(user -> user.getStatus() == User.Status.ACTIVE)
-				.orElseThrow(RoomAdministration::memberNotFound);
+		for (UUID accountId : List.of(actorId, targetUserId).stream().sorted().toList()) {
+			userDao.findByIdForUpdate(accountId).filter(user -> user.getStatus() == User.Status.ACTIVE)
+					.orElseThrow(() -> accountId.equals(actorId)
+							? new BusinessException(ErrorCode.UNAUTHENTICATED) : memberNotFound());
+		}
 		var room = requireHost(roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound), actorId);
 		if (room.version() != request.version()) {
 			throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
@@ -68,12 +73,13 @@ public class RoomAdministration {
 
 		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
 		roomDao.updateHost(roomId, candidateId, now);
-		roomDao.insertHostChanged(UUID.randomUUID(), roomId, room.hostId(), memberId, "INACTIVE", now);
+		roomDao.insertHostChanged(UUID.randomUUID(), roomId, null, memberId, "INACTIVE", now);
 		return true;
 	}
 
 	@Transactional
 	public RoomSummary updateSettings(UUID roomId, UUID actorId, RoomSettingsRequest request) {
+		lockActiveUser(actorId);
 		var room = requireHost(roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound), actorId);
 		if (room.version() != request.version()) {
 			throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
@@ -120,6 +126,43 @@ public class RoomAdministration {
 			roomDao.closeRoom(roomId, now);
 			roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "ROOM_CLOSED", now);
 		}
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void withdrawFromRooms(UUID userId, Instant now) {
+		List<UUID> roomIds = roomDao.findActiveRoomIds(userId);
+		for (UUID roomId : roomIds) {
+			var room = roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound);
+			var member = roomDao.findMember(roomId, userId).orElseThrow(RoomAdministration::memberNotFound);
+			endPresence(roomId, userId, null, "WITHDRAWN", now);
+			roomDao.endMember(member.id(), "WITHDRAWN", now);
+			roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "MEMBER_QUIT", now);
+			if ("OPEN".equals(room.status()) && userId.equals(room.hostId())) {
+				var successor = roomDao.pickWithdrawalSuccessor(roomId).orElse(null);
+				if (successor == null) {
+					roomDao.closeRoom(roomId, now);
+					roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "ROOM_CLOSED", now);
+				} else {
+					// Other room writers lock the account before the room. Retry the withdrawal if it is busy.
+					userDao.findByIdForUpdateNowait(successor.userId())
+							.filter(user -> user.getStatus() == User.Status.ACTIVE)
+							.orElseThrow(RoomAdministration::memberNotFound);
+					roomDao.updateHost(roomId, successor.userId(), now);
+					roomDao.insertHostChanged(UUID.randomUUID(), roomId, userId, successor.id(), "WITHDRAWN", now);
+				}
+			}
+		}
+		if (!roomIds.isEmpty()) events.publishEvent(new MembershipsWithdrawn(userId, roomIds));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void purgeAccountHistory(UUID userId) {
+		withdrawFromRooms(userId, appTime.now().truncatedTo(ChronoUnit.MICROS));
+		roomDao.deleteUserParticipations(userId);
+		roomDao.deleteUserMemberships(userId);
+	}
+
+	record MembershipsWithdrawn(UUID userId, List<UUID> roomIds) {
 	}
 
 	private void lockActiveUser(UUID userId) {

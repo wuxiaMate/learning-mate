@@ -327,6 +327,12 @@ export const useRoomsStore = defineStore('rooms', () => {
     joinedRoom.value = null
   }
 
+  function clearWithdrawnAccount() {
+    leave()
+    rooms.splice(0, rooms.length, ...starterRooms())
+    Object.assign(me, { nickname: '', status: '', display: 'pet', look: 'white' })
+  }
+
   function finishExit(roomId, quit) {
     const room = getRoom(roomId)
     if (joinedRoom.value === roomId) leave()
@@ -419,6 +425,7 @@ export const useRoomsStore = defineStore('rooms', () => {
     acceptParticipation,
     applySnapshot,
     leave,
+    clearWithdrawnAccount,
     finishExit,
     stopSharing,
     memberCount,

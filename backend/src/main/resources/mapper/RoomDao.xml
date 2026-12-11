@@ -216,6 +216,27 @@
         SELECT COUNT(*) FROM room_members WHERE active_room_id = #{roomId}
     </select>
 
+    <select id="findActiveRoomIds" resultType="java.util.UUID">
+        SELECT room_id FROM room_members WHERE user_id = #{userId} AND left_at IS NULL ORDER BY room_id
+    </select>
+
+    <select id="pickWithdrawalSuccessor" resultType="com.wuxiamate.room.RoomDao$WithdrawalSuccessor">
+        SELECT m.id, m.user_id
+        FROM room_members m
+        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+        WHERE m.active_room_id = #{roomId}
+        ORDER BY RAND()
+        LIMIT 1 FOR UPDATE OF m
+    </select>
+
+    <delete id="deleteUserParticipations">
+        DELETE FROM room_participations WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserMemberships">
+        DELETE FROM room_members WHERE user_id = #{userId}
+    </delete>
+
     <insert id="insertMember">
         INSERT INTO room_members (id, room_id, user_id, nickname, status_message, display_mode, pet_look,
                                   joined_at, last_entered_at, updated_at)
@@ -284,7 +305,7 @@
 
     <insert id="insertHostChanged">
         INSERT INTO room_activity_logs (id, room_id, user_id, type, payload, created_at)
-        VALUES (#{id}, #{roomId}, #{userId}, 'HOST_CHANGED',
+        VALUES (#{id}, #{roomId}, #{userId,jdbcType=CHAR}, 'HOST_CHANGED',
                 JSON_OBJECT('reason', #{reason}, 'memberId', #{memberId}), #{now})
     </insert>
     <update id="endParticipation">

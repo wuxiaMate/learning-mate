@@ -79,6 +79,17 @@ public interface RoomDao {
 
 	int countMembers(UUID roomId);
 
+	List<UUID> findActiveRoomIds(UUID userId);
+
+	Optional<WithdrawalSuccessor> pickWithdrawalSuccessor(UUID roomId);
+
+	void deleteUserParticipations(UUID userId);
+
+	void deleteUserMemberships(UUID userId);
+
+	record WithdrawalSuccessor(UUID id, UUID userId) {
+	}
+
 	void insertMember(NewMember member);
 
 	void updateMemberSeat(@Param("id") UUID id, @Param("nickname") String nickname,

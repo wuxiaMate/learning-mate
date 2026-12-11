@@ -13,6 +13,8 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.user.dto.User;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class RoomNoticeService {
 	private final RoomDao roomDao;
 	private final AppTime appTime;
+	private final UserDao userDao;
 
 	@Transactional(readOnly = true)
 	public Board board(UUID roomId, UUID userId) {
@@ -43,6 +46,8 @@ public class RoomNoticeService {
 
 	@Transactional
 	public Board post(UUID roomId, UUID userId, NoticeRequest request) {
+		userDao.findByIdForUpdate(userId).filter(user -> user.getStatus() == User.Status.ACTIVE)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		var member = lockHost(roomId, userId);
 		Instant now = appTime.now().truncatedTo(ChronoUnit.MICROS);
 		roomDao.insertNotice(UUID.randomUUID(), roomId, member.id(), request.text().strip(), false, now);
