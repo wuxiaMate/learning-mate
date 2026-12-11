@@ -80,7 +80,9 @@ public class RoomController {
 	@PutMapping("/{roomId}/host")
 	public ApiResponse<RoomAdministration.HostTransferResult> transferHost(@LoginUser UUID userId,
 			@PathVariable UUID roomId, @Valid @RequestBody RoomAdministration.HostTransferRequest request) {
-		return ApiResponse.ok(roomAdministration.transferHost(roomId, userId, request));
+		var updated = roomAdministration.transferHost(roomId, userId, request);
+		signals.notifyChanged(roomId);
+		return ApiResponse.ok(updated);
 	}
 
 	@DeleteMapping("/{roomId}/participations/me")

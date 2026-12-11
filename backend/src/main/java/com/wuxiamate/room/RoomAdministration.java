@@ -53,6 +53,26 @@ public class RoomAdministration {
 	}
 
 	@Transactional
+	public boolean delegateInactiveHost(UUID roomId, UUID candidateId, Instant cutoff) {
+		if (userDao.findByIdForUpdate(candidateId).filter(user -> user.getStatus() == User.Status.ACTIVE).isEmpty()) {
+			return false;
+		}
+		var room = roomDao.lockRoom(roomId).orElse(null);
+		if (room == null || candidateId.equals(room.hostId()) || !roomDao.isHostInactive(roomId, cutoff)) {
+			return false;
+		}
+		var memberId = roomDao.findRecentMember(roomId, candidateId, cutoff).orElse(null);
+		if (memberId == null) {
+			return false;
+		}
+
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		roomDao.updateHost(roomId, candidateId, now);
+		roomDao.insertHostChanged(UUID.randomUUID(), roomId, room.hostId(), memberId, "INACTIVE", now);
+		return true;
+	}
+
+	@Transactional
 	public RoomSummary updateSettings(UUID roomId, UUID actorId, RoomSettingsRequest request) {
 		var room = requireHost(roomDao.lockRoom(roomId).orElseThrow(RoomAdministration::roomNotFound), actorId);
 		if (room.version() != request.version()) {

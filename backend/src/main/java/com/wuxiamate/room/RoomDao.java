@@ -94,6 +94,15 @@ public interface RoomDao {
 
 	Optional<UUID> lockTargetUser(@Param("roomId") UUID roomId, @Param("memberId") UUID memberId);
 
+	List<UUID> findInactiveHostRooms(@Param("cutoff") Instant cutoff);
+
+	boolean isHostInactive(@Param("roomId") UUID roomId, @Param("cutoff") Instant cutoff);
+
+	List<UUID> findRecentHostCandidates(@Param("roomId") UUID roomId, @Param("cutoff") Instant cutoff);
+
+	Optional<UUID> findRecentMember(@Param("roomId") UUID roomId, @Param("userId") UUID userId,
+			@Param("cutoff") Instant cutoff);
+
 	void updateHost(@Param("roomId") UUID roomId, @Param("hostId") UUID hostId, @Param("now") Instant now);
 
 	void insertHostChanged(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,

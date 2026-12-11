@@ -33,6 +33,8 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private RoomSignalHandler roomSignals;
 	@Autowired
 	private RoomActivityCleanupJob roomActivityCleanup;
+	@Autowired
+	private RoomInactiveHostJob roomInactiveHostJob;
 
 	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
@@ -241,6 +243,60 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
+	void delegatesInactiveHostToRecentMemberIncludingOfflineSeats() throws Exception {
+		var host = user();
+		var recent = user();
+		var older = user();
+		String owner = cookie(host);
+		String guest = cookie(recent);
+		String oldGuest = cookie(older);
+		String request = """
+				{"requestKey":"%s","name":"위임 확인","category":"CODING","goalMinutes":120}
+				""";
+		String transferable = postRoom(owner, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String exact = postRoom(owner, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String withoutCandidate = postRoom(owner, request.formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		Instant original = testClock.instant();
+		try {
+			String join = "/api/rooms/" + transferable + "/participations";
+			post(guest, join, "{\"nickname\":\"최근 멤버\"}", 200);
+			post(oldGuest, join, "{\"nickname\":\"오래된 멤버\"}", 200);
+			assertThat(send("DELETE", guest, join + "/me", "").statusCode()).isEqualTo(204);
+			post(guest, "/api/rooms/" + exact + "/participations", "{\"nickname\":\"최근 멤버\"}", 200);
+
+			String ownerId = host.getId().toString();
+			String recentId = recent.getId().toString();
+			jdbcTemplate.update("""
+					UPDATE room_members SET last_entered_at = '2000-01-01 18:39:59.999999'
+					WHERE (user_id = ? AND room_id IN (?, ?)) OR (user_id = ? AND room_id = ?)
+					""", ownerId, transferable, withoutCandidate, older.getId().toString(), transferable);
+			jdbcTemplate.update("""
+					UPDATE room_members SET last_entered_at = '2000-01-01 18:40:00.000000'
+					WHERE (user_id = ? AND room_id = ?) OR (user_id = ? AND room_id IN (?, ?))
+					""", ownerId, exact, recentId, transferable, exact);
+			testClock.set(Instant.parse("2000-01-01T18:40:00Z").plus(30, ChronoUnit.DAYS));
+			roomInactiveHostJob.delegate();
+			assertThat(get("/api/rooms/" + transferable + "/entry", guest, 200).path("data")
+					.path("owned").asBoolean()).isTrue();
+			assertThat(jdbcTemplate.queryForList("""
+					SELECT host_id FROM study_rooms WHERE id IN (?, ?)
+					""", String.class, exact, withoutCandidate)).containsExactly(ownerId, ownerId);
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT JSON_UNQUOTE(JSON_EXTRACT(payload, '$.reason')) FROM room_activity_logs
+					WHERE room_id = ? AND type = 'HOST_CHANGED'
+					""", String.class, transferable)).isEqualTo("INACTIVE");
+		} finally {
+			testClock.set(original);
+			for (String id : java.util.List.of(transferable, exact, withoutCandidate)) {
+				jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+				jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+			}
 		}
 	}
 
