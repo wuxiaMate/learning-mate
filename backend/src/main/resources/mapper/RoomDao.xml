@@ -42,9 +42,9 @@
         VALUES (#{id}, #{roomId}, #{userId}, #{nickname}, #{now}, #{now}, #{now})
     </insert>
 
-    <insert id="insertFirstNotice">
+    <insert id="insertNotice">
         INSERT INTO room_notices (id, room_id, author_member_id, body, pinned, created_at, updated_at)
-        VALUES (#{id}, #{roomId}, #{memberId}, #{body}, TRUE, #{now}, #{now})
+        VALUES (#{id}, #{roomId}, #{memberId}, #{body}, #{pinned}, #{now}, #{now})
     </insert>
 
     <insert id="insertActivity">
@@ -112,6 +112,18 @@
         WHERE n.room_id = #{roomId} AND n.deleted_at IS NULL AND a.deleted_at IS NULL
         ORDER BY a.created_at, a.id
     </select>
+
+    <select id="findNoticeVersion" resultType="int">
+        SELECT version FROM room_notices WHERE room_id = #{roomId} AND id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <update id="updateNoticePin">
+        UPDATE room_notices SET pinned = #{pinned}, version = version + 1, updated_at = #{now} WHERE id = #{id}
+    </update>
+
+    <update id="hideNotice">
+        UPDATE room_notices SET deleted_at = #{now}, updated_at = #{now}, version = version + 1 WHERE id = #{id}
+    </update>
 
     <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
         SELECT m.id AS member_id,

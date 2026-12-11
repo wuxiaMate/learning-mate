@@ -18,8 +18,8 @@ public interface RoomDao {
 	void insertHostMember(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
 			@Param("nickname") String nickname, @Param("now") Instant now);
 
-	void insertFirstNotice(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("memberId") UUID memberId,
-			@Param("body") String body, @Param("now") Instant now);
+	void insertNotice(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("memberId") UUID memberId,
+			@Param("body") String body, @Param("pinned") boolean pinned, @Param("now") Instant now);
 
 	void insertActivity(@Param("id") UUID id, @Param("roomId") UUID roomId, @Param("userId") UUID userId,
 			@Param("type") String type, @Param("now") Instant now);
@@ -34,6 +34,12 @@ public interface RoomDao {
 	List<RoomNoticeService.NoticeRow> listNotices(UUID roomId);
 
 	List<RoomNoticeService.Reply> listNoticeReplies(UUID roomId);
+
+	Optional<Integer> findNoticeVersion(@Param("roomId") UUID roomId, @Param("id") UUID id);
+
+	void updateNoticePin(@Param("id") UUID id, @Param("pinned") boolean pinned, @Param("now") Instant now);
+
+	void hideNotice(@Param("id") UUID id, @Param("now") Instant now);
 
 	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
 			@Param("userId") UUID userId, @Param("participationId") UUID participationId);

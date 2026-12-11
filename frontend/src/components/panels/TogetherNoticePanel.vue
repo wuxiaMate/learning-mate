@@ -2,14 +2,22 @@
 // 방 소개와 공지: 방 정보·닉네임 규칙, 방장 공지 작성, 공지마다 멤버 답변
 import { computed, reactive, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
-import { getRoomNotices, ROOM_CATEGORY_LABELS } from '@/api/rooms'
+import {
+  createRoomNotice,
+  deleteRoomNotice,
+  getRoomNotices,
+  ROOM_CATEGORY_LABELS,
+  updateRoomNoticePin,
+} from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { COMMON_NICKNAME_RULES, ROOM_NOTICE_MAX, useRoomsStore } from '@/stores/rooms'
+import { useRoomMediaStore } from '@/stores/roomMedia'
 import { useYardStore } from '@/stores/yard'
 
 const props = defineProps(PANEL_PROPS)
 const rooms = useRoomsStore()
 const yard = useYardStore()
+const media = useRoomMediaStore()
 
 const room = computed(() => rooms.getRoom(props.itemKey))
 const serverRoom = computed(() => room.value?.directoryOnly)
@@ -17,13 +25,19 @@ const board = ref(null)
 const loading = ref(false)
 const error = ref('')
 const retry = ref(0)
+const saving = ref(false)
+const mutationError = ref('')
 
 watch(
-  [() => (serverRoom.value ? room.value.id : null), retry],
-  async ([id], _, onCleanup) => {
-    board.value = null
+  [
+    () => (serverRoom.value ? room.value.id : null),
+    retry,
+    () => (room.value?.id === media.roomId ? media.rosterRevision : 0),
+  ],
+  async ([id], [lastId] = [], onCleanup) => {
+    if (id !== lastId) board.value = null
     error.value = ''
-    loading.value = Boolean(id)
+    loading.value = Boolean(id) && !board.value
     if (!id) return
     const controller = new AbortController()
     onCleanup(() => controller.abort())
@@ -68,7 +82,7 @@ const formatTime = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
 })
 const mine = computed(() => rooms.myProfile(room.value))
-const isOwner = computed(() => Boolean(room.value?.owned))
+const isOwner = computed(() => (serverRoom.value ? board.value?.owned : room.value?.owned))
 const draft = ref('')
 const replies = reactive({})
 
@@ -83,11 +97,50 @@ function stamp() {
  * 1. 빈 내용이면 무시
  * 2. 맨 위에 새 공지 추가 후 입력 비움
  */
-function post() {
+async function updateBoard(action, fallback) {
+  if (saving.value) return false
+  saving.value = true
+  mutationError.value = ''
+  try {
+    board.value = await action()
+    retry.value++
+    return true
+  } catch (cause) {
+    mutationError.value = errorMessage(cause, fallback)
+    retry.value++
+    return false
+  } finally {
+    saving.value = false
+  }
+}
+
+async function post() {
   const text = draft.value.trim()
   if (!text || !isOwner.value) return
+  if (serverRoom.value) {
+    const posted = await updateBoard(
+      () => createRoomNotice(room.value.id, text),
+      '공지를 올리지 못했어요.',
+    )
+    if (posted) draft.value = ''
+    return
+  }
   rooms.addNotice(room.value, mine.value?.nickname ?? room.value.owner, text, stamp())
   draft.value = ''
+}
+
+function togglePin(notice) {
+  return updateBoard(
+    () => updateRoomNoticePin(room.value.id, notice.id, !notice.pinned, notice.version),
+    '공지 고정 상태를 바꾸지 못했어요.',
+  )
+}
+
+function deleteNotice(notice) {
+  return updateBoard(
+    () => deleteRoomNotice(room.value.id, notice.id, notice.version),
+    '공지를 삭제하지 못했어요.',
+  )
 }
 
 /**
@@ -105,7 +158,7 @@ function reply(notice) {
 
 <template>
   <p v-if="loading" class="hint" role="status">방 소개와 공지를 불러오는 중이에요.</p>
-  <p v-else-if="error" class="hint" role="alert">
+  <p v-else-if="error && !details" class="hint" role="alert">
     {{ error }}
     <button type="button" class="quiet-button" @click="retry += 1">다시 시도</button>
     <button
@@ -158,7 +211,12 @@ function reply(notice) {
         <h3 id="room-notices-title">공지와 답변</h3>
         <small>{{ details.notices.length }}개</small>
       </header>
-      <form v-if="!serverRoom && isOwner" class="room-notice-compose" @submit.prevent.stop="post">
+      <p v-if="mutationError" class="hint" role="alert">{{ mutationError }}</p>
+      <p v-if="error" class="hint" role="alert">
+        {{ error }}
+        <button type="button" class="quiet-button" @click="retry += 1">다시 시도</button>
+      </p>
+      <form v-if="isOwner" class="room-notice-compose" @submit.prevent.stop="post">
         <label class="schedule-field">
           <span>멤버에게 알릴 공지 <small>(방장)</small></span>
           <textarea
@@ -169,7 +227,9 @@ function reply(notice) {
             placeholder="모의고사 일정, 방 규칙 변경처럼 모두가 알아야 할 내용을 적어 주세요."
           ></textarea>
         </label>
-        <button class="primary" type="submit" :disabled="!draft.trim()">공지 올리기</button>
+        <button class="primary" type="submit" :disabled="saving || !draft.trim()">
+          공지 올리기
+        </button>
       </form>
       <ol class="room-notices">
         <li
@@ -187,6 +247,24 @@ function reply(notice) {
             <time v-else>{{ notice.at }}</time>
           </p>
           <p class="room-notice-body">{{ notice.text }}</p>
+          <div v-if="serverRoom && isOwner">
+            <button
+              type="button"
+              class="quiet-button"
+              :disabled="saving"
+              @click="togglePin(notice)"
+            >
+              {{ notice.pinned ? '고정 해제' : '고정' }}
+            </button>
+            <button
+              type="button"
+              class="quiet-button"
+              :disabled="saving"
+              @click="deleteNotice(notice)"
+            >
+              공지 삭제
+            </button>
+          </div>
           <ul v-if="notice.replies.length" class="room-replies">
             <li v-for="(item, index) in notice.replies" :key="item.id ?? index">
               <strong>{{ item.author }}</strong>

@@ -43,6 +43,21 @@ export async function getRoomNotices(id, signal) {
   return response.data.data
 }
 
+export async function createRoomNotice(id, text) {
+  const response = await client.post(`/rooms/${id}/notices`, { text })
+  return response.data.data
+}
+
+export async function updateRoomNoticePin(id, noticeId, pinned, version) {
+  const response = await client.patch(`/rooms/${id}/notices/${noticeId}`, { pinned, version })
+  return response.data.data
+}
+
+export async function deleteRoomNotice(id, noticeId, version) {
+  const response = await client.delete(`/rooms/${id}/notices/${noticeId}`, { params: { version } })
+  return response.data.data
+}
+
 export async function getRoomSnapshot(id, signal) {
   const response = await client.get(`/rooms/${id}`, { signal })
   return response.data.data

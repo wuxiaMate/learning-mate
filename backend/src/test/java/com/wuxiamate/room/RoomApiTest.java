@@ -53,6 +53,9 @@ class RoomApiTest extends FocusDataApiTestSupport {
 					SELECT COUNT(*) FROM room_notices WHERE room_id = ? AND pinned = TRUE AND body = '안녕하세요'
 					""", Integer.class, roomId)).isEqualTo(1);
 			assertThat(jdbcTemplate.queryForObject("""
+					SELECT COUNT(*) FROM room_activity_logs WHERE room_id = ? AND type = 'NOTICE_POSTED'
+					""", Integer.class, roomId)).isEqualTo(1);
+			assertThat(jdbcTemplate.queryForObject("""
 					SELECT password_hash FROM study_rooms WHERE id = ?
 					""", String.class, roomId)).startsWith("$2").isNotEqualTo("0042");
 			postRoom(cookie, body.replace("0042", "4"), 400);
@@ -108,6 +111,49 @@ class RoomApiTest extends FocusDataApiTestSupport {
 					.containsExactly("고정 공지", "일반 공지");
 			assertThat(notices.get(0).path("replies")).extracting(item -> item.path("text").asText())
 					.containsExactly("첫째", "둘째");
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
+	void hostManagesNoticesAndRecordsPosts() throws Exception {
+		String host = cookie(user());
+		String guest = cookie(user());
+		String id = postRoom(host, """
+				{"requestKey":"%s","name":"공지 관리","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String room = "/api/rooms/" + id;
+		String notices = room + "/notices";
+		try {
+			String body = "{\"text\":\"  모의고사 일정  \"}";
+			post(guest, notices, body, 404);
+			post(guest, room + "/participations", "{\"nickname\":\"새멤버\"}", 200);
+			post(guest, notices, body, 403);
+			post(host, notices, "{\"text\":\"  \"}", 400);
+			post(host, notices, "{\"text\":\"" + "가".repeat(301) + "\"}", 400);
+			var created = post(host, notices, body, 201).path("data").path("notices").get(0);
+			assertThat(created.path("text").asText()).isEqualTo("모의고사 일정");
+			assertThat(created.path("pinned").asBoolean()).isFalse();
+			String notice = notices + "/" + created.path("id").asText();
+			String pin = "{\"pinned\":true,\"version\":0}";
+			write("PATCH", guest, notice, pin, 403);
+			assertThat(write("PATCH", host, notice, pin, 200).path("data")
+					.path("notices").get(0).path("pinned").asBoolean()).isTrue();
+			assertThat(get(room + "/activities", guest, 200).path("data").path("items"))
+					.anySatisfy(item -> assertThat(item.path("type").asText()).isEqualTo("NOTICE_POSTED"));
+			write("PATCH", host, notice, pin, 409);
+			assertThat(write("PATCH", host, notice, "{\"pinned\":false,\"version\":1}", 200)
+					.path("data").path("notices").get(0).path("pinned").asBoolean()).isFalse();
+			assertThat(write("DELETE", host, notice + "?version=2", "", 200).path("data").path("notices"))
+					.isEmpty();
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT COUNT(*) FROM room_notices WHERE room_id = ? AND deleted_at IS NOT NULL
+					""", Integer.class, id)).isEqualTo(1);
 		} finally {
 			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);

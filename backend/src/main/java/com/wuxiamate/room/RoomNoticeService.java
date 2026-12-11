@@ -1,6 +1,7 @@
 package com.wuxiamate.room;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -11,12 +12,19 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 
+import com.wuxiamate.global.time.AppTime;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class RoomNoticeService {
 	private final RoomDao roomDao;
+	private final AppTime appTime;
 
 	@Transactional(readOnly = true)
 	public Board board(UUID roomId, UUID userId) {
@@ -33,8 +41,51 @@ public class RoomNoticeService {
 		return new Board(summary, room.nicknameRule(), hostNickname, userId.equals(room.hostId()), member.id(), notices);
 	}
 
+	@Transactional
+	public Board post(UUID roomId, UUID userId, NoticeRequest request) {
+		var member = lockHost(roomId, userId);
+		Instant now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		roomDao.insertNotice(UUID.randomUUID(), roomId, member.id(), request.text().strip(), false, now);
+		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "NOTICE_POSTED", now);
+		return board(roomId, userId);
+	}
+
+	@Transactional
+	public Board pin(UUID roomId, UUID userId, UUID noticeId, PinRequest request) {
+		lockHost(roomId, userId);
+		verifyVersion(roomId, noticeId, request.version());
+		roomDao.updateNoticePin(noticeId, request.pinned(), appTime.now());
+		return board(roomId, userId);
+	}
+
+	@Transactional
+	public Board delete(UUID roomId, UUID userId, UUID noticeId, int version) {
+		lockHost(roomId, userId);
+		verifyVersion(roomId, noticeId, version);
+		roomDao.hideNotice(noticeId, appTime.now());
+		return board(roomId, userId);
+	}
+
+	private RoomEntry.Member lockHost(UUID roomId, UUID userId) {
+		var room = roomDao.lockRoom(roomId).orElseThrow(RoomNoticeService::notFound);
+		var member = roomDao.findMember(roomId, userId).orElseThrow(RoomNoticeService::notFound);
+		RoomAdministration.requireHost(room, userId);
+		return member;
+	}
+
+	private void verifyVersion(UUID roomId, UUID noticeId, int expected) {
+		int version = roomDao.findNoticeVersion(roomId, noticeId).orElseThrow(RoomNoticeService::notFound);
+		if (version != expected) throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+	}
+
 	private static BusinessException notFound() {
 		return new BusinessException(ErrorCode.NOT_FOUND);
+	}
+
+	public record NoticeRequest(@NotBlank @Size(max = 300) String text) {
+	}
+
+	public record PinRequest(@NotNull Boolean pinned, @NotNull @Min(0) Integer version) {
 	}
 
 	public record Board(RoomSummary room, String nicknameRule, String hostNickname, boolean owned, UUID myMemberId,

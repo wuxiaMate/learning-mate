@@ -42,11 +42,12 @@ public class RoomService {
 				request.category(), request.goalMinutes(), capacity, passwordHash, nullableText(request.description()),
 				nullableText(request.nicknameRule()), now));
 		roomDao.insertHostMember(memberId, roomId, userId, creator.getNickname(), now);
+		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "ROOM_CREATED", now);
 		String notice = nullableText(request.firstNotice());
 		if (notice != null) {
-			roomDao.insertFirstNotice(UUID.randomUUID(), roomId, memberId, notice, now);
+			roomDao.insertNotice(UUID.randomUUID(), roomId, memberId, notice, true, now);
+			roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "NOTICE_POSTED", now);
 		}
-		roomDao.insertActivity(UUID.randomUUID(), roomId, userId, "ROOM_CREATED", now);
 		return roomDao.findCreated(userId, request.requestKey()).orElseThrow();
 	}
 
