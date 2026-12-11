@@ -20,9 +20,9 @@ const form = reactive({
   password: '',
   nickname: seat?.nickname ?? rooms.me.nickname ?? '',
   status: seat?.status ?? rooms.me.status ?? '',
-  display: seat?.display ?? rooms.me.display ?? 'pet',
+  display: seat?.cameraAgreed ? seat.display : 'pet',
   look: seat?.look ?? rooms.me.look ?? 'white',
-  cameraAgreed: seat?.display === 'camera',
+  cameraAgreed: seat?.cameraAgreed === true,
 })
 if (!form.nickname) form.nickname = auth.user?.nickname || '청연'
 const error = ref('')
@@ -58,6 +58,7 @@ function enter() {
     status: form.status.trim(),
     display: form.display,
     look: form.look,
+    cameraAgreed: form.display === 'camera' && form.cameraAgreed,
   })
   yard.openPanel('together-room', { key: room.value.id })
 }

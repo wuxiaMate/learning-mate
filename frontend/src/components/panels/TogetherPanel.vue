@@ -52,7 +52,7 @@ function enterRoom(room) {
   const entryRoom = rooms.rememberDirectoryRoom(room)
   const seat = rooms.myProfile(entryRoom)
   if (seat) {
-    rooms.enter(entryRoom, seat)
+    rooms.enter(entryRoom, { ...seat, display: 'pet', cameraAgreed: false })
     yard.openPanel('together-room', { key: room.id })
   } else yard.openPanel('together-join', { key: room.id })
 }

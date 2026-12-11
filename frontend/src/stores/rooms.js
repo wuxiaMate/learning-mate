@@ -234,7 +234,10 @@ export const useRoomsStore = defineStore('rooms', () => {
    */
   function leave() {
     const seat = myProfile(rooms.find((item) => item.id === joinedRoom.value))
-    if (seat) seat.state = 'offline'
+    if (seat) {
+      seat.state = 'offline'
+      seat.cameraAgreed = false
+    }
     joinedRoom.value = null
   }
 
@@ -281,6 +284,7 @@ export const useRoomsStore = defineStore('rooms', () => {
       status: profile.status,
       display: profile.display,
       look: profile.look,
+      cameraAgreed: profile.display === 'camera' && profile.cameraAgreed === true,
     }
     if (seat) Object.assign(seat, values, { state: 'studying' })
     else {

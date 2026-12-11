@@ -216,6 +216,14 @@ test('카메라 모습은 영상 공유 동의가 있어야 들어가고, 공지
   )
   await dialog.getByRole('button', { name: '‹ 수련방으로' }).click()
   await expect(panelTitle(page)).toHaveText('정처기 실기 D-11 합숙')
+  await dialog.getByRole('button', { name: '‹ 문파로 나가기' }).click()
+  await dialog.getByRole('button', { name: '정처기 실기 D-11 합숙 입장' }).click()
+  await expect(dialog.locator('.room-footer')).toContainText('영물로 앉음')
+  await dialog.getByRole('button', { name: '‹ 문파로 나가기' }).click()
+  await dialog.getByRole('button', { name: '공시 합격 기원 화산방 입장' }).click()
+  await expect(panelTitle(page)).toHaveText('입장 준비')
+  await expect(dialog.locator('input[value="pet"]')).toBeChecked()
+  await expect(dialog.locator('input[value="camera"]')).not.toBeChecked()
 })
 
 test('방을 서버에 만들고 방장 입장 준비로 이동해요', async ({ page }) => {

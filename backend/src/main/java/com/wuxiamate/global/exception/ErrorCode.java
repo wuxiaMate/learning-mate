@@ -28,6 +28,7 @@ public enum ErrorCode {
     PLAN_OCCURRENCE_PROTECTED(HttpStatus.CONFLICT, "지난 반복 계획이나 이미 수련한 계획은 삭제할 수 없어요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    ROOM_VIDEO_CONSENT_REQUIRED(HttpStatus.BAD_REQUEST, "이 방에서 카메라 영상 공유에 동의해 주세요."),
     SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "수련을 찾을 수 없어요."),
     SESSION_ON_OTHER_DEVICE(HttpStatus.CONFLICT, "다른 기기에서 수련 중이에요."),
     SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),

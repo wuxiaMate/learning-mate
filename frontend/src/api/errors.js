@@ -23,6 +23,7 @@ const MESSAGES = {
   USER_NOT_FOUND: '사용자를 찾을 수 없어요.',
   SUBJECT_NOT_FOUND: '과목을 찾을 수 없어요.',
   SUBJECT_NAME_TAKEN: '같은 이름의 과목이 있어요.',
+  ROOM_VIDEO_CONSENT_REQUIRED: '이 방에서 카메라 영상 공유에 동의해 주세요.',
   SESSION_ALREADY_ACTIVE: '이미 진행 중인 수련이 있어요.',
   SESSION_ALREADY_ENDED: '이미 끝난 수련이에요.',
   INVALID_EVENT_TIME: '수련 이벤트 시각을 확인해 주세요.',
