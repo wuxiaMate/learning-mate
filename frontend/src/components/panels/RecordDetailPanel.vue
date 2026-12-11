@@ -131,7 +131,7 @@ function retry() {
       {{ detail.error.value }}
       <button class="side-text-button" type="button" @click="detail.refresh">다시 시도</button>
     </div>
-    <RoundDetail v-else :record="entry ?? null" :index="index" />
+    <RoundDetail v-else :record="entry ?? null" :index="index" @saved="detail.refresh" />
   </div>
   <p v-if="finished && entry?.pushedPlanCount" class="hint" role="status">
     계획 {{ entry.pushedPlanCount }}개가 뒤로 밀렸어요.

@@ -141,7 +141,7 @@ public abstract class FocusDataApiTestSupport {
 	}
 
 	/** 1. 테스트 서버의 실제 할당 포트에 요청 경로를 붙여 주소 구성 */
-	private URI uri(String path) {
+	protected URI uri(String path) {
 		return URI.create("http://localhost:" + port + path);
 	}
 

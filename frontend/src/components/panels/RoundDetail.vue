@@ -14,6 +14,7 @@ const props = defineProps({
   record: { type: Object, default: null },
   index: { type: Number, required: true },
 })
+const emit = defineEmits(['saved'])
 const journal = useJournalStore()
 
 const editing = ref(false)
@@ -112,6 +113,7 @@ async function stopEdit() {
 async function onSaved() {
   editing.value = false
   message.value = '기록을 저장했어요.'
+  emit('saved')
   await nextTick()
   editButton.value?.focus()
 }
@@ -138,7 +140,7 @@ async function onVideoDeleted() {
         ref="editButton"
         class="side-text-button record-detail-edit"
         type="button"
-        :hidden="index < 0 || editing"
+        :hidden="(!record.sessionId && index < 0) || editing"
         @click="startEdit"
       >
         기록 수정
@@ -149,6 +151,7 @@ async function onVideoDeleted() {
         v-if="editing"
         :key="formKey"
         :index="index"
+        :record="record"
         @cancel="stopEdit"
         @saved="onSaved"
       />

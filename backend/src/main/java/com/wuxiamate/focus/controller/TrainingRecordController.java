@@ -9,11 +9,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.wuxiamate.focus.dto.request.EditTrainingRecordRequest;
 import com.wuxiamate.focus.dto.request.TrainingRecordSearch;
 import com.wuxiamate.focus.dto.response.TrainingRecord;
 import com.wuxiamate.focus.service.TrainingRecordService;
@@ -32,6 +35,12 @@ public class TrainingRecordController {
 	@GetMapping("/{id}")
 	public ApiResponse<TrainingRecord.Detail> detail(@LoginUser UUID userId, @PathVariable UUID id) {
 		return ApiResponse.ok(service.detail(userId, id));
+	}
+
+	@PatchMapping("/{id}")
+	public ApiResponse<TrainingRecord> edit(@LoginUser UUID userId, @PathVariable UUID id,
+			@Valid @RequestBody EditTrainingRecordRequest request) {
+		return ApiResponse.ok(service.edit(userId, id, request));
 	}
 
 	@GetMapping("/search/dates")

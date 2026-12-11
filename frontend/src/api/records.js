@@ -5,6 +5,11 @@ export async function getRecord(id, signal) {
   return data.data
 }
 
+export async function editRecord(id, fields) {
+  const { data } = await client.patch('/records/' + id, fields)
+  return data.data
+}
+
 export async function getRecordCalendar(month, signal) {
   const { data } = await client.get('/records/calendar', { params: { month }, signal })
   return data.data
