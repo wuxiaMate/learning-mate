@@ -43,7 +43,7 @@ class BackendApplicationTests {
 				"quest_claims", "ranking_snapshot_runs", "ranking_snapshots", "room_activity_logs",
 				"room_invites", "room_participations", "session_events", "session_rewards",
 				"social_accounts", "study_rooms", "subjects", "user_daily_goals", "user_growth",
-				"user_settings", "user_terms_agreements", "users");
+				"user_settings", "user_terms_agreements", "users", "shedlock");
 	}
 
 	@Test

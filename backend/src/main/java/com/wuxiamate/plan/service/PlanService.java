@@ -1,5 +1,6 @@
 package com.wuxiamate.plan.service;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,8 @@ public interface PlanService {
 
 	/** 1. 편집할 소유 계획 한 건 조회 */
 	PlanResponse get(UUID userId, UUID id);
+
+	PlanResponse next(UUID userId, Instant after);
 
 	/** 1. 일정 겹침 검사 후 일반 계획 등록 */
 	PlanResponse create(UUID userId, PlanSaveRequest body);

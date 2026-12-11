@@ -49,6 +49,27 @@
 		ORDER BY p.starts_at, p.id
 	</select>
 
+	<select id="findNextUntrained" resultMap="plan">
+		<include refid="selectPlan"/>
+		WHERE p.user_id = #{userId} AND p.deleted_at IS NULL AND p.starts_at &gt;= #{after}
+			AND NOT EXISTS (SELECT 1 FROM focus_sessions f
+				WHERE f.plan_id = p.id AND f.user_id = p.user_id AND f.status IN ('ACTIVE', 'ENDED'))
+		ORDER BY p.starts_at, p.id LIMIT 1
+	</select>
+
+	<select id="findEndingAfter" resultMap="plan">
+		<include refid="selectPlan"/>
+		WHERE p.user_id = #{userId} AND p.deleted_at IS NULL AND p.ends_at &gt; #{from}
+		ORDER BY p.starts_at, p.id
+	</select>
+
+	<update id="shiftAfterTraining">
+		UPDATE plans
+		SET starts_at = #{startsAt}, ends_at = #{endsAt}, pushed_by_session_id = #{sessionId},
+			detached = (series_id IS NOT NULL), updated_at = #{now}, version = version + 1
+		WHERE id = #{id} AND user_id = #{userId} AND deleted_at IS NULL
+	</update>
+
 	<select id="findOccurrences" resultMap="plan">
 		<include refid="selectPlan"/>
 		WHERE p.user_id = #{userId} AND p.series_id = #{seriesId} AND p.occurrence_date &gt;= #{from}

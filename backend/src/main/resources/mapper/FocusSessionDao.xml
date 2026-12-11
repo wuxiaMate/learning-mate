@@ -12,6 +12,8 @@
 		<result column="target_seconds" property="targetSeconds"/>
 		<result column="place_code" property="placeCode"/>
 		<result column="client_device_id" property="clientDeviceId"/>
+		<result column="client_platform" property="clientPlatform"/>
+		<result column="client_app_version" property="clientAppVersion"/>
 		<result column="status" property="status"/>
 		<result column="current_state" property="currentState"/>
 		<result column="started_at" property="startedAt"/>
@@ -20,6 +22,11 @@
 		<result column="ended_at" property="endedAt"/>
 		<result column="focus_seconds" property="focusSeconds"/>
 		<result column="focus_rate" property="focusRate"/>
+		<result column="away_seconds" property="awaySeconds"/>
+		<result column="unknown_seconds" property="unknownSeconds"/>
+		<result column="paused_seconds" property="pausedSeconds"/>
+		<result column="away_count" property="awayCount"/>
+		<result column="pushed_plan_count" property="pushedPlanCount"/>
 		<result column="end_reason" property="endReason"/>
 		<result column="created_at" property="createdAt"/>
 		<result column="updated_at" property="updatedAt"/>
@@ -27,12 +34,65 @@
 
 	<sql id="columns">
 		id, user_id, round_no, client_key, kind, title, plan_id, target_seconds, place_code,
-		client_device_id, status, current_state, started_at, state_changed_at, last_seen_at,
+		client_device_id, client_platform, client_app_version, status, current_state, started_at, state_changed_at, last_seen_at,
 		created_at, updated_at
 	</sql>
 
+	<sql id="outcomeColumns">
+		ended_at, end_reason, focus_seconds, away_seconds, unknown_seconds, paused_seconds, away_count, pushed_plan_count
+	</sql>
+
+	<resultMap id="autoEndCandidate" type="com.wuxiamate.focus.dao.FocusSessionDao$AutoEndCandidate">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="user_id" javaType="java.util.UUID"/>
+		</constructor>
+	</resultMap>
+
+	<select id="findAutoEndCandidates" resultMap="autoEndCandidate">
+		SELECT id, user_id
+		FROM focus_sessions
+		WHERE status = 'ACTIVE'
+			AND (last_seen_at &lt; #{cutoff} OR (current_state = 'PAUSED' AND state_changed_at &lt; #{cutoff}))
+		<if test="afterId != null">
+			AND id &gt; #{afterId}
+		</if>
+		ORDER BY id
+		LIMIT #{limit}
+	</select>
+
+	<select id="findOwnedForUpdate" resultMap="focusSession">
+		SELECT <include refid="columns"/>, <include refid="outcomeColumns"/>
+		FROM focus_sessions
+		WHERE id = #{sessionId} AND user_id = #{userId}
+		FOR UPDATE
+	</select>
+
+	<update id="updateEventState">
+		UPDATE focus_sessions
+		SET current_state = #{state}, state_changed_at = #{stateChangedAt},
+			last_seen_at = #{lastSeenAt}, updated_at = #{lastSeenAt}
+		WHERE id = #{sessionId}
+	</update>
+
+	<update id="updateCalculation">
+		UPDATE focus_sessions
+		SET focus_seconds = #{result.focusSeconds}, away_seconds = #{result.awaySeconds},
+			unknown_seconds = #{result.unknownSeconds}, paused_seconds = #{result.pausedSeconds},
+			away_count = #{result.awayCount}, calc_version = #{calcVersion},
+			calculated_at = #{calculatedAt}, updated_at = #{calculatedAt}
+		WHERE id = #{sessionId}
+	</update>
+
+	<update id="markEnded">
+		UPDATE focus_sessions
+		SET status = #{status}, ended_at = #{endedAt}, end_reason = #{endReason}, pushed_plan_count = #{pushedPlanCount},
+			updated_at = #{updatedAt}, version = version + 1
+		WHERE id = #{sessionId}
+	</update>
+
 	<select id="findById" resultMap="focusSession">
-		SELECT <include refid="columns"/>
+		SELECT <include refid="columns"/>, <include refid="outcomeColumns"/>
 		FROM focus_sessions
 		WHERE id = #{sessionId}
 	</select>
@@ -50,6 +110,19 @@
 		WHERE user_id = #{userId} AND client_key = #{clientKey}
 	</select>
 
+	<select id="findActive" resultMap="focusSession">
+		SELECT <include refid="columns"/>
+		FROM focus_sessions
+		WHERE active_user_id = #{userId}
+	</select>
+
+	<select id="findAutoEnded" resultMap="focusSession">
+		SELECT <include refid="columns"/>, <include refid="outcomeColumns"/>
+		FROM focus_sessions
+		WHERE id = #{sessionId} AND user_id = #{userId} AND status = 'ENDED'
+			AND end_reason IN ('CONNECTION_LOST', 'PAUSE_TIMEOUT')
+	</select>
+
 	<select id="existsByUserIdAndStatus" resultType="boolean">
 		SELECT EXISTS(SELECT 1 FROM focus_sessions WHERE user_id = #{userId} AND status = #{status})
 	</select>
@@ -62,7 +135,8 @@
 		INSERT INTO focus_sessions (<include refid="columns"/>)
 		VALUES (
 			#{id}, #{userId}, #{roundNo}, #{clientKey}, #{kind}, #{title}, #{planId,jdbcType=CHAR},
-			#{targetSeconds,jdbcType=INTEGER}, #{placeCode}, #{clientDeviceId}, #{status},
+			#{targetSeconds,jdbcType=INTEGER}, #{placeCode}, #{clientDeviceId},
+			#{clientPlatform,jdbcType=VARCHAR}, #{clientAppVersion,jdbcType=VARCHAR}, #{status},
 			#{currentState}, #{startedAt}, #{stateChangedAt}, #{lastSeenAt}, #{createdAt}, #{updatedAt}
 		)
 	</insert>

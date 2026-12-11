@@ -1,0 +1,38 @@
+# ErrorCode.java
+
+[원본 파일](../../../backend/src/main/java/com/wuxiamate/global/exception/ErrorCode.java)
+
+## 역할과 변경 내용
+
+다른 기기의 활성 수련과 조회할 수 없는 수련의 오류 코드와 HTTP 상태를 정의한다.
+
+## 핵심 코드
+
+```java
+// 수정 또는 추가
+import org.springframework.http.HttpStatus;
+
+public enum ErrorCode {
+    UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 제공자예요."),
+    INVALID_OAUTH_STATE(HttpStatus.BAD_REQUEST, "로그인을 처음부터 다시 시도해 주세요."),
+    OAUTH_FAILED(HttpStatus.UNAUTHORIZED, "소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요."),
+    OAUTH_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "소셜 로그인 제공자에 연결할 수 없어요."),
+    OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "이 소셜 로그인을 아직 사용할 수 없어요."),
+    SIGNUP_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "가입 시간이 만료됐어요. 로그인부터 다시 해 주세요."),
+    SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 가입된 계정이에요. 다시 로그인해 주세요."),
+    RECOVERY_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "복구할 수 있는 시간이 지났어요. 로그인부터 다시 해 주세요."),
+    TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "약관 동의부터 해 주세요."),
+    REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 항목에 모두 동의해 주세요."),
+    TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요."),
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요."),
+    NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 무호예요. 다른 무호를 골라 주세요."),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없어요."),
+    SUBJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없어요."),
+    SUBJECT_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 과목이 있어요."),
+    SUBJECT_LIMIT(HttpStatus.UNPROCESSABLE_CONTENT, "과목이 너무 많아요."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없는 주소예요."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "수련을 찾을 수 없어요."),
+    SESSION_ON_OTHER_DEVICE(HttpStatus.CONFLICT, "다른 기기에서 수련 중이에요."),
+```

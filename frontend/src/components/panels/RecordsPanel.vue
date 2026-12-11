@@ -20,7 +20,14 @@ const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
 const yard = useYardStore()
 
-const view = computed(() => yard.recordView)
+const view = computed(
+  () =>
+    yard.recordView ?? {
+      date: journal.focusToday(),
+      monthAll: true,
+      filters: {},
+    },
+)
 const searching = computed(() => view.value.searching)
 const today = computed(() => journal.focusToday())
 // 다른 화면에서 돌아와 펼쳐 둔 회차를 다시 보여 줄 때만 그 회차로 초점을 옮겨요.

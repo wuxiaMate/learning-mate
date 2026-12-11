@@ -1,6 +1,7 @@
 package com.wuxiamate.growth.service;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -144,7 +145,10 @@ public class SessionRewardService {
 
 	/** 1. 사용자 소유의 저장된 보상 반환. 타인 수련이나 미정산이면 404 SESSION_REWARD_NOT_FOUND */
 	public SessionRewardResponse get(UUID userId, UUID sessionId) {
-		return rewardDao.find(userId, sessionId).map(SessionRewardResponse::from)
-				.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_REWARD_NOT_FOUND));
+		return find(userId, sessionId).orElseThrow(() -> new BusinessException(ErrorCode.SESSION_REWARD_NOT_FOUND));
+	}
+
+	public Optional<SessionRewardResponse> find(UUID userId, UUID sessionId) {
+		return rewardDao.find(userId, sessionId).map(SessionRewardResponse::from);
 	}
 }

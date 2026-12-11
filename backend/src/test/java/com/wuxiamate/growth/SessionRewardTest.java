@@ -300,7 +300,7 @@ class SessionRewardTest {
 		boolean seclusion = kind == SessionKind.SECLUSION;
 		var request = new StartFocusSessionRequest(UUID.randomUUID(), UUID.randomUUID(), kind, "성장 검증",
 				seclusion ? 3000 : null, seclusion ? SessionPlace.CAVE : SessionPlace.YARD,
-				Instant.now().minusSeconds(90_000).atOffset(ZoneOffset.UTC), null);
+				Instant.now().minusSeconds(90_000).atOffset(ZoneOffset.UTC), null, null, null);
 		return focusSessionService.start(user.getId(), request).session().getId();
 	}
 

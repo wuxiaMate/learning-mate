@@ -1,6 +1,9 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { scheduleDate } from '@/lib/plans'
+import { errorCode, errorMessage } from '@/api/errors'
+import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
+import { useAuthStore } from './auth'
 import { useJournalStore } from './journal'
 import { useTrainingStore } from './training'
 
@@ -14,6 +17,10 @@ export const PANEL_TITLES = {
   schedule: '수련 일정',
   stats: '순공 통계',
   recovery: '진행 중인 수련 복구',
+  'recovery-other-device': '진행 중인 수련',
+  'recovery-awaiting-end': '서버에 남아 있는 수련',
+  'recovery-auto-ended': '자동 종료된 수련 결과',
+  'recovery-other-ended': '다른 기기 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
   records: '수련록',
@@ -115,6 +122,11 @@ export const useYardStore = defineStore('yard', () => {
     selectedDay: undefined,
   })
   const recordView = ref(null)
+  const trainingLookup = ref(false)
+  const recoveryError = ref('')
+  const setupNotice = ref('')
+  const autoEndedSession = ref(null)
+  let lookupGeneration = 0
 
   function setCurrent(route, origin) {
     const own =
@@ -137,13 +149,98 @@ export const useYardStore = defineStore('yard', () => {
    * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
-    const training = useTrainingStore()
-    const journal = useJournalStore()
-    const preparing = name === 'prepare' || name === 'breathing'
-    if (preparing && training.session) {
-      openPanel('recovery')
-      return
+    if (name === 'prepare' || name === 'breathing') {
+      if (useAuthStore().user?.id) return checkTraining(name, options)
+      if (useTrainingStore().session) return showPanel('recovery')
     }
+    return showPanel(name, options)
+  }
+
+  async function checkTraining(requested, options = {}, resume) {
+    const auth = useAuthStore()
+    const owner = auth.user?.id
+    if (!owner) return false
+
+    const training = useTrainingStore()
+    if (training.session?.pendingEndAt) {
+      showPanel('end')
+      return true
+    }
+    const generation = ++lookupGeneration
+    const { key, open } = panel
+    const isCurrent = () =>
+      generation === lookupGeneration &&
+      owner === auth.user?.id &&
+      key === panel.key &&
+      open === panel.open
+    trainingLookup.value = true
+    recoveryError.value = ''
+    try {
+      const remote = await getActiveFocusSession()
+      if (!isCurrent()) return false
+      if (remote) {
+        if (training.wasFinishedLocally(remote.id)) {
+          showPanel('recovery-awaiting-end', { key: remote.id })
+          return true
+        }
+        training.restoreActive(remote)
+        if (resume?.id === remote.id) {
+          if (import.meta.env.DEV && resume.skipCamera) return resumeSession(undefined, true)
+          const camera = resume.takeCamera()
+          return camera ? resumeSession(camera) : false
+        }
+        showPanel('recovery')
+        return true
+      }
+
+      const staleId = training.session?.sessionId
+      if (staleId) {
+        try {
+          const outcome = await getAutoEndedFocusSession(staleId)
+          if (!isCurrent()) return false
+          autoEndedSession.value = outcome
+          training.finish({ ...outcome, status: outcome.status ?? 'ENDED' })
+          showPanel('recovery-auto-ended')
+          return true
+        } catch (cause) {
+          if (!isCurrent()) return false
+          if (cause.response?.status !== 404) throw cause
+          training.discardRecovery()
+          if (panel.name === 'recovery') closePanel()
+        }
+      }
+      if (training.session) {
+        showPanel('recovery')
+        return true
+      }
+      if (requested) showPanel(requested, options)
+      return false
+    } catch (cause) {
+      if (!isCurrent()) return false
+      if (errorCode(cause) === 'SESSION_ON_OTHER_DEVICE') {
+        if (training.session?.sessionId) training.discardRecovery()
+        showPanel('recovery-other-device', { key: cause.response?.data?.error?.details?.sessionId })
+        return true
+      }
+      recoveryError.value = errorMessage(
+        cause,
+        '진행 중인 수련을 확인하지 못했어요. 다시 시도해 주세요.',
+      )
+      return false
+    } finally {
+      if (generation === lookupGeneration) trainingLookup.value = false
+    }
+  }
+
+  function cancelTrainingLookup() {
+    lookupGeneration += 1
+    trainingLookup.value = false
+    recoveryError.value = ''
+    autoEndedSession.value = null
+  }
+
+  function showPanel(name, options = {}) {
+    const journal = useJournalStore()
     if (!isKnown(name)) return
     const { plan, recordDate, key, record, origin, subject, exam, tab } = options
     if (RECORD_PANELS.has(name)) {
@@ -177,12 +274,15 @@ export const useYardStore = defineStore('yard', () => {
   }
 
   function closePanel() {
+    if (panel.name === 'end' && useTrainingStore().ending) return
     panel.open = false
   }
 
   /** 준비를 마치면 수련 풍경을 띄우고 두루마리와 탐색을 접어요. */
-  function startSession(options) {
-    useTrainingStore().start(options)
+  function startSession(options, camera) {
+    const training = useTrainingStore()
+    training.start(options)
+    training.attachCamera(camera)
     navOpen.value = false
     closePanel()
   }
@@ -191,21 +291,31 @@ export const useYardStore = defineStore('yard', () => {
   function finishSession() {
     const training = useTrainingStore()
     if (!training.session) return
-    training.finish()
-    openPanel('record-detail', { origin: 'session-finish' })
+    if (!training.session.sessionId) {
+      training.finish()
+      openPanel('record-detail', { origin: 'session-finish' })
+      return
+    }
+    if (training.ending) return
+    if (panel.name !== 'end' || !panel.open) showPanel('end')
+    return training.finishOnServer().then((result) => {
+      if (result) openPanel('record-detail', { origin: 'session-finish' })
+    })
   }
 
   /**
    * 하던 수련으로 돌아가요. 이미 목표를 채웠다면 출관해요.
    * @returns {boolean} 수련 풍경으로 돌아갔는지
    */
-  function resumeSession() {
+  function resumeSession(camera, skipCamera = false) {
     const training = useTrainingStore()
     const current = training.session
     if (!current) return false
-    if (current.target !== null && training.currentElapsed() >= current.target) {
-      finishSession()
-      return false
+    if (camera) {
+      training.attachCamera(camera)
+      current.mode = 'camera-connected'
+    } else if (import.meta.env.DEV && skipCamera) {
+      current.mode = 'dev-no-camera'
     }
     closePanel()
     navOpen.value = false
@@ -246,6 +356,12 @@ export const useYardStore = defineStore('yard', () => {
     stats,
     recordView,
     openPanel,
+    checkTraining,
+    cancelTrainingLookup,
+    trainingLookup,
+    recoveryError,
+    setupNotice,
+    autoEndedSession,
     closePanel,
     startSession,
     finishSession,

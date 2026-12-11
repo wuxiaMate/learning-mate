@@ -2,7 +2,9 @@
 // 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 장소, 배경음, 과목, 집중 시간) → 카메라 배치 안내
 // 카메라가 연결되어야 다음 단계로 넘어가고 수련을 시작할 수 있어요. (시안 training-setup.js)
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
-import { errorMessage } from '@/api/errors'
+import { errorCode, errorMessage } from '@/api/errors'
+import { clearSessionStart, prepareSessionStart, startFocusSession } from '@/api/sessions'
+import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { usePlansForDate } from '@/composables/usePlansForDate'
 import { placeImages } from '@/lib/assets'
@@ -20,11 +22,13 @@ import {
 } from '@/lib/setup'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useExamStore } from '@/stores/exams'
+import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
 const props = defineProps(PANEL_PROPS)
+const auth = useAuthStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
 const exams = useExamStore()
@@ -42,11 +46,15 @@ const preview = ref(null)
 const step = ref(0)
 const starting = ref(false)
 const subjectError = ref('')
+const startError = ref('')
 const STEPS = ['intro', 'environment', 'guide']
 const configuring = computed(() => STEPS[step.value] === 'environment')
 const defaultName = breathing ? '운기 조식' : '폐관 수련'
-const defaultSubject = previous?.subject || (previous ? FREE_TRAINING : '')
-const defaultMinutes = validMinutes(previous?.minutes) ?? 50
+const defaultSubject = ref(previous?.subject || (previous?.subjectId === null ? FREE_TRAINING : ''))
+const defaultMinutes = ref(validMinutes(previous?.minutes) ?? 50)
+const sessionKind = breathing ? 'BREATHING' : 'SECLUSION'
+const tracks = ['NONE', 'RAIN', 'WIND']
+let setupVersion = null
 const selectedDate = ref(plan.value?.date ?? scheduleDate())
 const queryDate = computed(() => (configuring.value ? selectedDate.value : null))
 const {
@@ -69,9 +77,9 @@ const form = reactive({
   skyTime: breathing && initial.skyTime === 'target' ? 'cycle' : initial.skyTime,
   incense: initial.incense,
   name: plan.value?.name ?? defaultName,
-  subject: plan.value ? plan.value.subject || FREE_TRAINING : defaultSubject,
+  subject: plan.value ? plan.value.subject || FREE_TRAINING : defaultSubject.value,
   exam: plan.value?.exam ?? '',
-  minutes: plan.value?.minutes ?? defaultMinutes,
+  minutes: plan.value?.minutes ?? defaultMinutes.value,
 })
 
 const availableExams = computed(() =>
@@ -87,9 +95,9 @@ function selectPlan(id) {
   plan.value = planOptions.value.find((option) => option.id === id)
   const selected = plan.value
   form.name = selected?.name ?? defaultName
-  form.subject = selected ? selected.subject || FREE_TRAINING : defaultSubject
+  form.subject = selected ? selected.subject || FREE_TRAINING : defaultSubject.value
   form.exam = selected?.exam ?? ''
-  form.minutes = selected?.minutes ?? defaultMinutes
+  form.minutes = selected?.minutes ?? defaultMinutes.value
   subjectError.value = ''
 }
 
@@ -102,9 +110,54 @@ const cameraStatus = ref('')
 const cameraBusy = ref(false)
 const cameras = ref([])
 const selectedCamera = ref('')
+const devCameraBypass = import.meta.env.DEV
+const cameraSkipped = ref(false)
 let deviceId = previous?.deviceId || ''
 let cameraRequest = 0
 let active = true
+
+async function restoreServerSetup() {
+  try {
+    const { setup, subjectName, version } = await getTrainingSetup(sessionKind)
+    if (!active) return
+    setupVersion = version
+    if (!setup || step.value !== 0) return
+    defaultSubject.value = setup.subjectId ? (subjectName ?? '') : FREE_TRAINING
+    defaultMinutes.value = validMinutes(setup.minutes) ?? 50
+    Object.assign(form, {
+      place: setup.place.toLowerCase(),
+      sound: SOUNDS[tracks.indexOf(setup.track)] ?? initial.sound,
+      volume: setup.volume,
+      skyTime: setup.skyTime.toLowerCase(),
+      incense: setup.incense,
+      ...(!plan.value && { subject: defaultSubject.value, minutes: defaultMinutes.value }),
+    })
+  } catch {
+    // 서버 설정을 읽지 못하면 이 기기에 남긴 수련 환경을 표시해요.
+  }
+}
+
+const serverSetupReady = auth.user?.id ? restoreServerSetup() : Promise.resolve()
+
+async function rememberServerSetup(owner, duration, linked, selected) {
+  try {
+    const version = setupVersion ?? (await getTrainingSetup(sessionKind)).version
+    if (auth.user?.id !== owner) return
+    await saveTrainingSetup(sessionKind, {
+      version,
+      minutes: duration,
+      subjectId: linked.subjectId,
+      place: selected.place.toUpperCase(),
+      track: tracks[SOUNDS.indexOf(selected.sound)],
+      volume: selected.volume,
+      skyTime: selected.skyTime.toUpperCase(),
+      incense: selected.incense,
+    })
+  } catch (cause) {
+    if (auth.user?.id === owner)
+      yard.setupNotice = errorMessage(cause, '서버에 수련 환경을 저장하지 못했어요.')
+  }
+}
 
 const connected = computed(() => {
   void cameraTick.value
@@ -113,15 +166,23 @@ const connected = computed(() => {
   )
 })
 
+const cameraReady = computed(() => connected.value || cameraSkipped.value)
+
+function skipCameraForTest() {
+  if (!devCameraBypass) return
+  stopPreview()
+  cameraSkipped.value = true
+}
+
 function hasLiveCamera() {
   return Boolean(
     stream.value?.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
   )
 }
 
-function stopPreview() {
+function stopPreview(release = true) {
   cameraRequest += 1
-  stream.value?.getTracks().forEach((track) => track.stop())
+  if (release) stream.value?.getTracks().forEach((track) => track.stop())
   stream.value = null
   if (preview.value) preview.value.srcObject = null
   cameraBusy.value = false
@@ -200,6 +261,7 @@ async function connectCamera() {
 }
 
 function toggleCamera() {
+  cameraSkipped.value = false
   if (stream.value) stopPreview()
   else connectCamera()
 }
@@ -225,12 +287,13 @@ async function showStep(index, focus = true) {
 
 async function submit() {
   if (starting.value) return
-  if (step.value > 0 && !hasLiveCamera()) {
+  if (step.value > 0 && !cameraSkipped.value && !hasLiveCamera()) {
     cameraTick.value += 1
     return
   }
   if (step.value < STEPS.length - 1) {
-    showStep(step.value + 1)
+    if (step.value === 0) await serverSetupReady
+    if (active) await showStep(step.value + 1)
     return
   }
   const duration = breathing ? null : validMinutes(form.minutes)
@@ -241,46 +304,93 @@ async function submit() {
     return
   }
   subjectError.value = ''
+  startError.value = ''
   starting.value = true
-  let linked
+  const owner = auth.user?.id
   try {
-    linked = await subjects.link(form.subject)
-  } catch (cause) {
-    if (active) {
-      subjectError.value = errorMessage(cause, '과목을 연결하지 못했어요.')
-      await showStep(1)
+    let linked
+    try {
+      linked = await subjects.link(form.subject)
+    } catch (cause) {
+      if (active) {
+        subjectError.value = errorMessage(cause, '과목을 연결하지 못했어요.')
+        await showStep(1)
+      }
+      return
     }
-    return
+
+    if (!active || auth.user?.id !== owner || (!cameraSkipped.value && !hasLiveCamera())) return
+    const selected = {
+      place: form.place,
+      sound: form.sound,
+      volume: Number(form.volume),
+      skyTime: form.skyTime,
+      incense: form.incense,
+    }
+    const name = form.name.trim() || defaultName
+    const selectedPlan = plan.value
+    const request = prepareSessionStart(owner, {
+      title: name,
+      kind: sessionKind,
+      targetSeconds: duration === null ? null : duration * 60,
+      placeCode: selected.place.toUpperCase(),
+      ...(selectedPlan?.startsAt ? { planId: selectedPlan.id } : {}),
+    })
+
+    let session
+    try {
+      session = await startFocusSession(request)
+    } catch (cause) {
+      if ([400, 409].includes(cause.response?.status)) clearSessionStart(owner, request)
+      if (active && errorCode(cause) === 'SESSION_ALREADY_ACTIVE' && (await yard.checkTraining()))
+        return
+      throw cause
+    }
+    if (!active || auth.user?.id !== owner) return
+    if (session.status !== 'ACTIVE') {
+      clearSessionStart(owner, request)
+      startError.value = '이전 수련은 이미 끝났어요. 시작을 다시 눌러 주세요.'
+      return
+    }
+    if (!cameraSkipped.value && !hasLiveCamera()) {
+      startError.value = '카메라를 다시 연결한 뒤 시작을 다시 눌러 주세요.'
+      return
+    }
+
+    journal.settings.trainingSetup = {
+      ...journal.settings.trainingSetup,
+      [kind]: { minutes: duration, ...linked, deviceId, environment: selected },
+    }
+    journal.save()
+    const activeCamera = stream.value
+    stopPreview(false)
+    yard.startSession(
+      {
+        name: session.title,
+        ...linked,
+        tag: selectedPlan?.tag,
+        exam: form.exam,
+        examName: journal.examName(
+          form.exam,
+          linkedExam.value?.id === form.exam ? linkedExam.value.name : undefined,
+        ),
+        planId: session.planId ?? selectedPlan?.id,
+        target: session.targetSeconds === null ? null : session.targetSeconds * 1000,
+        environment: selected,
+        mode: cameraSkipped.value ? 'dev-no-camera' : 'camera-connected',
+        sessionId: session.id,
+        startedAt: Date.parse(session.startedAt),
+      },
+      activeCamera,
+    )
+    clearSessionStart(owner, request)
+    void rememberServerSetup(owner, duration, linked, selected)
+  } catch (cause) {
+    if (active)
+      startError.value = errorMessage(cause, '입관을 확인하지 못했어요. 다시 시도해 주세요.')
   } finally {
     starting.value = false
   }
-  if (!active || !hasLiveCamera()) return
-  const selected = {
-    place: form.place,
-    sound: form.sound,
-    volume: Number(form.volume),
-    skyTime: form.skyTime,
-    incense: form.incense,
-  }
-  journal.settings.trainingSetup = {
-    ...journal.settings.trainingSetup,
-    [kind]: { minutes: duration, ...linked, deviceId, environment: selected },
-  }
-  journal.save()
-  yard.startSession({
-    name: form.name.trim() || defaultName,
-    ...linked,
-    tag: plan.value?.tag,
-    exam: form.exam,
-    examName: journal.examName(
-      form.exam,
-      linkedExam.value?.id === form.exam ? linkedExam.value.name : undefined,
-    ),
-    planId: plan.value?.id,
-    target: duration === null ? null : duration * 60000,
-    environment: selected,
-  })
-  stopPreview()
 }
 
 onBeforeUnmount(() => {
@@ -366,7 +476,7 @@ onBeforeUnmount(() => {
       <fieldset class="field prepare-camera">
         <legend>
           연결 카메라
-          <span class="prepare-camera-hint" :hidden="connected"
+          <span class="prepare-camera-hint" :hidden="cameraReady"
             >카메라가 연결되면 다음 단계로 갈 수 있어요.</span
           >
         </legend>
@@ -392,6 +502,14 @@ onBeforeUnmount(() => {
           >
             {{ stream ? '카메라 끄기' : '카메라 켜기' }}
           </button>
+          <button
+            v-if="devCameraBypass && !cameraReady"
+            class="quiet-button"
+            type="button"
+            @click="skipCameraForTest"
+          >
+            카메라 없이 테스트
+          </button>
         </div>
         <video
           ref="preview"
@@ -401,6 +519,7 @@ onBeforeUnmount(() => {
           aria-label="카메라 미리보기"
           :hidden="!stream"
         ></video>
+        <p v-if="cameraSkipped" class="hint" role="status">카메라 확인을 건너뛰었어요.</p>
         <p class="hint" role="status" :hidden="!cameraStatus">{{ cameraStatus }}</p>
       </fieldset>
 
@@ -517,11 +636,12 @@ onBeforeUnmount(() => {
           <figcaption>빛이 얼굴 쪽을 비추도록 하고, 휴대폰은 거치대에 고정해 주세요.</figcaption>
         </figure>
       </div>
-      <p id="prepare-camera-required" class="hint" role="status" :hidden="connected">
+      <p id="prepare-camera-required" class="hint" role="status" :hidden="cameraReady">
         시작하려면 이전 단계에서 카메라를 연결해 주세요.
       </p>
     </section>
 
+    <p v-if="startError" class="hint" role="alert">{{ startError }}</p>
     <div class="prepare-actions">
       <button
         class="quiet-button"
@@ -536,7 +656,7 @@ onBeforeUnmount(() => {
       <button
         class="primary prepare-start"
         type="submit"
-        :disabled="starting || (step > 0 && !connected)"
+        :disabled="starting || (step > 0 && !cameraReady)"
       >
         {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
       </button>

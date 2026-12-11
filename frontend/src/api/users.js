@@ -10,6 +10,10 @@ export async function updateMyNickname(nickname) {
   return res.data.data
 }
 
+export async function withdrawAccount() {
+  await client.delete('/users/me')
+}
+
 export async function getDailyGoals() {
   const res = await client.get('/users/me/daily-goals')
   return res.data.data

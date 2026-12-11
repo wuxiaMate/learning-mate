@@ -66,8 +66,8 @@ function ok(data) {
   return { json: { success: true, data, error: null } }
 }
 
-function fail(status, code, message) {
-  return { status, json: { success: false, data: null, error: { code, message } } }
+function fail(status, code, message, details) {
+  return { status, json: { success: false, data: null, error: { code, message, details } } }
 }
 
 /**
@@ -97,6 +97,8 @@ export async function mockApi(
     calls: [],
     subjects: subjects.map((subject) => ({ ...subject })),
     exams,
+    activeSession: null,
+    autoEndedSession: null,
     marketingConsent: {
       agreed: false,
       version: marketingTerms.version,
@@ -196,6 +198,133 @@ export async function mockApi(
     )
   })
   await mockPlanApi(page, state, effectiveFrom, addSubject)
+  const sessions = new Map()
+  const sessionEvents = new Map()
+  const endedSessions = new Map()
+  const setups = new Map()
+  let setupVersion = 0
+  await page.route('**/api/users/me/training-setup/*', (route) => {
+    const kind = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (route.request().method() === 'PUT') {
+      const { version, ...setup } = route.request().postDataJSON()
+      if (version !== setupVersion) return route.fulfill(fail(409, 'CONCURRENT_MODIFICATION'))
+      setups.set(kind, setup)
+      setupVersion++
+    }
+    const setup = setups.get(kind) ?? null
+    const subjectName = state.subjects.find(({ id }) => id === setup?.subjectId)?.name ?? null
+    return route.fulfill(ok({ version: setupVersion, setup, subjectName }))
+  })
+  await page.route(/\/api\/sessions\/active\?/, (route) => {
+    const device = new URL(route.request().url()).searchParams.get('clientDeviceId')
+    const active = state.activeSession
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    if (!active) return route.fulfill(ok(null))
+    if (active.clientDeviceId !== device) {
+      return route.fulfill(
+        fail(409, 'SESSION_ON_OTHER_DEVICE', '다른 기기에서 수련 중이에요.', {
+          sessionId: active.id,
+        }),
+      )
+    }
+    return route.fulfill(ok(active))
+  })
+  await page.route('**/api/sessions/*/events', (route) => {
+    const body = route.request().postDataJSON()
+    state.calls.push({ type: 'session-events', body })
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    const recorded = sessionEvents.get(sessionId) ?? new Map()
+    for (const event of body.events) recorded.set(event.eventId, event)
+    sessionEvents.set(sessionId, recorded)
+    if (state.activeSession?.id === sessionId) {
+      state.activeSession.lastSeenAt =
+        body.events.at(-1)?.occurredAt ?? state.activeSession.lastSeenAt
+    }
+    return route.fulfill(ok({ currentState: 'FOCUS' }))
+  })
+  await page.route('**/api/sessions/*/end', (route) => {
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    const { clientDeviceId, endedAt } = route.request().postDataJSON()
+    state.calls.push({ type: 'end-session', sessionId, clientDeviceId, endedAt })
+    const existing = endedSessions.get(sessionId)
+    const sessionDevice = (existing ?? state.activeSession)?.clientDeviceId
+    if (sessionDevice && clientDeviceId !== sessionDevice) {
+      return route.fulfill(fail(409, 'SESSION_ON_OTHER_DEVICE', '다른 기기에서 수련 중이에요.'))
+    }
+    if (existing) return route.fulfill(ok(existing.result))
+    const session = state.activeSession
+    if (session?.id !== sessionId) {
+      return route.fulfill(fail(404, 'SESSION_NOT_FOUND', '수련을 찾을 수 없어요.'))
+    }
+
+    const discarded = Date.parse(endedAt) - Date.parse(session.startedAt) < 1000
+    let focusSeconds = 0
+    let cursor = Math.floor(Date.parse(session.startedAt) / 1000)
+    let focused = true
+    const events = sessionEvents.get(sessionId)?.values() ?? []
+    for (const event of events) {
+      if (event.type !== 'PAUSE' && event.type !== 'FOCUS') continue
+      const time = Math.floor(Date.parse(event.occurredAt) / 1000)
+      if (focused) focusSeconds += time - cursor
+      focused = event.type === 'FOCUS'
+      cursor = time
+    }
+    if (focused) focusSeconds += Math.floor(Date.parse(endedAt) / 1000) - cursor
+    const result = {
+      id: sessionId,
+      status: discarded ? 'DISCARDED' : 'ENDED',
+      startedAt: session.startedAt,
+      endedAt,
+      endReason: 'USER',
+      focusSeconds: discarded ? 0 : focusSeconds,
+    }
+    endedSessions.set(sessionId, { clientDeviceId, result })
+    state.activeSession = null
+    return route.fulfill(ok(result))
+  })
+  await page.route('**/api/sessions/*/end-from-other-device', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
+    state.calls.push({ type: 'end-from-other-device', id })
+    if (state.activeSession?.id !== id) {
+      return route.fulfill(fail(404, 'SESSION_NOT_FOUND', '수련을 찾을 수 없어요.'))
+    }
+    state.activeSession = null
+    return route.fulfill(ok({ id, status: 'ENDED', endReason: 'USER', focusSeconds: 180 }))
+  })
+  await page.route('**/api/sessions/*/recovery-result', (route) => {
+    const sessionId = new URL(route.request().url()).pathname.split('/').at(-2)
+    if (state.autoEndedSession?.id === sessionId) {
+      return route.fulfill(ok(state.autoEndedSession))
+    }
+    return route.fulfill(fail(404, 'SESSION_NOT_FOUND', '수련을 찾을 수 없어요.'))
+  })
+  await page.route('**/api/sessions', (route) => {
+    if (!state.loggedIn) return route.fulfill(fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'))
+    const body = route.request().postDataJSON()
+    state.calls.push({ type: 'start-session', body })
+    const existing = sessions.get(body.clientKey)
+    if (existing) return route.fulfill(ok(existing))
+    if (state.activeSession) {
+      return route.fulfill(fail(409, 'SESSION_ALREADY_ACTIVE', '이미 진행 중인 수련이 있어요.'))
+    }
+    const { clientDeviceId, kind, placeCode, planId, startedAt, targetSeconds, title } = body
+    const session = {
+      id: body.clientKey,
+      roundNo: sessions.size + 1,
+      status: 'ACTIVE',
+      clientDeviceId,
+      lastSeenAt: startedAt,
+      kind,
+      placeCode,
+      planId,
+      startedAt,
+      targetSeconds,
+      title,
+    }
+    sessions.set(body.clientKey, session)
+    state.activeSession = session
+    return route.fulfill({ status: 201, ...ok(session) })
+  })
   await mockStatisticsApi(page, state, effectiveFrom)
   await page.route('**/api/users/me/daily-goals', (route) => route.fulfill(ok(state.dailyGoals)))
   await page.route('**/api/users/me/daily-goals/today', (route) => {
@@ -271,6 +400,28 @@ export async function mockApi(
  */
 export async function enterYard(page, { time = NOW, paused = false, ...options } = {}) {
   if (paused) {
+    // 가상 시계를 수십 분 이동하는 테스트에는 종료되지 않는 브라우저 영상 트랙을 사용한다.
+    await page.addInitScript(() => {
+      const camera = { kind: 'videoinput', deviceId: 'test-camera', label: '테스트 카메라' }
+      const canvases = new Set()
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 32
+        canvas.height = 32
+        canvas.getContext('2d').fillRect(0, 0, 32, 32)
+        const stream = canvas.captureStream(1)
+        canvases.add(canvas)
+        const track = stream.getVideoTracks()[0]
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          canvases.delete(canvas)
+          stop()
+        }
+        track.getSettings = () => ({ deviceId: camera.deviceId })
+        return stream
+      }
+      navigator.mediaDevices.enumerateDevices = async () => [camera]
+    })
     await page.clock.install({ time: new Date(time.getTime() - 60_000) })
     await page.clock.pauseAt(time)
   } else {

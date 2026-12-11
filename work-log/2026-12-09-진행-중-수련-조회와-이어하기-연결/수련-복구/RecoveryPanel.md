@@ -1,0 +1,168 @@
+# RecoveryPanel.vue
+
+[원본 파일](../../../frontend/src/components/panels/RecoveryPanel.vue)
+
+## 역할과 변경 내용
+
+카메라 권한과 라이브 트랙을 재확인하고 서버에 세션이 살아 있는 경우 이어간다. 복구 공백과 자동 종료 결과, 기기별 차단 상태도 표시한다.
+
+## 핵심 코드
+
+```html
+<!-- 수정 또는 추가 -->
+<script setup>
+// 진행 중인 수련 복구: 수련 중에 폐관 수련·운기 조식을 다시 누르거나, 새로고침 뒤 돌아왔을 때 열려요.
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { formatDuration } from '@/lib/dates'
+import { PANEL_PROPS } from '@/lib/panel'
+import { useTrainingStore } from '@/stores/training'
+import { useYardStore } from '@/stores/yard'
+
+const props = defineProps(PANEL_PROPS)
+const training = useTrainingStore()
+const yard = useYardStore()
+
+const session = computed(() => training.session)
+const outcome = computed(() => yard.autoEndedSession)
+const cameraError = ref('')
+const checkingCamera = ref(false)
+let disposed = false
+let stream
+
+onBeforeUnmount(() => {
+  disposed = true
+  stream?.getTracks().forEach((track) => track.stop())
+})
+
+const breathing = computed(() => session.value?.target === null)
+const detail = computed(() => {
+  if (!session.value) return ''
+  return [session.value.subject, breathing.value ? '운기 조식' : '폐관 수련']
+    .filter(Boolean)
+    .join(' / ')
+})
+const totals = computed(() => {
+  if (!session.value) return []
+  return [
+    ['저장된 순공', formatDuration(training.currentElapsed())],
+    ...(breathing.value ? [] : [['목표', formatDuration(session.value.target)]]),
+    [
+      '마지막 저장',
+      new Date(session.value.savedAt || Date.now()).toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    ],
+  ]
+})
+const achieved = computed(
+  () => session.value && !breathing.value && training.currentElapsed() >= session.value.target,
+)
+
+async function resume() {
+  if (!session.value || checkingCamera.value) return
+  const expected = session.value
+  if (achieved.value) {
+    if (expected.sessionId) {
+      await yard.checkTraining(undefined, {}, { id: expected.sessionId, cameraReady: () => true })
+    } else {
+      yard.resumeSession()
+    }
+    return
+  }
+  checkingCamera.value = true
+  cameraError.value = ''
+  try {
+    stream = await navigator.mediaDevices?.getUserMedia({ video: true, audio: false })
+    if (disposed || session.value !== expected) return
+    const cameraReady = () => {
+      if (disposed) return false
+      if (stream?.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted)) {
+        return true
+      }
+      cameraError.value = '카메라를 확인한 뒤 다시 시도해 주세요.'
+      return false
+    }
+    if (!cameraReady()) return
+    if (expected.sessionId) {
+      await yard.checkTraining(undefined, {}, { id: expected.sessionId, cameraReady })
+    } else {
+      yard.resumeSession()
+    }
+  } catch {
+    if (!disposed) cameraError.value = '카메라 권한과 연결을 확인한 뒤 다시 시도해 주세요.'
+  } finally {
+    stream?.getTracks().forEach((track) => track.stop())
+    stream = undefined
+    if (!disposed) checkingCamera.value = false
+  }
+}
+</script>
+
+<template>
+  <div v-if="props.name === 'recovery-other-device'" class="side-data">
+    <p role="status">다른 기기에서 수련 중이에요.</p>
+    <button class="quiet-button" type="button" @click="yard.closePanel()">닫기</button>
+  </div>
+  <div v-else-if="props.name === 'recovery-awaiting-end'" class="side-data">
+    <p role="status">이 브라우저에서 마친 수련이 서버에는 아직 진행 중으로 남아 있어요.</p>
+    <button class="quiet-button" type="button" @click="yard.closePanel()">닫기</button>
+  </div>
+  <div v-else-if="props.name === 'recovery-auto-ended' && outcome" class="side-data">
+    <h3>{{ outcome.title }}</h3>
+    <p class="side-note">
+      {{ outcome.endReason === 'PAUSE_TIMEOUT' ? '일시정지 시간이 길어' : '연결이 오래 끊겨' }}
+      수련이 자동으로 끝났어요.
+    </p>
+    <dl class="overview-totals">
+      <div>
+        <dt>회차</dt>
+        <dd>제 {{ outcome.roundNo }}회</dd>
+      </div>
+      <div>
+        <dt>실제 순공</dt>
+        <dd>{{ formatDuration(outcome.focusSeconds * 1000) }}</dd>
+      </div>
+    </dl>
+    <button class="quiet-button" type="button" @click="yard.closePanel()">연무장으로</button>
+  </div>
+  <div v-else-if="session" class="side-data">
+    <h3 id="recovery-name">{{ session?.name }}</h3>
+    <p id="recovery-detail" class="side-note">{{ detail }}</p>
+    <dl id="recovery-totals" class="overview-totals">
+      <div v-for="[label, value] in totals" :key="label">
+        <dt>{{ label }}</dt>
+        <dd>{{ value }}</dd>
+      </div>
+    </dl>
+    <p v-if="session.gapExcluded" class="hint">
+      2분 넘게 연결되지 않은 시간은 순공에 포함하지 않았어요.
+    </p>
+    <p v-if="cameraError || yard.recoveryError" class="hint" role="alert">
+      {{ cameraError || yard.recoveryError }}
+    </p>
+    <div class="choices dialog-actions">
+      <button
+        class="side-text-button"
+        type="button"
+        data-open="recovery-example"
+        @click="yard.openPanel('recovery-example')"
+      >
+        카메라 복구 예시
+      </button>
+      <button class="quiet-button" type="button" data-action="close" @click="yard.closePanel()">
+        나중에
+      </button>
+      <button
+        class="primary"
+        type="button"
+        data-action="resume-session"
+        :disabled="checkingCamera || yard.trainingLookup"
+        @click="resume"
+      >
+        {{ achieved ? '출관' : '카메라 확인 후 이어하기' }}
+      </button>
+    </div>
+  </div>
+</template>
+```

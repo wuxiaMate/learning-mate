@@ -64,7 +64,7 @@
 1. 세션 이벤트를 `occurredAt`과 `seq` 순서로 정렬해요.
 2. 각 이벤트부터 **다음 상태 변경 이벤트**(또는 종료 시각)까지를 한 구간으로 봐요.
 3. 구간의 상태별로 초를 더해요. `GOAL_REACHED`는 안내 이벤트라 같은 상태 구간을 나누지 않아요.
-4. `awayCount` = AWAY 구간 수
+4. 시작·끝 시각을 초 단위로 내리고, 길이가 0인 구간은 제외해요. `awayCount`는 길이가 있는 AWAY 구간 수예요.
 
 **예시 1 — M01 완료 기준**
 
@@ -86,7 +86,9 @@
 
 > 이 계산은 `SessionTimeCalculator` 같은 **DB와 무관한 순수 클래스**로 만들어요. 그러면 위 두 표를 그대로 JUnit 테스트로 옮길 수 있어요. 가장 중요한 로직을 DB 없이 먼저 검증하는 거예요.
 
-진행 중인 세션은 마지막 구간의 끝을 "지금"으로 놓고 같은 방식으로 계산해요 (7-2의 `focusSecondsSoFar`).
+진행 중인 세션도 같은 계산기를 써요. 2분 넘게 서버에 소식이 없으면 마지막 수신 시각부터의 공백을 순공에 더하지 않아요. 허용된 클라이언트 시각 차이로 이미 저장된 이벤트가 마지막 수신보다 뒤에 있으면 그 시각까지 반영해요. 활성 조회는 계산 결과를 저장하지 않아요.
+
+종료 결과를 저장할 때는 `focus_segments`를 다시 만들고 상태별 초, 이탈 횟수, `calc_version`, `calculated_at`을 같은 트랜잭션에서 갱신해요. 수동 출관에서 세션 상태와 종료 시각도 같은 트랜잭션에서 확정해요.
 
 ## 5. DB
 
@@ -109,9 +111,10 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | POST | `/api/sessions` | 입관 (시작) |
-| GET | `/api/sessions/active` | 진행 중인 세션 (새로고침·로그인 직후 복구) · 후속 설계 |
-| POST | `/api/sessions/{id}/events` | 상태 변화 기록 · 후속 설계 |
-| POST | `/api/sessions/{id}/end` | 출관 (종료, 순공 확정) · 후속 설계 |
+| GET | `/api/sessions/active` | 진행 중인 세션 (새로고침·로그인 직후 복구) |
+| POST | `/api/sessions/{id}/events` | 상태 변화 기록 |
+| POST | `/api/sessions/{id}/end` | 시작 기기에서 수동 출관 |
+| POST | `/api/sessions/{id}/end-from-other-device` | 같은 계정의 다른 기기에서 명시적으로 출관 |
 | GET | `/api/sessions/{id}` | 결과 + 수련 일지 · 후속 설계 |
 
 ## 7. API 상세
@@ -166,58 +169,85 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 
 ### 7-2. `GET /api/sessions/active` — 진행 중인 세션
 
-- 있으면 `200` + 7-1 응답에 `"focusSecondsSoFar": 2352`를 더해서 줘요. 프론트는 이 값으로 타이머를 이어가요.
-- 없으면 `200` + `data: null`이에요. 세션이 없는 것도 정상 상황이라 404가 아니에요.
+입관에 사용한 기기 UUID를 clientDeviceId 쿼리로 보내요.
+
+| 상태 | 응답 |
+|---|---|
+| 같은 계정과 같은 기기에 활성 세션이 있음 | 200과 세션 정보, 서버 마지막 수신 시각 `lastSeenAt`, 서버 누적 순공 `focusSecondsSoFar` |
+| 활성 세션이 없음 | 200과 data: null |
+| 같은 계정의 활성 세션이 다른 기기에 있음 | 409 SESSION_ON_OTHER_DEVICE, `error.details.sessionId`에 출관 대상 ID |
+
+서버 누적 순공은 4장의 계산으로 얻어요. 현재 프론트는 같은 UUID의 로컬 체크포인트를 사용하며, 서버 순공으로 타이머를 이어가는 동작은 이어하기 단계에서 연결해요.
+
+복구하려던 UUID가 자동 종료된 경우 GET /api/sessions/{sessionId}/recovery-result로 이미 저장된 종료 결과를 조회해요. 계정 소유자에게만 회차, 제목, 시작·종료 시각, 종료 사유와 순공을 돌려줘요. 사용자 출관이나 활성 세션 등 자동 종료 결과가 없는 경우는 404 SESSION_NOT_FOUND예요.
 
 ### 7-3. `POST /api/sessions/{id}/events` — 상태 변화 기록
 
-요청:
+같은 계정과 입관한 기기에서 최대 50개 이벤트를 발생 순서대로 보내요. 빈 events 배열은 30초마다 보내는 하트비트예요.
+
 ```json
-{ "eventId": "6f1c2a9e-0d3b-4a7e-9c55-2b1f0e8d7a10", "type": "AWAY", "occurredAt": "2026-11-24T14:10:00+09:00" }
+{
+  "clientDeviceId": "e1e49d26-a015-4fb8-8e4e-3b099ea1b112",
+  "events": [
+    {
+      "eventId": "6f1c2a9e-0d3b-4a7e-9c55-2b1f0e8d7a10",
+      "type": "PAUSE",
+      "source": "SYSTEM",
+      "reason": "HIDDEN",
+      "occurredAt": "2026-11-24T14:10:00+09:00"
+    }
+  ]
+}
 ```
-- `UNKNOWN`이면 `"reason": "LOW_LIGHT"`처럼 판정 불가 사유를 추가해요.
 
-**검증 순서** (위에서부터 하나씩 구현하면 돼요):
+| 상황 | 응답 |
+| --- | --- |
+| 로그인하지 않음 | 401 UNAUTHENTICATED |
+| 세션이 없거나 다른 계정의 세션 | 404 SESSION_NOT_FOUND |
+| 같은 계정의 다른 기기 | 409 SESSION_ON_OTHER_DEVICE |
+| 종료된 세션에 새 이벤트 또는 빈 묶음 전송 | 409 SESSION_ALREADY_ENDED |
+| 이벤트 사유가 잘못됐거나 START 또는 END를 보냄 | 400 VALIDATION_FAILED |
+| 새 이벤트가 역순이거나 서버 시각보다 1분 넘게 미래 | 400 INVALID_EVENT_TIME |
 
-| # | 확인 | 실패 시 |
-|---|---|---|
-| 1 | 내 세션인가 | 404 `SESSION_NOT_FOUND` |
-| 2 | 이미 저장된 eventId인가 | 저장하지 않고 **200 그대로** (재시도 허용) |
-| 3 | ACTIVE인가 | 409 `SESSION_ALREADY_ENDED` |
-| 4 | type에 맞는 reason 값이 있나 | 400 `VALIDATION_FAILED` |
-| 5 | 마지막 이벤트 시각 ≤ occurredAt ≤ 지금 + 1분 | 400 `INVALID_EVENT_TIME` |
+응답은 200과 현재 상태 currentState, 마지막 수신 시각 lastSeenAt이에요. 같은 eventId가 다시 오면 이미 저장된 행을 유지해요. 새 이벤트의 검증에 실패하면 묶음 전체를 취소해요. 서버가 세션 행을 잠근 뒤 순번을 배정하고 상태와 마지막 수신 시각을 한 트랜잭션에서 갱신해요.
 
-저장한 뒤에는 세션의 `current_state`와 마지막 수신 시각을 갱신해요.
-
-응답 `200`:
-```json
-{ "eventId": "6f1c2a9e-...", "currentState": "AWAY" }
-```
+2분 넘게 연락이 없으면 서버가 공백 시작점에 SYSTEM PAUSE와 CONNECTION_GAP 사유를 기록해요. START는 입관 API가 기록하고 END는 출관 API에서 기록해요.
 
 ### 7-4. `POST /api/sessions/{id}/end` — 출관
 
 요청:
 ```json
-{ "endedAt": "2026-11-24T14:39:12+09:00" }
+{ "clientDeviceId": "0c9f905e-0718-414a-8b68-6b9940c8d9e1", "endedAt": "2026-11-24T14:39:12+09:00" }
 ```
 
 서버 동작:
-1. 이미 `ENDED`면 **저장된 결과를 그대로 200**으로 줘요. 재시도해도 기록은 한 건이에요 (기획서 7장 "재시도와 보상").
-2. `END` 이벤트를 저장해요 (endedAt도 7-3의 5번 규칙으로 검증).
-3. 4장 방식으로 계산해서 결과 컬럼에 저장하고 `ENDED`로 바꿔요.
+1. 로그인 계정이 소유한 세션을 잠그고 시작 기기를 확인해요. 시작 기기에서 이미 종료 또는 폐기된 세션을 재시도하면 저장 결과를 HTTP 200으로 반환해요.
+2. 마지막 이벤트보다 앞서거나 서버 시계보다 1분 초과로 앞선 종료 시각은 거부해요. 2분 초과 연결 공백이 생기면 일시정지 경계를 기록하고 `END`를 한 번 저장해요.
+3. 시작부터 종료까지 실제 경과가 1초 미만이면 `DISCARDED`로 저장하고 시간 합계는 0으로 반환해요. 1초 이상이면 4장 방식으로 순공과 상태별 시간을 계산해 `ENDED`로 저장해요. 두 경우 모두 활성 세션이 해제돼요.
 
 응답 `200`:
 ```json
 { "id": "019abfb9-0000-7000-8000-123456789abc", "status": "ENDED",
   "startedAt": "2026-11-24T14:00:00+09:00", "endedAt": "2026-11-24T14:39:12+09:00",
-  "focusSeconds": 2232, "awaySeconds": 120, "unknownSeconds": 0, "pausedSeconds": 0, "awayCount": 1 }
+  "endReason": "USER", "focusSeconds": 2232, "awaySeconds": 120, "unknownSeconds": 0, "pausedSeconds": 0, "awayCount": 1,
+  "reward": {
+    "sessionId": "019abfb9-0000-7000-8000-123456789abc", "status": "GRANTED",
+    "amount": 37, "baseMinutes": 37, "multiplier": 1.00,
+    "goalReached": false, "penalized": false, "reasonCode": null, "promotion": null
+  }
+}
 ```
-- 수동·자동 출관 트랜잭션은 첫 DB 작업으로 사용자 행을 잠가요. 종료 시각과 순공·자리 비움·판정 불가 시간을 저장한 뒤, 같은 트랜잭션에서 `SessionRewardService.settle(userId, sessionId)`를 호출해 응답의 `reward`에 넣어요. 이미 `ENDED`인 재시도에서도 같은 서비스를 호출하면 저장된 판정과 당시의 경지 상승 정보가 돌아와요.
+- 수동 출관은 사용자 행부터 잠그고 결과를 확정한 뒤, 같은 트랜잭션에서 `SessionRewardService.settle(userId, sessionId)`를 호출해 응답의 `reward`에 넣어요. 재시도는 저장된 판정과 당시의 경지 상승 정보를 반환해요. `DISCARDED` 수련은 미지급 판정만 저장해요.
 
 | 상황 | 상태 | code |
 |---|---|---|
 | 내 세션 아님 | 404 | `SESSION_NOT_FOUND` |
-| endedAt이 마지막 이벤트보다 이전 | 400 | `INVALID_EVENT_TIME` |
+| 시작 기기와 요청 기기가 다름 | 409 | `SESSION_ON_OTHER_DEVICE` |
+| endedAt이 마지막 이벤트보다 이전이거나 서버 시계보다 1분 초과 미래 | 400 | `INVALID_EVENT_TIME` |
+
+#### `POST /api/sessions/{sessionId}/end-from-other-device` — 다른 기기에서 출관
+
+같은 계정이 다른 기기에서 [그 수련 출관하기]를 선택할 때 쓰는 요청이에요. 활성 조회 오류 상세의 `sessionId`를 사용하고, 본문에는 **요청한 기기 UUID**인 `clientDeviceId`를 보내요. 종료 시각은 서버 현재 시각과 마지막 저장 이벤트 중 늦은 시각으로 정해요. 시작 기기에서 이 경로를 호출하면 400 `VALIDATION_FAILED`, 다른 계정의 세션이면 404 `SESSION_NOT_FOUND`예요. 같은 UUID를 다시 보내면 저장 결과를 200으로 반환해요.
 
 #### `GET /api/sessions/{sessionId}/reward` — 출관 보상 조회
 
@@ -258,7 +288,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 1. **공통 모델:** `SessionKind`, `SessionState`, `SessionStatus`, `EventType`, `EventReason`
 2. **DB 연결:** `FocusSessionDao`와 `SessionEventDao`의 MyBatis XML 매퍼, `FocusSessionService`와 구현체
 3. **`SessionTimeCalculator` + JUnit 테스트를 먼저 작성:** 4장의 예시 두 개를 그대로 테스트로 옮겨요
-4. **start / active:** 입관은 구현됐고, 진행 중 세션 조회는 후속이에요.
+4. **start / active:** 입관과 진행 중 세션 조회를 구현했어요.
 5. **events:** 7-3 검증 표를 한 줄씩 구현
 6. **end:** 멱등 처리 포함
 7. **detail**
@@ -284,7 +314,7 @@ MySQL 8.4 테이블 전체 정의는 [ERD 4-4장](00-erd.md)과 [Flyway V1](../.
 
 - **과목·계획 연결 (M03, M06):** start 요청에 `subjectId`, `planId` 추가
 - **탭 이탈 (M09):** 화면이 숨겨지면 `PAUSE`와 사유 `HIDDEN`을 보내고 복귀 후 재개해요.
-- **보상 지급 (M12):** 수동·자동 출관 코드에서 구현된 보상 정산 서비스를 호출
+- **보상 지급 (M12):** 수동 출관과 자동 종료 모두 결과를 확정한 트랜잭션에서 같은 서버 정산 서비스를 호출해요.
 - **자정을 넘는 세션의 일간 통계 분리:** M02 통계 명세에서
-- **자동 종료:** 일시정지·무응답이 1시간을 넘긴 세션은 일시정지 시작 시각 또는 마지막 수신 시각으로 종료해요.
+- **자동 종료 (`FC-TR-900-018`):** 매분 진행 중 세션을 검사해요. 일시정지 1시간 초과는 `state_changed_at` 및 `PAUSE_TIMEOUT`, 무응답 1시간 초과는 `last_seen_at` 및 `CONNECTION_LOST`로 종료해요. 두 조건이 충족되면 먼저 만료된 기준을 적용하고, 시각이 같으면 일시정지를 적용해요. 클라이언트의 시작 시각이 마지막 수신보다 늦은 예외에서는 시작 시각으로 폐기해요. 종료 이벤트 출처는 SYSTEM이에요. MySQL의 ShedLock으로 스케줄 실행을 조정하고, 수련을 잠근 뒤 만료 여부를 다시 확인해 수동 출관이나 재실행과 겹쳐도 한 번만 확정해요.
 - **네트워크 끊김:** 즉시 일시정지하고, 마지막 수신 시각부터 2분을 넘긴 공백은 순공에서 제외해요.

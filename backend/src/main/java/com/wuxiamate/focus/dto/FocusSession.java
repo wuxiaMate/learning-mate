@@ -39,6 +39,8 @@ public class FocusSession extends BaseTimeEntity {
 	private SessionPlace placeCode;
 
 	private String clientDeviceId;
+	private String clientPlatform;
+	private String clientAppVersion;
 
 	private SessionStatus status;
 
@@ -49,14 +51,16 @@ public class FocusSession extends BaseTimeEntity {
 	private Instant stateChangedAt;
 
 	private Instant lastSeenAt;
-
 	private Instant endedAt;
-
 	private Integer focusSeconds;
-
 	private Integer focusRate;
-
+	private Integer awaySeconds;
+	private Integer unknownSeconds;
+	private Integer pausedSeconds;
+	private Integer awayCount;
+	private int pushedPlanCount;
 	private String endReason;
+
 
 	private Instant updatedAt;
 
@@ -67,8 +71,8 @@ public class FocusSession extends BaseTimeEntity {
 	}
 
 	public static FocusSession start(User user, int roundNo, UUID clientKey, SessionKind kind, String title,
-			Integer targetSeconds, SessionPlace placeCode, UUID clientDeviceId, Instant startedAt, Instant receivedAt,
-			UUID planId) {
+			Integer targetSeconds, SessionPlace placeCode, UUID clientDeviceId, String clientPlatform,
+			String clientAppVersion, Instant startedAt, Instant receivedAt, UUID planId) {
 		FocusSession session = new FocusSession(receivedAt);
 		session.userId = user.getId();
 		session.roundNo = roundNo;
@@ -79,6 +83,8 @@ public class FocusSession extends BaseTimeEntity {
 		session.targetSeconds = targetSeconds;
 		session.placeCode = placeCode;
 		session.clientDeviceId = clientDeviceId.toString();
+		session.clientPlatform = clientPlatform;
+		session.clientAppVersion = clientAppVersion;
 		session.status = SessionStatus.ACTIVE;
 		session.currentState = SessionState.FOCUS;
 		session.startedAt = startedAt.truncatedTo(ChronoUnit.MICROS);

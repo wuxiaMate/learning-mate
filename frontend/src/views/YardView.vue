@@ -37,6 +37,7 @@ const navigation = ref(null)
 const sessionBar = ref(null)
 const prepareButton = ref(null)
 let focusDayTimer
+let sessionHeartbeat
 
 const environment = computed(() => {
   const session = training.session
@@ -88,9 +89,18 @@ async function visitYard() {
   prepareButton.value?.focus({ preventScroll: true })
 }
 
-// 두루마리를 닫으면 열기 전의 자리, 탐색의 현재 항목, 수련 조작이나 폐관 수련 버튼 순으로 초점을 돌려요.
-function onPanelClosed(target) {
-  if (target) {
+// 입관·이어하기 뒤에는 수련 조작으로, 그 외에는 두루마리를 열었던 자리로 초점을 돌려요.
+async function onPanelClosed(target) {
+  await nextTick()
+  if (
+    training.sceneActive &&
+    training.session &&
+    ['prepare', 'breathing', 'recovery'].includes(yard.panel.name)
+  ) {
+    sessionBar.value?.focusPrimary()
+    return
+  }
+  if (target?.getClientRects().length) {
     target.focus({ preventScroll: true })
     return
   }
@@ -103,6 +113,11 @@ function onPanelClosed(target) {
 // 수련 중에는 Space로 일시정지·재개, Esc로 출관(마치기) 확인을 열어요.
 function onKeydown(event) {
   if (!training.session || yard.panel.open || !training.sceneActive || event.repeat) return
+  if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault()
+    training.focusView = !training.focusView
+  }
   if (event.key === ' ' && !event.target.closest?.('button')) {
     event.preventDefault()
     training.togglePause()
@@ -114,25 +129,54 @@ function onKeydown(event) {
 }
 
 function onPageHide() {
+  training.pauseServerSession('HIDDEN', false)
   training.save()
+  void training.syncSessionEvents({ keepalive: true })
+}
+
+function onVisibilityChange() {
+  journal.syncFocusDay()
+  if (document.hidden) training.pauseServerSession('HIDDEN')
+  else void onOnline()
+}
+
+async function onOnline() {
+  if (document.hidden) return
+  const sessionId = training.session?.sessionId
+  const status = await training.syncSessionEvents({ heartbeat: true })
+  if (status === 'SESSION_ALREADY_ENDED' && training.session?.sessionId === sessionId) {
+    await yard.checkTraining()
+  }
+}
+
+function onOffline() {
+  training.pauseServerSession('OFFLINE', false)
 }
 
 onMounted(() => {
   if (owner) void subjects.refresh()
   if (owner) void exams.refresh()
   if (owner) void journal.refreshDailyGoals()
+  if (owner && !training.sceneActive) void yard.checkTraining()
   focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)
-  document.addEventListener('visibilitychange', journal.syncFocusDay)
+  sessionHeartbeat = window.setInterval(onOnline, 30_000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
   yardElement.value?.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
+  yard.cancelTrainingLookup()
   window.clearInterval(focusDayTimer)
-  document.removeEventListener('visibilitychange', journal.syncFocusDay)
+  window.clearInterval(sessionHeartbeat)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
   stopAmbience?.()
   stopAmbience = undefined
 })
@@ -145,6 +189,7 @@ onBeforeUnmount(() => {
     :class="{
       'focus-mode': training.sceneActive,
       'hide-incense': hideIncense,
+      'timer-view': training.sceneActive && training.focusView,
     }"
     :aria-label="yardLabel"
     tabindex="-1"
@@ -208,6 +253,15 @@ onBeforeUnmount(() => {
         :hidden="!training.sceneActive || !training.session"
         @visit-yard="visitYard"
       />
+      <p v-if="training.eventSyncMessage && !yard.panel.open" class="hint" role="status">
+        {{ training.eventSyncMessage }}
+      </p>
+      <p v-if="yard.setupNotice && !yard.panel.open" class="hint" role="status">
+        {{ yard.setupNotice }}
+      </p>
+      <p v-if="yard.recoveryError && !yard.panel.open" class="hint" role="alert">
+        {{ yard.recoveryError }}
+      </p>
     </footer>
   </main>
 

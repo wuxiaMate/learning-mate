@@ -53,6 +53,10 @@ const PANELS = {
   breathing: PreparePanel,
   end: EndPanel,
   recovery: RecoveryPanel,
+  'recovery-other-device': RecoveryPanel,
+  'recovery-awaiting-end': RecoveryPanel,
+  'recovery-auto-ended': RecoveryPanel,
+  'recovery-other-ended': RecoveryPanel,
   together: TogetherPanel,
   'together-create': TogetherCreatePanel,
   'together-join': TogetherJoinPanel,
@@ -162,6 +166,7 @@ function onClick(event) {
     aria-labelledby="panel-title"
     :data-panel="name || null"
     :class="{ 'side-reference-panel': isReferencePanel(name) }"
+    @cancel.prevent="yard.closePanel()"
     @close="onClose"
     @click="onClick"
   >

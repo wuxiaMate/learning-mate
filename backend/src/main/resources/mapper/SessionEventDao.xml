@@ -24,6 +24,22 @@
 		ORDER BY seq
 	</select>
 
+	<select id="findLatest" resultMap="sessionEvent">
+		SELECT <include refid="columns"/>
+		FROM session_events
+		WHERE session_id = #{sessionId}
+		ORDER BY seq DESC LIMIT 1
+	</select>
+
+	<select id="findExistingIds" resultType="java.util.UUID">
+		SELECT event_id
+		FROM session_events
+		WHERE session_id = #{sessionId} AND event_id IN
+		<foreach collection="eventIds" item="eventId" open="(" separator="," close=")">
+			#{eventId}
+		</foreach>
+	</select>
+
 	<insert id="insert" parameterType="com.wuxiamate.focus.dto.SessionEvent">
 		INSERT INTO session_events (<include refid="columns"/>)
 		VALUES (

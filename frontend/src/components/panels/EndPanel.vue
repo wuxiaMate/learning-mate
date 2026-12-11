@@ -16,11 +16,24 @@ const summary = formatElapsed(training.currentElapsed())
   <p class="tally">
     <span>지금까지 순공</span><strong id="end-summary">{{ summary }}</strong>
   </p>
+  <p v-if="training.endError" class="hint" role="alert">{{ training.endError }}</p>
   <div class="choices dialog-actions">
-    <button class="quiet-button" type="button" data-action="close" @click="yard.closePanel()">
+    <button
+      class="quiet-button"
+      type="button"
+      data-action="close"
+      :disabled="training.ending || Boolean(training.session?.pendingEndAt)"
+      @click="yard.closePanel()"
+    >
       {{ breathing ? '계속 재기' : '계속 수련' }}
     </button>
-    <button class="primary" type="button" data-action="finish" @click="yard.finishSession()">
+    <button
+      class="primary"
+      type="button"
+      data-action="finish"
+      :disabled="training.ending"
+      @click="yard.finishSession()"
+    >
       {{ breathing ? '마치기' : '출관' }}
     </button>
   </div>

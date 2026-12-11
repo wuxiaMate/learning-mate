@@ -30,5 +30,6 @@ public interface UserDao {
 
 	int updateStatus(@Param("user") User user, @Param("now") Instant now);
 
+	void deleteLoginSessions(@Param("userId") UUID userId);
 	int deleteById(@Param("userId") UUID userId);
 }
