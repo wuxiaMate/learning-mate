@@ -62,6 +62,8 @@ public interface RoomDao {
 	record EntryRef(UUID id, UUID roomId, UUID userId) {
 	}
 
+	void deleteActivitiesBefore(@Param("cutoff") Instant cutoff);
+
 	Optional<RoomActivityService.Key> activityKey(@Param("roomId") UUID roomId, @Param("id") UUID id);
 
 	List<RoomActivityService.Item> listActivities(@Param("roomId") UUID roomId,

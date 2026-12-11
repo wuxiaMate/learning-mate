@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -30,6 +31,8 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private int port;
 	@Autowired
 	private RoomSignalHandler roomSignals;
+	@Autowired
+	private RoomActivityCleanupJob roomActivityCleanup;
 
 	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
@@ -207,6 +210,35 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
+	void activityCleanupKeepsExactlyNinetyDayOldLog() throws Exception {
+		var actor = user();
+		String id = postRoom(cookie(actor), """
+				{"requestKey":"%s","name":"보관 기간 확인","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		Instant original = testClock.instant();
+		Instant cutoff = Instant.parse("2000-01-01T18:30:00Z");
+		try {
+			jdbcTemplate.update("""
+					INSERT INTO room_activity_logs (id, room_id, user_id, type, created_at)
+					VALUES (UUID(), ?, ?, 'JOINED', '2000-01-01 18:29:59.999999'),
+					       (UUID(), ?, ?, 'LEFT', '2000-01-01 18:30:00.000000'),
+					       (UUID(), ?, ?, 'SHARE_ON', '2000-01-01 18:30:00.000001')
+					""", id, actor.getId().toString(), id, actor.getId().toString(), id, actor.getId().toString());
+			testClock.set(cutoff.plus(90, ChronoUnit.DAYS));
+			roomActivityCleanup.deleteExpired();
+			assertThat(jdbcTemplate.queryForList("""
+					SELECT type FROM room_activity_logs WHERE room_id = ? AND type IN ('JOINED', 'LEFT', 'SHARE_ON')
+					ORDER BY created_at
+					""", String.class, id)).containsExactly("LEFT", "SHARE_ON");
+		} finally {
+			testClock.set(original);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
 		}

@@ -165,6 +165,10 @@
         ORDER BY left_at DESC, joined_at DESC, id DESC LIMIT 1
     </select>
 
+    <delete id="deleteActivitiesBefore">
+        DELETE FROM room_activity_logs WHERE created_at &lt; #{cutoff}
+    </delete>
+
     <select id="activityKey" resultType="com.wuxiamate.room.RoomActivityService$Key">
         SELECT id, created_at AS occurred_at FROM room_activity_logs WHERE room_id = #{roomId} AND id = #{id}
     </select>
