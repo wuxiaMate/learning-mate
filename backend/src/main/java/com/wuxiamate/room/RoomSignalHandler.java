@@ -1,0 +1,175 @@
+package com.wuxiamate.room;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import com.wuxiamate.global.constant.SessionConst;
+
+import lombok.RequiredArgsConstructor;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@Component
+@RequiredArgsConstructor
+public class RoomSignalHandler extends TextWebSocketHandler {
+	static final String IDENTITY = "roomSocketIdentity";
+	private static final String PEER = "roomSocketPeer";
+	private static final int MESSAGE_LIMIT = 65536;
+
+	private final RoomDao roomDao;
+	private final SessionRepository<? extends Session> sessions;
+	private final JsonMapper json = JsonMapper.builder().build();
+	private final ConcurrentMap<UUID, Peer> peers = new ConcurrentHashMap<>();
+
+	Optional<RoomDao.SocketSeat> seat(Identity identity) {
+		var session = sessions.findById(identity.loginSessionId());
+		if (session == null || !identity.userId().equals(session.getAttribute(SessionConst.LOGIN_USER_ID))) {
+			return Optional.empty();
+		}
+		return roomDao.findSocketSeat(identity.roomId(), identity.userId(), identity.participationId());
+	}
+
+	@Override
+	public void afterConnectionEstablished(WebSocketSession session) throws IOException {
+		var identity = (Identity) session.getAttributes().get(IDENTITY);
+		var seat = seat(identity);
+		if (seat.isEmpty()) {
+			session.close(CloseStatus.POLICY_VIOLATION);
+			return;
+		}
+		session.setTextMessageSizeLimit(MESSAGE_LIMIT);
+		var client = new Peer(identity, seat.get().memberId(),
+				new ConcurrentWebSocketSessionDecorator(session, 3000, 2 * MESSAGE_LIMIT));
+		session.getAttributes().put(PEER, client);
+		var previous = peers.put(client.memberId, client);
+		if (previous != null) terminate(previous, CloseStatus.NORMAL.withReason("replaced"));
+		send(client, Map.of("type", "hello", "memberId", client.memberId));
+		broadcast(client.identity.roomId());
+	}
+
+	@Override
+	protected void handleTextMessage(WebSocketSession session, TextMessage text) {
+		var source = (Peer) session.getAttributes().get(PEER);
+		if (source == null || peers.get(source.memberId) != source) return;
+		var current = seat(source.identity);
+		if (current.isEmpty()) {
+			terminate(source, CloseStatus.POLICY_VIOLATION);
+			return;
+		}
+		try {
+			var message = json.readTree(text.getPayload());
+			switch (message.path("type").asText()) {
+				case "camera" -> camera(source, current.get().cameraAllowed(), message.path("enabled").asBoolean());
+				case "signal" -> relay(source, current.get().cameraAllowed(), message);
+				default -> error(source, "INVALID_MESSAGE");
+			}
+		} catch (IllegalArgumentException | JacksonException exception) {
+			error(source, "INVALID_MESSAGE");
+		}
+	}
+
+	private void camera(Peer source, boolean allowed, boolean enabled) {
+		source.camera = enabled && allowed;
+		if (enabled && !allowed) error(source, "CAMERA_REQUIRED");
+		broadcast(source.identity.roomId());
+	}
+
+	private void relay(Peer source, boolean allowed, JsonNode message) {
+		if (!source.camera || !allowed) {
+			error(source, "CAMERA_REQUIRED");
+			return;
+		}
+		var target = peers.get(UUID.fromString(message.path("to").asText()));
+		var payload = message.path("payload");
+		if (target == null || target == source || !target.camera || !target.identity.roomId().equals(source.identity.roomId())
+				|| !seat(target.identity).map(RoomDao.SocketSeat::cameraAllowed).orElse(false)) return;
+		if (!payload.isObject() || payload.size() != 1
+				|| !(payload.path("description").isObject() || payload.path("candidate").isObject())) {
+			error(source, "INVALID_MESSAGE");
+			return;
+		}
+		send(target, Map.of("type", "signal", "from", source.memberId, "payload", payload));
+	}
+
+	@Scheduled(fixedDelay = 5000)
+	void checkActiveSockets() {
+		for (var peer : peers.values()) {
+			var current = seat(peer.identity);
+			if (current.isEmpty()) terminate(peer, CloseStatus.POLICY_VIOLATION);
+			else if (peer.camera && !current.get().cameraAllowed()) camera(peer, false, false);
+		}
+	}
+
+	@Override
+	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+		var client = (Peer) session.getAttributes().get(PEER);
+		if (client != null && peers.remove(client.memberId, client)) broadcast(client.identity.roomId());
+	}
+
+	@Override
+	public void handleTransportError(WebSocketSession session, Throwable exception) {
+		var client = (Peer) session.getAttributes().get(PEER);
+		if (client != null) terminate(client, CloseStatus.SERVER_ERROR);
+	}
+
+	private void broadcast(UUID roomId) {
+		var clients = peers.values().stream().filter(peer -> roomId.equals(peer.identity.roomId())).toList();
+		var members = clients.stream().filter(peer -> peer.camera).map(peer -> peer.memberId).toList();
+		var message = Map.of("type", "peers", "members", members);
+		for (var client : clients) send(client, message);
+	}
+
+	private void error(Peer client, String code) {
+		send(client, Map.of("type", "error", "code", code));
+	}
+
+	private void send(Peer client, Object message) {
+		if (!client.socket.isOpen()) return;
+		try {
+			client.socket.sendMessage(new TextMessage(json.writeValueAsString(message)));
+		} catch (IOException | RuntimeException exception) {
+			terminate(client, CloseStatus.SERVER_ERROR);
+		}
+	}
+
+	private void terminate(Peer client, CloseStatus status) {
+		boolean removed = peers.remove(client.memberId, client);
+		try {
+			client.socket.close(status);
+		} catch (IOException ignored) {
+			// The transport is already unusable.
+		}
+		if (removed) broadcast(client.identity.roomId());
+	}
+
+	record Identity(UUID roomId, UUID participationId, UUID userId, String loginSessionId) {
+	}
+
+	private static final class Peer {
+		private final Identity identity;
+		private final UUID memberId;
+		private final ConcurrentWebSocketSessionDecorator socket;
+		private volatile boolean camera;
+
+		private Peer(Identity identity, UUID memberId, ConcurrentWebSocketSessionDecorator socket) {
+			this.identity = identity;
+			this.memberId = memberId;
+			this.socket = socket;
+		}
+	}
+}

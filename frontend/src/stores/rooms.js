@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { useRoomMediaStore } from '@/stores/roomMedia'
 import { ROOM_CATEGORY_LABELS } from '@/api/rooms'
 
 /**
@@ -202,6 +203,7 @@ function fillMembers(room) {
 
 export const useRoomsStore = defineStore('rooms', () => {
   const rooms = reactive(starterRooms())
+  const media = useRoomMediaStore()
   const joinedRoom = ref(null)
   const me = reactive({ nickname: '', status: '', display: 'pet', look: 'white' })
 
@@ -258,6 +260,11 @@ export const useRoomsStore = defineStore('rooms', () => {
     room.members = [...room.members.filter((item) => !item.me), seat]
     room.participationId = result.participationId
     joinedRoom.value = room.id
+    media.connect({
+      roomId: room.id,
+      participationId: result.participationId,
+      videoAgreed: seat.cameraAgreed,
+    })
     return room
   }
 
@@ -299,6 +306,7 @@ export const useRoomsStore = defineStore('rooms', () => {
    * 2. 입장 상태 비움
    */
   function leave() {
+    media.disconnect()
     const seat = myProfile(rooms.find((item) => item.id === joinedRoom.value))
     if (seat) {
       seat.state = 'offline'

@@ -6,9 +6,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -248,6 +252,90 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
 			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
+	@Test
+	void websocketRelaysOnlyBetweenConsentingRoomPeers() throws Exception {
+		String hostCookie = cookie(user());
+		String guestCookie = cookie(user());
+		String petCookie = cookie(user());
+		String roomId = postRoom(hostCookie, """
+				{"requestKey":"%s","name":"영상 검증","category":"CODING","goalMinutes":120}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String join = "/api/rooms/" + roomId + "/participations";
+		var host = new SocketInbox();
+		var guest = new SocketInbox();
+		var pet = new SocketInbox();
+		WebSocket hostSocket = null, guestSocket = null, petSocket = null;
+		try {
+			String camera = "{\"displayMode\":\"CAMERA\",\"videoAgreed\":true}";
+			var hostEntry = post(hostCookie, join, camera, 200).path("data");
+			var guestEntry = post(guestCookie, join, camera, 200).path("data");
+			var petEntry = post(petCookie, join, "{}", 200).path("data");
+			String guestEntryId = guestEntry.path("participationId").asText();
+			org.assertj.core.api.Assertions.assertThatThrownBy(() -> connectSocket(petCookie, roomId, guestEntryId, new SocketInbox()))
+					.hasCauseInstanceOf(WebSocketHandshakeException.class);
+			hostSocket = connectSocket(hostCookie, roomId, hostEntry.path("participationId").asText(), host);
+			guestSocket = connectSocket(guestCookie, roomId, guestEntryId, guest);
+			petSocket = connectSocket(petCookie, roomId, petEntry.path("participationId").asText(), pet);
+			String hostMember = host.next("hello").path("memberId").asText();
+			String guestMember = guest.next("hello").path("memberId").asText();
+			pet.next("hello");
+			hostSocket.sendText("{\"type\":\"camera\",\"enabled\":true}", true).join();
+			guestSocket.sendText("{\"type\":\"camera\",\"enabled\":true}", true).join();
+			while (host.next("peers").path("members").size() != 2) {
+				// Wait until both camera sockets have announced their readiness.
+			}
+			String message = """
+					{"type":"signal","to":"%s","payload":{"description":{"type":"offer","sdp":"test-offer"}}}
+					""".formatted(guestMember);
+			petSocket.sendText(message, true).join();
+			org.assertj.core.api.Assertions.assertThat(pet.next("error").path("code").asText()).isEqualTo("CAMERA_REQUIRED");
+			hostSocket.sendText(message, true).join();
+			var signal = guest.next("signal");
+			assertThat(signal.path("from").asText()).isEqualTo(hostMember);
+			assertThat(signal.path("payload").path("description").path("sdp").asText()).isEqualTo("test-offer");
+		} finally {
+			if (hostSocket != null) hostSocket.abort();
+			if (guestSocket != null) guestSocket.abort();
+			if (petSocket != null) petSocket.abort();
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", roomId);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", roomId);
+		}
+	}
+
+	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
+			throws Exception {
+		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)
+				.buildAsync(URI.create("ws://localhost:" + port + "/api/room-socket?roomId=" + roomId
+						+ "&participationId=" + participationId), inbox).get(5, TimeUnit.SECONDS);
+	}
+
+	private static class SocketInbox implements WebSocket.Listener {
+		private final LinkedBlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
+		private final StringBuilder packet = new StringBuilder();
+
+		@Override
+		public java.util.concurrent.CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
+			packet.append(data);
+			if (last) {
+				messages.add(JsonMapper.builder().build().readTree(packet.toString()));
+				packet.setLength(0);
+			}
+			socket.request(1);
+			return CompletableFuture.completedFuture(null);
+		}
+
+		JsonNode next(String type) throws InterruptedException {
+			for (int i = 0; i < 12; i++) {
+				var message = messages.poll(5, TimeUnit.SECONDS);
+				if (message == null) break;
+				if (type.equals(message.path("type").asText())) return message;
+			}
+			throw new AssertionError("No WebSocket message with type " + type);
 		}
 	}
 

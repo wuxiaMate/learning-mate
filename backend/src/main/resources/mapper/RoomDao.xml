@@ -95,6 +95,16 @@
         LIMIT 1
     </select>
 
+    <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
+        SELECT m.id AS member_id,
+               m.display_mode = 'CAMERA' AND p.video_consented_at IS NOT NULL AS camera_allowed
+        FROM room_participations p
+        JOIN room_members m ON m.id = p.member_id AND m.active_room_id = p.room_id AND m.user_id = p.user_id
+        JOIN study_rooms r ON r.id = p.room_id AND r.status = 'OPEN'
+        JOIN users u ON u.id = p.user_id AND u.status = 'ACTIVE'
+        WHERE p.id = #{participationId} AND p.room_id = #{roomId} AND p.present_user_id = #{userId}
+    </select>
+
     <sql id="roomById">
         SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
         FROM study_rooms WHERE id = #{roomId}

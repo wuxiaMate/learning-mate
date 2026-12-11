@@ -31,6 +31,12 @@ public interface RoomDao {
 
 	Optional<String> findPinnedNotice(UUID roomId);
 
+	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
+			@Param("userId") UUID userId, @Param("participationId") UUID participationId);
+
+	record SocketSeat(UUID memberId, boolean cameraAllowed) {
+	}
+
 	Optional<RoomRow> findRoom(UUID roomId);
 
 	Optional<RoomRow> lockRoom(UUID roomId);

@@ -1,10 +1,11 @@
 <script setup>
 // 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
 import { getRoomSnapshot, leaveRoom, quitRoom, transferRoomHost } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
+import { useRoomMediaStore } from '@/stores/roomMedia'
 import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
 import RoomSeatAvatar from './RoomSeatAvatar.vue'
@@ -12,6 +13,7 @@ import RoomSeatAvatar from './RoomSeatAvatar.vue'
 const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
 const rooms = useRoomsStore()
+const media = useRoomMediaStore()
 const yard = useYardStore()
 
 const HOUR = 3_600_000
@@ -34,26 +36,37 @@ const notice = computed(() => {
 })
 const loading = ref(Boolean(room.value?.directoryOnly))
 const loadError = ref('')
+let snapshotRequest = 0
 const controller = new AbortController()
 onScopeDispose(() => controller.abort())
 
-async function loadSnapshot() {
-  loading.value = true
-  loadError.value = ''
+async function loadSnapshot(background = false) {
+  const request = ++snapshotRequest
+  if (!background) {
+    loading.value = true
+    loadError.value = ''
+  }
   try {
     const snapshot = await getRoomSnapshot(props.itemKey, controller.signal)
-    if (!controller.signal.aborted) rooms.applySnapshot(snapshot)
+    if (!controller.signal.aborted && request === snapshotRequest) rooms.applySnapshot(snapshot)
   } catch (cause) {
-    if (!controller.signal.aborted)
+    if (!controller.signal.aborted && request === snapshotRequest && (!background || loading.value))
       loadError.value = errorMessage(cause, '수련방 정보를 불러오지 못했어요.')
   } finally {
-    loading.value = false
+    if (request === snapshotRequest) loading.value = false
   }
 }
 
 onMounted(() => {
   if (room.value?.directoryOnly) loadSnapshot()
 })
+
+watch(
+  () => media.rosterRevision,
+  () => {
+    if (room.value?.id === media.roomId) loadSnapshot(true)
+  },
+)
 
 /**
  * 자리 목록
@@ -146,7 +159,7 @@ function clock(ms) {
   <p v-if="loading" class="hint" role="status">수련방을 불러오는 중이에요.</p>
   <div v-else-if="loadError" class="hint" role="alert">
     {{ loadError }}
-    <button type="button" class="quiet-button" @click="loadSnapshot">다시 시도</button>
+    <button type="button" class="quiet-button" @click="loadSnapshot()">다시 시도</button>
     <button type="button" class="quiet-button" @click="yard.openPanel('together')">문파로</button>
   </div>
   <div v-else-if="room" class="room-view">
@@ -185,6 +198,7 @@ function clock(ms) {
         <RoomSeatAvatar
           :display="seat && seat.state !== 'offline' ? seat.display : 'empty'"
           :look="seat?.look"
+          :stream="seat && media.roomId === room.id ? media.streamFor(seat.id, seat.me) : null"
           :state="seat?.state ?? 'offline'"
         />
         <template v-if="seat">
@@ -219,6 +233,9 @@ function clock(ms) {
       </button>
       <p v-if="transferError" class="hint" role="alert">{{ transferError }}</p>
     </form>
+    <p v-if="media.roomId === room.id && media.error" class="hint" role="status">
+      {{ media.error }}
+    </p>
     <p v-if="exitError" class="hint" role="alert">{{ exitError }}</p>
     <div v-if="confirmingQuit" class="schedule-actions">
       <p class="hint">방을 그만두면 멤버 자리가 비고, 다시 들어오려면 입장 준비부터 해야 해요.</p>
@@ -237,7 +254,9 @@ function clock(ms) {
     <footer class="room-footer">
       <p v-if="mine">
         내 자리 <strong>{{ mine.nickname }}</strong>
-        <span>{{ mine.display === 'camera' ? '카메라 공유 중' : '영물로 앉음' }}</span>
+        <span>{{
+          media.roomId === room.id && media.localStream ? '카메라 공유 중' : '영물로 앉음'
+        }}</span>
       </p>
       <button
         class="side-text-button"
@@ -247,6 +266,14 @@ function clock(ms) {
         @click="exitRoom()"
       >
         ‹ 문파로 나가기
+      </button>
+      <button
+        v-if="media.roomId === room.id && media.localStream"
+        class="quiet-button"
+        type="button"
+        @click="media.stopCamera"
+      >
+        영상 끄기
       </button>
       <button
         v-if="room.directoryOnly"
