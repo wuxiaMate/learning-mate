@@ -66,6 +66,11 @@ public class PlanServiceImpl implements PlanService {
 	private final ExamDao examDao;
 	private final AppTime appTime;
 
+	@Override
+	public PlanResponse next(UUID userId, Instant after) {
+		return planDao.findNextUntrained(userId, after).map(PlanResponse::from).orElse(null);
+	}
+
 	// ------------------------------------------------------------
 	// 1. 편집용 계획 조회
 	// ------------------------------------------------------------

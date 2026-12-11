@@ -1,5 +1,15 @@
 import client from './client'
 
+export async function getPlan(id, signal) {
+  const response = await client.get('/plans/' + id, { signal })
+  return response.data.data
+}
+
+export async function getNextPlan(after, signal) {
+  const response = await client.get('/plans/next', { params: { after }, signal })
+  return response.data.data
+}
+
 export async function getSchedule(from, to, signal) {
   const response = await client.get('/plans/schedule', { params: { from, to }, signal })
   return response.data.data

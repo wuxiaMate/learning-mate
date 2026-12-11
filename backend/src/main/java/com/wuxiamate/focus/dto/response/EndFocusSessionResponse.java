@@ -18,13 +18,14 @@ public record EndFocusSessionResponse(
 		int unknownSeconds,
 		int pausedSeconds,
 		int awayCount,
+		int pushedPlanCount,
 		SessionRewardResponse reward) {
 
 	public static EndFocusSessionResponse from(FocusSession session, SessionRewardResponse reward) {
 		return new EndFocusSessionResponse(session.getId(), session.getStatus(), session.getStartedAt(),
 				session.getEndedAt(), session.getEndReason(), orZero(session.getFocusSeconds()),
 				orZero(session.getAwaySeconds()), orZero(session.getUnknownSeconds()), orZero(session.getPausedSeconds()),
-				orZero(session.getAwayCount()), reward);
+				orZero(session.getAwayCount()), session.getPushedPlanCount(), reward);
 	}
 
 	private static int orZero(Integer value) {

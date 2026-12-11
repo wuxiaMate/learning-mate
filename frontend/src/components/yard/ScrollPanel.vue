@@ -56,6 +56,7 @@ const PANELS = {
   'recovery-other-device': RecoveryPanel,
   'recovery-awaiting-end': RecoveryPanel,
   'recovery-auto-ended': RecoveryPanel,
+  'recovery-other-ended': RecoveryPanel,
   together: TogetherPanel,
   'together-create': TogetherCreatePanel,
   'together-join': TogetherJoinPanel,

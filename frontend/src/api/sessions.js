@@ -71,6 +71,15 @@ export async function getAutoEndedFocusSession(sessionId) {
   return response.data.data
 }
 
+export async function endFocusSessionFromOtherDevice(sessionId) {
+  const response = await client.post(
+    '/sessions/' + sessionId + '/end-from-other-device',
+    { clientDeviceId: getClientDeviceId() },
+    { timeout: 10000 },
+  )
+  return response.data.data
+}
+
 export async function endFocusSession(sessionId, endedAt) {
   const response = await client.post(
     '/sessions/' + sessionId + '/end',

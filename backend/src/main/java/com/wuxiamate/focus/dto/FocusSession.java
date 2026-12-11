@@ -58,6 +58,7 @@ public class FocusSession extends BaseTimeEntity {
 	private Integer unknownSeconds;
 	private Integer pausedSeconds;
 	private Integer awayCount;
+	private int pushedPlanCount;
 	private String endReason;
 
 

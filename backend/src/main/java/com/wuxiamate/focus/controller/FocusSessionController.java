@@ -27,6 +27,7 @@ import com.wuxiamate.focus.service.SessionEventService;
 import com.wuxiamate.focus.service.SessionEventService.Result;
 import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.growth.service.SessionRewardService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class FocusSessionController {
 	private final FocusSessionService focusSessionService;
 	private final SessionEventService sessionEventService;
 	private final SessionEndService sessionEndService;
+	private final SessionRewardService sessionRewardService;
 
 	@PostMapping(value = "/{sessionId}/end", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ApiResponse<EndFocusSessionResponse> end(@LoginUser UUID userId, @PathVariable("sessionId") UUID sessionId,
@@ -67,7 +69,9 @@ public class FocusSessionController {
 	@GetMapping("/{sessionId}/recovery-result")
 	public ApiResponse<AutoEndedFocusSessionResponse> recoveryResult(
 			@LoginUser UUID userId, @PathVariable("sessionId") UUID sessionId) {
-		return ApiResponse.ok(AutoEndedFocusSessionResponse.from(focusSessionService.autoEnded(userId, sessionId)));
+		var session = focusSessionService.autoEnded(userId, sessionId);
+		return ApiResponse.ok(AutoEndedFocusSessionResponse.from(session,
+				sessionRewardService.find(userId, sessionId).orElse(null)));
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)

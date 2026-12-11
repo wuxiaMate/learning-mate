@@ -28,7 +28,8 @@ public interface FocusSessionDao {
 			@Param("stateChangedAt") Instant stateChangedAt, @Param("lastSeenAt") Instant lastSeenAt);
 
 	void markEnded(@Param("sessionId") UUID sessionId, @Param("status") SessionStatus status,
-			@Param("endedAt") Instant endedAt, @Param("endReason") String endReason, @Param("updatedAt") Instant updatedAt);
+			@Param("endedAt") Instant endedAt, @Param("endReason") String endReason,
+			@Param("pushedPlanCount") int pushedPlanCount, @Param("updatedAt") Instant updatedAt);
 
 	void updateCalculation(@Param("sessionId") UUID sessionId, @Param("result") Result result,
 			@Param("calcVersion") int calcVersion, @Param("calculatedAt") Instant calculatedAt);

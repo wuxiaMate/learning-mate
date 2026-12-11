@@ -42,6 +42,10 @@ export const useTrainingStore = defineStore('training', () => {
   const eventSyncMessage = ref('')
   const ending = ref(false)
   const endError = ref('')
+  const focusView = ref(false)
+  const cameraLost = ref(false)
+  let cameraStream
+  let resumeAfterCamera = false
   const outbox = createSessionEventOutbox()
   let timer = null
   let lastCheckpoint = 0
@@ -49,7 +53,7 @@ export const useTrainingStore = defineStore('training', () => {
   function elapsedOf(current, now = performance.now()) {
     if (!current) return 0
     const elapsed = current.accumulated + (current.started === null ? 0 : now - current.started)
-    return current.target === null ? elapsed : Math.min(elapsed, current.target)
+    return elapsed
   }
 
   const elapsed = computed(() => elapsedOf(session.value, tick.value))
@@ -58,6 +62,50 @@ export const useTrainingStore = defineStore('training', () => {
   const achieved = computed(
     () => Boolean(session.value) && !breathing.value && elapsed.value >= session.value.target,
   )
+
+  function releaseCamera() {
+    cameraStream?.getTracks().forEach((track) => track.stop())
+    cameraStream = undefined
+    cameraLost.value = false
+  }
+
+  function attachCamera(stream) {
+    releaseCamera()
+    cameraStream = stream
+    stream?.getVideoTracks().forEach((track) => {
+      track.addEventListener(
+        'ended',
+        () => {
+          const current = session.value
+          if (cameraStream !== stream || !current || cameraLost.value) return
+          resumeAfterCamera = current.started !== null
+          cameraLost.value = true
+          if (!resumeAfterCamera) return
+          current.accumulated = currentElapsed()
+          current.started = null
+          current.events.push({ label: '카메라 연결 끊김', time: Date.now() })
+          recordEvent(current, 'UNKNOWN', 'SYSTEM', 'CAMERA_LOST')
+          tick.value = performance.now()
+          save()
+          void syncSessionEvents()
+        },
+        { once: true },
+      )
+    })
+  }
+
+  async function reconnectCamera() {
+    const current = session.value
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    if (session.value !== current) {
+      stream.getTracks().forEach((track) => track.stop())
+      return
+    }
+    const resume = resumeAfterCamera
+    resumeAfterCamera = false
+    attachCamera(stream)
+    if (resume && current.started === null) togglePause()
+  }
 
   function currentElapsed() {
     return elapsedOf(session.value)
@@ -98,7 +146,9 @@ export const useTrainingStore = defineStore('training', () => {
         ...options,
         heartbeat: options.heartbeat && sessionId === currentId,
       })
-      if (!options.keepalive && session.value?.sessionId === sessionId) eventSyncMessage.value = ''
+      if (!options.keepalive && session.value?.sessionId === sessionId && !paused.value) {
+        eventSyncMessage.value = ''
+      }
     } catch (cause) {
       if (
         options.keepalive ||
@@ -108,6 +158,7 @@ export const useTrainingStore = defineStore('training', () => {
         return
       }
       const code = errorCode(cause)
+      if (code === 'SESSION_ALREADY_ENDED') return code
       if (code === NETWORK_ERROR || cause.response?.status >= 500) {
         pauseServerSession('OFFLINE', false)
         eventSyncMessage.value = '연결이 끊겨 일시정지했어요.'
@@ -128,7 +179,8 @@ export const useTrainingStore = defineStore('training', () => {
       time: now,
     })
     recordEvent(current, 'PAUSE', 'SYSTEM', reason)
-    if (reason === 'OFFLINE') eventSyncMessage.value = '연결이 끊겨 일시정지했어요.'
+    eventSyncMessage.value =
+      reason === 'HIDDEN' ? '화면을 떠나 일시정지했어요.' : '연결이 끊겨 일시정지했어요.'
     tick.value = performance.now()
     save()
     if (send) void syncSessionEvents({ keepalive: reason === 'HIDDEN' })
@@ -139,9 +191,11 @@ export const useTrainingStore = defineStore('training', () => {
     if (!current) return
     tick.value = performance.now()
     const duration = currentElapsed()
-    if (current.target !== null && duration >= current.target && current.started !== null) {
-      current.accumulated = duration
-      current.started = null
+    if (
+      current.target !== null &&
+      duration >= current.target &&
+      !current.events.some(({ label }) => label === '목표 달성')
+    ) {
       current.events.push({ label: '목표 달성', time: Date.now() })
       recordEvent(current, 'GOAL_REACHED')
       save()
@@ -180,6 +234,7 @@ export const useTrainingStore = defineStore('training', () => {
     const now = startedAt ?? Date.now()
     eventSyncMessage.value = ''
     endError.value = ''
+    focusView.value = false
     session.value = {
       ...(sessionId === undefined ? {} : { sessionId }),
       name,
@@ -205,14 +260,14 @@ export const useTrainingStore = defineStore('training', () => {
 
   function togglePause() {
     const current = session.value
-    if (!current || current.pendingEndAt) return
-    if (current.target !== null && currentElapsed() >= current.target) return
+    if (!current || current.pendingEndAt || cameraLost.value) return
     if (current.started === null) {
       if (current.sessionId && navigator.onLine === false) {
         eventSyncMessage.value = '인터넷에 연결한 뒤 수련을 이어가 주세요.'
         return
       }
       current.started = performance.now()
+      eventSyncMessage.value = ''
       current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
       recordEvent(current, 'FOCUS')
@@ -232,6 +287,7 @@ export const useTrainingStore = defineStore('training', () => {
   function visitYard() {
     if (session.value && session.value.started !== null) togglePause()
     sceneActive.value = false
+    releaseCamera()
   }
 
   async function finishOnServer() {
@@ -294,10 +350,37 @@ export const useTrainingStore = defineStore('training', () => {
     const plan = journal.getPlan(planId)
     const savedExamName = (plan?.exam === exam ? plan?.examName : undefined) ?? current.examName
     stopTimer()
+    releaseCamera()
     session.value = null
-    const { reward, bonus, penalized } = trainingReward(duration, target)
+    const estimate = trainingReward(duration, target)
+    const decision = outcome?.reward
+    const reward = decision?.amount ?? estimate.reward
+    const penalized = decision?.penalized ?? estimate.penalized
+    const bonus = decision
+      ? decision.goalReached && !penalized
+        ? reward - decision.baseMinutes
+        : 0
+      : estimate.bonus
+    const measuredSeconds = outcome
+      ? outcome.focusSeconds + outcome.awaySeconds + outcome.unknownSeconds
+      : 0
+    const focusRate = Number.isFinite(measuredSeconds)
+      ? measuredSeconds
+        ? Math.floor((outcome.focusSeconds * 100) / measuredSeconds)
+        : 0
+      : null
     const entry = {
-      ...(outcome ? { sessionId: outcome.id, status: outcome.status } : {}),
+      ...(outcome
+        ? {
+            sessionId: outcome.id,
+            status: outcome.status,
+            pushedPlanCount: outcome.pushedPlanCount ?? 0,
+            endedAt: outcome.endedAt,
+            endReason: outcome.endReason,
+            focusRate,
+          }
+        : {}),
+      ...(decision ? { rewardDecision: decision } : {}),
       name,
       subject,
       ...(subjectId === undefined ? {} : { subjectId }),
@@ -392,7 +475,7 @@ export const useTrainingStore = defineStore('training', () => {
         sessionId: remote.id,
         name: remote.title,
         ...(remote.planId ? { planId: remote.planId } : {}),
-        mode: 'manual',
+        mode: 'camera-connected',
         target: remote.targetSeconds === null ? null : remote.targetSeconds * 1000,
         environment: { place: remote.placeCode.toLowerCase() },
         startedAt,
@@ -411,6 +494,7 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function discardRecovery() {
+    releaseCamera()
     stopTimer()
     sceneActive.value = false
     session.value = null
@@ -419,6 +503,7 @@ export const useTrainingStore = defineStore('training', () => {
 
   /** 로그아웃할 때 진행 중인 수련을 멈춰 저장하고 화면 상태를 비워요. */
   function suspend() {
+    releaseCamera()
     if (session.value && session.value.started !== null) togglePause()
     save()
     stopTimer()
@@ -440,6 +525,10 @@ export const useTrainingStore = defineStore('training', () => {
 
   return {
     session,
+    focusView,
+    cameraLost,
+    attachCamera,
+    reconnectCamera,
     tick,
     sceneActive,
     result,

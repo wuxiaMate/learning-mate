@@ -20,6 +20,7 @@ export const PANEL_TITLES = {
   'recovery-other-device': '진행 중인 수련',
   'recovery-awaiting-end': '서버에 남아 있는 수련',
   'recovery-auto-ended': '자동 종료된 수련 결과',
+  'recovery-other-ended': '다른 기기 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
   records: '수련록',
@@ -123,6 +124,7 @@ export const useYardStore = defineStore('yard', () => {
   const recordView = ref(null)
   const trainingLookup = ref(false)
   const recoveryError = ref('')
+  const setupNotice = ref('')
   const autoEndedSession = ref(null)
   let lookupGeneration = 0
 
@@ -182,7 +184,10 @@ export const useYardStore = defineStore('yard', () => {
           return true
         }
         training.restoreActive(remote)
-        if (resume?.id === remote.id) return resume.cameraReady() && resumeSession()
+        if (resume?.id === remote.id) {
+          const camera = resume.takeCamera()
+          return camera ? resumeSession(camera) : false
+        }
         showPanel('recovery')
         return true
       }
@@ -193,7 +198,7 @@ export const useYardStore = defineStore('yard', () => {
           const outcome = await getAutoEndedFocusSession(staleId)
           if (!isCurrent()) return false
           autoEndedSession.value = outcome
-          training.discardRecovery()
+          training.finish({ ...outcome, status: outcome.status ?? 'ENDED' })
           showPanel('recovery-auto-ended')
           return true
         } catch (cause) {
@@ -213,7 +218,7 @@ export const useYardStore = defineStore('yard', () => {
       if (!isCurrent()) return false
       if (errorCode(cause) === 'SESSION_ON_OTHER_DEVICE') {
         if (training.session?.sessionId) training.discardRecovery()
-        showPanel('recovery-other-device')
+        showPanel('recovery-other-device', { key: cause.response?.data?.error?.details?.sessionId })
         return true
       }
       recoveryError.value = errorMessage(
@@ -273,8 +278,10 @@ export const useYardStore = defineStore('yard', () => {
   }
 
   /** 준비를 마치면 수련 풍경을 띄우고 두루마리와 탐색을 접어요. */
-  function startSession(options) {
-    useTrainingStore().start(options)
+  function startSession(options, camera) {
+    const training = useTrainingStore()
+    training.start(options)
+    training.attachCamera(camera)
     navOpen.value = false
     closePanel()
   }
@@ -299,14 +306,11 @@ export const useYardStore = defineStore('yard', () => {
    * 하던 수련으로 돌아가요. 이미 목표를 채웠다면 출관해요.
    * @returns {boolean} 수련 풍경으로 돌아갔는지
    */
-  function resumeSession() {
+  function resumeSession(camera) {
     const training = useTrainingStore()
     const current = training.session
     if (!current) return false
-    if (current.target !== null && training.currentElapsed() >= current.target) {
-      finishSession()
-      return false
-    }
+    if (camera) training.attachCamera(camera)
     closePanel()
     navOpen.value = false
     training.sceneActive = true
@@ -350,6 +354,7 @@ export const useYardStore = defineStore('yard', () => {
     cancelTrainingLookup,
     trainingLookup,
     recoveryError,
+    setupNotice,
     autoEndedSession,
     closePanel,
     startSession,

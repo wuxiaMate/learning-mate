@@ -1,6 +1,6 @@
 <script setup>
 // 수련 중 오른쪽 아래: 경과 시간, 폐관 수련의 목표 시간과 가는 진척선, 상태에 맞는 조작
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { formatElapsed } from '@/lib/dates'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -11,25 +11,29 @@ const yard = useYardStore()
 
 const pauseButton = ref(null)
 const visitButton = ref(null)
-const leaveButton = ref(null)
+const focusToggle = ref(null)
+const reconnectError = ref('')
+const reconnecting = ref(false)
 
 const session = computed(() => training.session)
 const breathing = computed(() => training.breathing)
 const taskHidden = computed(() => breathing.value || session.value?.name === '폐관 수련')
 
-// 목표를 채워 일시정지·연무장 버튼이 사라지면 초점을 출관으로 옮겨요.
-watch(
-  () => training.achieved,
-  async (achieved) => {
-    const hadFocus = [pauseButton.value, visitButton.value].includes(document.activeElement)
-    await nextTick()
-    if (achieved && hadFocus) leaveButton.value?.focus({ preventScroll: true })
-  },
-)
+async function reconnect() {
+  reconnecting.value = true
+  reconnectError.value = ''
+  try {
+    await training.reconnectCamera()
+  } catch {
+    reconnectError.value = '카메라 연결을 확인한 뒤 다시 시도해 주세요.'
+  } finally {
+    reconnecting.value = false
+  }
+}
 
 defineExpose({
   focusPrimary() {
-    const target = training.achieved ? leaveButton.value : pauseButton.value
+    const target = training.focusView ? focusToggle.value : pauseButton.value
     target?.focus({ preventScroll: true })
   },
 })
@@ -41,14 +45,14 @@ defineExpose({
     class="session-bar"
     :aria-label="breathing ? '진행 중인 운기 조식' : '진행 중인 폐관 수련'"
   >
-    <p id="session-task" class="session-task" :hidden="taskHidden">
+    <p id="session-task" class="session-task" :hidden="taskHidden || training.focusView">
       {{ taskHidden ? '' : session.name }}
     </p>
     <div class="session-time">
       <output id="elapsed" aria-live="off" aria-label="순공 시간">{{
         formatElapsed(training.elapsed)
       }}</output>
-      <span class="session-goal" :hidden="breathing">
+      <span class="session-goal" :hidden="breathing || training.focusView">
         <span aria-hidden="true">/</span>
         <output id="session-target" aria-live="off" aria-label="목표 시간">{{
           breathing ? '' : formatElapsed(session.target)
@@ -59,17 +63,32 @@ defineExpose({
       id="session-progress"
       class="session-progress"
       aria-label="집중 목표 진척도"
-      :hidden="breathing"
+      :hidden="breathing || training.focusView"
       :max="breathing ? 1 : session.target"
       :value="breathing ? 0 : training.elapsed"
     ></progress>
     <div class="session-actions">
-      <span class="session-status" role="status">{{ training.achieved ? '목표 달성' : '' }}</span>
+      <div v-if="!training.focusView">
+        <span class="session-status" role="status">{{ training.achieved ? '목표 달성' : '' }}</span>
+        <span>{{ training.cameraLost ? '판정 불가' : training.paused ? '일시정지' : '집중' }}</span>
+        <span v-if="!breathing">
+          {{ training.achieved ? '초과' : '남은 순공' }}
+          {{ formatElapsed(Math.abs(training.elapsed - session.target)) }}
+        </span>
+      </div>
+      <p v-if="training.cameraLost" role="status">카메라 연결이 끊겼어요.</p>
+      <button v-if="training.cameraLost" type="button" :disabled="reconnecting" @click="reconnect">
+        카메라 다시 연결
+      </button>
+      <p v-if="reconnectError" role="alert">{{ reconnectError }}</p>
+      <button ref="focusToggle" type="button" @click="training.focusView = !training.focusView">
+        {{ training.focusView ? '몰입 보기 닫기' : '몰입 보기' }}
+      </button>
       <button
         ref="visitButton"
         type="button"
         data-action="visit-yard"
-        :hidden="breathing || training.achieved || !training.paused"
+        :hidden="breathing || !training.paused || training.focusView"
         @click="emit('visit-yard')"
       >
         연무장
@@ -78,12 +97,17 @@ defineExpose({
         ref="pauseButton"
         type="button"
         data-action="pause"
-        :hidden="training.achieved"
+        :hidden="training.focusView || training.cameraLost"
         @click="training.togglePause()"
       >
         {{ training.paused ? '이어서 수련' : '일시정지' }}
       </button>
-      <button ref="leaveButton" type="button" data-open="end" @click="yard.openPanel('end')">
+      <button
+        type="button"
+        :hidden="training.focusView"
+        data-open="end"
+        @click="yard.openPanel('end')"
+      >
         {{ breathing ? '마치기' : '출관' }}
       </button>
     </div>

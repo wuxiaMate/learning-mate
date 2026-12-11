@@ -113,6 +113,11 @@ async function onPanelClosed(target) {
 // 수련 중에는 Space로 일시정지·재개, Esc로 출관(마치기) 확인을 열어요.
 function onKeydown(event) {
   if (!training.session || yard.panel.open || !training.sceneActive || event.repeat) return
+  if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault()
+    training.focusView = !training.focusView
+  }
   if (event.key === ' ' && !event.target.closest?.('button')) {
     event.preventDefault()
     training.togglePause()
@@ -132,10 +137,16 @@ function onPageHide() {
 function onVisibilityChange() {
   journal.syncFocusDay()
   if (document.hidden) training.pauseServerSession('HIDDEN')
+  else void onOnline()
 }
 
-function onOnline() {
-  if (!document.hidden) void training.syncSessionEvents({ heartbeat: true })
+async function onOnline() {
+  if (document.hidden) return
+  const sessionId = training.session?.sessionId
+  const status = await training.syncSessionEvents({ heartbeat: true })
+  if (status === 'SESSION_ALREADY_ENDED' && training.session?.sessionId === sessionId) {
+    await yard.checkTraining()
+  }
 }
 
 function onOffline() {
@@ -178,6 +189,7 @@ onBeforeUnmount(() => {
     :class="{
       'focus-mode': training.sceneActive,
       'hide-incense': hideIncense,
+      'timer-view': training.sceneActive && training.focusView,
     }"
     :aria-label="yardLabel"
     tabindex="-1"
@@ -243,6 +255,9 @@ onBeforeUnmount(() => {
       />
       <p v-if="training.eventSyncMessage && !yard.panel.open" class="hint" role="status">
         {{ training.eventSyncMessage }}
+      </p>
+      <p v-if="yard.setupNotice && !yard.panel.open" class="hint" role="status">
+        {{ yard.setupNotice }}
       </p>
       <p v-if="yard.recoveryError && !yard.panel.open" class="hint" role="alert">
         {{ yard.recoveryError }}

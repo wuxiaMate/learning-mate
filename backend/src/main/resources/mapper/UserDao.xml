@@ -61,6 +61,10 @@
 		WHERE id = #{user.id}
 	</update>
 
+	<delete id="deleteLoginSessions">
+		DELETE FROM SPRING_SESSION WHERE PRINCIPAL_NAME = #{userId}
+	</delete>
+
 	<delete id="deleteById">
 		DELETE FROM users WHERE id = #{userId}
 	</delete>

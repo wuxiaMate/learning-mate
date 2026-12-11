@@ -8,6 +8,8 @@ public interface UserService {
 
 	UserResponse getUser(UUID userId);
 
+	void withdraw(UUID userId);
+
 	UserResponse getUserByNickname(String nickname);
 
 	boolean isNicknameAvailable(String nickname);

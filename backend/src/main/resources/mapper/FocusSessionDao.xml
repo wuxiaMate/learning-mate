@@ -26,6 +26,7 @@
 		<result column="unknown_seconds" property="unknownSeconds"/>
 		<result column="paused_seconds" property="pausedSeconds"/>
 		<result column="away_count" property="awayCount"/>
+		<result column="pushed_plan_count" property="pushedPlanCount"/>
 		<result column="end_reason" property="endReason"/>
 		<result column="created_at" property="createdAt"/>
 		<result column="updated_at" property="updatedAt"/>
@@ -38,7 +39,7 @@
 	</sql>
 
 	<sql id="outcomeColumns">
-		ended_at, end_reason, focus_seconds, away_seconds, unknown_seconds, paused_seconds, away_count
+		ended_at, end_reason, focus_seconds, away_seconds, unknown_seconds, paused_seconds, away_count, pushed_plan_count
 	</sql>
 
 	<resultMap id="autoEndCandidate" type="com.wuxiamate.focus.dao.FocusSessionDao$AutoEndCandidate">
@@ -85,7 +86,7 @@
 
 	<update id="markEnded">
 		UPDATE focus_sessions
-		SET status = #{status}, ended_at = #{endedAt}, end_reason = #{endReason},
+		SET status = #{status}, ended_at = #{endedAt}, end_reason = #{endReason}, pushed_plan_count = #{pushedPlanCount},
 			updated_at = #{updatedAt}, version = version + 1
 		WHERE id = #{sessionId}
 	</update>

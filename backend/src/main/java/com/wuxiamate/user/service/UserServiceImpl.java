@@ -1,5 +1,6 @@
 package com.wuxiamate.user.service;
 
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
+import com.wuxiamate.focus.service.SessionEndService;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
@@ -32,6 +34,22 @@ public class UserServiceImpl implements UserService {
 	private final UserDao userDao;
 	private final SocialAccountDao socialAccountDao;
 	private final AppTime appTime;
+	private final SessionEndService sessionEndService;
+
+	@Transactional
+	@Override
+	public void withdraw(UUID userId) {
+		User user = userDao.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		if (user.getStatus() != User.Status.ACTIVE) {
+			return;
+		}
+		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
+		sessionEndService.endForWithdrawal(userId, now);
+		user.withdraw(now);
+		userDao.updateStatus(user, now);
+		userDao.deleteLoginSessions(userId);
+	}
 
 	// ------------------------------------------------------------
 	// 1. 사용자 정보 조회

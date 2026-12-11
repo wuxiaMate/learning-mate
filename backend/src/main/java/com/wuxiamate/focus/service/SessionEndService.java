@@ -24,6 +24,7 @@ import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.growth.service.SessionRewardService;
 import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.plan.service.PlanShiftService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +38,7 @@ public class SessionEndService {
 	private final SessionEventDao sessionEventDao;
 	private final SessionResultService sessionResultService;
 	private final SessionRewardService sessionRewardService;
+	private final PlanShiftService planShiftService;
 	private final AppTime appTime;
 
 	@Transactional
@@ -83,6 +85,23 @@ public class SessionEndService {
 		sessionRewardService.settle(userId, sessionId);
 	}
 
+	@Transactional
+	public void endForWithdrawal(UUID userId, Instant now) {
+		var active = focusSessionDao.findActive(userId);
+		if (active.isEmpty()) {
+			return;
+		}
+		FocusSession session = findOwnedForUpdate(userId, active.get().getId());
+		if (session.getStatus() != SessionStatus.ACTIVE) {
+			return;
+		}
+		Instant endedAt = now.isBefore(session.getStartedAt()) ? session.getStartedAt() : now;
+		SessionEvent latest = sessionEventDao.findLatest(session.getId()).orElseThrow();
+		int seq = insertGapIfNeeded(session, endedAt, latest, now);
+		saveEnd(session, endedAt, seq + 1, EventSource.USER, "USER");
+		sessionRewardService.settle(userId, session.getId());
+	}
+
 	private FocusSession findOwnedForUpdate(UUID userId, UUID sessionId) {
 		// 정산·입관과 같은 순서로 사용자 행을 먼저 잠근다.
 		userDao.findByIdForUpdate(userId)
@@ -107,16 +126,21 @@ public class SessionEndService {
 			throw new BusinessException(ErrorCode.INVALID_EVENT_TIME);
 		}
 
+		int seq = insertGapIfNeeded(session, endedAt, latest, now);
+		saveEnd(session, endedAt, seq + 1, EventSource.USER, "USER");
+		return settle(focusSessionDao.findById(sessionId).orElseThrow());
+	}
+
+	private int insertGapIfNeeded(FocusSession session, Instant endedAt, SessionEvent latest, Instant now) {
 		int seq = latest.getSeq();
 		Instant lastSeen = session.getLastSeenAt();
 		Instant gapStart = latest.getOccurredAt().isAfter(lastSeen) ? latest.getOccurredAt() : lastSeen;
 		if (SessionTimeCalculator.hasConnectionGap(lastSeen, endedAt) && gapStart.isBefore(endedAt)
 				&& session.getCurrentState() != SessionState.PAUSED) {
-			sessionEventDao.insert(SessionEvent.record(sessionId, UUID.randomUUID(), ++seq, EventType.PAUSE,
+			sessionEventDao.insert(SessionEvent.record(session.getId(), UUID.randomUUID(), ++seq, EventType.PAUSE,
 					EventSource.SYSTEM, EventReason.CONNECTION_GAP, gapStart, now));
 		}
-		saveEnd(session, endedAt, seq + 1, EventSource.USER, "USER");
-		return settle(focusSessionDao.findById(sessionId).orElseThrow());
+		return seq;
 	}
 
 	private void saveEnd(FocusSession session, Instant endedAt, int seq, EventSource source, String endReason) {
@@ -128,10 +152,12 @@ public class SessionEndService {
 		// 초로 내린 구간 경계가 실제 1초 미만 수련을 1초로 만들지 않게 한다.
 		SessionStatus status = endedAt.isBefore(session.getStartedAt().plusSeconds(1))
 				? SessionStatus.DISCARDED : SessionStatus.ENDED;
+		int pushed = 0;
 		if (status == SessionStatus.ENDED) {
 			sessionResultService.saveResult(sessionId, endedAt);
+			pushed = planShiftService.shift(session, endedAt, now);
 		}
-		focusSessionDao.markEnded(sessionId, status, endedAt, endReason, appTime.now());
+		focusSessionDao.markEnded(sessionId, status, endedAt, endReason, pushed, appTime.now());
 	}
 
 	private EndFocusSessionResponse settle(FocusSession session) {
