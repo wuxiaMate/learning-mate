@@ -51,7 +51,6 @@ function starterRooms() {
       description:
         '12월 13일 정보처리기사 실기 전까지 하루 6시간 순공을 함께 채우는 방이에요. 카메라가 부담되면 영물로 앉아도 괜찮아요.',
       nicknameRule: '닉네임 뒤에 목표 과목을 붙여 주세요. 예) 청연_SQL',
-      code: 'ENG-13D',
       members: [
         member(
           '매화검수',
@@ -112,7 +111,6 @@ function starterRooms() {
       owner: '새벽매화',
       description: '매일 새벽 5시 30분, LC 파트 2부터 같이 시작해요.',
       nicknameRule: '닉네임 뒤에 목표 점수를 붙여 주세요. 예) 청연_900',
-      code: 'TOE-900',
       count: 24,
       studying: 9,
     },
@@ -126,7 +124,6 @@ function starterRooms() {
       owner: '청풍',
       description: '9급 국가직 준비생 방이에요. 비밀번호는 오픈채팅 공지에 있어요.',
       nicknameRule: '닉네임 뒤에 직렬을 붙여 주세요. 예) 청연_일행',
-      code: 'CIV-412',
       count: 17,
       studying: 12,
     },
@@ -140,7 +137,6 @@ function starterRooms() {
       owner: '취뽀검객',
       description: '공기업 상반기 대비, 하루 모듈형 2세트 풀고 인증해요.',
       nicknameRule: '',
-      code: 'NCS-2ST',
       count: 8,
       studying: 3,
     },
@@ -154,7 +150,6 @@ function starterRooms() {
       owner: '이형환위',
       description: '백준·프로그래머스 하루 두 문제. 풀이는 공지 답변으로 나눠요.',
       nicknameRule: '',
-      code: 'COD-2PS',
       count: 6,
       studying: 2,
     },
@@ -168,7 +163,6 @@ function starterRooms() {
       owner: '묵향',
       description: '출근 전 한 시간 책 읽기. 읽은 쪽수를 상태 메시지에 적어 주세요.',
       nicknameRule: '',
-      code: 'RED-1HR',
       count: 4,
       studying: 1,
     },
@@ -238,15 +232,6 @@ export const useRoomsStore = defineStore('rooms', () => {
       : (room.studying ?? 0)
   }
 
-  function newCode() {
-    let code
-    do {
-      const value = crypto.randomUUID().slice(0, 6).toUpperCase()
-      code = value.slice(0, 3) + '-' + value.slice(3)
-    } while (rooms.some((room) => room.code === code))
-    return code
-  }
-
   /**
    * 방 만들기
    * 1. 입력값으로 방 생성 (방장은 나, 멤버는 아직 없음)
@@ -265,7 +250,6 @@ export const useRoomsStore = defineStore('rooms', () => {
       owned: true,
       description: form.description,
       nicknameRule: form.nicknameRule,
-      code: newCode(),
       members: [],
       notices: form.notice
         ? [

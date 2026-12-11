@@ -99,6 +99,7 @@ describe('문파 합동 수련방', () => {
       '12.2 (수) 13:00',
     )
     expect(room).toMatchObject({ owner: '청연', owned: true, goalHours: 3, capacity: 2 })
+    expect(room).not.toHaveProperty('code')
     expect(room.notices[0]).toMatchObject({ text: '첫 공지', pinned: true })
     expect(rooms.joinError(room, { password: '', nickname: '청연' })).toBe('')
   })
