@@ -28,7 +28,7 @@ class BackendApplicationTests {
 
 	/**
 	 * 1. 테스트 데이터베이스가 MySQL인지 확인
-	 * 2. 현재 스키마에 기존 필수 테이블과 랭킹 테이블이 모두 존재하는지 검증
+	 * 2. 현재 스키마에 기존 필수 테이블과 랭킹·퀘스트 보상 테이블이 모두 존재하는지 검증
 	 */
 	@Test
 	void mysqlSchemaLoads() throws SQLException {
@@ -40,7 +40,7 @@ class BackendApplicationTests {
 				""", String.class)).contains(
 				"SPRING_SESSION", "SPRING_SESSION_ATTRIBUTES", "exam_subjects", "exams",
 				"focus_segments", "focus_sessions", "inner_power_ledger", "plan_series", "plans",
-				"ranking_snapshot_runs", "ranking_snapshots", "room_activity_logs",
+				"quest_claims", "ranking_snapshot_runs", "ranking_snapshots", "room_activity_logs",
 				"room_invites", "room_participations", "session_events", "session_rewards",
 				"social_accounts", "study_rooms", "subjects", "user_daily_goals", "user_growth",
 				"user_settings", "user_terms_agreements", "users");

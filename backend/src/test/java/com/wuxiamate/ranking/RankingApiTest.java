@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.AfterEach;
@@ -115,7 +116,7 @@ class RankingApiTest extends FocusDataApiTestSupport {
 
 	/**
 	 * 1. 집계 전 상태와 집계는 있었지만 순위가 없는 상태 구분
-	 * 2. 월요일 경계를 넘는 집중 구간과 출관 보상을 추가해 주간 순공·내공 귀속 검증
+	 * 2. 월요일 경계를 넘는 집중 구간과 퀘스트 보상을 추가해 주간 순공·내공 귀속 검증
 	 * 3. 다음 주에는 전주 순위를 노출하지 않고 누적 탭의 주간 순공만 생략하는지 확인
 	 */
 	@Test
@@ -135,15 +136,16 @@ class RankingApiTest extends FocusDataApiTestSupport {
 		var crossing = session(member, 2, "ENDED", MONDAY.minus(30, ChronoUnit.MINUTES), end);
 		segment(crossing, 1, "FOCUS", MONDAY.minus(30, ChronoUnit.MINUTES), end);
 		sessionRewardService.settle(member.getId(), crossing);
+		questReward(member, end.plusSeconds(60));
 		testClock.set(FIRST_RUN.plus(1, ChronoUnit.HOURS));
 		rankingSnapshotService.capture();
 
 		var current = get(API + "WEEK", auth, 200).path("data");
 		assertThat(current.path("periodStart").asString()).isEqualTo("2026-12-07");
 		assertThat(current.path("me").path("weekFocusSeconds").asLong()).isEqualTo(1800);
-		assertThat(current.path("me").path("score").asLong()).isEqualTo(60);
+		assertThat(current.path("me").path("score").asLong()).isEqualTo(80);
 		assertThat(current.path("me").path("changeType").asString()).isEqualTo("NEW");
-		assertThat(get(API + "TOTAL", auth, 200).path("data").path("me").path("score").asLong()).isEqualTo(69);
+		assertThat(get(API + "TOTAL", auth, 200).path("data").path("me").path("score").asLong()).isEqualTo(89);
 		assertThat(get(API + "SEASON", auth, 400).path("error").path("code").asString()).isEqualTo("VALIDATION_FAILED");
 		testClock.set(MONDAY.plus(7, ChronoUnit.DAYS));
 		assertThat(get(API + "WEEK", auth, 200).path("data").path("capturedAt").isNull()).isTrue();
@@ -216,4 +218,22 @@ class RankingApiTest extends FocusDataApiTestSupport {
 				utc(testClock.instant()), user.getId().toString());
 	}
 
+	/**
+	 * 1. 주간 퀘스트 수령 정보와 원장 지급 행 저장
+	 * 2. 누적 내공에도 같은 지급액을 반영해 누적·주간 집계의 입력 데이터 준비
+	 */
+	private void questReward(User user, Instant at) {
+		var claim = UUID.randomUUID().toString();
+		jdbcTemplate.update("""
+				INSERT INTO quest_claims
+				(id,user_id,period_type,period_start,quest_code,catalog_version,reward,progress,claimed_at)
+				VALUES (?,?,'WEEKLY','2026-12-07','test-claim','test',20,JSON_OBJECT(),?)
+				""", claim, user.getId().toString(), utc(at));
+		jdbcTemplate.update("""
+				INSERT INTO inner_power_ledger (id,user_id,entry_type,amount,quest_claim_id,created_at)
+				VALUES (?,?,'QUEST_REWARD',20,?,?)
+				""", UUID.randomUUID().toString(), user.getId().toString(), claim, utc(at));
+		jdbcTemplate.update("UPDATE user_growth SET inner_power = inner_power + 20 WHERE user_id = ?",
+				user.getId().toString());
+	}
 }
