@@ -4,7 +4,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
 import {
   createRoomNotice,
+  createRoomNoticeReply,
   deleteRoomNotice,
+  deleteRoomNoticeReply,
   getRoomNotices,
   ROOM_CATEGORY_LABELS,
   updateRoomNoticePin,
@@ -148,11 +150,30 @@ function deleteNotice(notice) {
  * 1. 빈 답변이면 무시
  * 2. 방 안 닉네임으로 공지 아래에 답변 추가 후 입력 비움
  */
-function reply(notice) {
+async function reply(notice) {
   const text = (replies[notice.id] ?? '').trim()
   if (!text) return
+  if (serverRoom.value) {
+    const posted = await updateBoard(
+      () => createRoomNoticeReply(room.value.id, notice.id, text),
+      '답변을 등록하지 못했어요.',
+    )
+    if (posted) replies[notice.id] = ''
+    return
+  }
   rooms.addReply(notice, mine.value?.nickname ?? '청연', text)
   replies[notice.id] = ''
+}
+
+function mayDeleteReply(item) {
+  return serverRoom.value && (isOwner.value || item.mine)
+}
+
+function deleteReply(notice, item) {
+  return updateBoard(
+    () => deleteRoomNoticeReply(room.value.id, notice.id, item.id),
+    '답변을 삭제하지 못했어요.',
+  )
 }
 </script>
 
@@ -269,9 +290,18 @@ function reply(notice) {
             <li v-for="(item, index) in notice.replies" :key="item.id ?? index">
               <strong>{{ item.author }}</strong>
               <span>{{ item.text }}</span>
+              <button
+                v-if="mayDeleteReply(item)"
+                type="button"
+                class="quiet-button"
+                :disabled="saving"
+                @click="deleteReply(notice, item)"
+              >
+                답변 삭제
+              </button>
             </li>
           </ul>
-          <form v-if="!serverRoom" class="room-reply" @submit.prevent.stop="reply(notice)">
+          <form class="room-reply" @submit.prevent.stop="reply(notice)">
             <input
               v-model="replies[notice.id]"
               name="reply"
@@ -280,7 +310,13 @@ function reply(notice) {
               :aria-label="notice.author + ' 공지에 답변'"
               placeholder="답변 달기"
             />
-            <button class="quiet-button" type="submit">답변</button>
+            <button
+              class="quiet-button"
+              type="submit"
+              :disabled="saving || !(replies[notice.id] ?? '').trim()"
+            >
+              답변
+            </button>
           </form>
         </li>
       </ol>

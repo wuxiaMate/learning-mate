@@ -136,6 +136,23 @@ public class RoomController {
 		return ApiResponse.ok(updated);
 	}
 
+	@PostMapping("/{roomId}/notices/{noticeId}/replies")
+	public ResponseEntity<ApiResponse<RoomNoticeService.Board>> postReply(@LoginUser UUID userId,
+			@PathVariable UUID roomId, @PathVariable UUID noticeId,
+			@Valid @RequestBody RoomNoticeService.ReplyRequest request) {
+		var updated = roomNotices.reply(roomId, userId, noticeId, request);
+		signals.notifyChanged(roomId);
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(updated));
+	}
+
+	@DeleteMapping("/{roomId}/notices/{noticeId}/replies/{replyId}")
+	public ApiResponse<RoomNoticeService.Board> deleteReply(@LoginUser UUID userId, @PathVariable UUID roomId,
+			@PathVariable UUID noticeId, @PathVariable UUID replyId) {
+		var updated = roomNotices.deleteReply(roomId, userId, noticeId, replyId);
+		signals.notifyChanged(roomId);
+		return ApiResponse.ok(updated);
+	}
+
 	@GetMapping("/{roomId}/activities")
 	public ResponseEntity<ApiResponse<RoomActivityService.Page>> activity(@LoginUser UUID userId,
 			@PathVariable UUID roomId, @RequestParam(required = false) UUID beforeId,

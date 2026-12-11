@@ -215,30 +215,47 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   await page.route(`**/api/rooms/${room.id}/entry`, (route) =>
     route.fulfill({ json: { success: true, data: entry } }),
   )
-  await page.route(`**/api/rooms/${room.id}/notices`, (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: {
-          room: { ...room, description: '매일 저녁 모여요.', memberCount: 2 },
-          hostNickname: '방장님',
-          nicknameRule: entry.nicknameRule,
-          owned: false,
-          myMemberId: 'seat-me',
-          notices: [
-            {
-              id: 'notice-1',
-              author: '방장님',
-              text: '오늘 공지',
-              pinned: true,
-              createdAt: '2026-12-11T06:10:00Z',
-              replies: [{ id: 'reply-1', author: '다른 멤버', text: '확인했어요.' }],
-            },
-          ],
-        },
+  const replies = [{ id: 'reply-1', mine: false, author: '다른 멤버', text: '확인했어요.' }]
+  const noticeRepliesPath = `**/api/rooms/${room.id}/notices/notice-1/replies`
+  const board = () => ({
+    json: {
+      success: true,
+      data: {
+        room: { ...room, description: '매일 저녁 모여요.', memberCount: 2 },
+        hostNickname: '방장님',
+        nicknameRule: entry.nicknameRule,
+        owned: false,
+        myMemberId: 'seat-me',
+        notices: [
+          {
+            id: 'notice-1',
+            author: '방장님',
+            text: '오늘 공지',
+            pinned: true,
+            createdAt: '2026-12-11T06:10:00Z',
+            replies,
+          },
+        ],
       },
-    }),
-  )
+    },
+  })
+  await page.route(`**/api/rooms/${room.id}/notices`, (route) => route.fulfill(board()))
+  await page.route(noticeRepliesPath, (route) => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ text: '오늘 참여할게요.' })
+    replies.push({
+      id: 'reply-2',
+      mine: true,
+      author: '청연',
+      text: '오늘 참여할게요.',
+    })
+    return route.fulfill({ ...board(), status: 201 })
+  })
+  await page.route(`${noticeRepliesPath}/reply-2`, (route) => {
+    expect(route.request().method()).toBe('DELETE')
+    replies.pop()
+    return route.fulfill(board())
+  })
   await page.route(`**/api/rooms/${room.id}/members/me`, (route) => {
     expect(route.request().method()).toBe('PATCH')
     const request = route.request().postDataJSON()
@@ -337,6 +354,15 @@ test('서버 방의 입장 준비와 비밀번호 검증을 사용해요', async
   )
   await expect(dialog.locator('.room-replies')).toContainText('확인했어요.')
   await expect(dialog.getByRole('button', { name: '공지 올리기' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: '답변', exact: true })).toBeDisabled()
+  const replyInput = dialog.getByRole('textbox', { name: '방장님 공지에 답변' })
+  await replyInput.fill('오늘 참여할게요.')
+  await replyInput.press('Enter')
+  await expect(dialog.locator('.room-replies')).toContainText('오늘 참여할게요.')
+  await expect(dialog.getByRole('button', { name: '답변 삭제' })).toHaveCount(1)
+  await dialog.getByRole('button', { name: '답변 삭제' }).click()
+  await expect(dialog.locator('.room-replies li')).toHaveCount(1)
+  await expect(dialog.locator('.room-replies')).toContainText('확인했어요.')
   await dialog.getByRole('button', { name: '‹ 수련방으로' }).click()
   await expect(dialog.locator('.room-seat').first()).toContainText('2:00:00')
   await expect(dialog.locator('.room-seat').first()).toContainText('목표 달성')

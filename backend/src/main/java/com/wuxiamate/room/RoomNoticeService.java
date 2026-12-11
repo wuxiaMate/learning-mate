@@ -32,7 +32,7 @@ public class RoomNoticeService {
 		var room = roomDao.findRoom(roomId).orElseThrow(RoomNoticeService::notFound);
 		var summary = roomDao.findSummary(roomId, userId).orElseThrow(RoomNoticeService::notFound);
 		String hostNickname = roomDao.findMember(roomId, room.hostId()).map(RoomEntry.Member::nickname).orElse(null);
-		var replies = roomDao.listNoticeReplies(roomId).stream()
+		var replies = roomDao.listNoticeReplies(roomId, userId).stream()
 				.collect(Collectors.groupingBy(Reply::noticeId));
 		var notices = roomDao.listNotices(roomId).stream()
 				.map(item -> new Notice(item.id(), item.author(), item.text(), item.pinned(), item.createdAt(),
@@ -66,6 +66,32 @@ public class RoomNoticeService {
 		return board(roomId, userId);
 	}
 
+	@Transactional
+	public Board reply(UUID roomId, UUID userId, UUID noticeId, ReplyRequest request) {
+		lockOpenRoom(roomId);
+		var member = roomDao.findMember(roomId, userId).orElseThrow(RoomNoticeService::notFound);
+		roomDao.findNoticeVersion(roomId, noticeId).orElseThrow(RoomNoticeService::notFound);
+		roomDao.insertNoticeReply(UUID.randomUUID(), noticeId, member.id(), request.text().strip(), appTime.now());
+		return board(roomId, userId);
+	}
+
+	@Transactional
+	public Board deleteReply(UUID roomId, UUID userId, UUID noticeId, UUID replyId) {
+		var room = lockOpenRoom(roomId);
+		roomDao.findMember(roomId, userId).orElseThrow(RoomNoticeService::notFound);
+		var reply = roomDao.findReplyAuthor(roomId, noticeId, replyId).orElseThrow(RoomNoticeService::notFound);
+		if (!userId.equals(room.hostId()) && !userId.equals(reply.authorUserId())) {
+			throw new BusinessException(ErrorCode.ROOM_REPLY_DELETE_FORBIDDEN);
+		}
+		roomDao.hideNoticeReply(reply.id(), appTime.now());
+		return board(roomId, userId);
+	}
+
+	private RoomDao.RoomRow lockOpenRoom(UUID roomId) {
+		return roomDao.lockRoom(roomId).filter(room -> "OPEN".equals(room.status()))
+				.orElseThrow(RoomNoticeService::notFound);
+	}
+
 	private RoomEntry.Member lockHost(UUID roomId, UUID userId) {
 		var room = roomDao.lockRoom(roomId).orElseThrow(RoomNoticeService::notFound);
 		var member = roomDao.findMember(roomId, userId).orElseThrow(RoomNoticeService::notFound);
@@ -85,6 +111,12 @@ public class RoomNoticeService {
 	public record NoticeRequest(@NotBlank @Size(max = 300) String text) {
 	}
 
+	public record ReplyRequest(@NotBlank @Size(max = 200) String text) {
+	}
+
+	public record ReplyAuthor(UUID id, UUID authorUserId) {
+	}
+
 	public record PinRequest(@NotNull Boolean pinned, @NotNull @Min(0) Integer version) {
 	}
 
@@ -99,6 +131,6 @@ public class RoomNoticeService {
 	public record NoticeRow(UUID id, String author, String text, boolean pinned, Instant createdAt, int version) {
 	}
 
-	public record Reply(UUID id, UUID noticeId, UUID authorMemberId, String author, String text, Instant createdAt) {
+	public record Reply(UUID id, UUID noticeId, boolean mine, String author, String text, Instant createdAt) {
 	}
 }

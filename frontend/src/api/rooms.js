@@ -58,6 +58,16 @@ export async function deleteRoomNotice(id, noticeId, version) {
   return response.data.data
 }
 
+export async function createRoomNoticeReply(id, noticeId, text) {
+  const response = await client.post(`/rooms/${id}/notices/${noticeId}/replies`, { text })
+  return response.data.data
+}
+
+export async function deleteRoomNoticeReply(id, noticeId, replyId) {
+  const response = await client.delete(`/rooms/${id}/notices/${noticeId}/replies/${replyId}`)
+  return response.data.data
+}
+
 export async function getRoomSnapshot(id, signal) {
   const response = await client.get(`/rooms/${id}`, { signal })
   return response.data.data

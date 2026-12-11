@@ -30,6 +30,7 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
     ROOM_HOST_TRANSFER_REQUIRED(HttpStatus.CONFLICT, "방을 그만두려면 먼저 다른 멤버에게 방장을 넘겨 주세요."),
     ROOM_HOST_REQUIRED(HttpStatus.FORBIDDEN, "방장만 할 수 있어요."),
+    ROOM_REPLY_DELETE_FORBIDDEN(HttpStatus.FORBIDDEN, "답변 작성자와 방장만 삭제할 수 있어요."),
     ROOM_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "방 멤버를 찾을 수 없어요."),
     ROOM_CLOSED(HttpStatus.CONFLICT, "이미 닫힌 수련방이에요."),
     ROOM_CAPACITY_BELOW_MEMBERS(HttpStatus.CONFLICT, "현재 멤버 수보다 정원을 줄일 수 없어요."),

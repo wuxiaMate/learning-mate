@@ -33,13 +33,21 @@ public interface RoomDao {
 
 	List<RoomNoticeService.NoticeRow> listNotices(UUID roomId);
 
-	List<RoomNoticeService.Reply> listNoticeReplies(UUID roomId);
+	List<RoomNoticeService.Reply> listNoticeReplies(@Param("roomId") UUID roomId, @Param("viewerId") UUID viewerId);
 
 	Optional<Integer> findNoticeVersion(@Param("roomId") UUID roomId, @Param("id") UUID id);
 
 	void updateNoticePin(@Param("id") UUID id, @Param("pinned") boolean pinned, @Param("now") Instant now);
 
 	void hideNotice(@Param("id") UUID id, @Param("now") Instant now);
+
+	void insertNoticeReply(@Param("id") UUID id, @Param("noticeId") UUID noticeId, @Param("memberId") UUID memberId,
+			@Param("body") String body, @Param("now") Instant now);
+
+	Optional<RoomNoticeService.ReplyAuthor> findReplyAuthor(@Param("roomId") UUID roomId,
+			@Param("noticeId") UUID noticeId, @Param("id") UUID id);
+
+	void hideNoticeReply(@Param("id") UUID id, @Param("now") Instant now);
 
 	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
 			@Param("userId") UUID userId, @Param("participationId") UUID participationId);

@@ -164,6 +164,55 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	}
 
 	@Test
+	void membersReplyAndOnlyAuthorOrHostCanHideReplies() throws Exception {
+		String host = cookie(user());
+		String author = cookie(user());
+		String other = cookie(user());
+		String outsider = cookie(user());
+		String id = postRoom(host, """
+				{"requestKey":"%s","name":"공지 답변 방","category":"CODING","goalMinutes":120,"firstNotice":"공지"}
+				""".formatted(UUID.randomUUID()), 201).path("data").path("id").asText();
+		String room = "/api/rooms/" + id;
+		try {
+			post(author, room + "/participations", "{\"nickname\":\"답변멤버\"}", 200);
+			post(other, room + "/participations", "{\"nickname\":\"다른멤버\"}", 200);
+			String noticeId = get(room + "/notices", host, 200).path("data").path("notices")
+					.get(0).path("id").asText();
+			String replies = room + "/notices/" + noticeId + "/replies";
+			post(outsider, replies, "{\"text\":\"외부 접근\"}", 404);
+			post(author, replies, "{\"text\":\"   \"}", 400);
+			post(author, replies, "{\"text\":\"" + "가".repeat(201) + "\"}", 400);
+			var first = post(author, replies, "{\"text\":\"  확인했어요  \"}", 201)
+					.path("data").path("notices").get(0).path("replies").get(0);
+			assertThat(first.path("author").asText()).isEqualTo("답변멤버");
+			assertThat(first.path("text").asText()).isEqualTo("확인했어요");
+			assertThat(first.path("mine").asBoolean()).isTrue();
+			String replyId = first.path("id").asText();
+			write("DELETE", other, replies + "/" + replyId, "", 403);
+			write("DELETE", host, room + "/notices/" + UUID.randomUUID() + "/replies/" + replyId, "", 404);
+			assertThat(send("DELETE", author, room + "/members/me", "").statusCode()).isEqualTo(204);
+			post(author, room + "/participations", "{\"nickname\":\"돌아온멤버\"}", 200);
+			assertThat(get(room + "/notices", author, 200).path("data").path("notices").get(0)
+					.path("replies").get(0).path("mine").asBoolean()).isTrue();
+			assertThat(write("DELETE", author, replies + "/" + replyId, "", 200)
+					.path("data").path("notices").get(0).path("replies")).isEmpty();
+			var second = post(other, replies, "{\"text\":\"다른 멤버의 답변\"}", 201)
+					.path("data").path("notices").get(0).path("replies").get(0);
+			assertThat(write("DELETE", host, replies + "/" + second.path("id").asText(), "", 200)
+					.path("data").path("notices").get(0).path("replies")).isEmpty();
+			assertThat(jdbcTemplate.queryForObject("""
+					SELECT COUNT(*) FROM room_notice_replies WHERE notice_id = ? AND deleted_at IS NOT NULL
+					""", Integer.class, noticeId)).isEqualTo(2);
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_notices WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
 	void checksPasswordAndCapacityAndStoresConsentPerEntry() throws Exception {
 		var host = user();
 		var guest = user();

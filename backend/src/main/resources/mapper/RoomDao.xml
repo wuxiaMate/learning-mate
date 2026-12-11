@@ -104,7 +104,8 @@
     </select>
 
     <select id="listNoticeReplies" resultType="com.wuxiamate.room.RoomNoticeService$Reply">
-        SELECT a.id, a.notice_id, a.author_member_id, COALESCE(m.nickname, '탈퇴한 멤버') AS author,
+        SELECT a.id, a.notice_id, COALESCE(m.user_id = #{viewerId}, FALSE) AS mine,
+               COALESCE(m.nickname, '탈퇴한 멤버') AS author,
                a.body AS text, a.created_at
         FROM room_notices n
         JOIN room_notice_replies a ON a.notice_id = n.id
@@ -123,6 +124,24 @@
 
     <update id="hideNotice">
         UPDATE room_notices SET deleted_at = #{now}, updated_at = #{now}, version = version + 1 WHERE id = #{id}
+    </update>
+
+    <insert id="insertNoticeReply">
+        INSERT INTO room_notice_replies (id, notice_id, author_member_id, body, created_at)
+        VALUES (#{id}, #{noticeId}, #{memberId}, #{body}, #{now})
+    </insert>
+
+    <select id="findReplyAuthor" resultType="com.wuxiamate.room.RoomNoticeService$ReplyAuthor">
+        SELECT a.id, m.user_id AS author_user_id
+        FROM room_notices n
+        JOIN room_notice_replies a ON a.notice_id = n.id
+        LEFT JOIN room_members m ON m.id = a.author_member_id
+        WHERE n.room_id = #{roomId} AND n.id = #{noticeId} AND a.id = #{id}
+            AND n.deleted_at IS NULL AND a.deleted_at IS NULL
+    </select>
+
+    <update id="hideNoticeReply">
+        UPDATE room_notice_replies SET deleted_at = #{now} WHERE id = #{id}
     </update>
 
     <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
