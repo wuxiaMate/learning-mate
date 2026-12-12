@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { resolveEnvironment, validMinutes } from '../setup'
 import { hasTimeline, recordEvents } from '../records'
+import { sideReferences } from '../references'
 import { useRoomsStore } from '@/stores/rooms'
 
 describe('수련 환경 기본값', () => {
@@ -82,24 +83,42 @@ describe('문파 합동 수련방', () => {
     expect(rooms.myProfile(civil).state).toBe('offline')
   })
 
-  it('방장은 비밀번호 없이 들어가고, 첫 공지가 고정돼요', () => {
+  it('합동방 참조 화면에서 초대 링크 대신 방 목록을 안내해요', () => {
+    const reference = sideReferences[32].markup
+    expect(reference).not.toMatch(/초대 복사|초대 링크/)
+    expect(reference).toContain('수련방 목록에서 입장')
+  })
+
+  it('계정 탈퇴 시 이전 계정의 접속과 방 캐시를 지워요', () => {
     const rooms = useRoomsStore()
-    const room = rooms.createRoom(
+    const civil = rooms.getRoom('civil')
+    const id = '70f71952-b391-4b38-847b-e80116832f14'
+    rooms.rememberDirectoryRoom({ id, member: true, category: 'CODING', goalMinutes: 120 })
+    rooms.enter(civil, { nickname: '청연_일행', status: '', display: 'pet', look: 'gold' })
+    rooms.clearWithdrawnAccount()
+    expect(rooms.joinedRoom).toBeNull()
+    expect(rooms.getRoom(id)).toBeUndefined()
+    expect(rooms.myProfile(rooms.getRoom('civil'))).toBeNull()
+    expect(rooms.me.nickname).toBe('')
+  })
+
+  it('서버에서 만들어진 방의 정원과 방장 여부를 입장 준비에 넘겨요', () => {
+    const rooms = useRoomsStore()
+    const room = rooms.rememberDirectoryRoom(
       {
+        id: 'f3ca8311-e0a0-4f37-8e61-3b5a1f083710',
         name: '새 방',
-        category: '어학',
-        goalHours: '3',
-        capacity: '2',
-        password: '1234',
-        description: '',
-        notice: '첫 공지',
-        nicknameRule: '',
+        category: 'LANGUAGE',
+        goalMinutes: 180,
+        capacity: 2,
+        passwordProtected: true,
+        memberCount: 1,
       },
-      '청연',
-      '12.2 (수) 13:00',
+      { owned: true },
     )
-    expect(room).toMatchObject({ owner: '청연', owned: true, goalHours: 3, capacity: 2 })
-    expect(room.notices[0]).toMatchObject({ text: '첫 공지', pinned: true })
-    expect(rooms.joinError(room, { password: '', nickname: '청연' })).toBe('')
+    expect(room).toMatchObject({ owned: true, category: '어학', goalHours: 3, capacity: 2 })
+    expect(rooms.memberCount(room)).toBe(1)
+    expect(room).not.toHaveProperty('code')
+    expect(room).not.toHaveProperty('password')
   })
 })

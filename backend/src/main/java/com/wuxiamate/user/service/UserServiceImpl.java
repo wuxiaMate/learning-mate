@@ -14,6 +14,7 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.room.RoomAdministration;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dto.response.UserResponse;
@@ -28,17 +29,24 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
 	private final UserDao userDao;
 	private final SocialAccountDao socialAccountDao;
 	private final AppTime appTime;
 	private final SessionEndService sessionEndService;
+	private final RoomAdministration roomAdministration;
+	private final AccountLifecycleTransaction transactions;
 
-	@Transactional
 	@Override
 	public void withdraw(UUID userId) {
+		transactions.run(() -> {
+			withdrawLocked(userId);
+			return null;
+		});
+	}
+
+	private void withdrawLocked(UUID userId) {
 		User user = userDao.findByIdForUpdate(userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		if (user.getStatus() != User.Status.ACTIVE) {
@@ -46,6 +54,7 @@ public class UserServiceImpl implements UserService {
 		}
 		var now = appTime.now().truncatedTo(ChronoUnit.MICROS);
 		sessionEndService.endForWithdrawal(userId, now);
+		roomAdministration.withdrawFromRooms(userId, now);
 		user.withdraw(now);
 		userDao.updateStatus(user, now);
 		userDao.deleteLoginSessions(userId);
@@ -60,6 +69,7 @@ public class UserServiceImpl implements UserService {
 	 * 1. 사용자 ID로 사용자 조회 (없으면 NoSuchElementException)
 	 * 2. 연결된 소셜 로그인 제공자를 포함한 사용자 응답 반환
 	 */
+	@Transactional(readOnly = true)
 	@Override
 	public UserResponse getUser(UUID userId) {
 		return toResponse(userDao.findById(userId).orElseThrow());
@@ -70,6 +80,7 @@ public class UserServiceImpl implements UserService {
 	 * 1. 무호로 사용자 조회 (없으면 404 USER_NOT_FOUND)
 	 * 2. 연결된 소셜 로그인 제공자를 포함한 사용자 응답 반환
 	 */
+	@Transactional(readOnly = true)
 	@Override
 	public UserResponse getUserByNickname(String nickname) {
 		User user = userDao.findByNickname(nickname)
@@ -86,6 +97,7 @@ public class UserServiceImpl implements UserService {
 	 * 1. 전체 사용자의 무호를 대소문자 구분 없이 조회
 	 * 2. 같은 무호가 없으면 true, 있으면 false 반환
 	 */
+	@Transactional(readOnly = true)
 	@Override
 	public boolean isNicknameAvailable(String nickname) {
 		return !userDao.existsByNicknameLower(nickname);
@@ -100,6 +112,7 @@ public class UserServiceImpl implements UserService {
 	 * 1. 요청한 사용자 ID를 제외하고 무호를 대소문자 구분 없이 조회
 	 * 2. 다른 사용자가 쓰고 있으면 false, 없으면 true 반환
 	 */
+	@Transactional(readOnly = true)
 	@Override
 	public boolean isNicknameAvailableForUser(UUID userId, String nickname) {
 		return !userDao.existsByNicknameLowerExcludingUser(nickname, userId);

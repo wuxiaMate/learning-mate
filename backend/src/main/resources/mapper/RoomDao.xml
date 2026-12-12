@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.room.RoomDao">
+    <sql id="directoryColumns">
+        SELECT r.id, r.name, r.category, r.goal_minutes, r.capacity, r.description,
+               r.password_hash IS NOT NULL AS password_protected,
+               (SELECT COUNT(*) FROM room_members m WHERE m.active_room_id = r.id) AS member_count,
+               (SELECT COUNT(*)
+                FROM room_members m
+                JOIN room_participations p ON p.room_id = r.id AND p.present_user_id = m.user_id
+                JOIN focus_sessions f ON f.active_user_id = m.user_id AND f.current_state = 'FOCUS'
+                WHERE m.active_room_id = r.id) AS studying_count,
+               EXISTS(SELECT 1 FROM room_members m
+                      WHERE m.active_room_id = r.id AND m.user_id = #{viewerId}) AS `member`
+    </sql>
+    <select id="list" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.status = 'OPEN'
+        <if test="category != null">
+            AND r.category = #{category}
+        </if>
+        <if test="query != null and query != ''">
+            AND (LOCATE(LOWER(#{query}), LOWER(r.name)) > 0 OR LOCATE(LOWER(#{query}), LOWER(r.description)) > 0)
+        </if>
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+    <update id="saveInvite">
+        UPDATE study_rooms SET invite_code = #{code}, invite_expires_at = #{expiresAt} WHERE id = #{roomId}
+    </update>
+    <select id="findInvite" resultType="com.wuxiamate.room.RoomInviteService$Invite">
+        SELECT invite_code AS code, invite_expires_at AS expires_at FROM study_rooms
+        WHERE id = #{roomId} AND status = 'OPEN' AND invite_expires_at > #{now}
+    </select>
+    <select id="resolveInvite" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.status = 'OPEN' AND r.invite_code = #{code} AND r.invite_expires_at > #{now}
+    </select>
+    <select id="findCreated" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.created_by = #{viewerId} AND r.creation_key = #{requestKey}
+    </select>
+
+    <insert id="insertRoom">
+        INSERT INTO study_rooms
+            (id, host_id, created_by, creation_key, name, category, goal_minutes, capacity,
+             password_hash, description, nickname_rule, created_at, updated_at)
+        VALUES
+            (#{id}, #{hostId}, #{hostId}, #{requestKey}, #{name}, #{category}, #{goalMinutes}, #{capacity},
+             #{passwordHash}, #{description}, #{nicknameRule}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertHostMember">
+        INSERT INTO room_members (id, room_id, user_id, nickname, joined_at, last_entered_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{nickname}, #{now}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertNotice">
+        INSERT INTO room_notices (id, room_id, author_member_id, body, pinned, created_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{memberId}, #{body}, #{pinned}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertActivity">
+        INSERT INTO room_activity_logs (id, room_id, user_id, type, created_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{type}, #{now})
+    </insert>
+    <select id="findSummary" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.id = #{roomId} AND r.status = 'OPEN'
+    </select>
+
+    <sql id="liveStudies">
+        FROM room_participations p
+        JOIN focus_sessions f ON f.active_user_id = p.present_user_id
+    </sql>
+    <select id="listLiveSessions" resultType="com.wuxiamate.room.RoomDao$LiveSession">
+        SELECT p.member_id, f.id AS session_id, f.last_seen_at
+        <include refid="liveStudies"/>
+        WHERE p.room_id = #{roomId}
+    </select>
+    <select id="listLiveEvents" resultMap="com.wuxiamate.focus.dao.SessionEventDao.sessionEvent">
+        SELECT e.*
+        <include refid="liveStudies"/>
+        JOIN session_events e ON e.session_id = f.id
+        WHERE p.room_id = #{roomId}
+        ORDER BY e.session_id, e.seq
+    </select>
+
+    <select id="listSeats" resultType="com.wuxiamate.room.RoomSnapshot$Seat">
+        SELECT m.id, m.nickname, m.status_message, m.user_id = r.host_id AS host, m.user_id = #{viewerId} AS me,
+               CASE WHEN p.video_consented_at IS NOT NULL THEN m.display_mode ELSE 'PET' END AS display_mode,
+               m.pet_look, COALESCE(history.focus_seconds, 0) AS today_seconds,
+               CASE
+                   WHEN p.id IS NULL THEN 'OFFLINE'
+                   WHEN active.current_state = 'FOCUS' THEN 'STUDYING'
+                   WHEN active.id IS NOT NULL OR history.focus_seconds > 0 THEN 'AWAY'
+                   ELSE 'IDLE'
+               END AS state,
+               m.version
+        FROM room_members m
+        JOIN study_rooms r ON r.id = m.active_room_id
+        LEFT JOIN room_participations p ON p.room_id = r.id AND p.present_user_id = m.user_id
+        LEFT JOIN focus_sessions active ON active.active_user_id = m.user_id
+        LEFT JOIN (
+            SELECT s.user_id,
+                   SUM(TIMESTAMPDIFF(SECOND, GREATEST(g.started_at, #{from}), LEAST(g.ended_at, #{to}))) AS focus_seconds
+            FROM room_members day_members
+            JOIN focus_sessions s ON s.user_id = day_members.user_id
+            JOIN focus_segments g ON g.session_id = s.id
+            WHERE day_members.active_room_id = #{roomId}
+              AND s.status = 'ENDED' AND g.state = 'FOCUS'
+              AND s.started_at &lt; #{to} AND s.ended_at &gt; #{from}
+              AND g.started_at &lt; #{to} AND g.ended_at &gt; #{from}
+            GROUP BY s.user_id
+        ) history ON history.user_id = m.user_id
+        WHERE m.active_room_id = #{roomId}
+        ORDER BY FIELD(state, 'STUDYING', 'AWAY', 'IDLE', 'OFFLINE'), today_seconds DESC, m.id
+    </select>
+
+    <select id="findLatestNotice" resultType="string">
+        SELECT body FROM room_notices WHERE room_id = #{roomId} AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC LIMIT 1
+    </select>
+
+    <select id="findPinnedNotice" resultType="string">
+        SELECT body FROM room_notices
+        WHERE room_id = #{roomId} AND pinned = TRUE AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="listNotices" resultType="com.wuxiamate.room.RoomNoticeService$NoticeRow">
+        SELECT n.id, COALESCE(m.nickname, '탈퇴한 멤버') AS author, n.body AS text, n.pinned, n.created_at, n.version
+        FROM room_notices n
+        LEFT JOIN room_members m ON m.id = n.author_member_id
+        WHERE n.room_id = #{roomId} AND n.deleted_at IS NULL
+        ORDER BY n.pinned DESC, n.created_at DESC, n.id DESC
+    </select>
+
+    <select id="listNoticeReplies" resultType="com.wuxiamate.room.RoomNoticeService$Reply">
+        SELECT a.id, a.notice_id, COALESCE(m.user_id = #{viewerId}, FALSE) AS mine,
+               COALESCE(m.nickname, '탈퇴한 멤버') AS author,
+               a.body AS text, a.created_at
+        FROM room_notices n
+        JOIN room_notice_replies a ON a.notice_id = n.id
+        LEFT JOIN room_members m ON m.id = a.author_member_id
+        WHERE n.room_id = #{roomId} AND n.deleted_at IS NULL AND a.deleted_at IS NULL
+        ORDER BY a.created_at, a.id
+    </select>
+
+    <select id="findNoticeVersion" resultType="int">
+        SELECT version FROM room_notices WHERE room_id = #{roomId} AND id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <update id="updateNoticePin">
+        UPDATE room_notices SET pinned = #{pinned}, version = version + 1, updated_at = #{now} WHERE id = #{id}
+    </update>
+
+    <update id="hideNotice">
+        UPDATE room_notices SET deleted_at = #{now}, updated_at = #{now}, version = version + 1 WHERE id = #{id}
+    </update>
+
+    <insert id="insertNoticeReply">
+        INSERT INTO room_notice_replies (id, notice_id, author_member_id, body, created_at)
+        VALUES (#{id}, #{noticeId}, #{memberId}, #{body}, #{now})
+    </insert>
+
+    <select id="findReplyAuthor" resultType="com.wuxiamate.room.RoomNoticeService$ReplyAuthor">
+        SELECT a.id, m.user_id AS author_user_id
+        FROM room_notices n
+        JOIN room_notice_replies a ON a.notice_id = n.id
+        LEFT JOIN room_members m ON m.id = a.author_member_id
+        WHERE n.room_id = #{roomId} AND n.id = #{noticeId} AND a.id = #{id}
+            AND n.deleted_at IS NULL AND a.deleted_at IS NULL
+    </select>
+
+    <update id="hideNoticeReply">
+        UPDATE room_notice_replies SET deleted_at = #{now} WHERE id = #{id}
+    </update>
+
+    <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
+        SELECT m.id AS member_id,
+               m.display_mode = 'CAMERA' AND p.video_consented_at IS NOT NULL AS camera_allowed
+        FROM room_participations p
+        JOIN room_members m ON m.id = p.member_id AND m.active_room_id = p.room_id AND m.user_id = p.user_id
+        JOIN study_rooms r ON r.id = p.room_id AND r.status = 'OPEN'
+        JOIN users u ON u.id = p.user_id AND u.status = 'ACTIVE'
+        WHERE p.id = #{participationId} AND p.room_id = #{roomId} AND p.present_user_id = #{userId}
+    </select>
+
+    <select id="findEntriesOlderThan" resultType="com.wuxiamate.room.RoomDao$EntryRef">
+        SELECT id, room_id, user_id FROM room_participations
+        WHERE left_at IS NULL AND joined_at &lt;= #{cutoff}
+    </select>
+
+    <select id="findLastLeaveReason" resultType="string">
+        SELECT leave_reason FROM room_participations
+        WHERE room_id = #{roomId} AND user_id = #{userId} AND left_at IS NOT NULL
+        ORDER BY left_at DESC, joined_at DESC, id DESC LIMIT 1
+    </select>
+
+    <delete id="deleteActivitiesBefore">
+        DELETE FROM room_activity_logs WHERE created_at &lt; #{cutoff}
+    </delete>
+
+    <select id="activityKey" resultType="com.wuxiamate.room.RoomActivityService$Key">
+        SELECT id, created_at AS occurred_at FROM room_activity_logs WHERE room_id = #{roomId} AND id = #{id}
+    </select>
+
+    <select id="listActivities" resultType="com.wuxiamate.room.RoomActivityService$Item">
+        SELECT l.id, l.type,
+               (SELECT m.nickname
+                FROM room_members m
+                WHERE m.room_id = l.room_id AND m.user_id = l.user_id AND m.joined_at &lt;= l.created_at
+                ORDER BY m.joined_at DESC, m.id DESC LIMIT 1) AS nickname,
+               l.created_at AS occurred_at
+        FROM room_activity_logs l
+        WHERE l.room_id = #{roomId} AND l.type &lt;&gt; 'INVITE_REISSUED'
+        <if test="before != null">
+            AND (l.created_at &lt; #{before.occurredAt}
+                 OR (l.created_at = #{before.occurredAt} AND l.id &lt; #{before.id}))
+        </if>
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <sql id="roomById">
+        SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
+        FROM study_rooms WHERE id = #{roomId}
+    </sql>
+    <select id="findRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+        <include refid="roomById"/>
+    </select>
+    <select id="lockRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+        <include refid="roomById"/>
+        FOR UPDATE
+    </select>
+
+    <select id="findMember" resultType="com.wuxiamate.room.RoomEntry$Member">
+        SELECT id, nickname, status_message, display_mode, pet_look, version
+        FROM room_members WHERE active_room_id = #{roomId} AND user_id = #{userId}
+    </select>
+
+    <select id="findActiveParticipation" resultType="com.wuxiamate.room.RoomDao$ActiveParticipation">
+        SELECT id, room_id, video_consented_at
+        FROM room_participations WHERE present_user_id = #{userId}
+    </select>
+
+    <select id="countMembers" resultType="int">
+        SELECT COUNT(*) FROM room_members WHERE active_room_id = #{roomId}
+    </select>
+
+    <select id="findActiveRoomIds" resultType="java.util.UUID">
+        SELECT room_id FROM room_members WHERE user_id = #{userId} AND left_at IS NULL ORDER BY room_id
+    </select>
+
+    <select id="pickWithdrawalSuccessor" resultType="com.wuxiamate.room.RoomDao$WithdrawalSuccessor">
+        SELECT m.id, m.user_id
+        FROM room_members m
+        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+        WHERE m.active_room_id = #{roomId}
+        ORDER BY RAND()
+        LIMIT 1 FOR UPDATE OF m
+    </select>
+
+    <delete id="deleteUserParticipations">
+        DELETE FROM room_participations WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserMemberships">
+        DELETE FROM room_members WHERE user_id = #{userId}
+    </delete>
+
+    <insert id="insertMember">
+        INSERT INTO room_members (id, room_id, user_id, nickname, status_message, display_mode, pet_look,
+                                  joined_at, last_entered_at, updated_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{nickname}, #{statusMessage}, #{displayMode}, #{petLook},
+                #{now}, #{now}, #{now})
+    </insert>
+
+    <update id="updateMemberSeat">
+        UPDATE room_members
+        SET nickname = #{nickname}, status_message = #{statusMessage}, display_mode = #{displayMode},
+            pet_look = #{petLook}, updated_at = #{now}, version = version + 1
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="touchMember">
+        UPDATE room_members SET last_entered_at = #{now}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <insert id="insertParticipation">
+        INSERT INTO room_participations (id, room_id, user_id, member_id, video_consented_at, joined_at)
+        VALUES (#{id}, #{roomId}, #{userId}, #{memberId}, #{consentedAt}, #{now})
+    </insert>
+    <sql id="targetUser">
+        SELECT user_id FROM room_members WHERE id = #{memberId} AND active_room_id = #{roomId}
+    </sql>
+    <select id="findTargetUser" resultType="java.util.UUID">
+        <include refid="targetUser"/>
+    </select>
+    <select id="lockTargetUser" resultType="java.util.UUID">
+        <include refid="targetUser"/>
+        FOR UPDATE
+    </select>
+
+    <sql id="inactiveHostRooms">
+        FROM study_rooms r
+        JOIN room_members m ON m.active_room_id = r.id AND m.user_id = r.host_id
+        WHERE r.status = 'OPEN' AND m.last_entered_at &lt; #{cutoff}
+    </sql>
+
+    <select id="findInactiveHostRooms" resultType="java.util.UUID">
+        SELECT r.id <include refid="inactiveHostRooms"/>
+    </select>
+
+    <select id="isHostInactive" resultType="boolean">
+        SELECT EXISTS(SELECT 1 <include refid="inactiveHostRooms"/> AND r.id = #{roomId})
+    </select>
+
+    <select id="findRecentHostCandidates" resultType="java.util.UUID">
+        SELECT m.user_id
+        FROM room_members m
+        JOIN study_rooms r ON r.id = m.active_room_id
+        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+        WHERE m.active_room_id = #{roomId} AND m.user_id &lt;&gt; r.host_id AND m.last_entered_at &gt;= #{cutoff}
+        ORDER BY RAND()
+    </select>
+
+    <select id="findRecentMember" resultType="java.util.UUID">
+        SELECT id FROM room_members
+        WHERE active_room_id = #{roomId} AND user_id = #{userId} AND last_entered_at &gt;= #{cutoff}
+    </select>
+
+    <update id="updateHost">
+        UPDATE study_rooms SET host_id = #{hostId}, updated_at = #{now}, version = version + 1 WHERE id = #{roomId}
+    </update>
+
+    <insert id="insertHostChanged">
+        INSERT INTO room_activity_logs (id, room_id, user_id, type, payload, created_at)
+        VALUES (#{id}, #{roomId}, #{userId,jdbcType=CHAR}, 'HOST_CHANGED',
+                JSON_OBJECT('reason', #{reason}, 'memberId', #{memberId}), #{now})
+    </insert>
+    <update id="endParticipation">
+        UPDATE room_participations SET left_at = #{now}, leave_reason = #{reason}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="endMember">
+        UPDATE room_members SET left_at = #{now}, leave_reason = #{reason}, updated_at = #{now}, version = version + 1
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+
+    <update id="closeRoom">
+        UPDATE study_rooms SET status = 'CLOSED', closed_at = #{now}, updated_at = #{now}, version = version + 1
+        WHERE id = #{roomId} AND status = 'OPEN'
+    </update>
+    <update id="updateSettings">
+        UPDATE study_rooms
+        SET name = #{name}, category = #{category}, goal_minutes = #{goalMinutes}, capacity = #{capacity},
+            description = #{description}, nickname_rule = #{nicknameRule}, password_hash = #{passwordHash},
+            updated_at = #{now}, version = version + 1
+        WHERE id = #{roomId}
+    </update>
+    <update id="updateParticipationConsent">
+        UPDATE room_participations SET video_consented_at = #{consentedAt}
+        WHERE id = #{id} AND left_at IS NULL
+    </update>
+</mapper>

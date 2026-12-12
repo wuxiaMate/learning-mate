@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
@@ -16,6 +15,7 @@ import com.wuxiamate.plan.dao.PlanSeriesDao;
 import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDailyGoalDao;
+import com.wuxiamate.room.RoomAdministration;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dao.UserSettingsDao;
 import com.wuxiamate.user.dao.UserTermsAgreementDao;
@@ -46,6 +46,8 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	private final SubjectDao subjectDao;
 	private final SocialAccountDao socialAccountDao;
 	private final UserDao userDao;
+	private final RoomAdministration roomAdministration;
+	private final AccountLifecycleTransaction transactions;
 
 	/**
 	 * 사용자와 모든 하위 기록을 한 트랜잭션으로 삭제
@@ -55,25 +57,25 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	 * 4. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
 	 * 5. 사용자
 	 */
-	@Transactional
 	@Override
 	public void purge(UUID userId) {
-		if (userDao.findByIdForUpdate(userId).isEmpty()) {
-			return;
-		}
-		deleteLocked(userId);
+		transactions.run(() -> {
+			if (userDao.findByIdForUpdate(userId).isPresent()) deleteLocked(userId);
+			return null;
+		});
 	}
 
-	@Transactional
 	@Override
 	public boolean purgeWithdrawn(UUID userId, Instant withdrawnAt) {
-		var current = userDao.findByIdForUpdate(userId);
-		if (current.isEmpty() || current.get().getStatus() != User.Status.WITHDRAWN
-				|| !Objects.equals(current.get().getWithdrawnAt(), withdrawnAt)) {
-			return false;
-		}
-		deleteLocked(userId);
-		return true;
+		return transactions.run(() -> {
+			var current = userDao.findByIdForUpdate(userId);
+			if (current.isEmpty() || current.get().getStatus() != User.Status.WITHDRAWN
+					|| !Objects.equals(current.get().getWithdrawnAt(), withdrawnAt)) {
+				return false;
+			}
+			deleteLocked(userId);
+			return true;
+		});
 	}
 
 	/**
@@ -94,6 +96,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 		examDao.deleteAllOfUser(userId);
 		subjectDao.deleteAllOfUser(userId);
 		socialAccountDao.deleteAllOfUser(userId);
+		roomAdministration.purgeAccountHistory(userId);
 		userDao.deleteById(userId);
 	}
 }

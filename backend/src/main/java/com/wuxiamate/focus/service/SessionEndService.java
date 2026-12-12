@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,7 @@ public class SessionEndService {
 	private final SessionRewardService sessionRewardService;
 	private final PlanShiftService planShiftService;
 	private final AppTime appTime;
+	private final ApplicationEventPublisher focusEvents;
 
 	@Transactional
 	public EndFocusSessionResponse end(UUID userId, UUID sessionId, EndFocusSessionRequest request) {
@@ -158,6 +160,7 @@ public class SessionEndService {
 			pushed = planShiftService.shift(session, endedAt, now);
 		}
 		focusSessionDao.markEnded(sessionId, status, endedAt, endReason, pushed, appTime.now());
+		focusEvents.publishEvent(new FocusStateChanged(session.getUserId()));
 	}
 
 	private EndFocusSessionResponse settle(FocusSession session) {

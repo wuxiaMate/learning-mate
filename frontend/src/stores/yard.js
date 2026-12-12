@@ -5,6 +5,7 @@ import { errorCode, errorMessage } from '@/api/errors'
 import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
 import { useAuthStore } from './auth'
 import { useJournalStore } from './journal'
+import { useRoomsStore } from './rooms'
 import { useTrainingStore } from './training'
 
 /**
@@ -149,6 +150,10 @@ export const useYardStore = defineStore('yard', () => {
    * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
+    if (name === 'together' && !options.directory && !sessionStorage.getItem('room-invite')) {
+      const current = useRoomsStore().joinedRoom
+      if (current) return showPanel('together-room', { key: current })
+    }
     if (name === 'prepare' || name === 'breathing') {
       if (useAuthStore().user?.id) return checkTraining(name, options)
       if (useTrainingStore().session) return showPanel('recovery')

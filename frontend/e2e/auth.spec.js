@@ -128,6 +128,26 @@ test('로그아웃 확인을 취소하면 설정에 남고 확인하면 정문�
   await expect(page).toHaveURL(/reason=login-required/)
 })
 
+test('회원 탈퇴 확인에서 멤버십 종료를 안내하고 정문으로 돌아와요', async ({ page }) => {
+  await enterYard(page)
+  await page.route('**/api/users/me', (route) => {
+    expect(route.request().method()).toBe('DELETE')
+    return route.fulfill({ status: 204 })
+  })
+  await openFromNav(page, '설정')
+  await panel(page).getByRole('button', { name: '회원 탈퇴', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '회원 탈퇴를 신청할까요?' })
+  await expect(confirm.getByText(/모든 합동 수련방의 멤버십이 종료돼요/)).toBeVisible()
+  const [withdrawal] = await Promise.all([
+    page.waitForRequest(
+      (request) => request.method() === 'DELETE' && request.url().endsWith('/api/users/me'),
+    ),
+    confirm.getByRole('button', { name: '탈퇴 신청' }).click(),
+  ])
+  expect(withdrawal.url()).toContain('/api/users/me')
+  await expect(page).toHaveURL(/\/login\?reason=logged-out$/)
+})
+
 test('로그아웃 요청이 실패하면 설정에 남아 이유를 보여 줘요', async ({ page }) => {
   await enterYard(page)
   await page.route('**/api/auth/logout', (route) =>
