@@ -246,6 +246,7 @@ function clock(ms) {
       >
         <RoomSeatAvatar
           :display="seat && seat.state !== 'offline' ? seat.display : 'empty'"
+          :preview="!room.directoryOnly"
           :look="seat?.look"
           :stream="seat && media.roomId === room.id ? media.streamFor(seat.id, seat.me) : null"
           :state="seat?.state ?? 'offline'"
@@ -259,7 +260,9 @@ function clock(ms) {
           <span class="room-seat-status">{{
             seat.state === 'disconnecting'
               ? STATE_LABELS.disconnecting
-              : seat.status || STATE_LABELS[seat.state]
+              : seat.status
+                ? STATE_LABELS[seat.state] + ' · ' + seat.status
+                : STATE_LABELS[seat.state]
           }}</span>
           <span v-if="seat.today >= room.goalHours * HOUR" class="room-seat-goal">목표 달성</span>
         </template>

@@ -96,7 +96,7 @@
                CASE
                    WHEN p.id IS NULL THEN 'OFFLINE'
                    WHEN active.current_state = 'FOCUS' THEN 'STUDYING'
-                   WHEN active.id IS NOT NULL THEN 'AWAY'
+                   WHEN active.id IS NOT NULL OR history.focus_seconds > 0 THEN 'AWAY'
                    ELSE 'IDLE'
                END AS state,
                m.version
