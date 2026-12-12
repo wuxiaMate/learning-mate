@@ -674,7 +674,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			petSocket = connectSocket(petCookie, roomId, petEntry.path("participationId").asText(), pet);
 			String hostMember = host.next("hello").path("memberId").asText();
 			String guestMember = guest.next("hello").path("memberId").asText();
-			pet.next("hello");
+			String petMember = pet.next("hello").path("memberId").asText();
 			hostSocket.sendText("{\"type\":\"camera\",\"enabled\":true}", true).join();
 			guestSocket.sendText("{\"type\":\"camera\",\"enabled\":true}", true).join();
 			while (host.next("peers").path("members").size() != 2) {
@@ -685,6 +685,12 @@ class RoomApiTest extends FocusDataApiTestSupport {
 					""".formatted(guestMember);
 			petSocket.sendText(message, true).join();
 			org.assertj.core.api.Assertions.assertThat(pet.next("error").path("code").asText()).isEqualTo("CAMERA_REQUIRED");
+			hostSocket.sendText(message.replace(guestMember, petMember), true).join();
+			assertThat(pet.next("signal").path("from").asText()).isEqualTo(hostMember);
+			petSocket.sendText("""
+					{"type":"signal","receiving":true,"to":"%s","payload":{"description":{"type":"answer","sdp":"a=recvonly"}}}
+					""".formatted(hostMember), true).join();
+			assertThat(host.next("signal").path("from").asText()).isEqualTo(petMember);
 			hostSocket.sendText(message, true).join();
 			var signal = guest.next("signal");
 			assertThat(signal.path("from").asText()).isEqualTo(hostMember);

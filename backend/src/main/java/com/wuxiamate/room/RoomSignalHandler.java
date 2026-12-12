@@ -104,21 +104,29 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		broadcast(source.identity.roomId());
 	}
 
+	/**
+	 * 1. 같은 방의 유효한 참여자끼리만 단방향 영상 협상 허용
+	 * 2. 송출자의 동의를 확인하고 수신자는 수신 전용 응답과 연결 후보만 반환
+	 */
 	private void relay(Peer source, boolean allowed, JsonNode message) {
-		if (!source.camera || !allowed) {
+		boolean receiving = message.path("receiving").asBoolean(false);
+		if (!receiving && (!source.camera || !allowed)) {
 			error(source, "CAMERA_REQUIRED");
 			return;
 		}
 		var target = peers.get(UUID.fromString(message.path("to").asText()));
+		if (target == null || target == source || !target.identity.roomId().equals(source.identity.roomId())) return;
+		var destination = seat(target.identity);
+		if (destination.isEmpty() || receiving && (!target.camera || !destination.get().cameraAllowed())) return;
 		var payload = message.path("payload");
-		if (target == null || target == source || !target.camera || !target.identity.roomId().equals(source.identity.roomId())
-				|| !seat(target.identity).map(RoomDao.SocketSeat::cameraAllowed).orElse(false)) return;
-		if (!payload.isObject() || payload.size() != 1
-				|| !(payload.path("description").isObject() || payload.path("candidate").isObject())) {
+		var description = payload.path("description");
+		if (!payload.isObject() || payload.size() != 1 || !(description.isObject() || payload.path("candidate").isObject())
+				|| description.isObject() && (!(receiving ? "answer" : "offer").equals(description.path("type").asText())
+					|| receiving && !description.path("sdp").asText().contains("a=recvonly"))) {
 			error(source, "INVALID_MESSAGE");
 			return;
 		}
-		send(target, Map.of("type", "signal", "from", source.memberId, "payload", payload));
+		send(target, Map.of("type", "signal", "from", source.memberId, "receiving", receiving, "payload", payload));
 	}
 
 	@Override
@@ -186,7 +194,8 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private void broadcast(UUID roomId) {
 		var clients = peers.values().stream().filter(peer -> roomId.equals(peer.identity.roomId())).toList();
 		var members = clients.stream().filter(peer -> peer.camera).map(peer -> peer.memberId).toList();
-		var message = Map.of("type", "peers", "members", members, "disconnecting", presence.disconnecting(roomId));
+		var message = Map.of("type", "peers", "members", members,
+				"audience", clients.stream().map(peer -> peer.memberId).toList(), "disconnecting", presence.disconnecting(roomId));
 		for (var client : clients) send(client, message);
 	}
 

@@ -46,7 +46,8 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     peers.delete(id)
     peer.connection.close()
     const streams = { ...remoteStreams.value }
-    delete streams[id]
+    if (!peer.receiving) return
+    delete streams[peer.member]
     remoteStreams.value = streams
   }
 
@@ -60,7 +61,10 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   function stopCamera() {
     wantsCamera = false
     send({ type: 'camera', enabled: false })
-    clearMedia()
+    cameraGeneration++
+    stopTracks(localStream.value)
+    localStream.value = null
+    for (const [key, peer] of peers) if (!peer.receiving) closePeer(key)
   }
 
   function disconnect() {
@@ -79,66 +83,79 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     previous?.close()
   }
 
-  function relay(id, payload) {
-    send({ type: 'signal', to: id, payload })
+  // 송출·수신을 분리해 내 영상을 꺼도 다른 멤버의 영상은 유지한다.
+  function relay(peer, payload) {
+    send({ type: 'signal', to: peer.member, receiving: peer.receiving, payload })
   }
 
-  function getPeer(id) {
-    const existing = peers.get(id)
-    if (existing) return existing
+  function createPeer(member, receiving) {
+    const key = (receiving ? 'in:' : 'out:') + member
     const connection = new RTCPeerConnection({ iceServers })
-    const peer = { connection, pendingIce: [], received: Promise.resolve() }
-    peers.set(id, peer)
-    for (const track of localStream.value.getVideoTracks()) {
-      connection.addTrack(track, localStream.value)
+    const peer = { key, member, receiving, connection, pendingIce: [], received: Promise.resolve() }
+    peers.set(key, peer)
+    if (!receiving) {
+      for (const track of localStream.value.getVideoTracks()) {
+        connection.addTransceiver(track, { direction: 'sendonly', streams: [localStream.value] })
+      }
     }
     connection.onicecandidate = ({ candidate }) => {
-      if (candidate && peers.get(id) === peer) relay(id, { candidate: candidate.toJSON() })
+      if (candidate && peers.get(key) === peer) relay(peer, { candidate: candidate.toJSON() })
     }
     connection.ontrack = ({ streams, track }) => {
-      if (peers.get(id) !== peer) return
-      remoteStreams.value = { ...remoteStreams.value, [id]: streams[0] ?? new MediaStream([track]) }
+      if (!receiving || peers.get(key) !== peer || track.kind !== 'video') return
+      remoteStreams.value = {
+        ...remoteStreams.value,
+        [member]: streams[0] ?? new MediaStream([track]),
+      }
     }
     connection.onconnectionstatechange = () => {
-      if (peers.get(id) === peer && connection.connectionState === 'failed') closePeer(id)
+      if (peers.get(key) === peer && connection.connectionState === 'failed') {
+        closePeer(key)
+        error.value = '일부 영상에 연결하지 못했어요. 네트워크를 확인해 주세요.'
+      }
     }
     return peer
   }
 
-  async function offer(id, peer) {
-    const { connection } = peer
+  async function offer(peer) {
+    const { connection, key } = peer
     try {
       await connection.setLocalDescription(await connection.createOffer())
-      if (peers.get(id) === peer) relay(id, { description: connection.localDescription.toJSON() })
+      if (peers.get(key) === peer)
+        relay(peer, { description: connection.localDescription.toJSON() })
     } catch {
-      if (peers.get(id) === peer) closePeer(id)
+      if (peers.get(key) === peer) closePeer(key)
     }
   }
 
-  function updatePeers(members) {
-    const others = new Set(members.filter((id) => id !== memberId))
-    for (const id of peers.keys()) if (!others.has(id)) closePeer(id)
-    if (!localStream.value || !memberId) return
-    for (const id of others) {
-      if (!peers.has(id) && memberId < id) offer(id, getPeer(id))
+  function updatePeers(cameras, audience) {
+    for (const [key, peer] of peers) {
+      if (!(peer.receiving ? cameras : audience).includes(peer.member)) closePeer(key)
+    }
+    if (!localStream.value || !cameras.includes(memberId)) return
+    for (const id of audience) {
+      if (id !== memberId && !peers.has('out:' + id)) offer(createPeer(id, false))
     }
   }
 
-  function receiveSignal(id, payload) {
-    if (!localStream.value || id === memberId) return
-    const peer = getPeer(id)
+  function receiveSignal(id, payload, fromViewer) {
+    if (id === memberId) return
+    const key = (fromViewer ? 'out:' : 'in:') + id
+    let peer = peers.get(key)
+    if (!peer && fromViewer) return
+    if (!peer) peer = createPeer(id, true)
     const { connection } = peer
     peer.received = peer.received
       .then(async () => {
-        if (peers.get(id) !== peer) return
+        if (peers.get(key) !== peer) return
         if (payload.description) {
           await connection.setRemoteDescription(payload.description)
           for (const candidate of peer.pendingIce.splice(0))
             await connection.addIceCandidate(candidate)
-          if (payload.description.type === 'offer') {
+          if (!fromViewer) {
             await connection.setLocalDescription(await connection.createAnswer())
-            if (peers.get(id) === peer)
-              relay(id, { description: connection.localDescription.toJSON() })
+            if (peers.get(key) === peer)
+              relay(peer, { description: connection.localDescription.toJSON() })
           }
         } else if (connection.remoteDescription) {
           await connection.addIceCandidate(payload.candidate)
@@ -147,7 +164,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         }
       })
       .catch(() => {
-        if (peers.get(id) === peer) closePeer(id)
+        if (peers.get(key) === peer) closePeer(key)
       })
   }
 
@@ -215,10 +232,10 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         disconnectedAt = null
         if (wantsCamera) startCamera(current)
       } else if (message.type === 'peers') {
-        updatePeers(message.members)
+        updatePeers(message.members, message.audience ?? message.members)
         rosterRevision.value++
       } else if (message.type === 'signal') {
-        receiveSignal(message.from, message.payload)
+        receiveSignal(message.from, message.payload, message.receiving)
       } else if (message.type === 'error' && message.code === 'CAMERA_REQUIRED') {
         stopCamera()
         error.value = '영상 공유 동의를 다시 확인해 주세요.'
