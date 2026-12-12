@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { mockPlanApi } from './plan-fixtures.js'
+import { mockRecordApi } from './record-fixtures.js'
 import { mockStatisticsApi } from './statistics-fixtures.js'
 
 // 시안 캡처를 찍은 날(2026-12-02 수요일)의 오후 1시로 시계를 맞춰요.
@@ -183,7 +184,7 @@ export async function mockApi(
       return route.fulfill({ status: 204, body: '' })
     }
     state.exams[index] = { id, ...route.request().postDataJSON() }
-    for (const plan of state.plans) {
+    for (const plan of [...state.plans, ...state.records]) {
       if (plan.examId === id) plan.examName = state.exams[index].name
     }
     return route.fulfill(ok(state.exams[index]))
@@ -198,6 +199,7 @@ export async function mockApi(
     )
   })
   await mockPlanApi(page, state, effectiveFrom, addSubject)
+  await mockRecordApi(page, state)
   const sessions = new Map()
   const sessionEvents = new Map()
   const endedSessions = new Map()
@@ -279,6 +281,7 @@ export async function mockApi(
       focusSeconds: discarded ? 0 : focusSeconds,
     }
     endedSessions.set(sessionId, { clientDeviceId, result })
+    if (!discarded) state.records.push({ ...session, ...result })
     state.activeSession = null
     return route.fulfill(ok(result))
   })
@@ -307,7 +310,7 @@ export async function mockApi(
     if (state.activeSession) {
       return route.fulfill(fail(409, 'SESSION_ALREADY_ACTIVE', '이미 진행 중인 수련이 있어요.'))
     }
-    const { clientDeviceId, kind, placeCode, planId, startedAt, targetSeconds, title } = body
+    const { clientDeviceId, kind, placeCode, planId, startedAt, targetSeconds, title, subjectId, examId } = body
     const session = {
       id: body.clientKey,
       roundNo: sessions.size + 1,
@@ -317,6 +320,8 @@ export async function mockApi(
       kind,
       placeCode,
       planId,
+      subjectId,
+      examId,
       startedAt,
       targetSeconds,
       title,

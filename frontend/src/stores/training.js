@@ -475,6 +475,8 @@ export const useTrainingStore = defineStore('training', () => {
         sessionId: remote.id,
         name: remote.title,
         ...(remote.planId ? { planId: remote.planId } : {}),
+        subjectId: remote.subjectId ?? null,
+        exam: remote.examId ?? '',
         mode: 'camera-connected',
         target: remote.targetSeconds === null ? null : remote.targetSeconds * 1000,
         environment: { place: remote.placeCode.toLowerCase() },

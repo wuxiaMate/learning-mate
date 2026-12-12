@@ -1,7 +1,8 @@
 <script setup>
-// 수련 기록 정리: 이름·과목·태그·준비한 시험을 고쳐요.
+// 저장된 수련 이름·과목·시험을 수정해요.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
+import { editRecord } from '@/api/records'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
@@ -9,16 +10,16 @@ import { SESSION_TITLE_MAX } from '@/lib/inputLimits'
 
 const props = defineProps({
   index: { type: Number, required: true },
+  record: { type: Object, default: null },
 })
 const emit = defineEmits(['cancel', 'saved'])
 const journal = useJournalStore()
 const subjects = useSubjectStore()
 
-const record = computed(() => journal.records[props.index])
+const record = computed(() => props.record ?? journal.records[props.index])
 const form = reactive({
   name: record.value?.name ?? '',
   subject: record.value?.subject ?? '',
-  tag: record.value?.tag ?? '',
   exam: record.value?.exam ?? '',
 })
 const legacyExam = computed(
@@ -54,14 +55,26 @@ async function submit() {
   try {
     const linked = await subjects.link(draft.subject)
     if (!active || record.value !== current) return
-    const result = journal.updateRecord(props.index, { ...draft, ...linked })
+    if (current.sessionId) {
+      await editRecord(current.sessionId, {
+        title: draft.name.trim(),
+        subjectId: linked.subjectId,
+        examId: draft.exam || null,
+      })
+      if (!active) return
+      if (props.index >= 0)
+        journal.updateRecord(props.index, { ...draft, ...linked, tag: current.tag })
+      emit('saved')
+      return
+    }
+    const result = journal.updateRecord(props.index, { ...draft, ...linked, tag: current.tag })
     if (!result.ok) {
       error.value = result.error
       return
     }
     emit('saved')
   } catch (cause) {
-    error.value = errorMessage(cause, '과목을 연결하지 못했어요.')
+    error.value = errorMessage(cause, '수련 기록을 저장하지 못했어요.')
   } finally {
     saving.value = false
   }
@@ -84,22 +97,7 @@ async function submit() {
         :maxlength="SESSION_TITLE_MAX"
         required
     /></label>
-    <div class="side-form-line two">
-      <SubjectField v-model="form.subject" :disabled="saving" />
-      <label class="schedule-field"
-        >태그 (선택)<input
-          v-model="form.tag"
-          name="tag"
-          list="record-edit-tags"
-          maxlength="30"
-          placeholder="예) 기출 풀이, 오답 정리"
-      /></label>
-    </div>
-    <datalist id="record-edit-tags">
-      <option v-for="item in journal.groups.tag" :key="item.name" :value="item.name">
-        {{ item.name }}
-      </option>
-    </datalist>
+    <SubjectField v-model="form.subject" :disabled="saving" />
     <label class="schedule-field"
       >준비한 시험 (선택)<select v-model="form.exam" name="exam">
         <option value="">선택 안 함</option>
