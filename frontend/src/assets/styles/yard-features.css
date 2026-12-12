@@ -781,6 +781,10 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
   color: #fff3df;
   font: 700 14px/1 var(--serif);
 }
+.room-pins { color: var(--paper); overflow-wrap: anywhere; }
+.room-pins summary { color: #92392e; cursor: pointer; }
+.room-view > p.room-notice-text { margin: 0; font-size: 13px; }
+.room-view { grid-template-columns: minmax(0, 1fr); }
 .room-notice-label { font-weight: 700; }
 .room-notice-text { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
 .room-notice-bar > span:last-child { color: var(--gold); font-size: 22px; }

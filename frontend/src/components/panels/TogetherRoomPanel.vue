@@ -32,7 +32,8 @@ const STATE_LABELS = {
 const room = computed(() => rooms.getRoom(props.itemKey))
 const notice = computed(() => {
   if (!room.value) return ''
-  if (room.value.directoryOnly) return room.value.pinnedNotice ?? room.value.description
+  if (room.value.directoryOnly)
+    return room.value.latestNotice ?? room.value.pinnedNotice ?? room.value.description
   return (
     (room.value.notices.find((item) => item.pinned) ?? room.value.notices[0])?.text ??
     room.value.description
@@ -223,6 +224,13 @@ function clock(ms) {
       <span aria-hidden="true">›</span>
     </button>
 
+    <p
+      v-if="room.pinnedNotice && room.pinnedNotice !== notice"
+      class="room-notice-text"
+      :title="room.pinnedNotice"
+    >
+      <strong>고정 공지</strong> · {{ room.pinnedNotice }}
+    </p>
     <div class="room-status-line">
       <p>
         수련 중 <strong data-room-studying>{{ studying }}명</strong>

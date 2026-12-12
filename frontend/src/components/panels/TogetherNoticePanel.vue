@@ -75,7 +75,7 @@ const details = computed(() => {
     goalHours: summary.goalMinutes / 60,
     owner: hostNickname,
     nicknameRule,
-    notices,
+    notices: [...notices].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
   }
 })
 const formatTime = new Intl.DateTimeFormat('ko-KR', {
@@ -252,6 +252,12 @@ function deleteReply(notice, item) {
           공지 올리기
         </button>
       </form>
+      <details v-if="details.notices.some((item) => item.pinned)" class="room-pins">
+        <summary>고정 공지 모아보기</summary>
+        <p v-for="item in details.notices.filter((notice) => notice.pinned)" :key="item.id">
+          {{ item.text }}
+        </p>
+      </details>
       <ol class="room-notices">
         <li
           v-for="notice in details.notices"

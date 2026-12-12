@@ -46,6 +46,8 @@ public interface RoomDao {
 	record LiveSession(UUID memberId, UUID sessionId, Instant lastSeenAt) {
 	}
 
+	Optional<String> findLatestNotice(UUID roomId);
+
 	Optional<String> findPinnedNotice(UUID roomId);
 
 	List<RoomNoticeService.NoticeRow> listNotices(UUID roomId);

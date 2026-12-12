@@ -120,6 +120,11 @@
         ORDER BY FIELD(state, 'STUDYING', 'AWAY', 'IDLE', 'OFFLINE'), today_seconds DESC, m.id
     </select>
 
+    <select id="findLatestNotice" resultType="string">
+        SELECT body FROM room_notices WHERE room_id = #{roomId} AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC LIMIT 1
+    </select>
+
     <select id="findPinnedNotice" resultType="string">
         SELECT body FROM room_notices
         WHERE room_id = #{roomId} AND pinned = TRUE AND deleted_at IS NULL

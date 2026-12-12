@@ -282,6 +282,7 @@ export const useRoomsStore = defineStore('rooms', () => {
       studying: snapshot.studyingCount,
       achieved: snapshot.achievedCount,
       pinnedNotice: snapshot.pinnedNotice,
+      latestNotice: snapshot.latestNotice,
       sampledAt: Date.now(),
       owner: snapshot.hostNickname,
       nicknameRule: snapshot.nicknameRule,

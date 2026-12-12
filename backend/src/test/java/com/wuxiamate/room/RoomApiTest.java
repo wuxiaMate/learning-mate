@@ -571,6 +571,9 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			testClock.set(testClock.instant().plusSeconds(7));
 			assertThat(get(path, hostCookie, 200).path("data").path("seats").get(0)
 					.path("todaySeconds").asLong()).isEqualTo(10807);
+			testClock.set(original.plusSeconds(1));
+			post(hostCookie, path + "/notices", "{\"text\":\"새 소식\"}", 201);
+			assertThat(get(path, hostCookie, 200).path("data").path("latestNotice").asText()).isEqualTo("새 소식");
 			assertThat(seat.path("state").asText()).isEqualTo("STUDYING");
 			assertThat(seat.path("me").asBoolean()).isTrue();
 		} finally {
