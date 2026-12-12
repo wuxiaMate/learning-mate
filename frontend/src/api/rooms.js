@@ -92,3 +92,12 @@ export async function createRoom(request, signal) {
   const response = await client.post('/rooms', request, { signal })
   return response.data.data
 }
+
+export async function roomInvite(id, issue, signal) {
+  const response = await client.request({
+    url: '/rooms/' + id + '/invite',
+    method: issue ? 'post' : 'get',
+    signal,
+  })
+  return response.data.data
+}

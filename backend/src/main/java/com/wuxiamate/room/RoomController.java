@@ -36,6 +36,20 @@ public class RoomController {
 	private final RoomActivityService roomActivities;
 	private final RoomNoticeService roomNotices;
 	private final RoomSignalHandler signals;
+	private final RoomInviteService roomInviteService;
+
+	@GetMapping("/{roomId}/invite")
+	public ResponseEntity<ApiResponse<RoomInviteService.Invite>> invite(@LoginUser UUID userId, @PathVariable UUID roomId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(roomInviteService.current(roomId, userId)));
+	}
+
+	@PostMapping("/{roomId}/invite")
+	public ApiResponse<RoomInviteService.Invite> issue(@LoginUser UUID userId, @PathVariable UUID roomId) {
+		var invite = roomInviteService.issue(roomId, userId);
+		signals.notifyChanged(roomId);
+		return ApiResponse.ok(invite);
+	}
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,

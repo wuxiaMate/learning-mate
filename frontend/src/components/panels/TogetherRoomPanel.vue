@@ -8,6 +8,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useRoomMediaStore } from '@/stores/roomMedia'
 import { useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
+import RoomInvitePanel from './RoomInvitePanel.vue'
 import RoomActivityPanel from './RoomActivityPanel.vue'
 import RoomSeatAvatar from './RoomSeatAvatar.vue'
 import RoomSettingsForm from './RoomSettingsForm.vue'
@@ -207,6 +208,7 @@ function clock(ms) {
       </p>
     </div>
 
+    <RoomInvitePanel v-if="room.directoryOnly" :room="room" :revision="media.rosterRevision" />
     <ul class="room-seats" aria-label="수련방 자리">
       <li
         v-for="(seat, index) in seats"

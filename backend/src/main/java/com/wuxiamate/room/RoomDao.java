@@ -12,6 +12,11 @@ import org.apache.ibatis.annotations.Param;
 public interface RoomDao {
 	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category,
 			@Param("query") String query);
+
+	void saveInvite(@Param("roomId") UUID roomId, @Param("code") String code, @Param("expiresAt") Instant expiresAt);
+
+	Optional<RoomInviteService.Invite> findInvite(@Param("roomId") UUID roomId, @Param("now") Instant now);
+
 	Optional<RoomSummary> findCreated(@Param("viewerId") UUID viewerId, @Param("requestKey") UUID requestKey);
 
 	void insertRoom(Creation room);
