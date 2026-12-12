@@ -39,8 +39,8 @@ public class RoomController {
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
-			@RequestParam(required = false) RoomCategory category) {
-		List<RoomSummary> rooms = roomDao.list(userId, category);
+			@RequestParam(required = false) RoomCategory category, @RequestParam(defaultValue = "") String q) {
+		List<RoomSummary> rooms = roomDao.list(userId, category, q.strip());
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
 				.body(ApiResponse.ok(new Directory(rooms, rooms.size())));
 	}

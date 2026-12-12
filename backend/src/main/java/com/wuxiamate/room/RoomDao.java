@@ -10,7 +10,8 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface RoomDao {
-	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category);
+	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category,
+			@Param("query") String query);
 	Optional<RoomSummary> findCreated(@Param("viewerId") UUID viewerId, @Param("requestKey") UUID requestKey);
 
 	void insertRoom(Creation room);

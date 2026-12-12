@@ -42,6 +42,27 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private AccountPurgeService accountPurgeService;
 
 	@Test
+	void searchCombinesKeywordWithCategory() throws Exception {
+		String host = cookie(user());
+		String guest = cookie(user());
+		String name = "Study" + UUID.randomUUID().toString().substring(0, 8);
+		String id = postRoom(host, """
+				{"requestKey":"%s","name":"%s","category":"CODING","goalMinutes":60,
+				 "password":"0042","description":"100%% done"}
+				""".formatted(UUID.randomUUID(), name), 201).path("data").path("id").asText();
+		try {
+			assertThat(get("/api/rooms?category=CODING&q=" + name.toLowerCase(), guest, 200)
+					.path("data").path("totalCount").asInt()).isOne();
+			assertThat(get("/api/rooms?category=LANGUAGE&q=" + name, guest, 200)
+					.path("data").path("totalCount").asInt()).isZero();
+		} finally {
+			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
+			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);
+		}
+	}
+
+	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
 		var host = user();
 		String cookie = cookie(host);

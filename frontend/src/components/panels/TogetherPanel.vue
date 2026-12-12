@@ -23,8 +23,15 @@ onScopeDispose(() => entryController.abort())
 
 rooms.leave()
 
+const search = ref('')
+const query = ref('')
+watch(search, (value, _, cleanup) => {
+  const timer = setTimeout(() => (query.value = value.trim()), 250)
+  cleanup(() => clearTimeout(timer))
+})
+
 watch(
-  [category, retry],
+  [category, retry, query],
   async ([requestedCategory], _, onCleanup) => {
     const controller = new AbortController()
     onCleanup(() => controller.abort())
@@ -33,7 +40,7 @@ watch(
     list.value = []
     total.value = 0
     try {
-      const directory = await listRooms(requestedCategory, controller.signal)
+      const directory = await listRooms(requestedCategory, controller.signal, query.value)
       if (controller.signal.aborted) return
       list.value = directory.rooms
       total.value = directory.totalCount
@@ -98,6 +105,15 @@ function isFull(room) {
         + 방 만들기
       </button>
     </header>
+    <div class="room-tools">
+      <input
+        v-model="search"
+        type="search"
+        maxlength="100"
+        aria-label="방 검색"
+        placeholder="방 이름 또는 소개 검색"
+      />
+    </div>
     <div class="room-categories" role="group" aria-label="카테고리">
       <button
         type="button"
@@ -157,7 +173,11 @@ function isFull(room) {
       {{ error }} <button type="button" class="quiet-button" @click="retry++">다시 시도</button>
     </div>
     <p v-else-if="!list.length" class="hint">
-      이 카테고리에는 아직 방이 없어요. 첫 방을 만들어 보세요.
+      {{
+        query
+          ? '검색 결과가 없어요. 검색어나 카테고리를 바꿔 보세요.'
+          : '이 카테고리에는 아직 방이 없어요. 첫 방을 만들어 보세요.'
+      }}
     </p>
   </section>
 </template>

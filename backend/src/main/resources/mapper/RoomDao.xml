@@ -20,6 +20,9 @@
         <if test="category != null">
             AND r.category = #{category}
         </if>
+        <if test="query != null and query != ''">
+            AND (LOCATE(LOWER(#{query}), LOWER(r.name)) > 0 OR LOCATE(LOWER(#{query}), LOWER(r.description)) > 0)
+        </if>
         ORDER BY r.created_at DESC, r.id DESC
     </select>
     <select id="findCreated" resultType="com.wuxiamate.room.RoomSummary">
