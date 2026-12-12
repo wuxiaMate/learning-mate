@@ -21,11 +21,10 @@ const entryError = ref('')
 const entryController = new AbortController()
 onScopeDispose(() => entryController.abort())
 
-rooms.leave()
-
 const search = ref('')
 const query = ref('')
 const invite = ref(sessionStorage.getItem('room-invite') || '')
+let restore = !invite.value
 watch(search, (value, _, cleanup) => {
   const timer = setTimeout(() => (query.value = value.trim()), 250)
   cleanup(() => clearTimeout(timer))
@@ -40,6 +39,7 @@ onMounted(() => {
 
 async function openInvite() {
   if (joining.value) return
+  restore = false
   joining.value = true
   entryError.value = ''
   try {
@@ -78,6 +78,13 @@ watch(
       if (controller.signal.aborted) return
       list.value = directory.rooms
       total.value = directory.totalCount
+      if (restore) {
+        restore = false
+        const current = directory.rooms.find(
+          (room) => room.member && room.id === directory.activeRoomId,
+        )
+        if (current) await enterRoom(current)
+      }
     } catch (cause) {
       if (!controller.signal.aborted)
         error.value = errorMessage(cause, '방 목록을 불러오지 못했어요.')
@@ -110,6 +117,10 @@ async function enterRoom(room) {
     } finally {
       joining.value = false
     }
+    return
+  }
+  if (entryRoom.directoryOnly) {
+    yard.openPanel('together-join', { key: room.id })
     return
   }
   const seat = rooms.myProfile(entryRoom)

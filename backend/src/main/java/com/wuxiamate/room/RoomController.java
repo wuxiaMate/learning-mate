@@ -62,7 +62,8 @@ public class RoomController {
 			@RequestParam(required = false) RoomCategory category, @RequestParam(defaultValue = "") String q) {
 		List<RoomSummary> rooms = roomDao.list(userId, category, q.strip());
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-				.body(ApiResponse.ok(new Directory(rooms, rooms.size())));
+				.body(ApiResponse.ok(new Directory(rooms, rooms.size(),
+						roomDao.findActiveParticipation(userId).map(RoomDao.ActiveParticipation::roomId).orElse(null))));
 	}
 
 	@PostMapping
@@ -183,6 +184,6 @@ public class RoomController {
 				.body(ApiResponse.ok(roomActivities.recent(roomId, userId, beforeId, size)));
 	}
 
-	public record Directory(List<RoomSummary> rooms, int totalCount) {
+	public record Directory(List<RoomSummary> rooms, int totalCount, UUID activeRoomId) {
 	}
 }

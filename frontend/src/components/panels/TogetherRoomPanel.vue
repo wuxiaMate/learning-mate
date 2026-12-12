@@ -181,7 +181,13 @@ function clock(ms) {
   <div v-else-if="loadError" class="hint" role="alert">
     {{ loadError }}
     <button type="button" class="quiet-button" @click="loadSnapshot()">다시 시도</button>
-    <button type="button" class="quiet-button" @click="yard.openPanel('together')">문파로</button>
+    <button
+      type="button"
+      class="quiet-button"
+      @click="yard.openPanel('together', { directory: true })"
+    >
+      문파로
+    </button>
   </div>
   <div v-else-if="room" class="room-view">
     <button
