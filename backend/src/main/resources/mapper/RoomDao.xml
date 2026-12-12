@@ -72,6 +72,23 @@
         WHERE r.id = #{roomId} AND r.status = 'OPEN'
     </select>
 
+    <sql id="liveStudies">
+        FROM room_participations p
+        JOIN focus_sessions f ON f.active_user_id = p.present_user_id
+    </sql>
+    <select id="listLiveSessions" resultType="com.wuxiamate.room.RoomDao$LiveSession">
+        SELECT p.member_id, f.id AS session_id, f.last_seen_at
+        <include refid="liveStudies"/>
+        WHERE p.room_id = #{roomId}
+    </select>
+    <select id="listLiveEvents" resultMap="com.wuxiamate.focus.dao.SessionEventDao.sessionEvent">
+        SELECT e.*
+        <include refid="liveStudies"/>
+        JOIN session_events e ON e.session_id = f.id
+        WHERE p.room_id = #{roomId}
+        ORDER BY e.session_id, e.seq
+    </select>
+
     <select id="listSeats" resultType="com.wuxiamate.room.RoomSnapshot$Seat">
         SELECT m.id, m.nickname, m.status_message, m.user_id = r.host_id AS host, m.user_id = #{viewerId} AS me,
                CASE WHEN p.video_consented_at IS NOT NULL THEN m.display_mode ELSE 'PET' END AS display_mode,

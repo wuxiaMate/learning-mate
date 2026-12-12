@@ -21,6 +21,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+import com.wuxiamate.focus.service.FocusStateChanged;
 import com.wuxiamate.global.constant.SessionConst;
 import com.wuxiamate.global.time.AppTime;
 
@@ -185,6 +186,15 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 			if (peer.identity.userId().equals(withdrawal.userId())) terminate(peer, CloseStatus.POLICY_VIOLATION);
 		}
 		withdrawal.roomIds().forEach(this::broadcast);
+	}
+
+	/** 1. 수련 트랜잭션 커밋 후 같은 방에 연결된 멤버에게만 갱신 요청 */
+	@TransactionalEventListener
+	void focusChanged(FocusStateChanged change) {
+		peers.values().stream().filter(peer -> peer.identity.userId().equals(change.userId()))
+				.map(peer -> peer.identity.roomId()).distinct().forEach(room ->
+						peers.values().stream().filter(peer -> room.equals(peer.identity.roomId()))
+								.forEach(peer -> send(peer, Map.of("type", "focus"))));
 	}
 
 	void notifyChanged(UUID roomId) {

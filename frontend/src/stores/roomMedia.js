@@ -22,6 +22,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   const error = ref('')
   const rosterRevision = ref(0)
   const connectionState = ref('idle')
+  const focusRevision = ref(0)
   const peers = new Map()
   let socket
   let memberId
@@ -236,6 +237,8 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         rosterRevision.value++
       } else if (message.type === 'signal') {
         receiveSignal(message.from, message.payload, message.receiving)
+      } else if (message.type === 'focus') {
+        focusRevision.value++
       } else if (message.type === 'error' && message.code === 'CAMERA_REQUIRED') {
         stopCamera()
         error.value = '영상 공유 동의를 다시 확인해 주세요.'
@@ -284,6 +287,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     localStream,
     error,
     rosterRevision,
+    focusRevision,
     connectionState,
     connect,
     disconnect,

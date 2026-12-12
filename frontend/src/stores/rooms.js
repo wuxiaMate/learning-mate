@@ -7,7 +7,7 @@ import { ROOM_CATEGORY_LABELS } from '@/api/rooms'
  * 문파 합동 수련방 (그룹 스터디)
  * - 방 이름·비밀번호(선택)·카테고리·하루 목표·최대 30명·소개·공지·닉네임 규칙
  * - 입장 시 방 안 닉네임·상태 메시지·자리 모습(카메라 또는 영물) 설정
- * - TODO(API 연결): 방 API가 생기기 전까지 예시 방과 멤버를 메모리에서만 다룸
+ * - 서버 수련방과 기존 화면 예시를 구분하고 멤버별 순공 조회 시각을 보관
  */
 export const ROOM_CAPACITY_MAX = 30
 export const ROOM_STATUS_MAX = 30
@@ -282,6 +282,7 @@ export const useRoomsStore = defineStore('rooms', () => {
       studying: snapshot.studyingCount,
       achieved: snapshot.achievedCount,
       pinnedNotice: snapshot.pinnedNotice,
+      sampledAt: Date.now(),
       owner: snapshot.hostNickname,
       nicknameRule: snapshot.nicknameRule,
       passwordProtected: snapshot.room.passwordProtected,

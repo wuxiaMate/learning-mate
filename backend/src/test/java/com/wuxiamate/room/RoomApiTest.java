@@ -555,14 +555,22 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			var end = Instant.parse("2026-12-10T17:00:00Z");
 			UUID finished = session(host, 1, "ENDED", start, end);
 			segment(finished, 1, "FOCUS", start, end);
-			session(host, 2, "ACTIVE", end, null);
+			var active = session(host, 2, "ACTIVE", end, null);
+			jdbcTemplate.update("UPDATE focus_sessions SET last_seen_at = ? WHERE id = ?", utc(testClock.instant()), active.toString());
+			jdbcTemplate.update("""
+					INSERT INTO session_events (id, session_id, event_id, seq, type, source, occurred_at, created_at)
+					VALUES (UUID(), ?, UUID(), 1, 'START', 'USER', ?, ?)
+					""", active.toString(), utc(end), utc(end));
 
 			var data = get(path, hostCookie, 200).path("data");
 			assertThat(data.path("pinnedNotice").asText()).isEqualTo("고정 공지");
 			assertThat(data.path("studyingCount").asInt()).isEqualTo(1);
 			assertThat(data.path("achievedCount").asInt()).isEqualTo(1);
 			var seat = data.path("seats").get(0);
-			assertThat(seat.path("todaySeconds").asLong()).isEqualTo(7200);
+			assertThat(seat.path("todaySeconds").asLong()).isEqualTo(10800);
+			testClock.set(testClock.instant().plusSeconds(7));
+			assertThat(get(path, hostCookie, 200).path("data").path("seats").get(0)
+					.path("todaySeconds").asLong()).isEqualTo(10807);
 			assertThat(seat.path("state").asText()).isEqualTo("STUDYING");
 			assertThat(seat.path("me").asBoolean()).isTrue();
 		} finally {

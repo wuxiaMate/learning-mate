@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,7 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	private final SessionEventDao sessionEventDao;
 	private final PlanDao planDao;
 	private final AppTime appTime;
+	private final ApplicationEventPublisher focusEvents;
 	private final SessionResultService sessionResultService;
 
 	@Transactional(readOnly = true)
@@ -108,6 +110,7 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 			throw ex;
 		}
 		sessionEventDao.insert(SessionEvent.start(session));
+		focusEvents.publishEvent(new FocusStateChanged(userId));
 		return new StartResult(session, true);
 	}
 }

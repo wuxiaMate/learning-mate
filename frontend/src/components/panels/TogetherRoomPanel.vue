@@ -20,7 +20,7 @@ const media = useRoomMediaStore()
 const yard = useYardStore()
 
 const HOUR = 3_600_000
-const STATE_ORDER = { studying: 0, away: 1, idle: 2, offline: 3 }
+const STATE_ORDER = { studying: 0, away: 1, idle: 2, disconnecting: 3, offline: 4 }
 const STATE_LABELS = {
   studying: '수련 중',
   away: '자리 비움',
@@ -46,13 +46,17 @@ onScopeDispose(() => controller.abort())
 
 async function loadSnapshot(background = false) {
   const request = ++snapshotRequest
-  if (!background) {
+  if (!background || loading.value) {
     loading.value = true
     loadError.value = ''
   }
   try {
     const snapshot = await getRoomSnapshot(props.itemKey, controller.signal)
-    if (!controller.signal.aborted && request === snapshotRequest) rooms.applySnapshot(snapshot)
+    if (!controller.signal.aborted && request === snapshotRequest) {
+      loadError.value = ''
+      rooms.applySnapshot(snapshot)
+      now.value = Date.now()
+    }
   } catch (cause) {
     if (!controller.signal.aborted && request === snapshotRequest && (!background || loading.value))
       loadError.value = errorMessage(cause, '수련방 정보를 불러오지 못했어요.')
@@ -61,27 +65,46 @@ async function loadSnapshot(background = false) {
   }
 }
 
+const now = ref(Date.now())
+let tick
+let resync
 onMounted(() => {
-  if (room.value?.directoryOnly) loadSnapshot()
+  if (!room.value?.directoryOnly) return
+  loadSnapshot()
+  tick = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+  resync = setInterval(() => {
+    if (!document.hidden && !loading.value) loadSnapshot(true)
+  }, 15000)
+})
+onScopeDispose(() => {
+  clearInterval(tick)
+  clearInterval(resync)
 })
 
-watch(
-  () => media.rosterRevision,
-  () => {
-    if (room.value?.id === media.roomId) loadSnapshot(true)
-  },
-)
+watch([() => media.rosterRevision, () => media.focusRevision], () => {
+  if (room.value?.id === media.roomId) loadSnapshot(true)
+})
 
 /**
  * 자리 목록
- * 1. 내 자리 오늘 순공은 수련록의 오늘 순공으로 표시
- * 2. 수련 중 → 자리 비움 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
+ * 1. 서버의 순공에 현재 집중 중인 자리만 경과 시간을 더하고 자정에 초기화
+ * 2. 수련 중 → 자리 비움 → 오늘 아직 → 연결 끊김 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
  * 3. 정원까지 남은 자리는 빈 책상으로 채움
  */
 const seats = computed(() => {
   if (!room.value) return []
   const members = room.value.directoryOnly
     ? room.value.members
+        .map((seat) => {
+          const midnight = Math.floor((now.value + 9 * HOUR) / (24 * HOUR)) * 24 * HOUR - 9 * HOUR
+          const sampled = room.value.sampledAt ?? now.value
+          const base = sampled < midnight ? 0 : seat.today
+          const elapsed = Math.min(30000, Math.max(0, now.value - Math.max(midnight, sampled)))
+          return { ...seat, today: base + (seat.state === 'studying' ? elapsed : 0) }
+        })
+        .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.today - a.today)
     : room.value.members
         .map((item) =>
           item.me ? { ...item, today: Math.max(item.today, journal.overview().duration) } : item,
@@ -98,10 +121,8 @@ const studying = computed(() =>
     ? room.value.studying
     : seats.value.filter((item) => item?.state === 'studying').length,
 )
-const achieved = computed(() =>
-  room.value?.directoryOnly
-    ? room.value.achieved
-    : seats.value.filter((item) => item && item.today >= room.value.goalHours * HOUR).length,
+const achieved = computed(
+  () => seats.value.filter((item) => item && item.today >= room.value.goalHours * HOUR).length,
 )
 const mine = computed(() => rooms.myProfile(room.value))
 const candidates = computed(() => room.value?.members.filter((seat) => !seat.me) ?? [])

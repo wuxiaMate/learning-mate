@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.wuxiamate.focus.dto.SessionEvent;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -37,6 +39,12 @@ public interface RoomDao {
 
 	List<RoomSnapshot.Seat> listSeats(@Param("roomId") UUID roomId, @Param("viewerId") UUID viewerId,
 			@Param("from") Instant from, @Param("to") Instant to);
+
+	List<LiveSession> listLiveSessions(UUID roomId);
+	List<SessionEvent> listLiveEvents(UUID roomId);
+
+	record LiveSession(UUID memberId, UUID sessionId, Instant lastSeenAt) {
+	}
 
 	Optional<String> findPinnedNotice(UUID roomId);
 
