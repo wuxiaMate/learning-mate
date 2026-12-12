@@ -17,6 +17,9 @@ public interface RoomDao {
 
 	Optional<RoomInviteService.Invite> findInvite(@Param("roomId") UUID roomId, @Param("now") Instant now);
 
+	Optional<RoomSummary> resolveInvite(@Param("viewerId") UUID viewerId, @Param("code") String code,
+			@Param("now") Instant now);
+
 	Optional<RoomSummary> findCreated(@Param("viewerId") UUID viewerId, @Param("requestKey") UUID requestKey);
 
 	void insertRoom(Creation room);

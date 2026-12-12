@@ -101,3 +101,8 @@ export async function roomInvite(id, issue, signal) {
   })
   return response.data.data
 }
+
+export async function resolveInvite(code, signal) {
+  const response = await client.get('/rooms/invite', { params: { code }, signal })
+  return response.data.data
+}

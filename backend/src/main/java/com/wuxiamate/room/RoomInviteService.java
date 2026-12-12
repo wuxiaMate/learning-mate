@@ -3,6 +3,7 @@ package com.wuxiamate.room;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -43,6 +44,14 @@ public class RoomInviteService {
 		var expiresAt = appTime.now().truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.DAYS);
 		roomDao.saveInvite(roomId, code.toString(), expiresAt);
 		return new Invite(code.toString(), expiresAt);
+	}
+
+	/** 1. 코드 정규화 및 유효 기간 확인 후 공개 목록과 같은 방 요약만 반환 */
+	@Transactional(readOnly = true)
+	public RoomSummary resolve(String input, UUID userId) {
+		String code = input.strip().replace("-", "").toUpperCase(Locale.ROOT);
+		if (!code.matches("[A-Z2-9]{12}")) throw missing();
+		return roomDao.resolveInvite(userId, code, appTime.now()).orElseThrow(RoomInviteService::missing);
 	}
 
 	private static BusinessException missing() {

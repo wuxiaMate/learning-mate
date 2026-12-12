@@ -1,7 +1,7 @@
 <script setup>
 // 문파: 카테고리로 방을 고르고, 방마다 하루 목표·인원·수련 중 인원·잠금 여부를 보여 줌
-import { onScopeDispose, ref, watch } from 'vue'
-import { ROOM_CATEGORY_LABELS, joinRoom, listRooms } from '@/api/rooms'
+import { onMounted, onScopeDispose, ref, watch } from 'vue'
+import { ROOM_CATEGORY_LABELS, joinRoom, listRooms, resolveInvite } from '@/api/rooms'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useRoomsStore } from '@/stores/rooms'
@@ -25,10 +25,44 @@ rooms.leave()
 
 const search = ref('')
 const query = ref('')
+const invite = ref(sessionStorage.getItem('room-invite') || '')
 watch(search, (value, _, cleanup) => {
   const timer = setTimeout(() => (query.value = value.trim()), 250)
   cleanup(() => clearTimeout(timer))
 })
+
+onMounted(() => {
+  if (invite.value) {
+    sessionStorage.removeItem('room-invite')
+    openInvite()
+  }
+})
+
+async function openInvite() {
+  if (joining.value) return
+  joining.value = true
+  entryError.value = ''
+  try {
+    let code = invite.value.trim()
+    if (/^https?:/i.test(code)) code = new URL(code).searchParams.get('invite') || ''
+    const room = await resolveInvite(code, entryController.signal)
+    if (entryController.signal.aborted) return
+    if (isFull(room)) {
+      entryError.value = '이미 정원이 찬 방이에요.'
+      return
+    }
+    joining.value = false
+    await enterRoom(room)
+  } catch (cause) {
+    if (!entryController.signal.aborted)
+      entryError.value =
+        cause.response?.status === 404 || cause instanceof TypeError
+          ? '유효하지 않거나 만료된 초대예요. 코드를 다시 확인해 주세요.'
+          : errorMessage(cause, '초대를 확인하지 못했어요.')
+  } finally {
+    joining.value = false
+  }
+}
 
 watch(
   [category, retry, query],
@@ -113,6 +147,17 @@ function isFull(room) {
         aria-label="방 검색"
         placeholder="방 이름 또는 소개 검색"
       />
+      <form @submit.prevent="openInvite">
+        <input
+          v-model="invite"
+          aria-label="초대 코드 또는 링크"
+          placeholder="초대 코드 또는 링크"
+          maxlength="500"
+        />
+        <button class="quiet-button" type="submit" :disabled="joining || !invite.trim()">
+          초대로 입장
+        </button>
+      </form>
     </div>
     <div class="room-categories" role="group" aria-label="카테고리">
       <button

@@ -51,6 +51,12 @@ public class RoomController {
 		return ApiResponse.ok(invite);
 	}
 
+	@GetMapping("/invite")
+	public ResponseEntity<ApiResponse<RoomSummary>> resolve(@LoginUser UUID userId, @RequestParam String code) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(roomInviteService.resolve(code, userId)));
+	}
+
 	@GetMapping
 	public ResponseEntity<ApiResponse<Directory>> list(@LoginUser UUID userId,
 			@RequestParam(required = false) RoomCategory category, @RequestParam(defaultValue = "") String q) {

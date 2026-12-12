@@ -42,7 +42,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	private AccountPurgeService accountPurgeService;
 
 	@Test
-	void searchCombinesKeywordWithCategory() throws Exception {
+	void invitationIsTemporaryAndSearchPreservesEntryChecks() throws Exception {
 		String host = cookie(user());
 		String guest = cookie(user());
 		String name = "Study" + UUID.randomUUID().toString().substring(0, 8);
@@ -50,12 +50,28 @@ class RoomApiTest extends FocusDataApiTestSupport {
 				{"requestKey":"%s","name":"%s","category":"CODING","goalMinutes":60,
 				 "password":"0042","description":"100%% done"}
 				""".formatted(UUID.randomUUID(), name), 201).path("data").path("id").asText();
+		String path = "/api/rooms/" + id;
+		String issue = path + "/invite";
+		String resolve = "/api/rooms/invite?code=";
+		Instant original = testClock.instant();
 		try {
 			assertThat(get("/api/rooms?category=CODING&q=" + name.toLowerCase(), guest, 200)
 					.path("data").path("totalCount").asInt()).isOne();
 			assertThat(get("/api/rooms?category=LANGUAGE&q=" + name, guest, 200)
 					.path("data").path("totalCount").asInt()).isZero();
+			get(issue, guest, 404);
+			post(guest, issue, "{}", 403);
+			String code = post(host, issue, "{}", 200).path("data").path("code").asText();
+			assertThat(code).hasSize(12);
+			assertThat(get(resolve + code.toLowerCase(), guest, 200).path("data").path("id").asText()).isEqualTo(id);
+			post(guest, path + "/participations", "{\"password\":\"1111\"}", 403);
+			String next = post(host, issue, "{}", 200).path("data").path("code").asText();
+			get(resolve + code, guest, 404);
+			get(resolve + next, guest, 200);
+			testClock.set(original.plus(1, ChronoUnit.DAYS));
+			get(resolve + next, guest, 404);
 		} finally {
+			testClock.set(original);
 			jdbcTemplate.update("DELETE FROM room_activity_logs WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM room_members WHERE room_id = ?", id);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id = ?", id);

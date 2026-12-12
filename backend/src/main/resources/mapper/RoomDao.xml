@@ -32,6 +32,11 @@
         SELECT invite_code AS code, invite_expires_at AS expires_at FROM study_rooms
         WHERE id = #{roomId} AND status = 'OPEN' AND invite_expires_at > #{now}
     </select>
+    <select id="resolveInvite" resultType="com.wuxiamate.room.RoomSummary">
+        <include refid="directoryColumns"/>
+        FROM study_rooms r
+        WHERE r.status = 'OPEN' AND r.invite_code = #{code} AND r.invite_expires_at > #{now}
+    </select>
     <select id="findCreated" resultType="com.wuxiamate.room.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r

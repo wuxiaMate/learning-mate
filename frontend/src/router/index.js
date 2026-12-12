@@ -59,6 +59,12 @@ const router = createRouter({
 
 // requiresAuth가 설정된 화면에 들어가기 전에 /me로 세션을 확인해요.
 router.beforeEach(async (to) => {
+  if (to.name === 'yard' && typeof to.query.invite === 'string') {
+    sessionStorage.setItem('room-invite', to.query.invite.slice(0, 64))
+    const query = { ...to.query }
+    delete query.invite
+    return { name: 'yard', query, replace: true }
+  }
   if (!to.meta.requiresAuth) return
 
   try {
