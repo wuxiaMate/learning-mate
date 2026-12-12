@@ -316,6 +316,9 @@ function clock(ms) {
         그만두기 확인
       </button>
     </div>
+    <p v-if="room.directoryOnly" class="hint">
+      창을 닫아도 자리는 유지돼요. 문파로 나가면 접속만 종료되고, 방을 그만두면 멤버에서 빠져요.
+    </p>
     <footer class="room-footer">
       <p v-if="mine">
         내 자리 <strong>{{ mine.nickname }}</strong>

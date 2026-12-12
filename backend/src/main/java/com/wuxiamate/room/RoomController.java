@@ -110,6 +110,7 @@ public class RoomController {
 	public ResponseEntity<Void> leave(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@RequestParam(required = false) UUID participationId) {
 		roomAdministration.leave(roomId, userId, participationId);
+		signals.notifyChanged(roomId);
 		return ResponseEntity.noContent().build();
 	}
 
@@ -125,6 +126,7 @@ public class RoomController {
 	public ResponseEntity<Void> quit(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@RequestParam(required = false) UUID memberId) {
 		roomAdministration.quit(roomId, userId, memberId);
+		signals.notifyChanged(roomId);
 		return ResponseEntity.noContent().build();
 	}
 
