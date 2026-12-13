@@ -116,3 +116,9 @@ QuestClaimTest 6건, Playwright 5건 통과. 다른 회원·미인증 조회와 
 QuestClaimTest 7건, 캐릭터 Playwright 통과. 전날 수련 보상 300과 오늘 수령한 주간 보상 60은 누적 360, 오늘 60으로 구분되고 다음 날은 0이었다.
 
 [UserGrowthDao.java](FC-YD-100-006/UserGrowthDao.java.md) · [GrowthService.java](FC-YD-100-006/GrowthService.java.md) · [QuestService.java](FC-YD-100-006/QuestService.java.md) · [UserGrowthDao.xml](FC-YD-100-006/UserGrowthDao.xml.md) · [QuestClaimTest.java](FC-YD-100-006/QuestClaimTest.java.md) · [quests.spec.js](FC-YD-100-006/quests.spec.js.md) · [support.js](FC-YD-100-006/support.js.md) · [PlanBoard.vue](FC-YD-100-006/PlanBoard.vue.md)
+
+### FC-GR-100-002 · 성장 단계와 동작을 실시간 내공에 연결
+
+Playwright 성장 테스트 통과. 880에서 900으로 오르면 1.9단계와 세 동작, 다음 단계까지 100이 표시된다. 최고 단계도 다음 경지 없이 렌더링했다.
+
+[quests.spec.js](FC-GR-100-002/quests.spec.js.md) · [GrowthPanel.vue](FC-GR-100-002/GrowthPanel.vue.md)

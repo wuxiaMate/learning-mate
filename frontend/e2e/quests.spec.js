@@ -87,3 +87,20 @@ test('수령 후와 새로고침 후 캐릭터 내공이 같아요', async ({ pa
     await expect(page.locator('.yard-character-info progress')).toHaveAttribute('value', '1000')
   }
 })
+
+test('수령으로 성장 단계와 익힌 동작이 바뀌고 최고 단계도 표시해요', async ({ page }) => {
+  const api = await enterYard(page)
+  api.growth.innerPower = 880
+  await openFromNav(page, '퀘스트')
+  await panel(page).locator('.quest-claim').click()
+  await expect(page.locator('.yard-stage')).toHaveText('1.9단계')
+  await page.keyboard.press('Escape')
+  await page.locator('.yard-character-status').click()
+  await expect(panel(page).locator('#growth-current')).toContainText('1.9단계')
+  await expect(panel(page).locator('[data-motion]')).toHaveCount(3)
+  await expect(panel(page).locator('.growth-next')).toContainText('2단계까지 100')
+  api.growth.innerPower = 120000
+  await page.reload()
+  await page.locator('.yard-character-status').click()
+  await expect(panel(page).locator('.growth-next')).toContainText('최고 단계')
+})
