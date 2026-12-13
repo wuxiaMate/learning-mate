@@ -28,10 +28,16 @@ const lockDialog = ref(null)
 const lockTitle = useId()
 const page = computed(() => HERO_STORY[index.value])
 
+/**
+ * 1. 이야기 속 이름 자리에 현재 회원 무호 대입
+ */
 function fill(text) {
   return text.replaceAll('{name}', nickname.value)
 }
 
+/**
+ * 1. 장면별 배경 이미지와 위치·크기 조합
+ */
 function cutStyle(cut) {
   return {
     backgroundImage: `url(${pictures[cut.image]})`,
@@ -70,11 +76,17 @@ async function go(step) {
   index.value = target
 }
 
+/**
+ * 1. 잠금 안내 창 닫기 및 대상 초기화
+ */
 function closeLock() {
   lockDialog.value?.close()
   locked.value = null
 }
 
+/**
+ * 1. 잠금 안내 종료 후 수련 준비 화면 열기
+ */
 function train() {
   closeLock()
   yard.openPanel('prepare')

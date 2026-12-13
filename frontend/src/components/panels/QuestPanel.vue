@@ -23,6 +23,11 @@ let generation = 0
 let request
 let timer
 
+/**
+ * 1. 기존 요청과 만료 타이머 취소
+ * 2. 현재 회원의 최신 응답만 반영하고 서버 자정에 재조회 예약
+ * 3. 실패 시 재시도 안내 표시
+ */
 async function refresh() {
   clearTimeout(timer)
   request?.abort()
@@ -42,6 +47,11 @@ async function refresh() {
   }
 }
 
+/**
+ * 1. 같은 항목의 중복 요청 차단 후 기간과 코드 전송
+ * 2. 최초 지급에만 승급 표시, 계정이 바뀌면 이전 화면 갱신 생략
+ * 3. 응답 유실 시 성장과 목록 재조회
+ */
 async function claim(quest) {
   if (pending.value.has(quest.id)) return
   const owner = auth.user?.id
@@ -56,7 +66,7 @@ async function claim(quest) {
     if (result.granted && result.promotion) {
       promotion.value = REALMS.find((realm) => realm.code === result.promotion)?.name
     }
-    notice.value = result.granted ? `내공 +${result.reward}을 받았어요.` : '이미 받은 보상이에요.'
+    notice.value = result.granted ? `내공 ${result.reward} 획득!` : '이미 받은 보상이에요.'
   } catch (cause) {
     if (auth.user?.id === owner) growth.refresh()
     if (session === generation) notice.value = errorMessage(cause, '수령 결과를 확인해 주세요.')
@@ -68,6 +78,9 @@ async function claim(quest) {
   }
 }
 
+/**
+ * 1. 로그인한 회원의 탭이 다시 보이면 목록 재조회
+ */
 function resume() {
   if (!document.hidden && auth.user) refresh()
 }

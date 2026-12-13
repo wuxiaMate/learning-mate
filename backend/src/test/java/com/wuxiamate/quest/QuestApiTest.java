@@ -8,9 +8,18 @@ import org.junit.jupiter.api.Test;
 
 import com.wuxiamate.support.FocusDataApiTestSupport;
 
+/** 회원·기간별 조회 응답 검증 */
 class QuestApiTest extends FocusDataApiTestSupport {
 	private final Instant monday = Instant.parse("2026-12-06T15:00:00Z");
 
+	// ------------------------------------------------------------
+	// 1. 일일과 주간 조회
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 본인 두 세션의 동일 목록과 메모 비공개 검증
+	 * 2. 미인증과 다른 회원의 진행도 접근 차단 확인
+	 */
 	@Test
 	void servesOnlyMyFourQuestsAcrossDevices() throws Exception {
 		testClock.set(monday);
@@ -31,6 +40,7 @@ class QuestApiTest extends FocusDataApiTestSupport {
 		assertThat(other.path("data").path("daily").toString()).doesNotContain("CLAIMABLE");
 	}
 
+	/** 1. 가입일부터 일요일까지 추첨 유지 후 다음 월요일 후보 초기화 검사 */
 	@Test
 	void keepsFirstWeekPoolUntilNextMonday() throws Exception {
 		for (int day : new int[]{0, 3, 6}) {

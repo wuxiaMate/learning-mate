@@ -1,5 +1,4 @@
 <script setup>
-// 저장된 수련 이름·과목·시험·메모를 수정해요.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { editRecord } from '@/api/records'
@@ -34,10 +33,18 @@ let active = true
 onMounted(() => nameInput.value?.focus())
 onBeforeUnmount(() => (active = false))
 
+/**
+ * 1. 이름 재입력 시 기존 유효성 오류 해제
+ */
 function onInput(event) {
   if (event.target.name === 'name') event.target.setCustomValidity('')
 }
 
+/**
+ * 1. 수련 이름과 메모 길이를 확인하고 과목 연결
+ * 2. 서버 기록은 변경된 메모만 포함해 저장, 기존 기기 기록은 로컬 처리
+ * 3. 저장 실패 시 오류 안내 후 잠금 해제
+ */
 async function submit() {
   if (saving.value) return
   const current = record.value

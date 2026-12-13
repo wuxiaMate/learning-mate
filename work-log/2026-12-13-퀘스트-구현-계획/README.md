@@ -158,3 +158,9 @@ RankingApiTest와 RankingRewardEvidenceTest 7건 통과. 지급 전 발행한 �
 QuestProgressTest와 QuestClaimTest 11건 통과. 월요일 0시 직전·정각·이후 회차와 주간 입장·지급 날짜를 구분했다.
 
 [QuestProgressTest.java](FC-CM-000-007/QuestProgressTest.java.md)
+
+### 선언부-주석 · 퀘스트와 수련록·성장 연동 흐름의 선언부 주석 정리
+
+서버 테스트 44건과 프론트 단위 107건, 빌드·ESLint·Oxlint 통과. 규칙에 맞춰 처리 순서와 실패 조건을 선언 앞에 두고 의존성 이름을 타입에 맞췄다. 수령 안내 문구도 다듬었다.
+
+[EditTrainingRecordRequest.java](선언부-주석/EditTrainingRecordRequest.java.md) · [TrainingRecord.java](선언부-주석/TrainingRecord.java.md) · [GrowthController.java](선언부-주석/GrowthController.java.md) · [GrowthService.java](선언부-주석/GrowthService.java.md) · [SessionRewardService.java](선언부-주석/SessionRewardService.java.md) · [QuestController.java](선언부-주석/QuestController.java.md) · [QuestDao.java](선언부-주석/QuestDao.java.md) · [ClaimRequest.java](선언부-주석/ClaimRequest.java.md) · [ClaimResult.java](선언부-주석/ClaimResult.java.md) · [QuestBoard.java](선언부-주석/QuestBoard.java.md) · [QuestMetric.java](선언부-주석/QuestMetric.java.md) · [QuestPeriod.java](선언부-주석/QuestPeriod.java.md) · [QuestCatalog.java](선언부-주석/QuestCatalog.java.md) · [QuestProgress.java](선언부-주석/QuestProgress.java.md) · [QuestService.java](선언부-주석/QuestService.java.md) · [TrainingRecordApiTest.java](선언부-주석/TrainingRecordApiTest.java.md) · [QuestApiTest.java](선언부-주석/QuestApiTest.java.md) · [QuestClaimTest.java](선언부-주석/QuestClaimTest.java.md) · [QuestProgressTest.java](선언부-주석/QuestProgressTest.java.md) · [QuestCatalogTest.java](선언부-주석/QuestCatalogTest.java.md) · [RankingApiTest.java](선언부-주석/RankingApiTest.java.md) · [support.js](선언부-주석/support.js.md) · [quests.js](선언부-주석/api-quests.js.md) · [GrowthPanel.vue](선언부-주석/GrowthPanel.vue.md) · [HeroStoryPanel.vue](선언부-주석/HeroStoryPanel.vue.md) · [QuestPanel.vue](선언부-주석/QuestPanel.vue.md) · [RecordEditForm.vue](선언부-주석/RecordEditForm.vue.md) · [CharacterStatus.vue](선언부-주석/CharacterStatus.vue.md) · [quests.js](선언부-주석/lib-quests.js.md) · [growth.js](선언부-주석/growth.js.md)

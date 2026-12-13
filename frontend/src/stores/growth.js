@@ -21,7 +21,9 @@ export const useGrowthStore = defineStore('growth', () => {
     { flush: 'sync' },
   )
 
-  // 늦게 도착한 조회나 동시 수령 응답으로 새 잔액을 덮어쓰지 않는다.
+  /**
+   * 1. 회원 식별자가 일치하고 최신 버전인 성장 정보만 반영
+   */
   function apply(id, value) {
     if (!id || auth.user?.id !== id || !value) return
     if (!summary.value || value.version >= summary.value.version) {
@@ -30,6 +32,10 @@ export const useGrowthStore = defineStore('growth', () => {
     }
   }
 
+  /**
+   * 1. 로그인 회원 성장 조회, 이전 요청 응답 폐기
+   * 2. 최신 요청 실패 시 재시도 상태 표시
+   */
   async function refresh() {
     const id = auth.user?.id
     if (!id) return

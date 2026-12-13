@@ -34,7 +34,7 @@ public class SessionRewardService {
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionRewardDao rewardDao;
-	private final GrowthService growth;
+	private final GrowthService growthService;
 	private final AppTime appTime;
 
 	// ------------------------------------------------------------
@@ -88,7 +88,7 @@ public class SessionRewardService {
 		Instant now = appTime.now();
 		Realm promotion = null;
 		if (decision.amount() > 0) {
-			promotion = growth.applyGrowth(userId, decision.amount(), now);
+			promotion = growthService.applyGrowth(userId, decision.amount(), now);
 		}
 		SessionReward reward = new SessionReward(UuidV7.next(), sessionId, userId,
 				decision.amount() > 0 ? Status.GRANTED : Status.NOT_ELIGIBLE, decision.amount(),

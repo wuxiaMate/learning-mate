@@ -10,12 +10,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
-import java.util.Map;
-
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 
@@ -31,6 +28,9 @@ import com.wuxiamate.ranking.dao.RankingDao;
 import com.wuxiamate.ranking.service.RankingSnapshotService;
 import com.wuxiamate.support.FocusDataApiTestSupport;
 import com.wuxiamate.user.dto.User;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** MySQL 랭킹 집계·발행·순위 조회 통합 검증 */
 class RankingApiTest extends FocusDataApiTestSupport {

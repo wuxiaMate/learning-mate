@@ -11,29 +11,39 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.quest.dto.request.ClaimRequest;
+import com.wuxiamate.quest.dto.response.ClaimResult;
 import com.wuxiamate.quest.dto.response.QuestBoard;
 import com.wuxiamate.quest.service.QuestService;
 
-import com.wuxiamate.quest.dto.request.ClaimRequest;
-import com.wuxiamate.quest.dto.response.ClaimResult;
-
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
 
+/** 로그인 회원의 퀘스트 조회와 보상 수령 요청 처리 */
 @RestController
 @RequestMapping("/api/quests")
 @RequiredArgsConstructor
 public class QuestController {
-	private final QuestService service;
+	private final QuestService questService;
 
+	// ------------------------------------------------------------
+	// 1. 조회와 수령
+	// ------------------------------------------------------------
+
+	/** 1. 로그인 식별자로 회원의 두 기간 과제 조회, 미인증 시 UNAUTHENTICATED */
 	@GetMapping
 	public ApiResponse<QuestBoard> board(@LoginUser UUID userId) {
-		return ApiResponse.ok(service.board(userId));
+		return ApiResponse.ok(questService.board(userId));
 	}
 
+	/**
+	 * 1. 기간·버전 요청 검증, 누락 시 VALIDATION_FAILED
+	 * 2. 로그인 회원과 코드로 수령 처리 후 확정 지급 결과 반환
+	 */
 	@PostMapping("/{code}/claim")
 	public ApiResponse<ClaimResult> claim(@LoginUser UUID userId, @PathVariable String code,
 			@Valid @RequestBody ClaimRequest request) {
-		return ApiResponse.ok(service.claim(userId, code, request));
+		return ApiResponse.ok(questService.claim(userId, code, request));
 	}
 }

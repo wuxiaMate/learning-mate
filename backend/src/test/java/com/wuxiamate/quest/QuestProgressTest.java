@@ -13,11 +13,22 @@ import com.wuxiamate.quest.service.QuestProgress;
 import com.wuxiamate.support.FocusDataApiTestSupport;
 import com.wuxiamate.user.service.DailyGoalService;
 
+/** 실제 종료 회차와 참여 기록을 활용한 진행 지표 검증 */
 class QuestProgressTest extends FocusDataApiTestSupport {
-	@Autowired QuestProgress progress;
-	@Autowired DailyGoalService goals;
+	@Autowired
+	QuestProgress questProgress;
+	@Autowired
+	DailyGoalService dailyGoalService;
 	private final Instant midnight = Instant.parse("2026-12-06T15:00:00Z");
 
+	// ------------------------------------------------------------
+	// 1. 수련과 참여의 기간 판정
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 짧은 수련과 타인 회차 제외 후 종류·시간 및 연결 정보 집계 검증
+	 * 2. 과거 목표 이력과 오늘 기본값을 구분해 목표 변경 전후 비교
+	 */
 	@Test
 	void usesOneEndedSessionAtATimeAndHistoricalGoals() {
 		testClock.set(midnight);
@@ -29,7 +40,7 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 		session(owner, 3, "ENDED", midnight, midnight.plusSeconds(1799));
 		session(owner, 4, "ACTIVE", midnight, null);
 		var now = midnight.plusSeconds(86000);
-		assertThat(progress.calculate(id, now).values()).containsOnly(0);
+		assertThat(questProgress.calculate(id, now).values()).containsOnly(0);
 		String subject = UUID.randomUUID().toString();
 		String exam = UUID.randomUUID().toString();
 		jdbcTemplate.update("INSERT INTO subjects(id,user_id,name,color_key) VALUES (?,?,'과목','INK')",
@@ -49,7 +60,7 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 					WHERE id=?
 					""", sid.toString());
 		}
-		var values = progress.calculate(id, now);
+		var values = questProgress.calculate(id, now);
 		assertThat(values).hasSize(23).containsEntry(todayMinutes, 329).containsEntry(weekMinutes, 329)
 				.containsEntry(todaySessions, 1).containsEntry(weekSessions, 1)
 				.containsEntry(todayBreathing, 4).containsEntry(weekBreathing, 4)
@@ -60,13 +71,14 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 				.containsEntry(todayGoal, 1).containsEntry(weekGoalDays, 1)
 				.containsEntry(placeCave, 1).containsEntry(placeChamber, 1)
 				.containsEntry(placeWaterfall, 1).containsEntry(placePavilion, 1).containsEntry(weekTogether, 0);
-		assertThat(progress.calculate(id, now.plusSeconds(86400))).containsEntry(weekGoalDays, 0);
-		goals.saveToday(id, (short) 330);
-		assertThat(progress.calculate(id, now)).containsEntry(todayGoal, 0);
-		goals.saveToday(id, (short) 300);
-		assertThat(progress.calculate(id, now.plusSeconds(86400))).containsEntry(weekGoalDays, 1).containsEntry(todayGoal, 0);
+		assertThat(questProgress.calculate(id, now.plusSeconds(86400))).containsEntry(weekGoalDays, 0);
+		dailyGoalService.saveToday(id, (short) 330);
+		assertThat(questProgress.calculate(id, now)).containsEntry(todayGoal, 0);
+		dailyGoalService.saveToday(id, (short) 300);
+		assertThat(questProgress.calculate(id, now.plusSeconds(86400))).containsEntry(weekGoalDays, 1).containsEntry(todayGoal, 0);
 	}
 
+	/** 1. 주 시작 직전과 직후의 방 입장 준비 후 새 참여만 집계하고 데이터 정리 */
 	@Test
 	void countsReentryIndependentlyOfTraining() {
 		var owner = user();
@@ -79,7 +91,7 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 						VALUES (UUID(), ?, ?, ?, ?, 'LEFT')
 						""", room, owner.getId().toString(), utc(midnight.plusSeconds(offset)), utc(midnight.plusSeconds(offset+5)));
 			}
-			assertThat(progress.calculate(owner.getId(), midnight.plusSeconds(60))).containsEntry(weekTogether, 2);
+			assertThat(questProgress.calculate(owner.getId(), midnight.plusSeconds(60))).containsEntry(weekTogether, 2);
 		} finally {
 			jdbcTemplate.update("DELETE FROM room_participations WHERE room_id=?", room);
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id=?", room);
@@ -96,9 +108,9 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 		session(member, 1, "ENDED", midnight.minusSeconds(1801), midnight.minusSeconds(1));
 		session(member, 2, "ENDED", midnight.minusSeconds(1800), midnight);
 		session(member, 3, "ENDED", midnight.minusSeconds(1800), midnight.plusSeconds(1800));
-		assertThat(progress.calculate(member.getId(), midnight.minusSeconds(1)))
+		assertThat(questProgress.calculate(member.getId(), midnight.minusSeconds(1)))
 				.containsEntry(weekMinutes, 30).containsEntry(weekNight, 1);
-		assertThat(progress.calculate(member.getId(), midnight.plusSeconds(1800)))
+		assertThat(questProgress.calculate(member.getId(), midnight.plusSeconds(1800)))
 				.containsEntry(todayMinutes, 90).containsEntry(weekMinutes, 90).containsEntry(weekNight, 2);
 	}
 }

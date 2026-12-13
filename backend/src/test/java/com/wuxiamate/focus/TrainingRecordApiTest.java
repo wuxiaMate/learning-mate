@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.wuxiamate.support.FocusDataApiTestSupport;
 
+/** 회원별 종료 회차의 조회와 수정 권한 검증 */
 class TrainingRecordApiTest extends FocusDataApiTestSupport {
 	@Test
 	void editsOnlyOwnedRecordMetadataAndPreservesFocus() throws Exception {
@@ -94,6 +95,11 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		get("/api/records/calendar?month=2026-12", null, 401);
 	}
 
+	/**
+	 * 1. 짧은 회차의 메모 작성·수정 및 미전송 시 원본 보존 확인
+	 * 2. 타인·진행 중 회차의 404와 길이 초과 요청의 400 검증
+	 * 3. 새 로그인 세션에서 재조회 후 공백 삭제와 순공·내공 불변 확인
+	 */
 	@Test
 	void editsAndClearsOneNoteWithoutChangingFocusOrReward() throws Exception {
 		var member = user();

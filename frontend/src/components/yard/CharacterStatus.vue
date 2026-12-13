@@ -1,6 +1,4 @@
 <script setup>
-// 왼쪽 위의 원형 무인 초상과 상태판: 무호, 문파, 현재 경지·단계, 다음 경지까지 남은 내공
-// 누르면 무인 성장 두루마리(단계, 익힌 동작, 다음 경지 실루엣)를 열어요.
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { images } from '@/lib/assets'
 import { useGrowthStore } from '@/stores/growth'
@@ -18,6 +16,9 @@ const nextAt = computed(() => stage.value.nextRealm?.required ?? stage.value.pow
 const remaining = computed(() => nextAt.value - stage.value.power)
 
 watch([() => auth.user?.id, () => training.result], () => growth.refresh(), { immediate: true })
+/**
+ * 1. 탭으로 돌아오면 다른 기기의 수령 결과를 포함한 성장 정보 재조회
+ */
 function resume() {
   if (!document.hidden) growth.refresh()
 }

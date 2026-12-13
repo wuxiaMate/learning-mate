@@ -34,11 +34,17 @@ function play(motion) {
   playing.value = { ...target, run: (playing.value?.run ?? 0) + 1 }
 }
 
+/**
+ * 1. 현재 경지와 비교해 통과·현재·잠금 상태 구분
+ */
 function realmState(index) {
   if (index < stage.value.index) return 'passed'
   return index === stage.value.index ? 'current' : 'locked'
 }
 
+/**
+ * 1. 이전 경지 또는 도달한 세부 단계인지 판정
+ */
 function stepReached(index, step) {
   return index < stage.value.index || (index === stage.value.index && stage.value.step >= step)
 }

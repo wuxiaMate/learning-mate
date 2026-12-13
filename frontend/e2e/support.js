@@ -542,6 +542,9 @@ export async function startTraining(page, { kind = 'prepare', place, subject, mi
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
 }
 
+/**
+ * 1. 일일·주간 탭 및 수령 검증용 진행 상태 생성
+ */
 function questPage(periodType, count) {
   const daily = periodType === 'DAILY'
   return {
