@@ -62,3 +62,9 @@ TrainingRecordApiTest 4건 통과. 42초 회차의 수정과 생략 시 유지, 
 TrainingRecordApiTest 4건, Playwright records 5건 통과. 다른 로그인 세션에서 다시 조회하고 타인 요청은 거부했다. 줄바꿈과 태그를 일반 텍스트로 표시한 뒤 삭제를 확인했다.
 
 [TrainingRecordApiTest.java](FC-RC-110-004/TrainingRecordApiTest.java.md) · [records.spec.js](FC-RC-110-004/records.spec.js.md) · [RoundDetail.vue](FC-RC-110-004/RoundDetail.vue.md)
+
+### FC-QT-900-006 · 서버에서 기간별 목록 검증과 회원별 고정 추첨
+
+QuestCatalogTest 3건 통과. 기본 목록은 1970년부터 유효하다. 가입일 월·목·일에 따라 후보 40·36·32개와 중복 없는 15개, 일일 4개, 목록 교체와 재시작 재현성을 검증했다.
+
+[QuestMetric.java](FC-QT-900-006/QuestMetric.java.md) · [QuestPeriod.java](FC-QT-900-006/QuestPeriod.java.md) · [QuestCatalog.java](FC-QT-900-006/QuestCatalog.java.md) · [catalog-v1.json](FC-QT-900-006/catalog-v1.json.md) · [QuestCatalogTest.java](FC-QT-900-006/QuestCatalogTest.java.md)

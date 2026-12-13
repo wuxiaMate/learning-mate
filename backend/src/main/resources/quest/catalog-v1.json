@@ -1,5 +1,6 @@
 {
   "version": "v1",
+  "effectiveFrom": "1970-01-01",
   "daily": {
     "drawCount": 4,
     "quests": [
