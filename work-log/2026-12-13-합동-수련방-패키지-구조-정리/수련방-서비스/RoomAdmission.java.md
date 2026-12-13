@@ -124,3 +124,10 @@ public class RoomAdmission {
 	@Transactional(readOnly = true)
 // … 기존 구현 생략
 ```
+
+입장 요청과 공용 검증 단계를 구분하도록 세 번째 구분선의 제목을 구체화했다.
+
+```java
+// 수정 · 공용 검증 범위 표시
+// 3. 입장 상태 구성과 멤버 정보 검증
+```
