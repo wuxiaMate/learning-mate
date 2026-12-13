@@ -82,3 +82,36 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 실시간 좌석 갱신과 영상 연결 신호 중계 */
+@Component
+@RequiredArgsConstructor
+public class RoomSignalHandler extends TextWebSocketHandler {
+	static final String IDENTITY = "roomSocketIdentity";
+	private static final String PEER = "roomSocketPeer";
+	private static final int MESSAGE_LIMIT = 65536;
+
+	private final RoomDao roomDao;
+	private final RoomPresence presence;
+	private final AppTime appTime;
+	private final SessionRepository<? extends Session> sessions;
+	private final JsonMapper json = JsonMapper.builder().build();
+	private final ConcurrentMap<UUID, Peer> peers = new ConcurrentHashMap<>();
+
+	// ------------------------------------------------------------
+	// 1. 연결 자격 확인과 등록
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 로그인 세션의 회원과 연결 식별자를 대조해 불일치하면 빈 결과 반환
+	 * 2. 현재 입장 상태와 영상 허용 정보 조회
+	 */
+	Optional<RoomDao.SocketSeat> seat(Identity identity) {
+// … 기존 구현 생략
+```

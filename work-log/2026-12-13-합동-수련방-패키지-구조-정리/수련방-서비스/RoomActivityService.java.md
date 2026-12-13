@@ -43,3 +43,27 @@ public class RoomActivityService {
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 멤버 전용 활동 내역 조회 */
+@Service
+@RequiredArgsConstructor
+public class RoomActivityService {
+	private final RoomDao roomDao;
+
+	// ------------------------------------------------------------
+	// 1. 활동 내역 조회
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 크기가 1~50 밖이면 VALIDATION_FAILED, 멤버 또는 커서가 없으면 NOT_FOUND
+	 * 2. 한 건을 더 읽어 다음 페이지 존재 여부와 마지막 기준점 반환
+	 */
+	@Transactional(readOnly = true)
+// … 기존 구현 생략
+```

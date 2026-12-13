@@ -41,3 +41,25 @@ public class RoomSocketConfig implements WebSocketConfigurer {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 수련방 소켓 경로 등록과 입장 권한 검증 */
+@Configuration
+@EnableWebSocket
+@RequiredArgsConstructor
+public class RoomSocketConfig implements WebSocketConfigurer {
+	private final RoomSignalHandler signals;
+
+	// ------------------------------------------------------------
+	// 1. 소켓 등록과 권한 확인
+	// ------------------------------------------------------------
+
+	/** 1. 수련방 소켓 경로에 신호 처리기와 사전 권한 검사기 등록 */
+	@Override
+// … 기존 구현 생략
+```

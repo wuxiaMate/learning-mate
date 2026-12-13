@@ -41,3 +41,16 @@ public record RoomSeatChoice(Mode displayMode, PetLook petLook, boolean videoAgr
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 이번 입장의 좌석 표시 방식과 명시적 영상 동의 */
+public record RoomSeatChoice(Mode displayMode, PetLook petLook, boolean videoAgreed) {
+	/** 1. 기본 표시 방식은 영물, 기본 외형은 흰색으로 보완 */
+	public RoomSeatChoice {
+// … 기존 구현 생략
+```

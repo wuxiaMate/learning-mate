@@ -55,3 +55,29 @@ public class RoomNoticeService {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 공지와 답글 관리 및 버전 확인 */
+@Service
+@RequiredArgsConstructor
+public class RoomNoticeService {
+	private final RoomDao roomDao;
+	private final AppTime appTime;
+	private final UserDao userDao;
+
+	// ------------------------------------------------------------
+	// 1. 공지 열람과 작성
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 멤버십·방·요약 확인, 누락 시 NOT_FOUND
+	 * 2. 공지별 답글과 관리 권한을 조합한 게시판 반환
+	 */
+	@Transactional(readOnly = true)
+// … 기존 구현 생략
+```

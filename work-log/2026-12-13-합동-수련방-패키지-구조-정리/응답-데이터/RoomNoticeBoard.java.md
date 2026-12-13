@@ -24,3 +24,18 @@ public record RoomNoticeBoard(RoomSummary room, String nicknameRule, String host
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 공지 목록과 작성·관리 권한 */
+public record RoomNoticeBoard(RoomSummary room, String nicknameRule, String hostNickname, boolean owned, UUID myMemberId,
+		List<Notice> notices) {
+	/** 공지 본문과 고정 상태 및 답글 */
+	public record Notice(UUID id, String author, String text, boolean pinned, Instant createdAt, int version,
+			List<Reply> replies) {
+// … 기존 구현 생략
+```

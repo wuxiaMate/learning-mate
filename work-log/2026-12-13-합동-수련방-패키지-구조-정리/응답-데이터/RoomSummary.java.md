@@ -19,3 +19,15 @@ public record RoomSummary(UUID id, String name, RoomCategory category, int goalM
 		String description, boolean passwordProtected, int memberCount, int studyingCount, boolean member) {
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 입장 전에 공개 가능한 수련방 요약 */
+public record RoomSummary(UUID id, String name, RoomCategory category, int goalMinutes, int capacity,
+		String description, boolean passwordProtected, int memberCount, int studyingCount, boolean member) {
+// … 기존 구현 생략
+```

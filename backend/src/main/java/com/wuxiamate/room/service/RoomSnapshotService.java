@@ -23,6 +23,7 @@ import com.wuxiamate.room.websocket.RoomPresence;
 
 import lombok.RequiredArgsConstructor;
 
+/** 수련방 멤버별 접속 상태와 수련 경과 조회 */
 @Service
 @RequiredArgsConstructor
 public class RoomSnapshotService {
@@ -30,6 +31,15 @@ public class RoomSnapshotService {
 	private final AppTime appTime;
 	private final RoomPresence roomPresence;
 
+	// ------------------------------------------------------------
+	// 1. 좌석 현황 조회
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 방과 열람 자격 확인, 접근 불가 시 NOT_FOUND
+	 * 2. 좌석과 진행 수련·이벤트를 일괄 조회해 접속 상태와 수련 경과 합성
+	 * 3. 방 정보와 고정 공지 및 좌석 현황 반환
+	 */
 	@Transactional(readOnly = true)
 	public RoomSnapshot snapshot(UUID roomId, UUID userId) {
 		var presence = roomDao.findActiveParticipation(userId)
@@ -82,6 +92,7 @@ public class RoomSnapshotService {
 				stale ? RoomSnapshot.State.AWAY : seat.state(), seat.version());
 	}
 
+	/** 1. 요청 리소스가 없거나 열람할 수 없을 때 사용할 NOT_FOUND 예외 생성 */
 	private static BusinessException notFound() {
 		return new BusinessException(ErrorCode.NOT_FOUND);
 	}

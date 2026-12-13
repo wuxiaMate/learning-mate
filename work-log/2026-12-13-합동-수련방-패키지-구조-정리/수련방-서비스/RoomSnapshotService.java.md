@@ -72,3 +72,30 @@ public class RoomSnapshotService {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 수련방 멤버별 접속 상태와 수련 경과 조회 */
+@Service
+@RequiredArgsConstructor
+public class RoomSnapshotService {
+	private final RoomDao roomDao;
+	private final AppTime appTime;
+	private final RoomPresence roomPresence;
+
+	// ------------------------------------------------------------
+	// 1. 좌석 현황 조회
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 방과 열람 자격 확인, 접근 불가 시 NOT_FOUND
+	 * 2. 좌석과 진행 수련·이벤트를 일괄 조회해 접속 상태와 수련 경과 합성
+	 * 3. 방 정보와 고정 공지 및 좌석 현황 반환
+	 */
+	@Transactional(readOnly = true)
+// … 기존 구현 생략
+```

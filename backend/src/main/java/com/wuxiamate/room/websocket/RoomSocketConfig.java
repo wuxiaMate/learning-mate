@@ -18,18 +18,29 @@ import com.wuxiamate.global.constant.SessionConst;
 
 import lombok.RequiredArgsConstructor;
 
+/** 수련방 소켓 경로 등록과 입장 권한 검증 */
 @Configuration
 @EnableWebSocket
 @RequiredArgsConstructor
 public class RoomSocketConfig implements WebSocketConfigurer {
 	private final RoomSignalHandler signals;
 
+	// ------------------------------------------------------------
+	// 1. 소켓 등록과 권한 확인
+	// ------------------------------------------------------------
+
+	/** 1. 수련방 소켓 경로에 신호 처리기와 사전 권한 검사기 등록 */
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
 		registry.addHandler(signals, "/api/room-socket").addInterceptors(new RoomHandshake());
 	}
 
+	/** HTTP 세션과 실제 방 참여를 대조하는 연결 전 검증 */
 	private class RoomHandshake implements HandshakeInterceptor {
+		/**
+		 * 1. 로그인 세션이 없으면 401, 방·참여 식별자 형식 오류 시 400
+		 * 2. 현재 입장 자격이 없으면 403, 성공 시 검증한 연결 식별자 보관
+		 */
 		@Override
 		public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
 				WebSocketHandler handler, Map<String, Object> attributes) {
@@ -57,11 +68,13 @@ public class RoomSocketConfig implements WebSocketConfigurer {
 			return true;
 		}
 
+		/** 1. 사전 검증으로 처리를 완료해 추가 후처리 생략 */
 		@Override
 		public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
 				WebSocketHandler handler, Exception exception) {
 		}
 
+		/** 1. 누락 또는 36자 형식 불일치 시 IllegalArgumentException, 정상 값은 UUID 변환 */
 		private UUID parseId(String value) {
 			if (value == null || value.length() != 36) throw new IllegalArgumentException("Invalid room socket identifier");
 			return UUID.fromString(value);

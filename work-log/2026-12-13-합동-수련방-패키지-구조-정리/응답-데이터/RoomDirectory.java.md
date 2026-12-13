@@ -16,3 +16,14 @@ import java.util.UUID;
 public record RoomDirectory(List<RoomSummary> rooms, int totalCount, UUID activeRoomId) {
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 공개 수련방 목록 */
+public record RoomDirectory(List<RoomSummary> rooms, int totalCount, UUID activeRoomId) {
+// … 기존 구현 생략
+```

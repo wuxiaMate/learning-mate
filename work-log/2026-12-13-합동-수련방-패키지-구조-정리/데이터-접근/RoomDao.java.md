@@ -53,3 +53,22 @@ public interface RoomDao {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 수련방·멤버십·참여 이력과 공지의 저장 및 잠금 */
+@Mapper
+public interface RoomDao {
+	// ------------------------------------------------------------
+	// 1. 공개 목록과 초대
+	// ------------------------------------------------------------
+
+	/** 1. 검색어와 분류 등 조회 조건에 맞는 공개 방 요약 목록 반환 */
+	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category,
+			@Param("query") String query);
+// … 기존 구현 생략
+```

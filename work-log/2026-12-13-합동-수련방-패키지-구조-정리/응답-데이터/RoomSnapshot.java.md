@@ -29,3 +29,18 @@ public record RoomSnapshot(RoomSummary room, int roomVersion, String hostNicknam
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 입장자에게만 제공하는 방 현황과 실시간 좌석 */
+public record RoomSnapshot(RoomSummary room, int roomVersion, String hostNickname, String nicknameRule, String pinnedNotice,
+		String latestNotice, int studyingCount, int achievedCount, List<Seat> seats) {
+	/** 멤버별 접속·영상·수련 현황 */
+	public record Seat(UUID id, String nickname, String statusMessage, boolean host, boolean me,
+			RoomSeatChoice.Mode displayMode, RoomSeatChoice.PetLook petLook, long todaySeconds, State state, int version) {
+// … 기존 구현 생략
+```

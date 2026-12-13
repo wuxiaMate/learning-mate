@@ -24,3 +24,18 @@ public record RoomEntry(RoomSummary room, String nicknameRule, boolean owned, bo
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 입장 전 방 정보와 본인 멤버십 */
+public record RoomEntry(RoomSummary room, String nicknameRule, boolean owned, boolean passwordRequired,
+		Member member) {
+	/** 방별 별명과 좌석 설정을 가진 멤버십 */
+	public record Member(UUID id, String nickname, String statusMessage,
+			RoomSeatChoice.Mode displayMode, RoomSeatChoice.PetLook petLook, int version) {
+// … 기존 구현 생략
+```

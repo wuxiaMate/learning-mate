@@ -94,3 +94,34 @@ public class RoomController {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 합동 수련방의 탐색·입장·운영·공지 요청 처리 */
+@RestController
+@RequestMapping("/api/rooms")
+@RequiredArgsConstructor
+public class RoomController {
+	private final RoomDao roomDao;
+	private final RoomService roomService;
+	private final RoomAdmission roomAdmission;
+	private final RoomPresence roomPresence;
+	private final RoomSnapshotService roomSnapshotService;
+	private final RoomAdministration roomAdministration;
+	private final RoomActivityService roomActivities;
+	private final RoomNoticeService roomNotices;
+	private final RoomSignalHandler signals;
+	private final RoomInviteService roomInviteService;
+
+	// ------------------------------------------------------------
+	// 1. 초대 조회와 발급
+	// ------------------------------------------------------------
+
+	/** 1. 멤버의 유효한 초대를 캐시 없이 반환, 비멤버는 NOT_FOUND */
+	@GetMapping("/{roomId}/invite")
+// … 기존 구현 생략
+```

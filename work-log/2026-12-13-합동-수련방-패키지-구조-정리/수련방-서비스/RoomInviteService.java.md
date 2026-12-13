@@ -46,3 +46,27 @@ public class RoomInviteService {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 방 초대 코드 발급과 유효성 확인 */
+@Service
+@RequiredArgsConstructor
+public class RoomInviteService {
+	private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+	private final SecureRandom secureRandom = new SecureRandom();
+	private final RoomDao roomDao;
+	private final AppTime appTime;
+
+	// ------------------------------------------------------------
+	// 1. 초대 관리
+	// ------------------------------------------------------------
+
+	/** 1. 비멤버는 NOT_FOUND, 유효한 초대가 없으면 빈 결과 반환 */
+	@Transactional(readOnly = true)
+// … 기존 구현 생략
+```

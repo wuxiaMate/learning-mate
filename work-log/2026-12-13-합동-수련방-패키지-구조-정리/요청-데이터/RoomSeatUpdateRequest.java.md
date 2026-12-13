@@ -32,3 +32,23 @@ public record RoomSeatUpdateRequest(
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 좌석의 표시 방식과 영상 공유 동의 변경 요청 */
+public record RoomSeatUpdateRequest(
+		@NotNull UUID participationId,
+		@NotNull @Min(0) Integer version,
+		@NotBlank @Size(max = 12) String nickname,
+		@Size(max = 30) String statusMessage,
+		@NotNull RoomSeatChoice.Mode displayMode,
+		RoomSeatChoice.PetLook petLook,
+		Boolean videoAgreed) {
+	/** 1. 좌석 표시·영물 선택과 영상 동의 여부를 입장 설정으로 변환 */
+	public RoomSeatChoice seatChoice() {
+// … 기존 구현 생략
+```

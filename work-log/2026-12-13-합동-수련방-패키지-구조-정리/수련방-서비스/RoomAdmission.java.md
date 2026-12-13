@@ -94,3 +94,33 @@ public class RoomAdmission {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 멤버십 확인과 입장·좌석 변경 처리 */
+@Service
+@RequiredArgsConstructor
+public class RoomAdmission {
+	private static final Pattern PROHIBITED_NICKNAME = Pattern.compile(
+			"(?i)(https?://|www\\.|@|[0-9][0-9 -]{7,}[0-9]|씨발|시발|병신|개새끼|광고문의|대출문의)");
+	private static final int PASSWORD_ATTEMPT_LIMIT = 5;
+	private static final long PASSWORD_WINDOW_SECONDS = 60;
+
+	private final RoomDao roomDao;
+	private final UserDao userDao;
+	private final AppTime appTime;
+	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+	private final ConcurrentMap<PasswordKey, Attempts> passwordAttempts = new ConcurrentHashMap<>();
+
+	// ------------------------------------------------------------
+	// 1. 입장 정보와 참여 처리
+	// ------------------------------------------------------------
+
+	/** 1. 열린 방과 회원의 기존 멤버십으로 입장 전 상태 구성, 방 부재 시 NOT_FOUND */
+	@Transactional(readOnly = true)
+// … 기존 구현 생략
+```

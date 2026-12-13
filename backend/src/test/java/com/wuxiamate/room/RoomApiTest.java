@@ -32,6 +32,7 @@ import com.wuxiamate.user.service.AccountPurgeService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** 실제 로그인과 소켓을 포함한 방 운영 통합 검증 */
 class RoomApiTest extends FocusDataApiTestSupport {
 	@LocalServerPort
 	private int port;
@@ -44,6 +45,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 	@Autowired
 	private AccountPurgeService accountPurgeService;
 
+	// ------------------------------------------------------------
+	// 1. 초대와 공지
+	// ------------------------------------------------------------
+
+	/** 1. 초대 만료와 코드 검색 후에도 입장 조건 유지 검증 */
 	@Test
 	void invitationIsTemporaryAndSearchPreservesEntryChecks() throws Exception {
 		String host = cookie(user());
@@ -81,6 +87,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 첫 공지 고정 후 같은 생성 요청을 재전송해 중복 생성 방지 확인 */
 	@Test
 	void createsRoomWithPinnedNoticeAndSafelyRetries() throws Exception {
 		var host = user();
@@ -119,6 +126,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 멤버 전용 방 정보와 공개 공지 조회 확인 */
 	@Test
 	void noticeBoardReturnsRoomDetailsAndVisibleNoticesToMembers() throws Exception {
 		String host = cookie(user());
@@ -170,6 +178,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 방장의 공지 등록·변경·삭제와 활동 이력 검증 */
 	@Test
 	void hostManagesNoticesAndRecordsPosts() throws Exception {
 		String host = cookie(user());
@@ -213,6 +222,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 멤버 답글 작성 후 작성자와 방장만 삭제 가능함을 확인 */
 	@Test
 	void membersReplyAndOnlyAuthorOrHostCanHideReplies() throws Exception {
 		String host = cookie(user());
@@ -262,6 +272,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	// ------------------------------------------------------------
+	// 2. 활동과 회원 정리
+	// ------------------------------------------------------------
+
+	/** 1. 보관 기한 90일의 경계값 보존 확인 */
 	@Test
 	void activityCleanupKeepsExactlyNinetyDayOldLog() throws Exception {
 		var actor = user();
@@ -291,6 +306,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 미접속 방장 위임 시 오프라인 후보의 최근 활동 반영 확인 */
 	@Test
 	void delegatesInactiveHostToRecentMemberIncludingOfflineSeats() throws Exception {
 		var host = user();
@@ -345,6 +361,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 탈퇴 후 멤버십 종료와 공유 기록 보존 확인 */
 	@Test
 	void withdrawalEndsAllMembershipsAndPurgeKeepsSharedRoomRecords() throws Exception {
 		var leaving = user();
@@ -422,6 +439,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 후임 계정 잠금 중 탈퇴 경합과 재시도 확인 */
 	@Test
 	void concurrentWithdrawalsRetryWhenSuccessorsAccountIsLocked() throws Exception {
 		String hostCookie = cookie(user());
@@ -459,6 +477,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	// ------------------------------------------------------------
+	// 3. 입장과 퇴장
+	// ------------------------------------------------------------
+
+	/** 1. 암호·정원 검증과 매 입장 동의 시각 확인 */
 	@Test
 	void checksPasswordAndCapacityAndStoresConsentPerEntry() throws Exception {
 		var host = user();
@@ -505,6 +528,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 마지막 좌석 동시 입장 시 한 명만 등록되는지 확인 */
 	@Test
 	void onlyOneConcurrentRequestGetsTheLastMemberSeat() throws Exception {
 		var host = user();
@@ -538,6 +562,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 입장 권한과 한국 자정 기준 순공 계산 검증 */
 	@Test
 	void snapshotRequiresPresenceAndClipsFocusAtKoreanMidnight() throws Exception {
 		var host = user();
@@ -589,6 +614,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 활성 멤버에게 중복 없이 위임되는지 검증 */
 	@Test
 	void hostCanTransferOnceToAnActiveMember() throws Exception {
 		var host = user();
@@ -625,6 +651,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 퇴장 후 멤버 유지와 탈퇴 후 마지막 방 폐쇄 확인 */
 	@Test
 	void exitKeepsMembershipWhileQuitFreesSeatAndClosesEmptyRoom() throws Exception {
 		var host = user();
@@ -662,6 +689,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	// ------------------------------------------------------------
+	// 4. 연결 및 방 운영
+	// ------------------------------------------------------------
+
+	/** 1. 같은 방의 동의한 참여자 사이에서만 신호 중계 확인 */
 	@Test
 	void websocketRelaysOnlyBetweenConsentingRoomPeers() throws Exception {
 		String hostCookie = cookie(user());
@@ -720,6 +752,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 재연결 만료 시 참여만 종료되고 멤버십 유지 확인 */
 	@Test
 	void roomSocketReconnectRetainsMembershipAndExpiresOnlyTheEntry() throws Exception {
 		String hostCookie = cookie(user());
@@ -780,6 +813,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 방 활동 페이지 경계와 방 사이 정보 분리 확인 */
 	@Test
 	void activityHistoryUsesRoomNamesAndPaginatesWithoutExposingOtherRooms() throws Exception {
 		String hostCookie = cookie(user());
@@ -811,6 +845,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 방 설정 변경 후 기존 멤버십 유효성 확인 */
 	@Test
 	void hostCanUpdateSettingsWithoutInvalidatingExistingMembers() throws Exception {
 		String hostCookie = cookie(user());
@@ -854,6 +889,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 영물 변경 시 입장 유지와 카메라 권한 회수 확인 */
 	@Test
 	void seatSettingsKeepTheEntryAndRevokeCameraWhenMovingToAPet() throws Exception {
 		String hostCookie = cookie(user());
@@ -890,6 +926,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	// ------------------------------------------------------------
+	// 5. 소켓과 요청 도우미
+	// ------------------------------------------------------------
+
+	/** 1. 로그인 쿠키와 입장 식별자를 담아 테스트 소켓 연결 */
 	private WebSocket connectSocket(String cookie, String roomId, String participationId, SocketInbox inbox)
 			throws Exception {
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Cookie", cookie)
@@ -897,17 +938,20 @@ class RoomApiTest extends FocusDataApiTestSupport {
 						+ "&participationId=" + participationId), inbox).get(5, TimeUnit.SECONDS);
 	}
 
+	/** 테스트 소켓의 수신 메시지와 종료 상태 보관 */
 	private static class SocketInbox implements WebSocket.Listener {
 		private final LinkedBlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
 		private final StringBuilder packet = new StringBuilder();
 		private final CompletableFuture<Integer> closed = new CompletableFuture<>();
 
+		/** 1. 종료 상태 기록 후 완료 응답 반환 */
 		@Override
 		public java.util.concurrent.CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
 			closed.complete(code);
 			return CompletableFuture.completedFuture(null);
 		}
 
+		/** 1. 수신 메시지 조각을 모아 마지막 조각에서 처리 */
 		@Override
 		public java.util.concurrent.CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
 			packet.append(data);
@@ -919,10 +963,12 @@ class RoomApiTest extends FocusDataApiTestSupport {
 			return CompletableFuture.completedFuture(null);
 		}
 
+		/** 1. 지정한 유형의 메시지 대기 */
 		JsonNode next(String type) throws InterruptedException {
 			return nextMatching(message -> type.equals(message.path("type").asText()));
 		}
 
+		/** 1. 조건을 충족한 메시지를 반환하고 제한 시간 초과 시 테스트 실패 */
 		JsonNode nextMatching(java.util.function.Predicate<JsonNode> test) throws InterruptedException {
 			for (int i = 0; i < 12; i++) {
 				var message = messages.poll(5, TimeUnit.SECONDS);
@@ -933,26 +979,31 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		}
 	}
 
+	/** 1. 지정한 방식으로 쓰기 요청 후 상태 검사 및 JSON 응답 반환 */
 	private JsonNode write(String method, String cookie, String path, String body, int expectedStatus) throws Exception {
 		var response = send(method, cookie, path, body);
 		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
 		return JsonMapper.builder().build().readTree(response.body());
 	}
 
+	/** 1. 방 생성 주소에 요청 전송 후 결과 확인 */
 	private JsonNode postRoom(String cookie, String body, int expectedStatus) throws Exception {
 		return post(cookie, "/api/rooms", body, expectedStatus);
 	}
 
+	/** 1. 지정 주소에 등록 요청 후 예상 상태 검사 */
 	private JsonNode post(String cookie, String path, String body, int expectedStatus) throws Exception {
 		var response = postRaw(cookie, path, body);
 		assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
 		return JsonMapper.builder().build().readTree(response.body());
 	}
 
+	/** 1. 등록 요청의 원본 응답 반환 */
 	private HttpResponse<String> postRaw(String cookie, String path, String body) throws Exception {
 		return send("POST", cookie, path, body);
 	}
 
+	/** 1. 닫힌 소켓이면 무시, 전송 실패 시 연결 종료 */
 	private HttpResponse<String> send(String method, String cookie, String path, String body) throws Exception {
 		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 				.header("Content-Type", "application/json")
@@ -961,6 +1012,11 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
+	// ------------------------------------------------------------
+	// 6. 방 목록
+	// ------------------------------------------------------------
+
+	/** 1. 비로그인 거부와 분류별 목록 필터 검증 */
 	@Test
 	void listRequiresLoginAndFiltersCategories() throws Exception {
 		get("/api/rooms", null, 401);
@@ -972,6 +1028,7 @@ class RoomApiTest extends FocusDataApiTestSupport {
 		get("/api/rooms?category=WRONG", cookie, 400);
 	}
 
+	/** 1. 비밀번호를 제외한 멤버와 집중 인원 표시 확인 */
 	@Test
 	void directoryShowsMemberAndFocusCountsWithoutPassword() throws Exception {
 		var host = user();

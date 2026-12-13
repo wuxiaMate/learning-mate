@@ -69,3 +69,32 @@ public class RoomAdministration {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 방장 위임·설정 변경·퇴장 및 탈퇴 처리 */
+@Service
+@RequiredArgsConstructor
+public class RoomAdministration {
+	private final RoomDao roomDao;
+	private final UserDao userDao;
+	private final AppTime appTime;
+	private final ApplicationEventPublisher events;
+	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+	// ------------------------------------------------------------
+	// 1. 수동·자동 위임
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 본인 위임은 VALIDATION_FAILED, 대상 부재는 ROOM_MEMBER_NOT_FOUND
+	 * 2. 사용자 식별자 순으로 계정 잠금 후 방장 권한과 버전 확인, 충돌 시 CONCURRENT_MODIFICATION
+	 * 3. 대상 멤버 재확인 후 방장 변경과 위임 이력 저장
+	 */
+	@Transactional
+// … 기존 구현 생략
+```

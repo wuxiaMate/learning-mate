@@ -60,3 +60,7 @@ focus·ranking·plan의 패키지 구성에 맞춰 room 최상위 Java 파일 23
 | [AccountPurgeServiceImpl.java](계정-연동/AccountPurgeServiceImpl.java.md) | 경로 유지 | backend/src/main/java/com/wuxiamate/user/service/AccountPurgeServiceImpl.java | 계정 영구 삭제 전 방 회원·참여 기록을 정리한다. |
 | [UserServiceImpl.java](계정-연동/UserServiceImpl.java.md) | 경로 유지 | backend/src/main/java/com/wuxiamate/user/service/UserServiceImpl.java | 탈퇴 신청 시 방 멤버십 종료를 호출한다. |
 | [RoomDao.xml](데이터-접근/RoomDao.xml.md) | 경로 유지 | backend/src/main/resources/mapper/RoomDao.xml | 매퍼 이름과 결과 타입을 옮긴 자바 클래스에 맞췄다. |
+
+## 선언부 주석 보완
+
+기존 파일별 설명에 선언 예시를 덧붙였다. 운영 33개와 테스트 2개에서 역할, 처리 순서, 분기와 오류 코드를 선언 앞에 배치했다. 본문에 있던 재시작 유예, 탈퇴 잠금 경합, 전송 오류 설명도 메서드 앞으로 옮겼다. 기존 버전과 주석 및 공백을 제외하고 비교한 결과 35개 모두 실행 코드가 같았다. RoomApiTest와 RoomSeatChoiceTest 23건이 통과했다.

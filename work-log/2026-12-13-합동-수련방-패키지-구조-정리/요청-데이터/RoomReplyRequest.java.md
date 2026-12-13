@@ -16,3 +16,14 @@ import jakarta.validation.constraints.Size;
 public record RoomReplyRequest(@NotBlank @Size(max = 200) String text) {
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 공지에 달 답글 본문 */
+public record RoomReplyRequest(@NotBlank @Size(max = 200) String text) {
+// … 기존 구현 생략
+```

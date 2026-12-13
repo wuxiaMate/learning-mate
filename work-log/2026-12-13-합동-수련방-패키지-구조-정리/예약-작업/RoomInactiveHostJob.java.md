@@ -54,3 +54,32 @@ public class RoomInactiveHostJob {
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 장기 미접속 방장의 권한 위임 작업 */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class RoomInactiveHostJob {
+	private final RoomDao roomDao;
+	private final RoomAdministration administration;
+	private final RoomSignalHandler signals;
+	private final AppTime appTime;
+
+	// ------------------------------------------------------------
+	// 1. 비활성 방장 위임
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 30일 동안 비활성인 방장의 방과 최근 활동 후보 조회
+	 * 2. 위임이 성공한 방에 변경 알림, 예외 시 해당 방의 실패를 기록하고 다음 방 처리
+	 */
+	@Scheduled(cron = "${app.rooms.inactive-host-cron:0 40 3 * * *}", zone = "${app.zone}")
+	@SchedulerLock(name = "room-inactive-host")
+// … 기존 구현 생략
+```

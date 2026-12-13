@@ -51,3 +51,26 @@ public class RoomPresence {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 소켓 재접속 유예 시간과 참여 종료 관리 */
+@Component
+public class RoomPresence {
+	private static final long GRACE_SECONDS = 120;
+
+	private final RoomDao roomDao;
+	private final UserDao userDao;
+	private final AppTime appTime;
+	private final TransactionTemplate transaction;
+	private final Instant recoveryGraceUntil;
+	private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
+
+	/** 1. 영속 참여 기록 복구를 위해 시작 직후 120초의 재연결 유예 설정 */
+	public RoomPresence(RoomDao roomDao, UserDao userDao, AppTime appTime, TransactionTemplate transaction) {
+// … 기존 구현 생략
+```

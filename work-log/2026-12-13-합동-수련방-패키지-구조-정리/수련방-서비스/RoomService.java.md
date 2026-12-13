@@ -63,3 +63,31 @@ public class RoomService {
 	// ... 기존 구현 생략
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 중복 요청을 구분하는 수련방 생성 처리 */
+@Service
+@RequiredArgsConstructor
+public class RoomService {
+	private final RoomDao roomDao;
+	private final UserDao userDao;
+	private final AppTime appTime;
+	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+	// ------------------------------------------------------------
+	// 1. 방과 첫 멤버 등록
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 활성 회원 잠금 후 같은 생성 키로 저장한 방이 있으면 기존 방 반환
+	 * 2. 암호를 해시하고 방·방장 멤버십·활동 저장
+	 * 3. 첫 공지가 있으면 공지와 활동을 기록한 뒤 방 요약 반환
+	 */
+	@Transactional
+// … 기존 구현 생략
+```

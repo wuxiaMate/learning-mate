@@ -32,6 +32,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** 실시간 좌석 갱신과 영상 연결 신호 중계 */
 @Component
 @RequiredArgsConstructor
 public class RoomSignalHandler extends TextWebSocketHandler {
@@ -46,6 +47,14 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private final JsonMapper json = JsonMapper.builder().build();
 	private final ConcurrentMap<UUID, Peer> peers = new ConcurrentHashMap<>();
 
+	// ------------------------------------------------------------
+	// 1. 연결 자격 확인과 등록
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 로그인 세션의 회원과 연결 식별자를 대조해 불일치하면 빈 결과 반환
+	 * 2. 현재 입장 상태와 영상 허용 정보 조회
+	 */
 	Optional<RoomDao.SocketSeat> seat(Identity identity) {
 		var session = sessions.findById(identity.loginSessionId());
 		if (session == null || !identity.userId().equals(session.getAttribute(SessionConst.LOGIN_USER_ID))) {
@@ -54,6 +63,11 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		return roomDao.findSocketSeat(identity.roomId(), identity.userId(), identity.participationId());
 	}
 
+	/**
+	 * 1. 참여가 없거나 재연결 기한 초과 시 정책 위반으로 종료
+	 * 2. 메시지 크기 제한 후 새 연결 등록, 이전 연결 교체
+	 * 3. 본인 식별 정보 전송 후 방 갱신 알림
+	 */
 	@Override
 	public void afterConnectionEstablished(WebSocketSession session) throws IOException {
 		var identity = (Identity) session.getAttributes().get(IDENTITY);
@@ -72,6 +86,14 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		broadcast(client.identity.roomId());
 	}
 
+	// ------------------------------------------------------------
+	// 2. 메시지 수신과 영상 협상
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 이전 연결 무시, 입장 자격 소멸 시 종료
+	 * 2. 카메라 변경과 연결 신호 분기, 잘못된 형식은 INVALID_MESSAGE 전달
+	 */
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage text) {
 		var source = (Peer) session.getAttributes().get(PEER);
@@ -94,6 +116,10 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/**
+	 * 1. 동의를 확인하고 실제 공유 상태가 바뀐 경우만 활동 저장
+	 * 2. 허용되지 않은 공유 요청은 CAMERA_REQUIRED, 같은 방에 갱신 알림
+	 */
 	private void camera(Peer source, boolean allowed, boolean enabled) {
 		boolean sharing = enabled && allowed;
 		synchronized (source) {
@@ -108,8 +134,8 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	}
 
 	/**
-	 * 1. 같은 방의 유효한 참여자끼리만 단방향 영상 협상 허용
-	 * 2. 송출자의 동의를 확인하고 수신자는 수신 전용 응답과 연결 후보만 반환
+	 * 1. 미동의 송출 요청은 CAMERA_REQUIRED, 다른 방이나 본인 대상은 무시
+	 * 2. 영상 협상 데이터 형식과 송수신 방향을 확인하고 대상에게만 중계
 	 */
 	private void relay(Peer source, boolean allowed, JsonNode message) {
 		boolean receiving = message.path("receiving").asBoolean(false);
@@ -132,12 +158,22 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		send(target, Map.of("type", "signal", "from", source.memberId, "receiving", receiving, "payload", payload));
 	}
 
+	// ------------------------------------------------------------
+	// 3. 접속 확인과 종료
+	// ------------------------------------------------------------
+
+	/** 1. 연결된 소켓의 마지막 응답 시각 갱신 */
 	@Override
 	protected void handlePongMessage(WebSocketSession session, PongMessage message) {
 		var client = (Peer) session.getAttributes().get(PEER);
 		if (client != null) client.lastResponse = appTime.now();
 	}
 
+	/**
+	 * 1. 입장 자격이 사라지거나 45초 이상 응답 없는 연결 종료
+	 * 2. 영상 권한 회수 시 공유 중단, 유효한 연결은 응답 확인 요청
+	 * 3. 재접속 기한을 넘긴 방에 갱신 알림
+	 */
 	@Scheduled(fixedDelay = 5000)
 	public void checkActiveSockets() {
 		Instant staleAt = appTime.now().minusSeconds(45);
@@ -157,6 +193,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		presence.expireDue().forEach(this::broadcast);
 	}
 
+	/** 1. 종료 소켓의 재접속 유예 처리 후 현재 연결을 제거한 경우만 갱신 알림 */
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
 		var client = (Peer) session.getAttributes().get(PEER);
@@ -166,12 +203,18 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/** 1. 연결 정보가 있으면 서버 오류 상태로 종료 */
 	@Override
 	public void handleTransportError(WebSocketSession session, Throwable exception) {
 		var client = (Peer) session.getAttributes().get(PEER);
 		if (client != null) terminate(client, CloseStatus.SERVER_ERROR);
 	}
 
+	// ------------------------------------------------------------
+	// 4. 좌석과 회원 상태 알림
+	// ------------------------------------------------------------
+
+	/** 1. 영상 권한이 해제된 좌석의 공유 중지 후 방 갱신 알림 */
 	public void notifySeatChanged(UUID roomId, UUID memberId, boolean canShare) {
 		var peer = peers.get(memberId);
 		if (peer != null && peer.camera && !canShare) {
@@ -181,6 +224,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/** 1. 탈퇴 회원의 연결을 종료하고 참여 추적 정보 정리 */
 	@TransactionalEventListener
 	void userWithdrew(MembershipsWithdrawn withdrawal) {
 		presence.forgetUser(withdrawal.userId());
@@ -199,10 +243,16 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 								.forEach(peer -> send(peer, Map.of("type", "focus"))));
 	}
 
+	/** 1. 변경된 방의 연결에 현황 갱신 요청 */
 	public void notifyChanged(UUID roomId) {
 		broadcast(roomId);
 	}
 
+	// ------------------------------------------------------------
+	// 5. 메시지 전송과 연결 정리
+	// ------------------------------------------------------------
+
+	/** 1. 지정된 방에 연결된 사용자에게만 변경 정보 전송 */
 	private void broadcast(UUID roomId) {
 		var clients = peers.values().stream().filter(peer -> roomId.equals(peer.identity.roomId())).toList();
 		var members = clients.stream().filter(peer -> peer.camera).map(peer -> peer.memberId).toList();
@@ -211,10 +261,12 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		for (var client : clients) send(client, message);
 	}
 
+	/** 1. 해당 연결에 오류 코드 전송 */
 	private void error(Peer client, String code) {
 		send(client, Map.of("type", "error", "code", code));
 	}
 
+	/** 1. 닫힌 소켓이면 무시, 전송 실패 시 연결 종료 */
 	private void send(Peer client, Object message) {
 		if (!client.socket.isOpen()) return;
 		try {
@@ -224,20 +276,26 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/**
+	 * 1. 현재 연결 해제 후 소켓 닫기, 이미 전송 불가 상태인 경우 종료 오류 무시
+	 * 2. 제거한 연결의 방에 갱신 알림
+	 */
 	private void terminate(Peer client, CloseStatus status) {
 		presence.detach(client.identity.participationId(), client.socket.getId());
 		boolean removed = peers.remove(client.memberId, client);
 		try {
 			client.socket.close(status);
 		} catch (IOException ignored) {
-			// The transport is already unusable.
+
 		}
 		if (removed) broadcast(client.identity.roomId());
 	}
 
+	/** 방·입장·회원·로그인 세션을 묶은 연결 식별 정보 */
 	record Identity(UUID roomId, UUID participationId, UUID userId, String loginSessionId) {
 	}
 
+	/** 접속 회원의 소켓과 최근 응답 시각 */
 	private static final class Peer {
 		private final Identity identity;
 		private final UUID memberId;
@@ -245,6 +303,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		private volatile boolean camera;
 		private volatile Instant lastResponse;
 
+		/** 1. 식별 정보와 멤버·소켓 및 마지막 응답 시각 보관 */
 		private Peer(Identity identity, UUID memberId, ConcurrentWebSocketSessionDecorator socket, Instant lastResponse) {
 			this.identity = identity;
 			this.memberId = memberId;

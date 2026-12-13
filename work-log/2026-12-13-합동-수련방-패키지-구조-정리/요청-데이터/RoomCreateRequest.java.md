@@ -38,3 +38,25 @@ public record RoomCreateRequest(
 	}
 }
 ```
+
+## 선언부 주석 보완
+
+선언 앞에서 역할과 처리 순서를 확인할 수 있도록 정리했다. 실행 로직은 유지했다.
+
+```java
+// 추가 · 선언부에서 처리 순서와 적용 조건 안내
+/** 생성 요청 키와 방의 초기 설정 및 첫 공지 */
+public record RoomCreateRequest(
+		@NotNull UUID requestKey,
+		@NotBlank @Size(max = 40) String name,
+		@NotNull RoomCategory category,
+		@Min(60) @Max(960) int goalMinutes,
+		@Min(2) @Max(30) Integer capacity,
+		@Pattern(regexp = "[0-9]{4,8}") String password,
+		@Size(max = 200) String description,
+		@Size(max = 300) String firstNotice,
+		@Size(max = 60) String nicknameRule) {
+	/** 1. 목표 분이 한 시간 단위인지 검사, 불일치 시 요청 검증 실패 */
+	@AssertTrue
+// … 기존 구현 생략
+```
