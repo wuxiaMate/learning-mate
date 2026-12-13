@@ -189,4 +189,25 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 		assertThat(get("/api/growth", cookie(user()), 200).path("data").path("innerPower").asInt()).isZero();
 		get("/api/growth", null, 401);
 	}
+
+	/** 1. 전날 끝난 회차의 주간 보상을 다음 날에만 합산하고 자정에 초기화 검증 */
+	@Test
+	void includesWeeklyRewardOnlyOnThePaymentDay() {
+		for (int offset = 0; offset < 50; offset++) {
+			var day = start.plusSeconds(offset * 604800L);
+			testClock.set(day.plusSeconds(86400));
+			var page = service.board(id).weekly();
+			if (page.quests().stream().noneMatch(q -> q.id().equals("w-focus-300"))) continue;
+			var sid = session(owner, 1, "ENDED", day, day.plusSeconds(18000));
+			sessions.settle(id, sid);
+			var key = new ClaimRequest(QuestPeriod.WEEKLY, page.periodStart(), "v1");
+			var result = service.claim(id, "w-focus-300", key);
+			assertThat(result.growth().todayPower()).isEqualTo(60);
+			assertThat(result.growth().innerPower()).isEqualTo(360);
+			testClock.set(day.plusSeconds(172800));
+			assertThat(growth.summary(id).todayPower()).isZero();
+			return;
+		}
+		throw new AssertionError("주간 순공 과제 미선정");
+	}
 }

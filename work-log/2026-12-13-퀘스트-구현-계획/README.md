@@ -110,3 +110,9 @@ QuestClaimTest 5건, Playwright 4건 통과. 내공 980에서 20을 받아 이�
 QuestClaimTest 6건, Playwright 5건 통과. 다른 회원·미인증 조회와 수령 직후·새로고침 뒤 캐릭터 내공, 경지, 남은 내공을 검증했다.
 
 [GrowthController.java](FC-YD-100-003/GrowthController.java.md) · [QuestClaimTest.java](FC-YD-100-003/QuestClaimTest.java.md) · [quests.spec.js](FC-YD-100-003/quests.spec.js.md) · [support.js](FC-YD-100-003/support.js.md) · [QuestPanel.vue](FC-YD-100-003/QuestPanel.vue.md) · [CharacterStatus.vue](FC-YD-100-003/CharacterStatus.vue.md) · [growth.js](FC-YD-100-003/growth.js.md)
+
+### FC-YD-100-006 · 한국 날짜별 지급 원장으로 연무장 오늘 내공 표시
+
+QuestClaimTest 7건, 캐릭터 Playwright 통과. 전날 수련 보상 300과 오늘 수령한 주간 보상 60은 누적 360, 오늘 60으로 구분되고 다음 날은 0이었다.
+
+[UserGrowthDao.java](FC-YD-100-006/UserGrowthDao.java.md) · [GrowthService.java](FC-YD-100-006/GrowthService.java.md) · [QuestService.java](FC-YD-100-006/QuestService.java.md) · [UserGrowthDao.xml](FC-YD-100-006/UserGrowthDao.xml.md) · [QuestClaimTest.java](FC-YD-100-006/QuestClaimTest.java.md) · [quests.spec.js](FC-YD-100-006/quests.spec.js.md) · [support.js](FC-YD-100-006/support.js.md) · [PlanBoard.vue](FC-YD-100-006/PlanBoard.vue.md)

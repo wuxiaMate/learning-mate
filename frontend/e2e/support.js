@@ -107,7 +107,7 @@ export async function mockApi(
     },
     dailyGoals: [{ effectiveFrom: '2026-11-01', goalMinutes: 120 }],
   }
-  state.growth = { innerPower: 680, version: 0, realm: 'SAMRYU' }
+  state.growth = { innerPower: 680, todayPower: 0, version: 0, realm: 'SAMRYU' }
   await page.route('**/api/growth', (route) => route.fulfill(ok(state.growth)))
   state.quests = {
     serverTime: '2026-12-02T14:59:00Z',
@@ -120,6 +120,7 @@ export async function mockApi(
     const quest = state.quests[fields.periodType.toLowerCase()].quests[0]
     quest.status = 'CLAIMED'
     state.growth.innerPower += quest.reward
+    state.growth.todayPower += quest.reward
     state.growth.version++
     return route.fulfill(
       ok({ granted: true, reward: quest.reward, promotion: state.promotion, growth: state.growth }),

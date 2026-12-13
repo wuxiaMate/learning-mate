@@ -81,6 +81,7 @@ test('수령 후와 새로고침 후 캐릭터 내공이 같아요', async ({ pa
   await panel(page).locator('.quest-claim').click()
   for (let i = 0; i < 2; i++) {
     if (i) await page.reload()
+    await expect(page.locator('.today-power')).toHaveText('오늘 내공 20')
     await expect(page.locator('.yard-rank')).toHaveText('이류')
     await expect(page.locator('.yard-rank-note')).toContainText('2000')
     await expect(page.locator('.yard-character-info progress')).toHaveAttribute('value', '1000')

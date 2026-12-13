@@ -1,6 +1,9 @@
 package com.wuxiamate.growth.service;
 
 import java.time.Instant;
+import java.time.LocalDate;
+
+import com.wuxiamate.global.time.AppTime;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -20,13 +23,26 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GrowthService {
 	private final UserGrowthDao growthDao;
+	private final AppTime appTime;
 
-	public record Summary(long innerPower, Realm realm, int version) {}
+	public record Summary(long innerPower, Realm realm, int version, LocalDate date, long todayPower) {}
 
+	/** 1. 서버 시각으로 현재 성장 조회 기준 확정 */
+	@Transactional(readOnly = true)
 	public Summary summary(UUID userId) {
-		return growthDao.findById(userId)
-				.map(row -> new Summary(row.getInnerPower(), row.getRealm(), row.getVersion()))
-				.orElse(new Summary(0, Realm.SAMRYU, 0));
+		return summary(userId, appTime.now());
+	}
+
+	/**
+	 * 1. 요청 시각의 한국 날짜를 UTC 범위로 변환해 해당 날짜 원장 합산
+	 * 2. 성장 행이 없는 기존 회원은 삼류·잔액 0으로 표시
+	 */
+	public Summary summary(UUID userId, Instant now) {
+		var date = appTime.dateAt(now);
+		var range = appTime.dayRange(date);
+		long todayPower = growthDao.sumLedger(userId, range.from(), range.to());
+		var row = growthDao.findById(userId).orElseGet(() -> UserGrowth.start(userId, now));
+		return new Summary(row.getInnerPower(), row.getRealm(), row.getVersion(), date, todayPower);
 	}
 
 	/** 1. 잠근 사용자의 잔액을 조회하고 성장 행이 없는 기존 계정은 0부터 초기화

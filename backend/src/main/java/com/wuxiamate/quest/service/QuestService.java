@@ -71,7 +71,7 @@ public class QuestService {
 		LocalDate start = request.periodStart();
 		var previous = dao.receipt(userId, period, start, code);
 		if (previous != null && previous.version().equals(request.catalogVersion())) {
-			return new ClaimResult(false, previous.reward(), previous.claimedAt(), null, growth.summary(userId));
+			return new ClaimResult(false, previous.reward(), previous.claimedAt(), null, growth.summary(userId, now));
 		}
 		if (!start.equals(period == QuestPeriod.DAILY ? time.dateAt(now) : time.weekStartAt(now))) {
 			throw new BusinessException(ErrorCode.QUEST_EXPIRED);
@@ -89,6 +89,6 @@ public class QuestService {
 		dao.insertClaim(claimId, userId, period, start, code, draw.version(), quest.goal(), value, quest.reward(), now);
 		dao.insertLedger(UuidV7.next(), userId, claimId, quest.reward(), now);
 		var promotion = growth.applyGrowth(userId, quest.reward(), now);
-		return new ClaimResult(true, quest.reward(), now, promotion, growth.summary(userId));
+		return new ClaimResult(true, quest.reward(), now, promotion, growth.summary(userId, now));
 	}
 }
