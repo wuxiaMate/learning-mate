@@ -9,6 +9,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.focus.dao.SessionEventDao;
 import com.wuxiamate.focus.dto.request.StartFocusSessionRequest;
@@ -21,6 +22,8 @@ import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.plan.dao.PlanDao;
+import com.wuxiamate.plan.dto.Plan;
+import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dto.User;
 
@@ -35,6 +38,8 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;
 	private final PlanDao planDao;
+	private final SubjectDao subjectDao;
+	private final ExamDao examDao;
 	private final AppTime appTime;
 	private final SessionResultService sessionResultService;
 
@@ -90,15 +95,23 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
 		UUID planId = request.planId();
-		if (planId != null && planDao.findVisible(userId, planId).isEmpty()) {
-			throw new BusinessException(ErrorCode.PLAN_NOT_FOUND);
+		Plan plan = planId == null ? null : planDao.findVisible(userId, planId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.PLAN_NOT_FOUND));
+		UUID subjectId = request.subjectId();
+		UUID examId = request.examId();
+		if (subjectId != null && subjectDao.findByIdAndUserId(subjectId, userId).isEmpty()) {
+			throw new BusinessException(ErrorCode.SUBJECT_NOT_FOUND);
+		}
+		if (examId != null && (plan == null || !examId.equals(plan.examId()))
+				&& !examDao.existsUpcoming(examId, userId, appTime.dateAt(now))) {
+			throw new BusinessException(ErrorCode.EXAM_NOT_FOUND);
 		}
 
 		int roundNo = focusSessionDao.findLatestRoundNo(userId) + 1;
 		FocusSession session = FocusSession.start(
 				user, roundNo, request.clientKey(), request.kind(), request.title(), request.targetSeconds(),
 				request.placeCode(), request.clientDeviceId(), request.clientPlatform(), request.clientAppVersion(),
-				startedAt, now, planId);
+				startedAt, now, planId, subjectId, examId);
 		try {
 			focusSessionDao.insert(session);
 		} catch (DuplicateKeyException ex) {

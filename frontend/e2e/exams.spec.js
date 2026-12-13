@@ -65,6 +65,7 @@ test('시험을 등록하고 수정한 다음 숨겨도 계획과 수련록에 �
 
   async function openRecord() {
     await openFromNav(page, '수련록')
+    await dialog.locator('[data-record-day][aria-current="date"]').click()
     await dialog.locator('.record-entry', { hasText: 'DB 기출 풀이' }).click()
     await dialog.getByRole('button', { name: '상세히 보기 ›' }).click()
     return dialog.locator('.record-detail-body')

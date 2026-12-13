@@ -1,0 +1,96 @@
+package com.wuxiamate.focus;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+
+import com.wuxiamate.support.FocusDataApiTestSupport;
+
+class TrainingRecordApiTest extends FocusDataApiTestSupport {
+	@Test
+	void editsOnlyOwnedRecordMetadataAndPreservesFocus() throws Exception {
+		var member = user();
+		var other = user();
+		var start = Instant.parse("2026-12-01T00:00:00Z");
+		var id = session(member, 1, "ENDED", start, start.plusSeconds(42));
+		String path = "/api/records/" + id;
+		String body = """
+				{"title":"  새 이름  ","subjectId":null,"examId":null,"focusSeconds":999}
+				""";
+		assertThat(patch(path, cookie(other), body)).isEqualTo(404);
+		String cookie = cookie(member);
+		assertThat(patch(path, cookie, body)).isEqualTo(200);
+		var detail = get(path, cookie, 200).path("data").path("record");
+		assertThat(detail.path("title").asString()).isEqualTo("새 이름");
+		assertThat(detail.path("focusSeconds").asInt()).isEqualTo(42);
+	}
+
+	private int patch(String path, String cookie, String body) throws Exception {
+		URI address = uri(path);
+		var request = HttpRequest.newBuilder(address).header("Cookie", cookie)
+				.header("Content-Type", "application/json")
+				.method("PATCH", HttpRequest.BodyPublishers.ofString(body)).build();
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+	}
+
+	@Test
+	void searchesMatchingDatesBeforeFetchingOnlyTheirMatchingRows() throws Exception {
+		var member = user();
+		Instant first = Instant.parse("2026-12-01T00:00:00Z");
+		for (int day = 0; day < 11; day++) {
+			Instant start = first.plusSeconds(day * 86400L);
+			var id = session(member, day + 1, "ENDED", start, start.plusSeconds(30));
+			jdbcTemplate.update("UPDATE focus_sessions SET title = 'Review' WHERE id = ?", id.toString());
+		}
+		session(member, 12, "ENDED", first.plusSeconds(600), first.plusSeconds(630));
+		String cookie = cookie(member);
+		String filters = "year=2026&withoutSubject=true&kind=BREATHING&title=review";
+		var dates = get("/api/records/search/dates?" + filters + "&sort=OLDEST", cookie, 200).path("data");
+		assertThat(dates.path("totalDays").asInt()).isEqualTo(11);
+		assertThat(dates.path("days").size()).isEqualTo(10);
+		assertThat(dates.at("/days/0/date").asString()).isEqualTo("2026-12-01");
+		var lastPage = get("/api/records/search/dates?" + filters + "&page=1", cookie, 200).path("data");
+		assertThat(lastPage.at("/days/0/date").asString()).isEqualTo("2026-12-01");
+		var rows = get("/api/records/search?date=2026-12-01&" + filters, cookie, 200).path("data");
+		assertThat(rows.size()).isEqualTo(1);
+		assertThat(rows.get(0).path("title").asString()).isEqualTo("Review");
+		get("/api/records/search?date=2026-11-01&month=12&" + filters, cookie, 400);
+	}
+
+	@Test
+	void calendarAndDetailUseKoreanDateAndOnlyReturnOwnedEndedRecords() throws Exception {
+		var member = user();
+		var other = user();
+		var before = Instant.parse("2026-12-01T14:59:00Z");
+		var midnight = before.plusSeconds(60);
+		session(member, 1, "ENDED", before, midnight);
+		var id = session(member, 2, "ENDED", midnight, midnight.plusSeconds(42));
+		session(member, 3, "ACTIVE", midnight, null);
+		session(other, 1, "ENDED", midnight, midnight.plusSeconds(20));
+		segment(id, 1, "FOCUS", midnight, midnight.plusSeconds(42));
+		jdbcTemplate.update("UPDATE focus_sessions SET end_reason = 'CONNECTION_LOST' WHERE id = ?", id.toString());
+		String cookie = cookie(member);
+
+		var calendar = get("/api/records/calendar?month=2026-12", cookie, 200).path("data");
+		assertThat(calendar.size()).isEqualTo(2);
+		assertThat(calendar.get(1).path("date").asString()).isEqualTo("2026-12-02");
+		assertThat(calendar.get(1).path("sessionCount").asInt()).isEqualTo(1);
+		assertThat(calendar.get(1).path("focusSeconds").asLong()).isEqualTo(42);
+		var rows = get("/api/records?date=2026-12-02", cookie, 200).path("data");
+		assertThat(rows.size()).isEqualTo(1);
+		assertThat(rows.get(0).path("id").asString()).isEqualTo(id.toString());
+		assertThat(rows.get(0).path("subjectId").isNull()).isTrue();
+
+		var detail = get("/api/records/" + id, cookie, 200).path("data");
+		assertThat(detail.at("/record/endReason").asString()).isEqualTo("CONNECTION_LOST");
+		assertThat(detail.at("/segments/0/seconds").asInt()).isEqualTo(42);
+		get("/api/records/" + id, cookie(other), 404);
+		get("/api/records/calendar?month=2026-12", null, 401);
+	}
+}

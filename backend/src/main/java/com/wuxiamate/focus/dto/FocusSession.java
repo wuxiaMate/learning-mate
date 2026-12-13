@@ -33,6 +33,8 @@ public class FocusSession extends BaseTimeEntity {
 	private String title;
 
 	private UUID planId;
+	private UUID subjectId;
+	private UUID examId;
 
 	private Integer targetSeconds;
 
@@ -72,7 +74,7 @@ public class FocusSession extends BaseTimeEntity {
 
 	public static FocusSession start(User user, int roundNo, UUID clientKey, SessionKind kind, String title,
 			Integer targetSeconds, SessionPlace placeCode, UUID clientDeviceId, String clientPlatform,
-			String clientAppVersion, Instant startedAt, Instant receivedAt, UUID planId) {
+			String clientAppVersion, Instant startedAt, Instant receivedAt, UUID planId, UUID subjectId, UUID examId) {
 		FocusSession session = new FocusSession(receivedAt);
 		session.userId = user.getId();
 		session.roundNo = roundNo;
@@ -80,6 +82,8 @@ public class FocusSession extends BaseTimeEntity {
 		session.kind = kind;
 		session.title = title;
 		session.planId = planId;
+		session.subjectId = subjectId;
+		session.examId = examId;
 		session.targetSeconds = targetSeconds;
 		session.placeCode = placeCode;
 		session.clientDeviceId = clientDeviceId.toString();

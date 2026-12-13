@@ -334,6 +334,8 @@ async function submit() {
       kind: sessionKind,
       targetSeconds: duration === null ? null : duration * 60,
       placeCode: selected.place.toUpperCase(),
+      subjectId: linked.subjectId,
+      examId: form.exam || null,
       ...(selectedPlan?.startsAt ? { planId: selectedPlan.id } : {}),
     })
 
@@ -341,7 +343,7 @@ async function submit() {
     try {
       session = await startFocusSession(request)
     } catch (cause) {
-      if ([400, 409].includes(cause.response?.status)) clearSessionStart(owner, request)
+      if ([400, 404, 409].includes(cause.response?.status)) clearSessionStart(owner, request)
       if (active && errorCode(cause) === 'SESSION_ALREADY_ACTIVE' && (await yard.checkTraining()))
         return
       throw cause

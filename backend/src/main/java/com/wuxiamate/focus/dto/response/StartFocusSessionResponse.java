@@ -22,6 +22,8 @@ public record StartFocusSessionResponse(
 		SessionPlace placeCode,
 		Instant startedAt,
 		UUID planId,
+		UUID subjectId,
+		UUID examId,
 		Instant lastSeenAt,
 		@JsonInclude(JsonInclude.Include.NON_NULL) Integer focusSecondsSoFar) {
 
@@ -37,6 +39,7 @@ public record StartFocusSessionResponse(
 		return new StartFocusSessionResponse(
 				session.getId(), session.getRoundNo(), session.getKind(), session.getStatus(),
 				session.getCurrentState(), session.getTitle(), session.getTargetSeconds(),
-				session.getPlaceCode(), session.getStartedAt(), session.getPlanId(), session.getLastSeenAt(), focusSecondsSoFar);
+				session.getPlaceCode(), session.getStartedAt(), session.getPlanId(), session.getSubjectId(), session.getExamId(),
+				session.getLastSeenAt(), focusSecondsSoFar);
 	}
 }
