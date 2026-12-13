@@ -107,6 +107,9 @@ export async function mockApi(
     },
     dailyGoals: [{ effectiveFrom: '2026-11-01', goalMinutes: 120 }],
   }
+  await page.route(/\/api\/rooms(?:\?|$)/, (route) =>
+    route.fulfill(ok({ rooms: [], totalCount: 0 })),
+  )
   state.growth = { innerPower: 680, todayPower: 0, version: 0, realm: 'SAMRYU' }
   await page.route('**/api/growth', (route) => route.fulfill(ok(state.growth)))
   state.quests = {
