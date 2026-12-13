@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { images, staticPlaces } from '@/lib/assets'
-import { REALMS } from '@/lib/growth'
+import { REALMS, stepPower } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { HERO_STORY } from '@/lib/heroStory'
 import { PANEL_PROPS } from '@/lib/panel'
@@ -16,7 +16,7 @@ const growth = useGrowthStore()
 const stage = computed(() => growth.stage)
 const pictures = { ...images, ...staticPlaces }
 const opened = computed(
-  () => HERO_STORY.filter((page) => stage.value.value + 1e-9 >= page.requires).length,
+  () => HERO_STORY.filter((page) => growth.stage.power >= requirement(page.requires).power).length,
 )
 const index = ref(Math.max(0, opened.value - 1))
 watch(opened, (count) => {
@@ -40,11 +40,16 @@ function cutStyle(cut) {
   }
 }
 
+/** 1. 장의 필요 단계에서 경지와 세부 단계 분리 후 해당 누적 내공 계산 */
 function requirement(value) {
   const level = Math.floor(value + 1e-9)
   const step = Math.round((value - level) / 0.3)
   const realm = REALMS[level - 1].name
-  return { label: step ? `${level}.${step * 3}` : String(level), realm }
+  return {
+    power: stepPower(level - 1, step),
+    label: step ? `${level}.${step * 3}` : String(level),
+    realm,
+  }
 }
 
 /**
@@ -150,8 +155,8 @@ function train() {
           열려요.
         </p>
         <p class="story-lock-progress">
-          지금 {{ stage.label }}단계 · 내공 {{ (stage.next.at - stage.power).toLocaleString() }} 더
-          쌓기
+          지금 {{ stage.label }}단계 · 내공
+          {{ (locked.need.power - stage.power).toLocaleString() }} 더 쌓기
         </p>
         <div class="schedule-actions">
           <button class="quiet-button" type="button" @click="closeLock">닫기</button>

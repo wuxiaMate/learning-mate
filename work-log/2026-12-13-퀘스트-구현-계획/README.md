@@ -128,3 +128,9 @@ Playwright 성장 테스트 통과. 880에서 900으로 오르면 1.9단계와 �
 Playwright 퀘스트 지급 후 이류의 여섯 번째 쪽 열람과 남은 한 쪽의 잠금을 확인했다.
 
 [quests.spec.js](FC-GR-110-005/quests.spec.js.md) · [HeroStoryPanel.vue](FC-GR-110-005/HeroStoryPanel.vue.md) · [growth.js](FC-GR-110-005/growth.js.md)
+
+### FC-GR-110-006 · 잠긴 장의 실제 필요 내공과 해금 경계 반영
+
+영웅담 Playwright 2건 통과. 내공 1,000에서 일류까지 2,000, 2,999에서 1이 표시되고 3,000 도달 즉시 잠금이 해제된다.
+
+[quests.spec.js](FC-GR-110-006/quests.spec.js.md) · [HeroStoryPanel.vue](FC-GR-110-006/HeroStoryPanel.vue.md)

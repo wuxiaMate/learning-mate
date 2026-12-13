@@ -116,3 +116,19 @@ test('이류에 도달하면 영웅담 여섯 번째 쪽을 바로 읽어요', a
   await expect(panel(page).locator('.story-heading')).toContainText('6 / 7')
   await expect(panel(page).locator('.story-dots .locked')).toHaveCount(1)
 })
+
+test('영웅담이 요구하는 경지까지의 부족량을 표시하고 경계에서 열어요', async ({ page }) => {
+  const api = await enterYard(page)
+  api.growth.innerPower = 1000
+  await page.reload()
+  await openFromNav(page, '영웅담')
+  await panel(page).locator('[data-story-next]').click()
+  await expect(page.locator('.story-lock-progress')).toContainText('2,000 더')
+  api.growth.innerPower = 2999
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.locator('.story-lock-progress')).toContainText('내공 1 더')
+  api.growth.innerPower = 3000
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.locator('.story-lock-dialog')).toHaveCount(0)
+  await expect(panel(page).locator('.story-heading')).toContainText('7 / 7')
+})
