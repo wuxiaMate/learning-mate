@@ -134,3 +134,9 @@ Playwright 퀘스트 지급 후 이류의 여섯 번째 쪽 열람과 남은 한
 영웅담 Playwright 2건 통과. 내공 1,000에서 일류까지 2,000, 2,999에서 1이 표시되고 3,000 도달 즉시 잠금이 해제된다.
 
 [quests.spec.js](FC-GR-110-006/quests.spec.js.md) · [HeroStoryPanel.vue](FC-GR-110-006/HeroStoryPanel.vue.md)
+
+### FC-ST-100-004 · 실제 출관·메모·수령 후 누적과 주간 랭킹 검증
+
+초기 입관 테스트에서 운기 조식과 폐관 동굴을 조합해 400이 발생했다. 운기 조식 장소인 운해정으로 고쳐 재검증했다. 일반 회원으로 실제 입관·출관·메모·수령·재시도·성장 조회 후 다음 집계의 두 랭킹 점수가 일치했다. 30분 경과는 테스트 시계와 마지막 접속 시각으로 재현했다.
+
+[RankingApiTest.java](FC-ST-100-004/RankingApiTest.java.md)
