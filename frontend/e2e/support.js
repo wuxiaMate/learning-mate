@@ -117,7 +117,7 @@ export async function mockApi(
     state.calls.push({ type: 'claim', fields })
     const quest = state.quests[fields.periodType.toLowerCase()].quests[0]
     quest.status = 'CLAIMED'
-    return route.fulfill(ok({ granted: true, reward: quest.reward }))
+    return route.fulfill(ok({ granted: true, reward: quest.reward, promotion: state.promotion }))
   })
   await page.route('**/api/quests', (route) => {
     state.calls.push({ type: 'quests' })

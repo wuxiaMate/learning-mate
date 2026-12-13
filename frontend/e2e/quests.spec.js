@@ -60,3 +60,16 @@ test('받기 연속 클릭과 응답 유실 뒤 서버 상태를 다시 읽어�
   await expect(dialog.locator('.claimed')).toHaveCount(2)
   await expect(dialog.getByText('수령 결과를 확인해 주세요.')).toBeVisible()
 })
+
+test('첫 수령 승급만 알리고 목록 재조회 때는 반복하지 않아요', async ({ page }) => {
+  const api = await enterYard(page)
+  api.promotion = 'IRYU'
+  await openFromNav(page, '퀘스트')
+  await panel(page).locator('.quest-claim').click()
+  await expect(panel(page).locator('.quest-promotion')).toHaveText('이류 경지에 올랐어요!')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await openFromNav(page, '퀘스트')
+  await expect(panel(page).locator('.claimed')).toHaveCount(2)
+  await expect(panel(page).locator('.quest-promotion')).toHaveCount(0)
+})

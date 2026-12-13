@@ -98,3 +98,9 @@ Vitest 2건과 Playwright 2건 통과. 390px, 자정, 주간 탭 보존, 실패 
 QuestClaimTest와 SessionRewardTest 21건, Playwright 퀘스트 3건 통과. 두 세션의 동시 수령과 출관 정산, 만료 뒤 재시도, 계정·금액 위조, 미달·미선정, 메모 삭제 전후, 트랜잭션 롤백과 응답 유실을 확인했다.
 
 [ErrorCode.java](FC-QT-100-005/ErrorCode.java.md) · [GrowthService.java](FC-QT-100-005/GrowthService.java.md) · [SessionRewardService.java](FC-QT-100-005/SessionRewardService.java.md) · [QuestController.java](FC-QT-100-005/QuestController.java.md) · [QuestDao.java](FC-QT-100-005/QuestDao.java.md) · [ClaimRequest.java](FC-QT-100-005/ClaimRequest.java.md) · [ClaimResult.java](FC-QT-100-005/ClaimResult.java.md) · [QuestService.java](FC-QT-100-005/QuestService.java.md) · [QuestDao.xml](FC-QT-100-005/QuestDao.xml.md) · [QuestClaimTest.java](FC-QT-100-005/QuestClaimTest.java.md) · [quests.spec.js](FC-QT-100-005/quests.spec.js.md) · [support.js](FC-QT-100-005/support.js.md) · [errors.js](FC-QT-100-005/errors.js.md) · [quests.js](FC-QT-100-005/quests.js.md) · [QuestPanel.vue](FC-QT-100-005/QuestPanel.vue.md)
+
+### FC-TR-120-023 · 경지 도달 시 최초 수령에만 승급 연출 표시
+
+QuestClaimTest 5건, Playwright 4건 통과. 내공 980에서 20을 받아 이류가 된 뒤 같은 요청과 재조회에서 승급이 반복되지 않았다.
+
+[QuestClaimTest.java](FC-TR-120-023/QuestClaimTest.java.md) · [quests.spec.js](FC-TR-120-023/quests.spec.js.md) · [support.js](FC-TR-120-023/support.js.md) · [QuestPanel.vue](FC-TR-120-023/QuestPanel.vue.md)

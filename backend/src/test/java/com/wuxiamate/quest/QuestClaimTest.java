@@ -154,4 +154,29 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 		}
 		throw new AssertionError("메모 과제 미선정");
 	}
+
+	private ClaimRequest selectDaily(String code) {
+		for (int offset = 0; offset < 100; offset++) {
+			testClock.set(start.plusSeconds(86400L * offset + 10800));
+			var page = service.board(id).daily();
+			if (page.quests().stream().anyMatch(q -> q.id().equals(code))) {
+				session(owner, 1, "ENDED", testClock.instant().minusSeconds(1800), testClock.instant());
+				return new ClaimRequest(QuestPeriod.DAILY, page.periodStart(), page.catalogVersion());
+			}
+		}
+		throw new AssertionError(code);
+	}
+
+	@Test
+	void promotesExactlyOnceAtOneThousand() {
+		var key = selectDaily("d-focus-30");
+		jdbcTemplate.update("INSERT INTO user_growth(user_id, inner_power, realm_code) VALUES (?, 980, 'SAMRYU')",
+				id.toString());
+		var result = service.claim(id, "d-focus-30", key);
+		assertThat(result.growth().innerPower()).isEqualTo(1000);
+		assertThat(result.promotion().name()).isEqualTo("IRYU");
+		var replay = service.claim(id, "d-focus-30", key);
+		assertThat(replay.promotion()).isNull();
+		assertThat(replay.growth()).isEqualTo(result.growth());
+	}
 }
