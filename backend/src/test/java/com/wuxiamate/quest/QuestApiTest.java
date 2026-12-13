@@ -30,4 +30,24 @@ class QuestApiTest extends FocusDataApiTestSupport {
 		var other = get("/api/quests?userId=" + owner.getId(), cookie(user()), 200);
 		assertThat(other.path("data").path("daily").toString()).doesNotContain("CLAIMABLE");
 	}
+
+	@Test
+	void keepsFirstWeekPoolUntilNextMonday() throws Exception {
+		for (int day : new int[]{0, 3, 6}) {
+			testClock.set(monday.plusSeconds(day * 86400));
+			String session = cookie(user());
+			var initial = get("/api/quests", session, 200).path("data").path("weekly");
+			assertThat(initial.path("candidateCount").asInt()).isEqualTo(day == 0 ? 40 : day == 3 ? 36 : 32);
+			assertThat(initial.path("quests").size()).isEqualTo(15);
+			assertThat(initial.path("daysLeft").asInt()).isEqualTo(7 - day);
+			testClock.set(monday.plusSeconds(604799));
+			var sunday = get("/api/quests", session, 200).path("data").path("weekly");
+			assertThat(sunday.path("quests")).isEqualTo(initial.path("quests"));
+			assertThat(sunday.path("daysLeft").asInt()).isEqualTo(1);
+			testClock.set(monday.plusSeconds(604800));
+			var next = get("/api/quests", session, 200).path("data").path("weekly");
+			assertThat(next.path("candidateCount").asInt()).isEqualTo(40);
+			assertThat(next.path("periodStart").asString()).isEqualTo("2026-12-14");
+		}
+	}
 }

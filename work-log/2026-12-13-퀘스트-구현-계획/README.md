@@ -80,3 +80,9 @@ QuestProgressTest와 QuestCatalogTest 6건 통과. 47개 목표의 미달·달�
 QuestApiTest 통과. 실제 HTTP에서 두 기기 결과 일치, 비로그인 거부와 다른 계정 분리, 메모 본문 제외를 확인했다. 탭 표시는 공통 화면 단계에서 연결한다.
 
 [QuestController.java](FC-QT-100-002/QuestController.java.md) · [QuestDao.java](FC-QT-100-002/QuestDao.java.md) · [QuestBoard.java](FC-QT-100-002/QuestBoard.java.md) · [QuestService.java](FC-QT-100-002/QuestService.java.md) · [QuestDao.xml](FC-QT-100-002/QuestDao.xml.md) · [QuestApiTest.java](FC-QT-100-002/QuestApiTest.java.md) · [quests.js](FC-QT-100-002/quests.js.md)
+
+### FC-QT-100-003 · 첫 주 가입일을 반영한 주간 15개 조회와 상태 배치
+
+QuestApiTest 2건 통과. 일요일 23시 59분까지 후보와 목록을 유지하고 다음 월요일 0시에 40개 후보로 복귀했다. 2열과 모바일 배치는 탭 단계에서 확인한다.
+
+[QuestBoard.java](FC-QT-100-003/QuestBoard.java.md) · [QuestService.java](FC-QT-100-003/QuestService.java.md) · [QuestApiTest.java](FC-QT-100-003/QuestApiTest.java.md) · [yard-features.css](FC-QT-100-003/yard-features.css.md)

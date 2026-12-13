@@ -6,7 +6,7 @@ import java.util.List;
 
 import com.wuxiamate.quest.enums.QuestPeriod;
 
-public record QuestBoard(Instant serverTime, Page daily) {
+public record QuestBoard(Instant serverTime, Page daily, Page weekly) {
 	public record Page(QuestPeriod periodType, LocalDate periodStart, Instant expiresAt, String catalogVersion,
 			int candidateCount, int drawCount, int daysLeft, List<Item> quests) {}
 

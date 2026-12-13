@@ -2,6 +2,7 @@ package com.wuxiamate.quest.service;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,12 +36,14 @@ public class QuestService {
 		User user = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		Instant now = time.now();
 		var metrics = progress.calculate(userId, now);
-		return new QuestBoard(now, page(user, QuestPeriod.DAILY, now, metrics));
+		return new QuestBoard(now, page(user, QuestPeriod.DAILY, now, metrics),
+				page(user, QuestPeriod.WEEKLY, now, metrics));
 	}
 
 	private Page page(User user, QuestPeriod period, Instant now, Map<QuestMetric, Integer> metrics) {
-		LocalDate start = time.dateAt(now);
-		LocalDate end = start.plusDays(1);
+		boolean daily = period == QuestPeriod.DAILY;
+		LocalDate start = daily ? time.dateAt(now) : time.weekStartAt(now);
+		LocalDate end = start.plusDays(daily ? 1 : 7);
 		var draw = catalog.draw(user.getId(), period, start, time.dateAt(user.getCreatedAt()));
 		var claimed = dao.claimed(user.getId(), period, start);
 		var items = draw.quests().stream().map(quest -> {
@@ -51,6 +54,6 @@ public class QuestService {
 			return new Item(quest.id(), quest.title(), quest.metric().unit(), current, quest.goal(), quest.reward(), status);
 		}).toList();
 		return new Page(period, start, time.dayRange(end).from(), draw.version(), draw.candidateCount(),
-				items.size(), 1, items);
+				items.size(), (int) ChronoUnit.DAYS.between(time.dateAt(now), end), items);
 	}
 }
