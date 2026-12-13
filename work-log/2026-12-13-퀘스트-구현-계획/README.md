@@ -170,3 +170,9 @@ QuestProgressTest와 QuestClaimTest 11건 통과. 월요일 0시 직전·정각�
 13318 테스트 DB와 18087 서버를 별도로 띄워 신규 일반 회원 두 명을 사용했다. 실제 입관 요청의 시작 시각을 두 시간 전으로 지정하고 출관·메모 수정·데스크톱 수령·390px 모바일 재수령·새로고침을 확인했다. 수련 120과 메모 10이 각각 한 줄, 잔액 130이었다. QUEST_E2E_MEMBER와 QUEST_E2E_OTHER는 전용 빈 계정의 무호다. 모의 테스트에서 방 목록 401과 복구 준비 전 시계 이동이 발생해 방 목록을 격리하고 표시 완료를 기다렸다. 두 테스트를 각각 두 번 재검증했다.
 
 [quest-integration.spec.js](브라우저-통합-검증/quest-integration.spec.js.md) · [support.js](브라우저-통합-검증/support.js.md) · [training.spec.js](브라우저-통합-검증/training.spec.js.md)
+
+### FC-QT-100-005-지급-근거 · 지급 지표 보존과 성장 저장 실패 롤백 검증
+
+QuestClaimTest와 RankingApiTest 15건 통과. 성장 버전의 DB 한계로 마지막 쓰기를 실패시킨 후 수령 가능 상태와 원장 합계 0을 확인했다. 지급 근거에 지표명·목표·실제 집계만 저장한다.
+
+[QuestDao.java](FC-QT-100-005-지급-근거/QuestDao.java.md) · [QuestService.java](FC-QT-100-005-지급-근거/QuestService.java.md) · [QuestDao.xml](FC-QT-100-005-지급-근거/QuestDao.xml.md) · [QuestClaimTest.java](FC-QT-100-005-지급-근거/QuestClaimTest.java.md)

@@ -111,7 +111,8 @@ public class QuestService {
 		if (!quest.completed(value)) throw new BusinessException(ErrorCode.QUEST_NOT_COMPLETED);
 
 		UUID claimId = UuidV7.next();
-		questDao.insertClaim(claimId, userId, period, start, code, draw.version(), quest.goal(), value, quest.reward(), now);
+		questDao.insertClaim(claimId, userId, period, start, code, draw.version(),
+				quest.metric().name(), quest.goal(), value, quest.reward(), now);
 		questDao.insertLedger(UuidV7.next(), userId, claimId, quest.reward(), now);
 		var promotion = growthService.applyGrowth(userId, quest.reward(), now);
 		return new ClaimResult(true, quest.reward(), now, promotion, growthService.summary(userId, now));

@@ -29,7 +29,7 @@
 		INSERT INTO quest_claims (id, user_id, period_type, period_start, quest_code,
 			catalog_version, reward, progress, claimed_at)
 		VALUES (#{id}, #{userId}, #{period}, #{start}, #{code}, #{version}, #{reward},
-			JSON_OBJECT('goal', #{goal}, 'current', #{value}), #{now})
+			JSON_OBJECT('metric', #{metric}, 'goal', #{goal}, 'current', #{value}), #{now})
 	</insert>
 
 	<insert id="insertLedger">

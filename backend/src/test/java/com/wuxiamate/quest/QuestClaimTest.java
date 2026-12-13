@@ -115,6 +115,7 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 			assertThat(jdbcTemplate.queryForObject("""
 					SELECT COUNT(*) FROM quest_claims c JOIN inner_power_ledger l ON l.quest_claim_id=c.id
 					WHERE c.user_id=? AND l.amount=c.reward AND c.claimed_at=l.created_at
+					AND JSON_CONTAINS_PATH(c.progress, 'all', '$.metric', '$.goal', '$.current')
 					AND l.entry_type='QUEST_REWARD' AND c.progress NOT LIKE '%비밀%'
 					""", Integer.class, id.toString())).isEqualTo(1);
 			assertThat(questService.board(id).daily().quests()).anyMatch(q -> q.id().equals(code) && q.status()==Status.CLAIMED);
@@ -260,5 +261,21 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 			id = owner.getId();
 		}
 		throw new AssertionError("순공 30분 과제 미선정");
+	}
+
+	/**
+	 * 1. 성장 행의 버전 증가가 실패하도록 테스트 회원의 버전 한계 설정
+	 * 2. 실제 DB 갱신 오류 전파 후 수령 기록과 원장에 미완료 지급이 남지 않는지 검증
+	 */
+	@Test
+	void restoresLedgerAndClaimWhenGrowthUpdateFails() {
+		train();
+		String code = available();
+		jdbcTemplate.update("INSERT INTO user_growth (user_id, version) VALUES (?, ?)", id.toString(), Integer.MAX_VALUE);
+		assertThatThrownBy(() -> questService.claim(id, code, request))
+				.isInstanceOf(org.springframework.dao.DataAccessException.class);
+		assertThat(growthService.summary(id).todayPower()).isZero();
+		assertThat(questService.board(id).daily().quests())
+				.anyMatch(item -> item.id().equals(code) && item.status() == Status.CLAIMABLE);
 	}
 }

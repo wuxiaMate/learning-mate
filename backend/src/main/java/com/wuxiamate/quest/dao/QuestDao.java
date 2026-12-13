@@ -39,9 +39,9 @@ public interface QuestDao {
 	// 2. 수령 및 원장 기록
 	// ------------------------------------------------------------
 
-	/** 1. 과제 코드와 버전·목표·판정값·정액 및 수령 시각 기록 */
+	/** 1. 과제 코드와 버전·지표·목표·판정값·정액 및 수령 시각 기록 */
 	void insertClaim(UUID id, UUID userId, QuestPeriod period, LocalDate start, String code,
-			String version, int goal, int value, int reward, Instant now);
+			String version, String metric, int goal, int value, int reward, Instant now);
 
 	/** 1. 수령 식별자를 연결해 같은 시각의 퀘스트 내공 원장 저장 */
 	void insertLedger(UUID id, UUID userId, UUID claimId, int reward, Instant now);
