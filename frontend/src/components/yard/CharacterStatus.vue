@@ -1,18 +1,28 @@
 <script setup>
 // 왼쪽 위의 원형 무인 초상과 상태판: 무호, 문파, 현재 경지·단계, 다음 경지까지 남은 내공
 // 누르면 무인 성장 두루마리(단계, 익힌 동작, 다음 경지 실루엣)를 열어요.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { images } from '@/lib/assets'
-import { SAMPLE_GROWTH, growthStage } from '@/lib/growth'
+import { useGrowthStore } from '@/stores/growth'
+import { useTrainingStore } from '@/stores/training'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
 
 const auth = useAuthStore()
 const yard = useYardStore()
 const nickname = computed(() => auth.user?.nickname || '청연')
-const stage = growthStage(SAMPLE_GROWTH.power)
-const nextAt = stage.nextRealm?.required ?? stage.power
-const remaining = nextAt - stage.power
+const growth = useGrowthStore()
+const training = useTrainingStore()
+const stage = computed(() => growth.stage)
+const nextAt = computed(() => stage.value.nextRealm?.required ?? stage.value.power)
+const remaining = computed(() => nextAt.value - stage.value.power)
+
+watch([() => auth.user?.id, () => training.result], () => growth.refresh(), { immediate: true })
+function resume() {
+  if (!document.hidden) growth.refresh()
+}
+document.addEventListener('visibilitychange', resume)
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
 </script>
 
 <template>
@@ -27,20 +37,25 @@ const remaining = nextAt - stage.power
     <span class="yard-character-info">
       <span class="yard-character-identity">
         <strong>{{ nickname }}</strong
-        ><span>{{ SAMPLE_GROWTH.sect }}</span>
+        ><span>화산문파</span>
       </span>
-      <span class="yard-rank-line">
-        <strong class="yard-rank">{{ stage.realm.name }}</strong>
-        <span class="yard-stage">{{ stage.label }}단계</span>
-      </span>
-      <progress
-        :value="stage.power"
-        :max="nextAt"
-        :aria-label="`내공 ${stage.power.toLocaleString()} / ${nextAt.toLocaleString()}`"
-      >
-        {{ stage.power.toLocaleString() }} / {{ nextAt.toLocaleString() }}
-      </progress>
-      <span class="yard-rank-note">{{ stage.nextRealm?.name }}까지 내공 {{ remaining }}</span>
+      <span v-if="!growth.summary">{{ growth.error ? '내공 조회 실패' : '내공 확인 중' }}</span>
+      <template v-else>
+        <span class="yard-rank-line">
+          <strong class="yard-rank">{{ stage.realm.name }}</strong>
+          <span class="yard-stage">{{ stage.label }}단계</span>
+        </span>
+        <progress
+          :value="stage.power"
+          :max="nextAt"
+          :aria-label="`내공 ${stage.power.toLocaleString()} / ${nextAt.toLocaleString()}`"
+        >
+          {{ stage.power.toLocaleString() }} / {{ nextAt.toLocaleString() }}
+        </progress>
+        <span class="yard-rank-note">
+          {{ stage.nextRealm ? stage.nextRealm.name + '까지 내공 ' + remaining : '최고 경지' }}
+        </span>
+      </template>
     </span>
   </button>
 </template>

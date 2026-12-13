@@ -179,4 +179,14 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 		assertThat(replay.promotion()).isNull();
 		assertThat(replay.growth()).isEqualTo(result.growth());
 	}
+
+	@Test
+	void reloadsOnlyMyGrowth() throws Exception {
+		train();
+		var claim = service.claim(id, available(), request);
+		assertThat(get("/api/growth", cookie(owner), 200).path("data").path("innerPower").asInt())
+				.isEqualTo(claim.reward());
+		assertThat(get("/api/growth", cookie(user()), 200).path("data").path("innerPower").asInt()).isZero();
+		get("/api/growth", null, 401);
+	}
 }

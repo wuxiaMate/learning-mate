@@ -5,10 +5,12 @@ import { errorMessage } from '@/api/errors'
 import { REALMS } from '@/lib/growth'
 import { PANEL_PROPS } from '@/lib/panel'
 import { completedCount, refreshDelay } from '@/lib/quests'
+import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 
 defineProps(PANEL_PROPS)
 const auth = useAuthStore()
+const growth = useGrowthStore()
 const tab = ref('daily')
 const board = ref(null)
 const current = computed(() => board.value?.[tab.value])
@@ -42,18 +44,21 @@ async function refresh() {
 
 async function claim(quest) {
   if (pending.value.has(quest.id)) return
+  const owner = auth.user?.id
   const session = generation
   pending.value.add(quest.id)
   promotion.value = ''
   notice.value = ''
   try {
     const result = await claimQuest(quest.id, current.value)
+    growth.apply(owner, result.growth)
     if (session !== generation) return
     if (result.granted && result.promotion) {
       promotion.value = REALMS.find((realm) => realm.code === result.promotion)?.name
     }
     notice.value = result.granted ? `내공 +${result.reward}을 받았어요.` : '이미 받은 보상이에요.'
   } catch (cause) {
+    if (auth.user?.id === owner) growth.refresh()
     if (session === generation) notice.value = errorMessage(cause, '수령 결과를 확인해 주세요.')
   } finally {
     if (session === generation) {

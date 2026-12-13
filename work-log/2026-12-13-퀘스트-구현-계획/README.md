@@ -104,3 +104,9 @@ QuestClaimTest와 SessionRewardTest 21건, Playwright 퀘스트 3건 통과. 두
 QuestClaimTest 5건, Playwright 4건 통과. 내공 980에서 20을 받아 이류가 된 뒤 같은 요청과 재조회에서 승급이 반복되지 않았다.
 
 [QuestClaimTest.java](FC-TR-120-023/QuestClaimTest.java.md) · [quests.spec.js](FC-TR-120-023/quests.spec.js.md) · [support.js](FC-TR-120-023/support.js.md) · [QuestPanel.vue](FC-TR-120-023/QuestPanel.vue.md)
+
+### FC-YD-100-003 · 캐릭터에 회원별 잔액과 다음 경지 표시
+
+QuestClaimTest 6건, Playwright 5건 통과. 다른 회원·미인증 조회와 수령 직후·새로고침 뒤 캐릭터 내공, 경지, 남은 내공을 검증했다.
+
+[GrowthController.java](FC-YD-100-003/GrowthController.java.md) · [QuestClaimTest.java](FC-YD-100-003/QuestClaimTest.java.md) · [quests.spec.js](FC-YD-100-003/quests.spec.js.md) · [support.js](FC-YD-100-003/support.js.md) · [QuestPanel.vue](FC-YD-100-003/QuestPanel.vue.md) · [CharacterStatus.vue](FC-YD-100-003/CharacterStatus.vue.md) · [growth.js](FC-YD-100-003/growth.js.md)
