@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { getQuests } from '@/api/quests'
+import { getQuests, claimQuest } from '@/api/quests'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { completedCount, refreshDelay } from '@/lib/quests'
@@ -13,6 +13,9 @@ const board = ref(null)
 const current = computed(() => board.value?.[tab.value])
 const loading = ref(false)
 const error = ref('')
+const pending = ref(new Set())
+const notice = ref('')
+let generation = 0
 let request
 let timer
 
@@ -35,6 +38,25 @@ async function refresh() {
   }
 }
 
+async function claim(quest) {
+  if (pending.value.has(quest.id)) return
+  const session = generation
+  pending.value.add(quest.id)
+  notice.value = ''
+  try {
+    const result = await claimQuest(quest.id, current.value)
+    if (session !== generation) return
+    notice.value = result.granted ? `내공 +${result.reward}을 받았어요.` : '이미 받은 보상이에요.'
+  } catch (cause) {
+    if (session === generation) notice.value = errorMessage(cause, '수령 결과를 확인해 주세요.')
+  } finally {
+    if (session === generation) {
+      await refresh()
+      if (session === generation) pending.value.delete(quest.id)
+    }
+  }
+}
+
 function resume() {
   if (!document.hidden && auth.user) refresh()
 }
@@ -42,6 +64,9 @@ function resume() {
 watch(
   () => auth.user?.id,
   (id) => {
+    generation++
+    pending.value.clear()
+    notice.value = ''
     request?.abort()
     clearTimeout(timer)
     board.value = null
@@ -52,6 +77,7 @@ watch(
 )
 document.addEventListener('visibilitychange', resume)
 onBeforeUnmount(() => {
+  generation++
   document.removeEventListener('visibilitychange', resume)
   request?.abort()
   clearTimeout(timer)
@@ -87,6 +113,7 @@ onBeforeUnmount(() => {
       {{ error }}
       <button class="side-text-button" type="button" @click="refresh">다시 시도</button>
     </p>
+    <p v-if="notice" class="side-note" role="status">{{ notice }}</p>
     <template v-if="current">
       <div class="quest-summary">
         <p>
@@ -122,7 +149,15 @@ onBeforeUnmount(() => {
             <small>{{ quest.current }}/{{ quest.goal }}{{ quest.unit }}</small>
           </div>
           <span class="quest-reward">내공 +{{ quest.reward }}</span>
-          <span v-if="quest.status === 'CLAIMABLE'" class="quest-state">받기 가능</span>
+          <button
+            v-if="quest.status === 'CLAIMABLE'"
+            type="button"
+            class="primary quest-claim"
+            :disabled="pending.has(quest.id)"
+            @click="claim(quest)"
+          >
+            {{ pending.has(quest.id) ? '확인 중' : '받기' }}
+          </button>
           <span v-else-if="quest.status === 'CLAIMED'" class="quest-state">받음</span>
           <span v-else class="quest-state">진행 중</span>
         </li>

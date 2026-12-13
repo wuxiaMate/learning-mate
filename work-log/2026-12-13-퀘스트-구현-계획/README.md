@@ -92,3 +92,9 @@ QuestApiTest 2건 통과. 일요일 23시 59분까지 후보와 목록을 유지
 Vitest 2건과 Playwright 2건 통과. 390px, 자정, 주간 탭 보존, 실패 후 재시도를 확인했다. 로컬 추첨과 수령 Set은 제거하고 검증된 상태만 표시한다.
 
 [quests.spec.js](FC-QT-100-001/e2e-quests.spec.js.md) · [support.js](FC-QT-100-001/support.js.md) · [QuestPanel.vue](FC-QT-100-001/QuestPanel.vue.md) · [quests.spec.js](FC-QT-100-001/__tests__-quests.spec.js.md) · [quests.js](FC-QT-100-001/quests.js.md)
+
+### FC-QT-100-005 · 수령 재검증과 원장·내공 단일 지급 구현
+
+QuestClaimTest와 SessionRewardTest 21건, Playwright 퀘스트 3건 통과. 두 세션의 동시 수령과 출관 정산, 만료 뒤 재시도, 계정·금액 위조, 미달·미선정, 메모 삭제 전후, 트랜잭션 롤백과 응답 유실을 확인했다.
+
+[ErrorCode.java](FC-QT-100-005/ErrorCode.java.md) · [GrowthService.java](FC-QT-100-005/GrowthService.java.md) · [SessionRewardService.java](FC-QT-100-005/SessionRewardService.java.md) · [QuestController.java](FC-QT-100-005/QuestController.java.md) · [QuestDao.java](FC-QT-100-005/QuestDao.java.md) · [ClaimRequest.java](FC-QT-100-005/ClaimRequest.java.md) · [ClaimResult.java](FC-QT-100-005/ClaimResult.java.md) · [QuestService.java](FC-QT-100-005/QuestService.java.md) · [QuestDao.xml](FC-QT-100-005/QuestDao.xml.md) · [QuestClaimTest.java](FC-QT-100-005/QuestClaimTest.java.md) · [quests.spec.js](FC-QT-100-005/quests.spec.js.md) · [support.js](FC-QT-100-005/support.js.md) · [errors.js](FC-QT-100-005/errors.js.md) · [quests.js](FC-QT-100-005/quests.js.md) · [QuestPanel.vue](FC-QT-100-005/QuestPanel.vue.md)

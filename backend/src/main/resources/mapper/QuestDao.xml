@@ -18,4 +18,22 @@
 		SELECT quest_code FROM quest_claims
 		WHERE user_id = #{userId} AND period_type = #{period} AND period_start = #{start}
 	</select>
+
+	<select id="receipt" resultType="com.wuxiamate.quest.dao.QuestDao$Receipt">
+		SELECT catalog_version, reward, claimed_at FROM quest_claims
+		WHERE user_id = #{userId} AND period_type = #{period} AND period_start = #{start}
+		  AND quest_code = #{code}
+	</select>
+
+	<insert id="insertClaim">
+		INSERT INTO quest_claims (id, user_id, period_type, period_start, quest_code,
+			catalog_version, reward, progress, claimed_at)
+		VALUES (#{id}, #{userId}, #{period}, #{start}, #{code}, #{version}, #{reward},
+			JSON_OBJECT('goal', #{goal}, 'current', #{value}), #{now})
+	</insert>
+
+	<insert id="insertLedger">
+		INSERT INTO inner_power_ledger (id, user_id, entry_type, amount, quest_claim_id, created_at)
+		VALUES (#{id}, #{userId}, 'QUEST_REWARD', #{reward}, #{claimId}, #{now})
+	</insert>
 </mapper>

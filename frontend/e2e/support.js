@@ -112,6 +112,13 @@ export async function mockApi(
     daily: questPage('DAILY', 4),
     weekly: questPage('WEEKLY', 15),
   }
+  await page.route('**/api/quests/*/claim', (route) => {
+    const fields = route.request().postDataJSON()
+    state.calls.push({ type: 'claim', fields })
+    const quest = state.quests[fields.periodType.toLowerCase()].quests[0]
+    quest.status = 'CLAIMED'
+    return route.fulfill(ok({ granted: true, reward: quest.reward }))
+  })
   await page.route('**/api/quests', (route) => {
     state.calls.push({ type: 'quests' })
     return route.fulfill(ok(state.quests))

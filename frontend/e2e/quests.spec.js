@@ -33,3 +33,30 @@ test('목록 조회 실패 후 재시도해요', async ({ page }) => {
   await panel(page).getByRole('button', { name: '다시 시도' }).click()
   await expect(panel(page).locator('li progress')).toHaveCount(4)
 })
+
+test('받기 연속 클릭과 응답 유실 뒤 서버 상태를 다시 읽어요', async ({ page }) => {
+  const api = await enterYard(page)
+  await openFromNav(page, '퀘스트')
+  const dialog = panel(page)
+  const button = dialog.locator('.quest-claim')
+  await button.evaluate((el) => {
+    el.click()
+    el.click()
+  })
+  await expect(dialog.locator('.claimed')).toHaveCount(2)
+  await expect(dialog.locator('.quest-count')).toHaveText('2/4 완료')
+  expect(api.calls.filter((call) => call.type === 'claim')).toEqual([
+    {
+      type: 'claim',
+      fields: { periodType: 'DAILY', periodStart: '2026-12-02', catalogVersion: 'v1' },
+    },
+  ])
+  await page.route('**/api/quests/*/claim', (route) => {
+    api.quests.weekly.quests[0].status = 'CLAIMED'
+    return route.abort()
+  })
+  await dialog.locator('#quest-weekly-tab').click()
+  await button.click()
+  await expect(dialog.locator('.claimed')).toHaveCount(2)
+  await expect(dialog.getByText('수령 결과를 확인해 주세요.')).toBeVisible()
+})

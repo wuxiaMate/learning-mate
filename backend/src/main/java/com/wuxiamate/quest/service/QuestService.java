@@ -12,6 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.global.persistence.UuidV7;
+import com.wuxiamate.growth.service.GrowthService;
+import com.wuxiamate.quest.dto.request.ClaimRequest;
+import com.wuxiamate.quest.dto.response.ClaimResult;
 import com.wuxiamate.quest.dao.QuestDao;
 import com.wuxiamate.quest.dto.response.QuestBoard;
 import com.wuxiamate.quest.dto.response.QuestBoard.*;
@@ -25,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class QuestService {
+	private final GrowthService growth;
 	private final QuestDao dao;
 	private final UserDao users;
 	private final AppTime time;
@@ -55,5 +60,35 @@ public class QuestService {
 		}).toList();
 		return new Page(period, start, time.dayRange(end).from(), draw.version(), draw.candidateCount(),
 				items.size(), (int) ChronoUnit.DAYS.between(time.dateAt(now), end), items);
+	}
+
+	@Transactional
+	public ClaimResult claim(UUID userId, String code, ClaimRequest request) {
+		User user = users.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+		Instant now = time.now().truncatedTo(ChronoUnit.MICROS);
+		QuestPeriod period = request.periodType();
+		LocalDate start = request.periodStart();
+		var previous = dao.receipt(userId, period, start, code);
+		if (previous != null && previous.version().equals(request.catalogVersion())) {
+			return new ClaimResult(false, previous.reward(), previous.claimedAt(), null, growth.summary(userId));
+		}
+		if (!start.equals(period == QuestPeriod.DAILY ? time.dateAt(now) : time.weekStartAt(now))) {
+			throw new BusinessException(ErrorCode.QUEST_EXPIRED);
+		}
+		var draw = catalog.draw(userId, period, start, time.dateAt(user.getCreatedAt()));
+		if (previous != null || !draw.version().equals(request.catalogVersion())) {
+			throw new BusinessException(ErrorCode.QUEST_EXPIRED);
+		}
+		var quest = draw.quests().stream().filter(q -> q.id().equals(code)).findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.QUEST_NOT_SELECTED));
+		int value = progress.calculate(userId, now).get(quest.metric());
+		if (!quest.completed(value)) throw new BusinessException(ErrorCode.QUEST_NOT_COMPLETED);
+
+		UUID claimId = UuidV7.next();
+		dao.insertClaim(claimId, userId, period, start, code, draw.version(), quest.goal(), value, quest.reward(), now);
+		dao.insertLedger(UuidV7.next(), userId, claimId, quest.reward(), now);
+		var promotion = growth.applyGrowth(userId, quest.reward(), now);
+		return new ClaimResult(true, quest.reward(), now, promotion, growth.summary(userId));
 	}
 }
