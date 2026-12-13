@@ -17,6 +17,7 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import MarketingConsentSetting from './MarketingConsentSetting.vue'
 import NicknameChangeForm from './NicknameChangeForm.vue'
+import TimelapseSetting from './TimelapseSetting.vue'
 
 defineProps(PANEL_PROPS)
 const auth = useAuthStore()
@@ -202,6 +203,7 @@ async function logout() {
       </button>
     </div>
   </form>
+  <TimelapseSetting />
   <section class="settings-group settings-account" aria-labelledby="settings-account-title">
     <h3 id="settings-account-title">내 계정</h3>
     <div class="settings-row">

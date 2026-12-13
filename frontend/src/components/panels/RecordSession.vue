@@ -15,6 +15,7 @@ const props = defineProps({
   record: { type: Object, required: true },
   index: { type: [String, Number], required: true },
   open: { type: Boolean, default: false },
+  hasDeviceVideo: { type: Boolean, default: false },
   restoring: { type: Boolean, default: false },
   origin: { type: String, required: true },
 })
@@ -58,7 +59,7 @@ function onSummaryClick(event) {
         ><strong>{{ record.name }}</strong
         >{{ ' ' }}<span class="record-duration">({{ formatDuration(record.duration) }})</span
         ><span
-          v-if="journal.hasTimelapse(record)"
+          v-if="hasDeviceVideo || journal.hasTimelapse(record)"
           class="record-video-icon"
           role="img"
           aria-label="타임랩스 있음"

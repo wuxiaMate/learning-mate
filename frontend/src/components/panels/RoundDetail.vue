@@ -6,6 +6,7 @@ import { hasTimeline, recordEvents } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
+import DeviceTimelapse from './DeviceTimelapse.vue'
 import RecordEditForm from './RecordEditForm.vue'
 import RecordTimelapse from './RecordTimelapse.vue'
 import RecordTimeline from './RecordTimeline.vue'
@@ -211,7 +212,8 @@ async function onVideoDeleted() {
         </tbody>
       </table>
     </section>
-    <section v-if="journal.hasTimelapse(record)" class="record-detail-section">
+    <DeviceTimelapse v-if="record.sessionId && record.status !== 'DISCARDED'" :record="record" />
+    <section v-else-if="journal.hasTimelapse(record)" class="record-detail-section">
       <h4>타임랩스 (예시)</h4>
       <RecordTimelapse :name="record.name" :index="index" @deleted="onVideoDeleted" />
     </section>
