@@ -15,10 +15,8 @@ import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.persistence.UuidV7;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.growth.dao.SessionRewardDao;
-import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.growth.dto.SessionReward;
 import com.wuxiamate.growth.dto.SessionReward.Status;
-import com.wuxiamate.growth.dto.UserGrowth;
 import com.wuxiamate.growth.dto.request.SessionRewardPreviewRequest;
 import com.wuxiamate.growth.dto.response.SessionRewardPreviewResponse;
 import com.wuxiamate.growth.dto.response.SessionRewardResponse;
@@ -36,7 +34,7 @@ public class SessionRewardService {
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionRewardDao rewardDao;
-	private final UserGrowthDao growthDao;
+	private final GrowthService growthService;
 	private final AppTime appTime;
 
 	// ------------------------------------------------------------
@@ -90,7 +88,7 @@ public class SessionRewardService {
 		Instant now = appTime.now();
 		Realm promotion = null;
 		if (decision.amount() > 0) {
-			promotion = applyGrowth(userId, decision.amount(), now);
+			promotion = growthService.applyGrowth(userId, decision.amount(), now);
 		}
 		SessionReward reward = new SessionReward(UuidV7.next(), sessionId, userId,
 				decision.amount() > 0 ? Status.GRANTED : Status.NOT_ELIGIBLE, decision.amount(),
@@ -119,24 +117,6 @@ public class SessionRewardService {
 			throw new BusinessException(ErrorCode.SESSION_REWARD_NOT_READY);
 		}
 		return SessionRewardPolicy.calculate(session.getKind(), focus, target, rate);
-	}
-
-	/** 1. 잠근 사용자의 잔액을 조회하고 성장 행이 없는 기존 계정은 0부터 초기화
-	 *  2. 지급액을 더해 상위 경지 도달 여부를 계산하고 잔액과 경지를 갱신
-	 *  3. 버전 충돌 시 409 CONCURRENT_MODIFICATION으로 전체 롤백
-	 *  4. 이번 지급으로 경지가 상승한 경우에만 새 경지를 반환
-	 */
-	private Realm applyGrowth(UUID userId, int amount, Instant now) {
-		UserGrowth growth = growthDao.findById(userId).orElseGet(() -> {
-			UserGrowth initial = UserGrowth.start(userId, now);
-			growthDao.insert(initial);
-			return initial;
-		});
-		Progress progress = SessionRewardPolicy.projectGrowth(growth.getInnerPower(), growth.getRealm(), amount);
-		if (growthDao.updateProgress(userId, growth.getVersion(), progress.innerPower(), progress.realm(), now) != 1) {
-			throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
-		}
-		return progress.promoted() ? progress.realm() : null;
 	}
 
 	// ------------------------------------------------------------

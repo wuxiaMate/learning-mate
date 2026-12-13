@@ -6,9 +6,13 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 
@@ -24,6 +28,9 @@ import com.wuxiamate.ranking.dao.RankingDao;
 import com.wuxiamate.ranking.service.RankingSnapshotService;
 import com.wuxiamate.support.FocusDataApiTestSupport;
 import com.wuxiamate.user.dto.User;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** MySQL 랭킹 집계·발행·순위 조회 통합 검증 */
 class RankingApiTest extends FocusDataApiTestSupport {
@@ -235,5 +242,85 @@ class RankingApiTest extends FocusDataApiTestSupport {
 				""", UUID.randomUUID().toString(), user.getId().toString(), claim, utc(at));
 		jdbcTemplate.update("UPDATE user_growth SET inner_power = inner_power + 20 WHERE user_id = ?",
 				user.getId().toString());
+	}
+
+	// ------------------------------------------------------------
+	// 3. 수련과 퀘스트의 실제 지급 경로
+	// ------------------------------------------------------------
+
+	/**
+	 * 1. 일반 회원 로그인 후 입관과 출관, 메모 수정, 선정된 퀘스트 지급 요청
+	 * 2. 다음 정각 집계에서 누적·주간 점수를 출관과 퀘스트 지급액의 합과 대조
+	 */
+	@Test
+	void includesRealQuestRewardInBothRankings() throws Exception {
+		var member = user();
+		String auth = cookie(member);
+		int amount = earnQuestReward(auth);
+		testClock.set(FIRST_RUN.plusSeconds(3600));
+		assertThat(rankingSnapshotService.capture()).isTrue();
+		for (String period : new String[]{"TOTAL", "WEEK"}) {
+			var me = get(API + period, auth, 200).path("data").path("me");
+			assertThat(me.path("score").asInt()).isEqualTo(30 + amount);
+		}
+	}
+
+	/**
+	 * 1. 고정 시계로 운기 조식 시작 후 30분 경과 및 마지막 정상 접속 시각 설정
+	 * 2. 출관과 메모 저장 후 지급 가능한 첫 항목 수령
+	 * 3. 같은 요청을 반복해 추가 지급이 없음을 확인하고 확정 금액 반환
+	 */
+	private int earnQuestReward(String auth) throws Exception {
+		var device = UUID.randomUUID();
+		var started = sendQuestRequest(auth, "POST", "/api/sessions", Map.of("clientKey", UUID.randomUUID(),
+				"clientDeviceId", device, "kind", "BREATHING", "title", "검증", "placeCode", "PAVILION",
+				"startedAt", testClock.instant().toString()));
+		var id = started.path("id").asString();
+		testClock.set(testClock.instant().plusSeconds(1800));
+		jdbcTemplate.update("UPDATE focus_sessions SET last_seen_at=? WHERE id=?", utc(testClock.instant()), id);
+		sendQuestRequest(auth, "POST", "/api/sessions/" + id + "/end",
+				Map.of("clientDeviceId", device, "endedAt", testClock.instant().toString()));
+		sendQuestRequest(auth, "PATCH", "/api/records/" + id, Map.of("title", "검증", "note", "복습"));
+		var daily = get("/api/quests", auth, 200).path("data").path("daily");
+		for (var quest : daily.path("quests")) {
+			if (!quest.path("status").asString().equals("CLAIMABLE")) continue;
+			var path = "/api/quests/" + quest.path("id").asString() + "/claim";
+			var body = Map.of("periodType", "DAILY", "periodStart", daily.path("periodStart").asString(),
+					"catalogVersion", daily.path("catalogVersion").asString());
+			var claim = sendQuestRequest(auth, "POST", path, body);
+			assertThat(claim.path("granted").asBoolean()).isTrue();
+			assertThat(sendQuestRequest(auth, "POST", path, body).path("granted").asBoolean()).isFalse();
+			int amount = claim.path("reward").asInt();
+			assertThat(get("/api/growth", auth, 200).path("data").path("todayPower").asInt()).isEqualTo(30 + amount);
+			return amount;
+		}
+		throw new AssertionError("수령 가능한 퀘스트 없음");
+	}
+
+	/** 1. 로그인 쿠키와 JSON 본문 전송 후 성공 상태 검증 및 응답 데이터 반환 */
+	private JsonNode sendQuestRequest(String auth, String method, String path, Object body) throws Exception {
+		var mapper = JsonMapper.builder().build();
+		var request = HttpRequest.newBuilder(uri(path)).header("Cookie", auth).header("Content-Type", "application/json")
+				.method(method, HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
+		var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+		assertThat(response.statusCode()).as(response.body()).isIn(200, 201);
+		return mapper.readTree(response.body()).path("data");
+	}
+
+	/**
+	 * 1. 지급 전 정각 집계 발행 후 같은 시간대에 수련과 퀘스트 정산
+	 * 2. 같은 슬롯 재발행 거부와 기존 순위 보존 확인
+	 * 3. 다음 시간대 발행 뒤 한 번만 지급한 합계 확인
+	 */
+	@Test
+	void keepsPublishedScoresUntilTheNextHour() throws Exception {
+		String auth = cookie(user());
+		assertThat(rankingSnapshotService.capture()).isTrue();
+		int amount = earnQuestReward(auth);
+		assertThat(rankingSnapshotService.capture()).isFalse();
+		assertThat(get(API + "WEEK", auth, 200).path("data").path("me").isNull()).isTrue();
+		testClock.set(FIRST_RUN.plusSeconds(3600));
+		assertThat(rankingSnapshotService.capture()).isTrue();
+		assertThat(get(API + "WEEK", auth, 200).path("data").path("me").path("score").asInt()).isEqualTo(30 + amount);
 	}
 }

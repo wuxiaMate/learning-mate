@@ -1,0 +1,73 @@
+# quests.spec.js · FC-QT-100-005
+
+[원본](../../../frontend/e2e/quests.spec.js) · [작업 기록](../README.md)
+
+연속 클릭과 응답 유실 뒤 완료 건수 유지를 검증한다. 수령 재검증과 원장·내공 단일 지급 구현에 사용한다.
+
+## 핵심 구현 · 변경 위치는 아래 발췌 참고
+
+```javascript
+import { expect, test } from '@playwright/test'
+import { enterYard, openFromNav, panel } from './support.js'
+
+test('일일과 주간 완료 수, 모바일 상태, 자정 갱신을 확인해요', async ({ page }) => {
+  const api = await enterYard(page, { paused: true })
+  await openFromNav(page, '퀘스트')
+  const dialog = panel(page)
+  await expect(dialog.locator('.quest-count')).toHaveText('2/4 완료')
+  await expect(dialog.locator('li progress')).toHaveCount(4)
+  await dialog.locator('#quest-weekly-tab').click()
+  await expect(dialog.locator('li progress')).toHaveCount(15)
+  await expect(dialog.locator('.quest-summary')).toContainText('5일 남음')
+  await expect(dialog.getByText('받음', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dialog.getByText('진행 중', { exact: true }).first()).toBeVisible()
+  expect(
+    await dialog.locator('.quest-list').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true)
+  api.quests.daily.quests[0].title = '새로 뽑힌 퀘스트'
+  await page.clock.fastForward(61000)
+  await expect
+    .poll(() => api.calls.filter((call) => call.type === 'quests').length)
+    .toBeGreaterThan(1)
+  await expect(dialog.locator('.quest-count')).toHaveText('2/15 완료')
+  await dialog.locator('#quest-daily-tab').click()
+  await expect(dialog.getByText('새로 뽑힌 퀘스트')).toBeVisible()
+})
+
+test('목록 조회 실패 후 재시도해요', async ({ page }) => {
+  await enterYard(page)
+  await page.route('**/api/quests', (route) => route.abort(), { times: 1 })
+  await openFromNav(page, '퀘스트')
+  await panel(page).getByRole('button', { name: '다시 시도' }).click()
+  await expect(panel(page).locator('li progress')).toHaveCount(4)
+})
+// 수정 · 연속 클릭과 응답 유실 뒤 완료 건수 유지를 검증한다
+
+test('받기 연속 클릭과 응답 유실 뒤 서버 상태를 다시 읽어요', async ({ page }) => {
+  const api = await enterYard(page)
+  await openFromNav(page, '퀘스트')
+  const dialog = panel(page)
+  const button = dialog.locator('.quest-claim')
+  await button.evaluate((el) => {
+    el.click()
+    el.click()
+  })
+  await expect(dialog.locator('.claimed')).toHaveCount(2)
+  await expect(dialog.locator('.quest-count')).toHaveText('2/4 완료')
+  expect(api.calls.filter((call) => call.type === 'claim')).toEqual([
+    {
+      type: 'claim',
+      fields: { periodType: 'DAILY', periodStart: '2026-12-02', catalogVersion: 'v1' },
+    },
+  ])
+  await page.route('**/api/quests/*/claim', (route) => {
+    api.quests.weekly.quests[0].status = 'CLAIMED'
+    return route.abort()
+  })
+  await dialog.locator('#quest-weekly-tab').click()
+  await button.click()
+  await expect(dialog.locator('.claimed')).toHaveCount(2)
+  await expect(dialog.getByText('수령 결과를 확인해 주세요.')).toBeVisible()
+})
+```

@@ -1,78 +1,112 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { MINUTE, shiftDate, startOfWeek } from '@/lib/dates'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { getQuests, claimQuest } from '@/api/quests'
+import { errorMessage } from '@/api/errors'
+import { REALMS } from '@/lib/growth'
 import { PANEL_PROPS } from '@/lib/panel'
-import {
-  DAILY_COUNT,
-  DAILY_QUESTS,
-  WEEKLY_COUNT,
-  WEEKLY_QUESTS,
-  pickQuests,
-  questProgress,
-  questValue,
-} from '@/lib/quests'
-import { useJournalStore } from '@/stores/journal'
+import { completedCount, refreshDelay } from '@/lib/quests'
+import { useGrowthStore } from '@/stores/growth'
+import { useAuthStore } from '@/stores/auth'
 
 defineProps(PANEL_PROPS)
-const journal = useJournalStore()
+const auth = useAuthStore()
+const growth = useGrowthStore()
 const tab = ref('daily')
-const claimed = ref(new Set())
-const today = journal.focusToday()
-const weekStart = startOfWeek(today)
+const board = ref(null)
+const current = computed(() => board.value?.[tab.value])
+const loading = ref(false)
+const error = ref('')
+const pending = ref(new Set())
+const promotion = ref('')
+const notice = ref('')
+let generation = 0
+let request
+let timer
 
 /**
- * 퀘스트 지표 계산
- * 1. 수련록 기록을 오늘·이번 주로 나눠 순공, 회차, 아침·밤 수련, 과목 수 집계
- * 2. 오늘 계획 완료 수와 하루 목표 달성 여부 반영
- * 3. 아직 기록하지 않는 지표(합동 수련, 타임랩스 등)는 0
+ * 1. 기존 요청과 만료 타이머 취소
+ * 2. 현재 회원의 최신 응답만 반영하고 서버 자정에 재조회 예약
+ * 3. 실패 시 재시도 안내 표시
  */
-const metrics = computed(() => {
-  const overview = journal.overview()
-  const week = journal.weekRecords(today)
-  const todays = week.filter((record) => journal.recordDate(record) === today)
-  const hour = (record) => Number(new Date(record.startedAt).getHours())
-  const minutes = (entries) => Math.floor(journal.totalDuration(entries) / MINUTE)
-  const days = new Set(week.map((record) => journal.recordDate(record)))
-  return {
-    todayMinutes: Math.floor(overview.duration / MINUTE),
-    todaySessions: todays.filter((record) => record.target !== null).length,
-    todayBreathing: todays.filter((record) => record.target === null).length,
-    todayPlans: journal.dayPlans(today).filter((plan) => plan.completed).length,
-    todayNotes: todays.filter((record) => record.note).length,
-    todayMorning: todays.some((record) => hour(record) < 9) ? 1 : 0,
-    todayGoal: overview.goal !== null && overview.duration >= overview.goal ? 1 : 0,
-    weekMinutes: minutes(week),
-    weekDays: days.size,
-    weekSessions: week.filter((record) => record.target !== null).length,
-    weekMorning: week.filter((record) => hour(record) < 9).length,
-    weekNight: week.filter((record) => hour(record) >= 22).length,
-    weekSubjects: new Set(week.map((record) => record.subject)).size,
-    weekLong60: week.filter((record) => record.duration >= 60 * MINUTE).length,
-    weekLong90: week.filter((record) => record.duration >= 90 * MINUTE).length,
-    weekExamSessions: week.filter((record) => record.exam).length,
-    weekPlans: Array.from({ length: 7 }, (_, day) => shiftDate(weekStart, day))
-      .flatMap((day) => journal.dayPlans(day))
-      .filter((plan) => plan.completed).length,
+async function refresh() {
+  clearTimeout(timer)
+  request?.abort()
+  request = new AbortController()
+  const { signal } = request
+  error.value = ''
+  loading.value = true
+  try {
+    const result = await getQuests(signal)
+    if (signal.aborted) return
+    board.value = result
+    timer = setTimeout(refresh, refreshDelay(result))
+  } catch (cause) {
+    if (!signal.aborted) error.value = errorMessage(cause, '퀘스트를 불러오지 못했어요.')
+  } finally {
+    if (!signal.aborted) loading.value = false
   }
-})
-
-const daily = computed(() =>
-  pickQuests(DAILY_QUESTS, DAILY_COUNT, 'daily:' + today).map((quest) =>
-    questProgress(quest, metrics.value),
-  ),
-)
-const weekly = computed(() =>
-  pickQuests(WEEKLY_QUESTS, WEEKLY_COUNT, 'weekly:' + weekStart).map((quest) =>
-    questProgress(quest, metrics.value),
-  ),
-)
-const list = computed(() => (tab.value === 'daily' ? daily.value : weekly.value))
-const doneCount = computed(() => list.value.filter((quest) => quest.done).length)
-const weekLeft = 7 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7)
-
-function claim(quest) {
-  claimed.value = new Set([...claimed.value, quest.id])
 }
+
+/**
+ * 1. 같은 항목의 중복 요청 차단 후 기간과 코드 전송
+ * 2. 최초 지급에만 승급 표시, 계정이 바뀌면 이전 화면 갱신 생략
+ * 3. 응답 유실 시 성장과 목록 재조회
+ */
+async function claim(quest) {
+  if (pending.value.has(quest.id)) return
+  const owner = auth.user?.id
+  const session = generation
+  pending.value.add(quest.id)
+  promotion.value = ''
+  notice.value = ''
+  try {
+    const result = await claimQuest(quest.id, current.value)
+    growth.apply(owner, result.growth)
+    if (session !== generation) return
+    if (result.granted && result.promotion) {
+      promotion.value = REALMS.find((realm) => realm.code === result.promotion)?.name
+    }
+    notice.value = result.granted ? `내공 ${result.reward} 획득!` : '이미 받은 보상이에요.'
+  } catch (cause) {
+    if (auth.user?.id === owner) growth.refresh()
+    if (session === generation) notice.value = errorMessage(cause, '수령 결과를 확인해 주세요.')
+  } finally {
+    if (session === generation) {
+      await refresh()
+      if (session === generation) pending.value.delete(quest.id)
+    }
+  }
+}
+
+/**
+ * 1. 로그인한 회원의 탭이 다시 보이면 목록 재조회
+ */
+function resume() {
+  if (!document.hidden && auth.user) refresh()
+}
+
+watch(
+  () => auth.user?.id,
+  (id) => {
+    generation++
+    pending.value.clear()
+    promotion.value = ''
+    notice.value = ''
+    request?.abort()
+    clearTimeout(timer)
+    board.value = null
+    tab.value = 'daily'
+    if (id) refresh()
+  },
+  { immediate: true },
+)
+document.addEventListener('visibilitychange', resume)
+onBeforeUnmount(() => {
+  generation++
+  document.removeEventListener('visibilitychange', resume)
+  request?.abort()
+  clearTimeout(timer)
+})
 </script>
 
 <template>
@@ -99,43 +133,81 @@ function claim(quest) {
         주간 퀘스트
       </button>
     </div>
-    <div class="quest-summary">
-      <p v-if="tab === 'daily'">
-        오늘의 일일 퀘스트 <strong>{{ DAILY_COUNT }}개</strong>
-        <small>· {{ DAILY_QUESTS.length }}개 중 매일 0시에 새로 뽑혀요</small>
-      </p>
-      <p v-else>
-        이번 주 주간 퀘스트 <strong>{{ WEEKLY_COUNT }}개</strong>
-        <small
-          >· {{ WEEKLY_QUESTS.length }}개 중 월요일 0시에 새로 뽑혀요 ({{ weekLeft }}일 남음)</small
+    <p v-if="loading && !current" role="status">퀘스트를 불러오는 중이에요.</p>
+    <p v-if="error" role="alert">
+      {{ error }}
+      <button class="side-text-button" type="button" @click="refresh">다시 시도</button>
+    </p>
+    <strong v-if="promotion" class="quest-promotion" role="status"
+      >{{ promotion }} 경지에 올랐어요!</strong
+    >
+    <p v-if="notice" class="side-note" role="status">{{ notice }}</p>
+    <template v-if="current">
+      <div class="quest-summary">
+        <p>
+          {{ tab === 'daily' ? '오늘의 일일' : '이번 주 주간' }} 퀘스트
+          <strong>{{ current.drawCount }}개</strong>
+          <small
+            >· {{ current.candidateCount }}개 중 {{ tab === 'daily' ? '매일' : '월요일' }} 0시에
+            새로 뽑혀요
+            <template v-if="tab === 'weekly'">({{ current.daysLeft }}일 남음)</template>
+          </small>
+        </p>
+        <span class="quest-count"
+          >{{ completedCount(current.quests) }}/{{ current.drawCount }} 완료</span
         >
-      </p>
-      <span class="quest-count">{{ doneCount }}/{{ list.length }} 완료</span>
-    </div>
-    <ul class="quest-list" :class="{ 'quest-list-weekly': tab === 'weekly' }" role="tabpanel">
-      <li
-        v-for="quest in list"
-        :key="quest.id"
-        :class="{ done: quest.done, claimed: claimed.has(quest.id) }"
+      </div>
+      <p class="side-note">순공 30분 이상인 수련만 종료일 기준으로 반영해요. (한국 시간)</p>
+      <ul
+        class="quest-list"
+        :class="{ 'quest-list-weekly': tab === 'weekly' }"
+        role="tabpanel"
+        :aria-labelledby="`quest-${tab}-tab`"
+        :aria-busy="loading"
       >
-        <span class="quest-mark" aria-hidden="true"></span>
-        <div class="quest-body">
-          <strong>{{ quest.title }}</strong>
-          <progress :value="quest.current" :max="quest.goal"></progress>
-          <small>{{ questValue(quest, quest.current) }}</small>
-        </div>
-        <span class="quest-reward">내공 +{{ quest.reward }}</span>
-        <button
-          v-if="quest.done && !claimed.has(quest.id)"
-          class="primary quest-claim"
-          type="button"
-          @click="claim(quest)"
+        <li
+          v-for="quest in current.quests"
+          :key="quest.id"
+          :class="{ done: quest.status !== 'IN_PROGRESS', claimed: quest.status === 'CLAIMED' }"
         >
-          받기
-        </button>
-        <span v-else-if="claimed.has(quest.id)" class="quest-state">받음</span>
-        <span v-else class="quest-state">진행 중</span>
-      </li>
-    </ul>
+          <span class="quest-mark" aria-hidden="true"></span>
+          <div class="quest-body">
+            <strong>{{ quest.title }}</strong>
+            <progress :aria-label="quest.title" :value="quest.current" :max="quest.goal"></progress>
+            <small>{{ quest.current }}/{{ quest.goal }}{{ quest.unit }}</small>
+          </div>
+          <span class="quest-reward">내공 +{{ quest.reward }}</span>
+          <button
+            v-if="quest.status === 'CLAIMABLE'"
+            type="button"
+            class="primary quest-claim"
+            :disabled="pending.has(quest.id)"
+            @click="claim(quest)"
+          >
+            {{ pending.has(quest.id) ? '확인 중' : '받기' }}
+          </button>
+          <span v-else-if="quest.status === 'CLAIMED'" class="quest-state">받음</span>
+          <span v-else class="quest-state">진행 중</span>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.quest-promotion {
+  color: var(--cinnabar);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quest-promotion {
+    animation: rise 600ms ease-out;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+</style>

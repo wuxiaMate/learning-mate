@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { images } from '@/lib/assets'
 import { PANEL_PROPS } from '@/lib/panel'
-import { REALMS, SAMPLE_GROWTH, growthStage, realmMotions, stageLabel } from '@/lib/growth'
+import { REALMS, realmMotions, stageLabel } from '@/lib/growth'
+import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
 
@@ -10,13 +11,16 @@ defineProps(PANEL_PROPS)
 const auth = useAuthStore()
 const yard = useYardStore()
 const nickname = computed(() => auth.user?.nickname || '청연')
-const stage = growthStage(SAMPLE_GROWTH.power)
-const motions = realmMotions(stage)
-const learned = motions.filter((motion) => motion.learned)
+const growth = useGrowthStore()
+const stage = computed(() => growth.stage)
+const motions = computed(() => realmMotions(stage.value))
+const learned = computed(() => motions.value.filter((motion) => motion.learned))
 const playing = ref(null)
 const turn = ref(0)
-const span = (stage.next?.at ?? stage.power) - REALMS[stage.index].required
-const progress = stage.power - REALMS[stage.index].required
+const span = computed(
+  () => (stage.value.next?.at ?? stage.value.power) - REALMS[stage.value.index].required,
+)
+const progress = computed(() => stage.value.power - REALMS[stage.value.index].required)
 
 /**
  * 동작 재생
@@ -24,24 +28,34 @@ const progress = stage.power - REALMS[stage.index].required
  * 2. 같은 동작을 다시 눌러도 애니메이션이 처음부터 재생되도록 회차 증가
  */
 function play(motion) {
-  const target = motion ?? learned[turn.value % learned.length]
+  const target = motion ?? learned.value[turn.value % learned.value.length]
   if (!target?.learned) return
   if (!motion) turn.value += 1
   playing.value = { ...target, run: (playing.value?.run ?? 0) + 1 }
 }
 
+/**
+ * 1. 현재 경지와 비교해 통과·현재·잠금 상태 구분
+ */
 function realmState(index) {
-  if (index < stage.index) return 'passed'
-  return index === stage.index ? 'current' : 'locked'
+  if (index < stage.value.index) return 'passed'
+  return index === stage.value.index ? 'current' : 'locked'
 }
 
+/**
+ * 1. 이전 경지 또는 도달한 세부 단계인지 판정
+ */
 function stepReached(index, step) {
-  return index < stage.index || (index === stage.index && stage.step >= step)
+  return index < stage.value.index || (index === stage.value.index && stage.value.step >= step)
 }
 </script>
 
 <template>
-  <div class="growth-layout side-data">
+  <p v-if="!growth.summary" role="status">
+    {{ growth.error ? '내공을 불러오지 못했어요.' : '내공 확인 중' }}
+    <button v-if="growth.error" class="quiet-button" @click="growth.refresh">다시 시도</button>
+  </p>
+  <div v-else class="growth-layout side-data">
     <section class="growth-hero" aria-labelledby="growth-current">
       <button
         class="growth-figure"
@@ -69,9 +83,12 @@ function stepReached(index, step) {
         </h3>
         <progress :value="progress" :max="span"></progress>
         <p class="growth-next">
-          내공 {{ stage.power.toLocaleString() }} · 다음
-          <strong>{{ stage.next.label }}단계</strong>까지
-          {{ (stage.next.at - stage.power).toLocaleString() }}
+          내공 {{ stage.power.toLocaleString() }} ·
+          <template v-if="stage.next"
+            >다음 <strong>{{ stage.next.label }}단계</strong>까지
+            {{ (stage.next.at - stage.power).toLocaleString() }}</template
+          >
+          <template v-else>최고 단계</template>
         </p>
       </div>
     </section>
@@ -118,7 +135,7 @@ function stepReached(index, step) {
       </ul>
     </section>
 
-    <section class="growth-silhouette" aria-labelledby="growth-next-title">
+    <section v-if="stage.nextRealm" class="growth-silhouette" aria-labelledby="growth-next-title">
       <h3 id="growth-next-title">다음 경지의 모습</h3>
       <div class="growth-silhouette-card">
         <img :src="images.trainee" alt="" />

@@ -1,12 +1,12 @@
 <script setup>
 // 방 만들기: 방 이름·비밀번호(선택)·카테고리·하루 목표·최대 인원·소개·첫 공지·닉네임 규칙
-import { reactive, ref } from 'vue'
+import { onScopeDispose, reactive, ref } from 'vue'
+import { errorMessage } from '@/api/errors'
+import { createRoom, ROOM_CATEGORY_LABELS } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { ROOM_NAME_MAX } from '@/lib/inputLimits'
-import { useAuthStore } from '@/stores/auth'
 import {
   ROOM_CAPACITY_MAX,
-  ROOM_CATEGORIES,
   ROOM_DESCRIPTION_MAX,
   ROOM_NOTICE_MAX,
   useRoomsStore,
@@ -14,7 +14,6 @@ import {
 import { useYardStore } from '@/stores/yard'
 
 defineProps(PANEL_PROPS)
-const auth = useAuthStore()
 const rooms = useRoomsStore()
 const yard = useYardStore()
 
@@ -25,7 +24,7 @@ const form = reactive({
   name: '',
   locked: false,
   password: '',
-  category: ROOM_CATEGORIES[0],
+  category: 'CERTIFICATE',
   goalHours: 4,
   capacity: 12,
   description: '',
@@ -33,39 +32,52 @@ const form = reactive({
   nicknameRule: '',
 })
 
-const stamp = () => {
-  const now = new Date()
-  const day = '일월화수목금토'[now.getDay()]
-  const time = now.toTimeString().slice(0, 5)
-  return `${now.getMonth() + 1}.${now.getDate()} (${day}) ${time}`
-}
+const saving = ref(false)
+const error = ref('')
+let requestKey = null
+const controller = new AbortController()
+onScopeDispose(() => controller.abort())
 
 /**
  * 방 만들기 제출
  * 1. 방 이름 공백 검사, 비밀번호 방이면 숫자 4~8자리 검사
  * 2. 방 생성 후 방장 입장 준비 화면으로 이동
  */
-function create() {
+async function create() {
+  if (saving.value) return
   const name = form.name.trim()
   nameInput.value.setCustomValidity(name ? '' : '방 이름을 적어 주세요.')
   passwordInput.value?.setCustomValidity(
     !form.locked || /^\d{4,8}$/.test(form.password) ? '' : '비밀번호는 숫자 4~8자리로 정해 주세요.',
   )
   if (!formElement.value.reportValidity()) return
-  const owner = auth.user?.nickname || '청연'
-  const room = rooms.createRoom(
-    {
-      ...form,
-      name,
-      password: form.locked ? form.password : '',
-      description: form.description.trim(),
-      notice: form.notice.trim(),
-      nicknameRule: form.nicknameRule.trim(),
-    },
-    owner,
-    stamp(),
-  )
-  yard.openPanel('together-join', { key: room.id })
+  requestKey ??= crypto.randomUUID()
+  const request = {
+    requestKey,
+    name,
+    category: form.category,
+    goalMinutes: form.goalHours * 60,
+    capacity: form.capacity,
+    password: form.locked ? form.password : null,
+    description: form.description.trim(),
+    firstNotice: form.notice.trim(),
+    nicknameRule: form.nicknameRule.trim(),
+  }
+  saving.value = true
+  error.value = ''
+  try {
+    const summary = await createRoom(request, controller.signal)
+    if (controller.signal.aborted) return
+    const room = rooms.rememberDirectoryRoom(summary, {
+      owned: true,
+      nicknameRule: request.nicknameRule,
+    })
+    yard.openPanel('together-join', { key: room.id })
+  } catch (cause) {
+    if (!controller.signal.aborted) error.value = errorMessage(cause, '방을 만들지 못했어요.')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -75,6 +87,7 @@ function create() {
     ref="formElement"
     class="panel-form room-create-form"
     novalidate
+    @input="requestKey = null"
     @submit.prevent.stop="create"
   >
     <div class="room-create-columns">
@@ -93,7 +106,9 @@ function create() {
           <label class="schedule-field"
             >카테고리
             <select v-model="form.category" name="category">
-              <option v-for="item in ROOM_CATEGORIES" :key="item" :value="item">{{ item }}</option>
+              <option v-for="(label, code) in ROOM_CATEGORY_LABELS" :key="code" :value="code">
+                {{ label }}
+              </option>
             </select>
           </label>
           <label class="schedule-field">
@@ -177,6 +192,7 @@ function create() {
         </label>
       </div>
     </div>
+    <p v-if="error" class="hint" role="alert">{{ error }}</p>
     <div class="schedule-actions">
       <button
         class="quiet-button"
@@ -186,7 +202,7 @@ function create() {
       >
         취소
       </button>
-      <button class="primary" type="submit">방 만들기</button>
+      <button class="primary" type="submit" :disabled="saving">방 만들기</button>
     </div>
   </form>
 </template>

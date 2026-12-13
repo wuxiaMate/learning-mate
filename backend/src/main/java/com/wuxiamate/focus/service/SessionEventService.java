@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,7 @@ public class SessionEventService {
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;
 	private final AppTime appTime;
+	private final ApplicationEventPublisher focusEvents;
 
 	public record Result(SessionState currentState, Instant lastSeenAt) {
 	}
@@ -105,6 +107,7 @@ public class SessionEventService {
 			stateChangedAt = gapStart;
 		}
 		focusSessionDao.updateEventState(sessionId, state, stateChangedAt, receivedAt);
+		if (!pending.isEmpty() || gapPending) focusEvents.publishEvent(new FocusStateChanged(userId));
 		return new Result(state, receivedAt);
 	}
 

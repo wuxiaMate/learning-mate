@@ -1,5 +1,4 @@
 <script setup>
-// 저장된 수련 이름·과목·시험을 수정해요.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { editRecord } from '@/api/records'
@@ -18,6 +17,7 @@ const subjects = useSubjectStore()
 
 const record = computed(() => props.record ?? journal.records[props.index])
 const form = reactive({
+  note: record.value?.note ?? '',
   name: record.value?.name ?? '',
   subject: record.value?.subject ?? '',
   exam: record.value?.exam ?? '',
@@ -33,10 +33,18 @@ let active = true
 onMounted(() => nameInput.value?.focus())
 onBeforeUnmount(() => (active = false))
 
+/**
+ * 1. 이름 재입력 시 기존 유효성 오류 해제
+ */
 function onInput(event) {
   if (event.target.name === 'name') event.target.setCustomValidity('')
 }
 
+/**
+ * 1. 수련 이름과 메모 길이를 확인하고 과목 연결
+ * 2. 서버 기록은 변경된 메모만 포함해 저장, 기존 기기 기록은 로컬 처리
+ * 3. 저장 실패 시 오류 안내 후 잠금 해제
+ */
 async function submit() {
   if (saving.value) return
   const current = record.value
@@ -49,6 +57,10 @@ async function submit() {
     nameInput.value.reportValidity()
     return
   }
+  if ([...form.note].length > 2000) {
+    error.value = '메모는 2,000자까지 적을 수 있어요.'
+    return
+  }
   const draft = { ...form }
   saving.value = true
   error.value = ''
@@ -57,6 +69,7 @@ async function submit() {
     if (!active || record.value !== current) return
     if (current.sessionId) {
       await editRecord(current.sessionId, {
+        ...(draft.note !== (current.note ?? '') && { note: draft.note }),
         title: draft.name.trim(),
         subjectId: linked.subjectId,
         examId: draft.exam || null,
@@ -109,6 +122,11 @@ async function submit() {
         </option>
       </select></label
     >
+    <label v-if="record.sessionId" class="schedule-field">
+      수련 메모 (선택)
+      <textarea v-model="form.note" name="note" rows="3" :disabled="saving" />
+      <small>{{ [...form.note].length }} / 2,000자</small>
+    </label>
     <p class="hint" role="status" :hidden="!error">{{ error }}</p>
     <div class="schedule-actions">
       <button class="quiet-button" type="button" data-record-back @click="emit('cancel')">

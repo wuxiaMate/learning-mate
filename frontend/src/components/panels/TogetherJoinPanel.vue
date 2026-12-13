@@ -1,6 +1,8 @@
 <script setup>
 // 입장 준비: 비밀번호(잠긴 방), 닉네임 규칙 안내, 방 안 닉네임·상태 메시지, 자리 모습(카메라·영물) 선택
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, onScopeDispose, reactive, ref } from 'vue'
+import { getRoomEntry, joinRoom, updateRoomSeat } from '@/api/rooms'
+import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { validNickname } from '@/lib/inputLimits'
 import { useAuthStore } from '@/stores/auth'
@@ -16,18 +18,56 @@ const yard = useYardStore()
 const room = computed(() => rooms.getRoom(props.itemKey))
 const seat = rooms.myProfile(room.value)
 const editing = Boolean(seat)
+const seatVersion = ref(seat?.version ?? 0)
 const form = reactive({
   password: '',
   nickname: seat?.nickname ?? rooms.me.nickname ?? '',
   status: seat?.status ?? rooms.me.status ?? '',
-  display: seat?.display ?? rooms.me.display ?? 'pet',
+  display: seat?.cameraAgreed ? seat.display : 'pet',
   look: seat?.look ?? rooms.me.look ?? 'white',
-  cameraAgreed: seat?.display === 'camera',
+  cameraAgreed: seat?.cameraAgreed === true,
 })
 if (!form.nickname) form.nickname = auth.user?.nickname || '청연'
 const error = ref('')
+const loading = ref(Boolean(room.value?.directoryOnly))
+const loadError = ref('')
+const saving = ref(false)
+const controller = new AbortController()
+onScopeDispose(() => controller.abort())
 
-const locked = computed(() => Boolean(room.value?.password) && !room.value.owned && !editing)
+async function loadEntry() {
+  loadError.value = ''
+  loading.value = true
+  try {
+    const entry = await getRoomEntry(props.itemKey, controller.signal)
+    if (controller.signal.aborted) return
+    rooms.rememberEntry(entry)
+    if (entry.member) {
+      seatVersion.value = entry.member.version ?? seatVersion.value
+      form.nickname = entry.member.nickname
+      form.status = entry.member.statusMessage ?? ''
+      form.look = entry.member.petLook?.toLowerCase() ?? 'white'
+    }
+  } catch (cause) {
+    if (!controller.signal.aborted)
+      loadError.value = errorMessage(cause, '입장 준비 정보를 불러오지 못했어요.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  if (room.value?.directoryOnly) loadEntry()
+})
+
+const locked = computed(
+  () =>
+    Boolean(
+      room.value?.passwordRequired ?? room.value?.passwordProtected ?? room.value?.password,
+    ) &&
+    !room.value.owned &&
+    !editing,
+)
 const rules = computed(() =>
   room.value?.nicknameRule
     ? [room.value.nicknameRule, ...COMMON_NICKNAME_RULES]
@@ -41,11 +81,59 @@ const ready = computed(() => form.display === 'pet' || form.cameraAgreed)
  * 2. 정원·비밀번호·중복 닉네임 검사 (store.joinError)
  * 3. 통과하면 내 자리 저장 후 수련방으로 이동
  */
-function enter() {
-  if (!room.value || !ready.value) return
+async function enter() {
+  if (!room.value || !ready.value || loading.value || loadError.value || saving.value) return
   const nickname = validNickname(form.nickname)
   if (!nickname) {
     error.value = '닉네임은 2~12자로 적어 주세요.'
+    return
+  }
+  if (room.value.directoryOnly) {
+    if (locked.value && !/^\d{4,8}$/.test(form.password)) {
+      error.value = '비밀번호는 숫자 4~8자리로 적어 주세요.'
+      return
+    }
+    saving.value = true
+    error.value = ''
+    try {
+      const choice = {
+        nickname,
+        statusMessage: form.status.trim(),
+        displayMode: form.display.toUpperCase(),
+        petLook: form.look.toUpperCase(),
+        videoAgreed: form.display === 'camera' && form.cameraAgreed,
+      }
+      if (editing && !choice.videoAgreed) rooms.stopSharing()
+      const result = editing
+        ? await updateRoomSeat(
+            room.value.id,
+            {
+              ...choice,
+              participationId: room.value.participationId,
+              version: seatVersion.value,
+            },
+            controller.signal,
+          )
+        : await joinRoom(
+            room.value.id,
+            {
+              ...choice,
+              password: locked.value ? form.password : null,
+            },
+            controller.signal,
+          )
+      if (controller.signal.aborted) return
+      rooms.acceptParticipation(result)
+      yard.openPanel('together-room', { key: room.value.id })
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        error.value = errorMessage(
+          cause,
+          editing ? '내 자리를 저장하지 못했어요.' : '수련방에 들어가지 못했어요.',
+        )
+    } finally {
+      saving.value = false
+    }
     return
   }
   error.value = rooms.joinError(room.value, { password: form.password, nickname })
@@ -55,6 +143,7 @@ function enter() {
     status: form.status.trim(),
     display: form.display,
     look: form.look,
+    cameraAgreed: form.display === 'camera' && form.cameraAgreed,
   })
   yard.openPanel('together-room', { key: room.value.id })
 }
@@ -77,7 +166,12 @@ function back() {
       >
     </header>
 
-    <div class="room-join-columns">
+    <p v-if="loading" class="hint" role="status">입장 준비 정보를 불러오는 중이에요.</p>
+    <div v-else-if="loadError" class="hint" role="alert">
+      {{ loadError }}
+      <button type="button" class="quiet-button" @click="loadEntry">다시 시도</button>
+    </div>
+    <div v-else class="room-join-columns">
       <div class="room-join-column">
         <label v-if="locked" class="schedule-field room-password"
           >방 비밀번호
@@ -166,7 +260,11 @@ function back() {
       <button class="quiet-button" type="button" @click="back">
         {{ editing ? '수련방으로' : '문파로' }}
       </button>
-      <button class="primary" type="submit" :disabled="!ready">
+      <button
+        class="primary"
+        type="submit"
+        :disabled="!ready || loading || Boolean(loadError) || saving"
+      >
         {{ editing ? '내 자리 저장' : '입장하기' }}
       </button>
     </div>

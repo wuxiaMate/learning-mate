@@ -5,6 +5,7 @@ export function trainingRecord(row) {
     sessionId: row.id,
     roundNo: row.roundNo,
     name: row.title,
+    note: row.note,
     kind: row.kind,
     subject: row.subjectName ?? '',
     subjectId: row.subjectId,

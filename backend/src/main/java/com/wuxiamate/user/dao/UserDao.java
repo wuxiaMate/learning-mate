@@ -16,6 +16,8 @@ public interface UserDao {
 
 	Optional<User> findByIdForUpdate(@Param("userId") UUID userId);
 
+	Optional<User> findByIdForUpdateNowait(@Param("userId") UUID userId);
+
 	Optional<User> findByNickname(@Param("nickname") String nickname);
 
 	boolean existsByNickname(@Param("nickname") String nickname);

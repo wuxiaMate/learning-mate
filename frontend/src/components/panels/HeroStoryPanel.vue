@@ -1,7 +1,8 @@
 <script setup>
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { images, staticPlaces } from '@/lib/assets'
-import { REALMS, SAMPLE_GROWTH, growthStage } from '@/lib/growth'
+import { REALMS, stepPower } from '@/lib/growth'
+import { useGrowthStore } from '@/stores/growth'
 import { HERO_STORY } from '@/lib/heroStory'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useAuthStore } from '@/stores/auth'
@@ -11,19 +12,32 @@ defineProps(PANEL_PROPS)
 const auth = useAuthStore()
 const yard = useYardStore()
 const nickname = computed(() => auth.user?.nickname || '청연')
-const stage = growthStage(SAMPLE_GROWTH.power)
+const growth = useGrowthStore()
+const stage = computed(() => growth.stage)
 const pictures = { ...images, ...staticPlaces }
-const opened = HERO_STORY.filter((page) => stage.value + 1e-9 >= page.requires).length
-const index = ref(Math.max(0, opened - 1))
+const opened = computed(
+  () => HERO_STORY.filter((page) => growth.stage.power >= requirement(page.requires).power).length,
+)
+const index = ref(Math.max(0, opened.value - 1))
+watch(opened, (count) => {
+  index.value = Math.max(0, count - 1)
+  closeLock()
+})
 const locked = ref(null)
 const lockDialog = ref(null)
 const lockTitle = useId()
 const page = computed(() => HERO_STORY[index.value])
 
+/**
+ * 1. 이야기 속 이름 자리에 현재 회원 무호 대입
+ */
 function fill(text) {
   return text.replaceAll('{name}', nickname.value)
 }
 
+/**
+ * 1. 장면별 배경 이미지와 위치·크기 조합
+ */
 function cutStyle(cut) {
   return {
     backgroundImage: `url(${pictures[cut.image]})`,
@@ -32,11 +46,16 @@ function cutStyle(cut) {
   }
 }
 
+/** 1. 장의 필요 단계에서 경지와 세부 단계 분리 후 해당 누적 내공 계산 */
 function requirement(value) {
   const level = Math.floor(value + 1e-9)
   const step = Math.round((value - level) / 0.3)
   const realm = REALMS[level - 1].name
-  return { label: step ? `${level}.${step * 3}` : String(level), realm }
+  return {
+    power: stepPower(level - 1, step),
+    label: step ? `${level}.${step * 3}` : String(level),
+    realm,
+  }
 }
 
 /**
@@ -48,7 +67,7 @@ function requirement(value) {
 async function go(step) {
   const target = index.value + step
   if (target < 0 || target >= HERO_STORY.length) return
-  if (target >= opened) {
+  if (target >= opened.value) {
     locked.value = { page: HERO_STORY[target], need: requirement(HERO_STORY[target].requires) }
     await nextTick()
     lockDialog.value?.showModal()
@@ -57,11 +76,17 @@ async function go(step) {
   index.value = target
 }
 
+/**
+ * 1. 잠금 안내 창 닫기 및 대상 초기화
+ */
 function closeLock() {
   lockDialog.value?.close()
   locked.value = null
 }
 
+/**
+ * 1. 잠금 안내 종료 후 수련 준비 화면 열기
+ */
 function train() {
   closeLock()
   yard.openPanel('prepare')
@@ -69,7 +94,11 @@ function train() {
 </script>
 
 <template>
-  <article class="story-layout" :aria-label="`${page.chapter} ${page.title}`">
+  <p v-if="!growth.summary" role="status">
+    {{ growth.error ? '내공을 불러오지 못했어요.' : '내공 확인 중' }}
+    <button v-if="growth.error" class="quiet-button" @click="growth.refresh">다시 시도</button>
+  </p>
+  <article v-else class="story-layout" :aria-label="`${page.chapter} ${page.title}`">
     <header class="story-heading">
       <p>{{ page.chapter }}</p>
       <h3>{{ page.title }}</h3>
@@ -138,8 +167,8 @@ function train() {
           열려요.
         </p>
         <p class="story-lock-progress">
-          지금 {{ stage.label }}단계 · 내공 {{ (stage.next.at - stage.power).toLocaleString() }} 더
-          쌓기
+          지금 {{ stage.label }}단계 · 내공
+          {{ (locked.need.power - stage.power).toLocaleString() }} 더 쌓기
         </p>
         <div class="schedule-actions">
           <button class="quiet-button" type="button" @click="closeLock">닫기</button>
