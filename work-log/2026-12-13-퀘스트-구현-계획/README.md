@@ -24,7 +24,7 @@
 | 실제 지급 | 13318 포트의 별도 테스트 DB에 V19부터 V21까지 적용. 최종 JAR와 빌드 화면으로 새 계정 두 명을 확인했다. 출관 120과 퀘스트 20이 각각 한 건으로 기록되고 잔액은 140이었다. 수령 근거의 과제 지표·목표·실적은 todayMinutes·30·120이었다. 재수령해도 잔액이 같았고 다른 회원은 0이었다. 테스트 서버 종료와 임시 계정 정리 완료 |
 | 랭킹 | 고정 시계와 별도 일반 회원으로 실제 HTTP 입관·출관·메모·수령 후 집계 서비스 호출. 지급 전 정각 결과 보존, 다음 시간대 누적과 주간에 한 번만 반영 |
 | 명세 | 19개 시트의 변경 대상 21셀과 나머지 값·수식·스타일 대조. 요구사항과 화면의 완료 합계 모두 92 → 103. 오류 셀 0개 |
-| 작업 기록 | 변경 코드와 리소스 87개에 설명 링크 확인. 18개 기능 ID별 커밋과 기록 대조. 원격 푸시 없음 |
+| 작업 기록 | 변경 코드와 리소스 87개에 설명 링크 확인. 18개 기능 ID별 커밋과 기록 대조. 구현 종료 당시 원격 푸시 없음 |
 
 ### 커밋 순서
 
@@ -234,3 +234,10 @@ QuestClaimTest와 RankingApiTest 15건 통과. 성장 버전의 DB 한계로 마
 Maven clean package 178건 통과. 같은 기간의 90분 회차 한 건으로 목표 30분과 90분이 둘 다 달성되어 20과 40이 따로 지급됐다. 진행도 집계와 메모 검증의 선언부 설명도 보완했다.
 
 [QuestProgress.java](FC-QT-100-004-복수-목표/QuestProgress.java.md) · [TrainingRecordApiTest.java](FC-QT-100-004-복수-목표/TrainingRecordApiTest.java.md) · [QuestClaimTest.java](FC-QT-100-004-복수-목표/QuestClaimTest.java.md)
+
+## 2026-12-14 · 퀘스트 브랜치 푸시와 develop 대상 PR 갱신
+
+- `feat/kjh`의 퀘스트 구현을 `develop`에서 검토할 수 있도록 원격 상태와 열린 PR을 확인했다. 첫 푸시 시점에 로컬과 원격이 모두 `23aae81`이었다.
+- 같은 브랜치에서 `develop`으로 열린 [초안 PR #25](https://github.com/wuxiaMate/learning-mate/pull/25)의 제목과 본문을 갱신했다. 저장소 템플릿과 PR #22, #24를 참고해 기존 합동 수련방 설명과 스크린샷을 유지하고 일일·주간 퀘스트, 내공 지급, DB 변경, 테스트 결과와 검토 항목을 추가했다.
+- GitHub에서 제목과 본문이 작성한 내용과 일치하고 대상이 `develop`임을 확인했다. `origin/develop`의 `72cc996` 기준으로 `git diff --check origin/develop...HEAD`가 통과했고 `git merge-tree --write-tree --name-only origin/develop HEAD`에서 충돌이 없었다.
+- 이번 단계에서 변경한 저장소 파일은 [이 작업 기록](README.md) 하나다. PR의 테스트 수치는 구현 단계에서 확인한 결과이며 이번에는 테스트를 다시 실행하지 않았다.
