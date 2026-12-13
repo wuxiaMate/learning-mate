@@ -1,6 +1,8 @@
 package com.wuxiamate.quest.dao;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import com.wuxiamate.quest.enums.QuestPeriod;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,5 +14,6 @@ public interface QuestDao {
 			UUID subjectId, boolean exam, boolean note) {}
 
 	List<Session> sessions(UUID userId, Instant from, Instant to);
+	List<String> claimed(UUID userId, QuestPeriod period, LocalDate start);
 	int entries(UUID userId, Instant from, Instant to);
 }

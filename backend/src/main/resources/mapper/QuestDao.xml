@@ -13,4 +13,9 @@
 		SELECT COUNT(*) FROM room_participations
 		WHERE user_id = #{userId} AND joined_at >= #{from} AND joined_at &lt; #{to}
 	</select>
+
+	<select id="claimed" resultType="string">
+		SELECT quest_code FROM quest_claims
+		WHERE user_id = #{userId} AND period_type = #{period} AND period_start = #{start}
+	</select>
 </mapper>

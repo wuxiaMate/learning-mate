@@ -74,3 +74,9 @@ QuestCatalogTest 3건 통과. 기본 목록은 1970년부터 유효하다. 가�
 QuestProgressTest와 QuestCatalogTest 6건 통과. 47개 목표의 미달·달성·초과, 1,799/1,800초, 09시·21시, 60·90분, 목표 이력과 입장 행을 확인했다. EXPLAIN에서 회원까지만 검색하던 경로에 기간 인덱스를 추가했다.
 
 [QuestDao.java](FC-QT-100-004/QuestDao.java.md) · [QuestProgress.java](FC-QT-100-004/QuestProgress.java.md) · [V21__quest_period_indexes.sql](FC-QT-100-004/V21__quest_period_indexes.sql.md) · [QuestDao.xml](FC-QT-100-004/QuestDao.xml.md) · [QuestProgressTest.java](FC-QT-100-004/QuestProgressTest.java.md) · [QuestCatalogTest.java](FC-QT-100-004/QuestCatalogTest.java.md)
+
+### FC-QT-100-002 · 로그인 회원의 일일 퀘스트 4개와 수령 상태 조회
+
+QuestApiTest 통과. 실제 HTTP에서 두 기기 결과 일치, 비로그인 거부와 다른 계정 분리, 메모 본문 제외를 확인했다. 탭 표시는 공통 화면 단계에서 연결한다.
+
+[QuestController.java](FC-QT-100-002/QuestController.java.md) · [QuestDao.java](FC-QT-100-002/QuestDao.java.md) · [QuestBoard.java](FC-QT-100-002/QuestBoard.java.md) · [QuestService.java](FC-QT-100-002/QuestService.java.md) · [QuestDao.xml](FC-QT-100-002/QuestDao.xml.md) · [QuestApiTest.java](FC-QT-100-002/QuestApiTest.java.md) · [quests.js](FC-QT-100-002/quests.js.md)
