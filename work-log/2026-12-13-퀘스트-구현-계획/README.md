@@ -46,3 +46,13 @@
 - 명세 6행과 관련 시트, ERD, Vue 화면, 서버 요청·매퍼·마이그레이션, 와이어프레임 3장을 대조했다. Node로 목록 8+45개, 고유 코드 53개, 지표 26개와 주간 누락 9개 지표·16개 항목을 확인했다.
 - 병합 후 MySQL 테스트 DB(13317)로 Maven 테스트 156개, 프론트 Vitest 105개 통과. Vite 빌드 성공. 모의 API 기반 Playwright 수련록·수련·과목·시험·수련방 38개 통과. `git diff --check HEAD^1 HEAD` 통과. 퀘스트 지급 자체는 아직 구현 전이다.
 - 당시 검토에서 직접 작성한 기록은 이 `README.md`와 [결정사항.md](결정사항.md)다. 병합 커밋과 분리해 작업 폴더에 남겼다. 당시 53개는 개정 전 기준이다.
+
+## 기능별 구현과 검증
+
+앞 절은 계획 수립 당시의 기록이다. 이후 구현은 메모, 목록, 진행도, 조회, 지급, 연동 순으로 진행했다. MySQL 검증은 별도 테스트 DB를 사용한다.
+
+### FC-RC-120-005 · 수련록 메모 작성·변경·삭제 지원
+
+TrainingRecordApiTest 4건 통과. 42초 회차의 수정과 생략 시 유지, 공백 삭제, 타인·진행 중 거부, 2,001자 거부, 순공과 보상 불변을 확인했다.
+
+[EditTrainingRecordRequest.java](FC-RC-120-005/EditTrainingRecordRequest.java.md) · [TrainingRecord.java](FC-RC-120-005/TrainingRecord.java.md) · [V20__training_record_note.sql](FC-RC-120-005/V20__training_record_note.sql.md) · [TrainingRecordDao.xml](FC-RC-120-005/TrainingRecordDao.xml.md) · [TrainingRecordApiTest.java](FC-RC-120-005/TrainingRecordApiTest.java.md) · [RecordEditForm.vue](FC-RC-120-005/RecordEditForm.vue.md) · [records.js](FC-RC-120-005/records.js.md)

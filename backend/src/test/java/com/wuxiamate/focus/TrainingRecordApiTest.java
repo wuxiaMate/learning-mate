@@ -93,4 +93,29 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		get("/api/records/" + id, cookie(other), 404);
 		get("/api/records/calendar?month=2026-12", null, 401);
 	}
+
+	@Test
+	void editsAndClearsOneNoteWithoutChangingFocusOrReward() throws Exception {
+		var member = user();
+		var start = Instant.parse("2026-12-01T00:00:00Z");
+		var id = session(member, 1, "ENDED", start, start.plusSeconds(42));
+		var active = session(member, 2, "ACTIVE", start.plusSeconds(50), null);
+		String path = "/api/records/" + id;
+		String cookie = cookie(member);
+		String edit = "{\"title\":\"기록\",\"note\":\"%s\"}";
+		assertThat(patch(path, cookie(user()), edit.formatted("타인"))).isEqualTo(404);
+		assertThat(patch("/api/records/" + active, cookie, edit.formatted("진행"))).isEqualTo(404);
+		assertThat(patch(path, cookie, edit.formatted("첫 메모"))).isEqualTo(200);
+		assertThat(patch(path, cookie, edit.formatted(" 두 번째 "))).isEqualTo(200);
+		assertThat(patch(path, cookie, "{\"title\":\"이름\"}")).isEqualTo(200);
+		assertThat(patch(path, cookie, edit.formatted("가".repeat(2001)))).isEqualTo(400);
+		assertThat(jdbcTemplate.queryForObject("SELECT note FROM focus_sessions WHERE id=?", String.class,
+				id.toString())).isEqualTo("두 번째");
+		assertThat(patch(path, cookie, edit.formatted("　 \\n"))).isEqualTo(200);
+		assertThat(jdbcTemplate.queryForObject("SELECT note FROM focus_sessions WHERE id=?", String.class,
+				id.toString())).isNull();
+		var row = get(path, cookie, 200).path("data").path("record");
+		assertThat(row.path("focusSeconds").asInt()).isEqualTo(42);
+		assertThat(row.path("reward").isNumber()).isFalse();
+	}
 }

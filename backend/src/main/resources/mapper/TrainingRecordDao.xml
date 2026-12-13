@@ -5,7 +5,7 @@
 		f.id, f.round_no, f.title, f.kind, f.subject_id, s.name AS subject_name, f.exam_id, e.name AS exam_name,
 		f.started_at, f.ended_at, f.target_seconds, f.focus_seconds, f.focus_rate,
 		COALESCE(f.away_seconds, 0) AS away_seconds, COALESCE(f.unknown_seconds, 0) AS unknown_seconds,
-		COALESCE(f.paused_seconds, 0) AS paused_seconds, f.end_reason, r.amount AS reward, r.penalized
+		COALESCE(f.paused_seconds, 0) AS paused_seconds, f.end_reason, r.amount AS reward, r.penalized, f.note
 	</sql>
 
 	<sql id="ownedEnded">
@@ -34,7 +34,8 @@
 
 	<update id="edit">
 		UPDATE focus_sessions f
-		SET title = TRIM(#{request.title}), subject_id = #{request.subjectId,jdbcType=CHAR},
+		SET <if test="request.note != null">note = NULLIF(#{request.note}, ''),</if>
+			title = TRIM(#{request.title}), subject_id = #{request.subjectId,jdbcType=CHAR},
 			exam_id = #{request.examId,jdbcType=CHAR}, updated_at = #{now}, version = version + 1
 		WHERE <include refid="ownedEnded"/> AND f.id = #{id}
 	</update>
