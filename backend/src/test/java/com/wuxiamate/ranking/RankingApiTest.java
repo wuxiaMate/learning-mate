@@ -306,4 +306,21 @@ class RankingApiTest extends FocusDataApiTestSupport {
 		assertThat(response.statusCode()).as(response.body()).isIn(200, 201);
 		return mapper.readTree(response.body()).path("data");
 	}
+
+	/**
+	 * 1. 지급 전 정각 집계 발행 후 같은 시간대에 수련과 퀘스트 정산
+	 * 2. 같은 슬롯 재발행 거부와 기존 순위 보존 확인
+	 * 3. 다음 시간대 발행 뒤 한 번만 지급한 합계 확인
+	 */
+	@Test
+	void keepsPublishedScoresUntilTheNextHour() throws Exception {
+		String auth = cookie(user());
+		assertThat(rankingSnapshotService.capture()).isTrue();
+		int amount = earnQuestReward(auth);
+		assertThat(rankingSnapshotService.capture()).isFalse();
+		assertThat(get(API + "WEEK", auth, 200).path("data").path("me").isNull()).isTrue();
+		testClock.set(FIRST_RUN.plusSeconds(3600));
+		assertThat(rankingSnapshotService.capture()).isTrue();
+		assertThat(get(API + "WEEK", auth, 200).path("data").path("me").path("score").asInt()).isEqualTo(30 + amount);
+	}
 }

@@ -140,3 +140,9 @@ Playwright 퀘스트 지급 후 이류의 여섯 번째 쪽 열람과 남은 한
 초기 입관 테스트에서 운기 조식과 폐관 동굴을 조합해 400이 발생했다. 운기 조식 장소인 운해정으로 고쳐 재검증했다. 일반 회원으로 실제 입관·출관·메모·수령·재시도·성장 조회 후 다음 집계의 두 랭킹 점수가 일치했다. 30분 경과는 테스트 시계와 마지막 접속 시각으로 재현했다.
 
 [RankingApiTest.java](FC-ST-100-004/RankingApiTest.java.md)
+
+### FC-ST-900-009 · 정각 집계 전후의 퀘스트 점수 보존 검증
+
+RankingApiTest와 RankingRewardEvidenceTest 7건 통과. 지급 전 발행한 순위는 같은 시간대에 바뀌지 않고 다음 집계에 한 번만 반영됐다.
+
+[RankingApiTest.java](FC-ST-900-009/RankingApiTest.java.md)
