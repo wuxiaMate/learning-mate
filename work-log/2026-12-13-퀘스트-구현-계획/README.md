@@ -68,3 +68,9 @@ TrainingRecordApiTest 4건, Playwright records 5건 통과. 다른 로그인 세
 QuestCatalogTest 3건 통과. 기본 목록은 1970년부터 유효하다. 가입일 월·목·일에 따라 후보 40·36·32개와 중복 없는 15개, 일일 4개, 목록 교체와 재시작 재현성을 검증했다.
 
 [QuestMetric.java](FC-QT-900-006/QuestMetric.java.md) · [QuestPeriod.java](FC-QT-900-006/QuestPeriod.java.md) · [QuestCatalog.java](FC-QT-900-006/QuestCatalog.java.md) · [catalog-v1.json](FC-QT-900-006/catalog-v1.json.md) · [QuestCatalogTest.java](FC-QT-900-006/QuestCatalogTest.java.md)
+
+### FC-QT-100-004 · 종료일 기준 주간·일일 진행 지표 23개 계산
+
+QuestProgressTest와 QuestCatalogTest 6건 통과. 47개 목표의 미달·달성·초과, 1,799/1,800초, 09시·21시, 60·90분, 목표 이력과 입장 행을 확인했다. EXPLAIN에서 회원까지만 검색하던 경로에 기간 인덱스를 추가했다.
+
+[QuestDao.java](FC-QT-100-004/QuestDao.java.md) · [QuestProgress.java](FC-QT-100-004/QuestProgress.java.md) · [V21__quest_period_indexes.sql](FC-QT-100-004/V21__quest_period_indexes.sql.md) · [QuestDao.xml](FC-QT-100-004/QuestDao.xml.md) · [QuestProgressTest.java](FC-QT-100-004/QuestProgressTest.java.md) · [QuestCatalogTest.java](FC-QT-100-004/QuestCatalogTest.java.md)

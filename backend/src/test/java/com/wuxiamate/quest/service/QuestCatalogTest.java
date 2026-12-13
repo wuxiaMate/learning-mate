@@ -60,4 +60,17 @@ class QuestCatalogTest {
 					new QuestCatalog(List.of(new Version("v1", LocalDate.EPOCH, pool, v1.weekly()))));
 		}
 	}
+
+	@Test
+	void checksAllThresholds() {
+		var all = new java.util.ArrayList<>(v1.daily().quests());
+		all.addAll(v1.weekly().quests());
+		assertThat(all).hasSize(47);
+		assertThat(all.stream().map(Quest::metric).distinct()).hasSize(23);
+		for (var quest : all) {
+			assertThat(quest.completed(quest.goal() - 1)).isFalse();
+			assertThat(quest.completed(quest.goal())).isTrue();
+			assertThat(quest.completed(quest.goal() + 1)).isTrue();
+		}
+	}
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.quest.dao.QuestDao">
+	<select id="sessions" resultType="com.wuxiamate.quest.dao.QuestDao$Session">
+		SELECT started_at, ended_at, focus_seconds, kind, place_code, subject_id,
+		       exam_id IS NOT NULL, note IS NOT NULL AND note REGEXP '[^[:space:]]'
+		FROM focus_sessions
+		WHERE user_id = #{userId} AND status = 'ENDED' AND focus_seconds >= 1800
+		  AND ended_at >= #{from} AND ended_at &lt; #{to}
+	</select>
+
+	<select id="entries" resultType="int">
+		SELECT COUNT(*) FROM room_participations
+		WHERE user_id = #{userId} AND joined_at >= #{from} AND joined_at &lt; #{to}
+	</select>
+</mapper>
