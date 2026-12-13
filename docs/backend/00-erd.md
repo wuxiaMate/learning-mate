@@ -754,7 +754,7 @@ erDiagram
 | client_key | CHAR(36) | NOT NULL | 프론트가 입관 버튼을 누를 때 만들어요. **시작 응답을 못 받아 재시도하면 같은 세션을 돌려줘요** | 입관 요청이 재시도돼도 세션이 두 개 생기지 않게 하는 멱등 키예요 |
 | kind | VARCHAR(12) | NOT NULL | `SECLUSION`(폐관 수련, 목표 있음) / `BREATHING`(운기 조식, 목표 없음). **둘 다 카메라를 써요** | 목표 처리와 보상 배율(폐관 1.2배)을 나눠 적용해요 |
 | title | VARCHAR(100) | NOT NULL | 수련 이름. 계획에서 시작하면 계획 이름을 복사해요 | 수련록·수련 상세·내공 내역에 보이는 이름이에요 |
-| note (추가 예정) | TEXT | NULL | 수련록에서 본인이 작성한 회차별 메모. 공백만 남으면 NULL | 퀘스트는 메모가 있는 종료 회차 수로 계산해요 |
+| note | TEXT | NULL | 수련록에서 본인이 작성한 회차별 메모(최대 2,000자). 공백만 남으면 NULL | 퀘스트는 메모가 있는 종료 회차 수로 계산해요 |
 | subject_id | CHAR(36) | FK → subjects, NULL | NULL = 자유 수련. 과목을 지우면 NULL이 돼요 | 과목별 통계와 기록 찾기 과목 필터의 기준이에요 |
 | exam_id | CHAR(36) | FK → exams, NULL |  | 기록 찾기 시험 필터에 써요 |
 | plan_id | CHAR(36) | FK → plans, NULL | 계획에서 시작했으면 연결 | 계획 옆에 실제 순공을 보여 주고, 출관할 때 "이미 수련한 계획"(밀지 않을 계획)을 가려요 |
@@ -985,6 +985,8 @@ erDiagram
         varchar period_type "DAILY, WEEKLY"
         date period_start
         varchar quest_code
+        varchar catalog_version
+        json progress
         int reward
         datetime(6) claimed_at
     }
@@ -1108,6 +1110,11 @@ WHERE u.sect_code = :sect AND u.role = 'USER' AND u.status = 'ACTIVE' AND g.inne
 
 #### `quest_claims` — 퀘스트 보상 받기 (v0.7 신규)
 
+- `GET /api/quests`는 요청 시각 기준으로 일일·주간 후보와 진행도, 기존 수령 여부를 함께 읽는다. V20에서 회차 메모를 추가하고 V21에서 수련 종료일과 방 입장일 범위 조회 인덱스를 추가했다.
+- `POST /api/quests/{code}/claim`은 `periodType`, `periodStart`, `catalogVersion`을 받는다. 기존 수령이면 최초 지급액과 시각을 반환한다. 새 요청은 기간·버전 변경 시 409 `QUEST_EXPIRED`, 미선정 시 404 `QUEST_NOT_SELECTED`, 미달 시 409 `QUEST_NOT_COMPLETED`로 거부한다.
+- `GET /api/growth`는 본인의 누적 내공, 경지, 버전, 한국 날짜와 당일 원장 합계를 반환한다.
+
+
 | 컬럼 | 타입 | 제약 | 설명 | 비고 |
 |---|---|---|---|---|
 | id | CHAR(36) | PK |  | 원장 `QUEST_REWARD` 항목이 가리키는 키예요 |
@@ -1115,7 +1122,7 @@ WHERE u.sect_code = :sect AND u.role = 'USER' AND u.status = 'ACTIVE' AND g.inne
 | period_type | VARCHAR(10) | NOT NULL | `DAILY` / `WEEKLY` | 일일·주간 탭이에요 |
 | period_start | DATE | NOT NULL | 한국 날짜. 주간은 그 주 월요일 (`CHECK WEEKDAY = 0`) | 기간이 지나면 받지 않은 보상은 사라져요 |
 | quest_code | VARCHAR(30) | NOT NULL | 퀘스트 목록의 id (`d-retreat`, `w-focus-600` …) | 어느 퀘스트의 보상인지 정해요 |
-| catalog_version | VARCHAR(10) | NOT NULL | 받을 때의 퀘스트 목록 버전 | 목록이 바뀌어도 보상 근거를 남겨요 |
+| catalog_version | VARCHAR(30) | NOT NULL | 받을 때의 퀘스트 목록 버전 | 목록이 바뀌어도 보상 근거를 남겨요 |
 | reward | INT | NOT NULL, CHECK > 0 | 지급한 내공 | 원장 금액과 같아야 해요 (10장 점검 8) |
 | progress | JSON | NOT NULL | 받을 때 서버가 계산한 진행도 `{"metric":"todaySessions","current":1,"goal":1}` | "왜 받았어요?" 문의에 근거를 보여 줘요 |
 | claimed_at | DATETIME(6) | NOT NULL |  | 받은 시각이에요. 오늘 얻은 내공·이번 주 랭킹은 원장 시각으로 셈해요 |
@@ -1383,7 +1390,7 @@ erDiagram
 | `RoomCategory` (v0.7) | `CERTIFICATE`(자격증) · `LANGUAGE`(어학) · `CIVIL_SERVICE`(공무원) · `NCS_JOB`(NCS·취업) · `CODING`(코딩) · `SELF_GROWTH`(자기계발) | `study_rooms.category` |
 | `SeatDisplay` · `PetLook` (v0.7) | `CAMERA` · `PET` / `WHITE`(백호) · `GOLD`(금호) · `INK`(묵호) | `room_members.display_mode`, `pet_look` |
 | `SolarTerm` (v0.7) | `IPCHUN`(입춘) · `USU`(우수) · `GYEONGCHIP`(경칩) · `CHUNBUN`(춘분) · `CHEONGMYEONG`(청명) · `GOGU`(곡우) · `IPHA`(입하) · `SOMAN`(소만) · `MANGJONG`(망종) · `HAJI`(하지) · `SOSEO`(소서) · `DAESEO`(대서) · `IPCHU`(입추) · `CHEOSEO`(처서) · `BAEKRO`(백로) · `CHUBUN`(추분) · `HALLO`(한로) · `SANGGANG`(상강) · `IPDONG`(입동) · `SOSEOL`(소설) · `DAESEOL`(대설) · `DONGJI`(동지) · `SOHAN`(소한) · `DAEHAN`(대한). 보너스 1.5배 | `solar_terms.term_code`, `session_rewards.event_code` |
-| `QuestCatalog` (구현 예정) | [목록 v1](../../backend/src/main/resources/quest/catalog-v1.json) 일일 7개 중 4개 · 주간 40개 중 15개. 개정은 다음 기간부터 적용 | `quest_claims.quest_code`·`catalog_version` |
+| [`QuestCatalog`](../../backend/src/main/java/com/wuxiamate/quest/service/QuestCatalog.java) | [목록 v1](../../backend/src/main/resources/quest/catalog-v1.json) 일일 7개 중 4개 · 주간 40개 중 15개. 개정은 다음 기간부터 적용 | `quest_claims.quest_code`·`catalog_version` |
 | `GrowthStage` · `Motion` · `StoryChapter` (v0.7) | 경지마다 x.3 · x.6 · x.9 단계, 동작 3개(예: 삼류 포권례 · 마보 서기 · 검결지), 영웅담 7장(필요 단계 1 · 1 · 1.3 · 1.6 · 1.9 · 2 · 3) | 저장 없음, 누적 내공으로 계산 |
 | `AgentField` · `AgentJob` (v0.7) | `CERTIFICATE` · `LANGUAGE` · `SELF_GROWTH` · `NCS` / `STUDENT`(대학생) · `JOB_SEEKER`(취업 준비) · `EMPLOYEE`(직장인) · `CAREER_CHANGE`(이직 준비) | `study_curricula.field`, `job` |
 
@@ -1834,7 +1841,8 @@ ERD 결정 때문에 화면이 바뀌어야 하는 곳이에요.
 - **수련록:** 수정 폼의 태그 칸과 태그 필터 삭제 / 달력은 날짜별 요약만 먼저, 날짜를 누르면 그날 목록 / 기록 찾기: 연도·월(전체 가능) · 과목 · 시험 · 수련 방식 · 수련 이름 · 영상 있음, 결과는 날짜 목록 → 누르면 그날 기록, 월 전체면 날짜 10개씩 페이지와 최신·오래된 순 / 측정 방식 조건 삭제
 - **통계:** ~~문파 랭킹 (문파끼리 · 문파 안 개인, 오늘 · 이번 달 · 누적)~~ → 사이드탭 [랭킹] 화면 (v0.7) / 시간대별 순공을 시작 시각이 아니라 실제 시간대로
 - **문파 (v0.7 개편, Vue 반영 완료):** 카테고리별 방 목록 / 방 만들기(이름·카테고리·하루 목표·정원 2~30·비밀번호·소개·첫 공지·닉네임 규칙) / 입장 준비(비밀번호·닉네임 규칙·방 닉네임·상태 메시지·카메라 또는 영물) / 정원만큼 자리 배치 / 공지와 답변 / 초대 코드·링크 삭제. 남은 일: 방 API·WebSocket 연결, [방 그만두기]·방장 [방 설정] 화면
-- **추가 기능 (v0.7, Vue 반영 완료 · API 연결 남음):** 과목 관리 시험 탭의 [시험 정보 찾기] / 수련 현황 날짜·시각·절기 / 연무장 영물과 말풍선 / 초상 → 무인 성장 / 사이드탭 영웅담·퀘스트·랭킹 / 수련 일정의 학습 에이전트. 지금은 예시 데이터(`lib/*.js`의 TODO(API 연결))로 그려요
+- **퀘스트와 성장 연동** · 수련록 메모와 실적을 서버에서 집계해요. 퀘스트의 수령 결과와 성장 요약을 캐릭터, 오늘 내공, 무인 성장과 영웅담에서 함께 사용해요. 랭킹은 다음 정각 집계에 반영해요.
+- **기타 추가 기능** · 과목 관리 시험 탭의 [시험 정보 찾기], 수련 현황 날짜·시각·절기, 연무장 영물과 말풍선, 수련 일정의 학습 에이전트
 
 ---
 
