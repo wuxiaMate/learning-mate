@@ -111,6 +111,9 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		assertThat(patch(path, cookie, edit.formatted("가".repeat(2001)))).isEqualTo(400);
 		assertThat(jdbcTemplate.queryForObject("SELECT note FROM focus_sessions WHERE id=?", String.class,
 				id.toString())).isEqualTo("두 번째");
+		get(path, cookie(user()), 404);
+		assertThat(get(path, cookie(member), 200).path("data").path("record").path("note").asString())
+				.isEqualTo("두 번째");
 		assertThat(patch(path, cookie, edit.formatted("　 \\n"))).isEqualTo(200);
 		assertThat(jdbcTemplate.queryForObject("SELECT note FROM focus_sessions WHERE id=?", String.class,
 				id.toString())).isNull();

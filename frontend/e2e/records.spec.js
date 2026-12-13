@@ -92,3 +92,18 @@ test('조건을 함께 적용하고 날짜를 선택한 뒤에만 해당 회차�
   await expect(filters.locator('input[name="title"]')).toHaveValue('기출')
   await expect(dialog.locator('.record-session[open]')).toContainText('DB 기출 풀이')
 })
+
+test('수련 메모를 일반 텍스트로 다시 읽고 비워요', async ({ page }) => {
+  await enterYard(page)
+  const detail = await openFirstDetail(await openToday(page))
+  const memo = '<b>복습</b>\n내일 다시 풀기'
+  for (const note of [memo, '']) {
+    await detail.getByRole('button', { name: '기록 수정' }).click()
+    const input = detail.getByLabel('수련 메모')
+    if (!note) await expect(input).toHaveValue(memo)
+    await input.fill(note)
+    await detail.getByRole('button', { name: '저장' }).click()
+    if (note) await expect(detail.locator('.record-note')).toHaveText(memo)
+    else await expect(detail.locator('.record-note')).toHaveCount(0)
+  }
+})

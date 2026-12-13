@@ -170,6 +170,10 @@ async function onVideoDeleted() {
     >
       {{ message }}
     </p>
+    <section v-if="record.note && !editing" class="record-detail-section">
+      <h4>수련 메모</h4>
+      <p class="record-note">{{ record.note }}</p>
+    </section>
     <dl class="overview-totals record-detail-metrics">
       <div v-for="[label, value] in metrics" :key="label">
         <dt>{{ label }}</dt>
@@ -217,3 +221,10 @@ async function onVideoDeleted() {
     </section>
   </template>
 </template>
+
+<style scoped>
+.record-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>

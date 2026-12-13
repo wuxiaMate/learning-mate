@@ -56,3 +56,9 @@
 TrainingRecordApiTest 4건 통과. 42초 회차의 수정과 생략 시 유지, 공백 삭제, 타인·진행 중 거부, 2,001자 거부, 순공과 보상 불변을 확인했다.
 
 [EditTrainingRecordRequest.java](FC-RC-120-005/EditTrainingRecordRequest.java.md) · [TrainingRecord.java](FC-RC-120-005/TrainingRecord.java.md) · [V20__training_record_note.sql](FC-RC-120-005/V20__training_record_note.sql.md) · [TrainingRecordDao.xml](FC-RC-120-005/TrainingRecordDao.xml.md) · [TrainingRecordApiTest.java](FC-RC-120-005/TrainingRecordApiTest.java.md) · [RecordEditForm.vue](FC-RC-120-005/RecordEditForm.vue.md) · [records.js](FC-RC-120-005/records.js.md)
+
+### FC-RC-110-004 · 본인 수련 상세에서 저장 메모 다시 표시
+
+TrainingRecordApiTest 4건, Playwright records 5건 통과. 다른 로그인 세션에서 다시 조회하고 타인 요청은 거부했다. 줄바꿈과 태그를 일반 텍스트로 표시한 뒤 삭제를 확인했다.
+
+[TrainingRecordApiTest.java](FC-RC-110-004/TrainingRecordApiTest.java.md) · [records.spec.js](FC-RC-110-004/records.spec.js.md) · [RoundDetail.vue](FC-RC-110-004/RoundDetail.vue.md)
