@@ -1,69 +1,61 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { MINUTE, startOfWeek } from '@/lib/dates'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { getQuests } from '@/api/quests'
+import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
-import {
-  DAILY_COUNT,
-  DAILY_QUESTS,
-  WEEKLY_COUNT,
-  WEEKLY_QUESTS,
-  pickQuests,
-  questProgress,
-  questValue,
-  questWeekRecords,
-} from '@/lib/quests'
-import { useJournalStore } from '@/stores/journal'
+import { completedCount, refreshDelay } from '@/lib/quests'
+import { useAuthStore } from '@/stores/auth'
 
 defineProps(PANEL_PROPS)
-const journal = useJournalStore()
+const auth = useAuthStore()
 const tab = ref('daily')
-const claimed = ref(new Set())
-const today = journal.focusToday()
-const weekStart = startOfWeek(today)
+const board = ref(null)
+const current = computed(() => board.value?.[tab.value])
+const loading = ref(false)
+const error = ref('')
+let request
+let timer
 
-// 퀘스트 전용 최소 순공과 종료일을 적용하고 일반 순공 통계는 그대로 둔다.
-const metrics = computed(() => {
-  const week = questWeekRecords(journal.records, today)
-  const todays = week.filter((record) => record.day === today)
-  const minutes = (entries) => Math.floor(journal.totalDuration(entries) / MINUTE)
-  const days = new Set(week.map((record) => record.day))
-  const goal = journal.goalForDate(today)
-  return {
-    todayMinutes: minutes(todays),
-    todaySessions: todays.filter((record) => record.target !== null).length,
-    todayBreathing: todays.filter((record) => record.target === null).length,
-    todayNotes: todays.filter((record) => record.note?.trim()).length,
-    todayMorning: todays.some((record) => record.time < '09:00') ? 1 : 0,
-    todayGoal: goal !== null && minutes(todays) >= goal ? 1 : 0,
-    weekMinutes: minutes(week),
-    weekDays: days.size,
-    weekSessions: week.filter((record) => record.target !== null).length,
-    weekMorning: week.filter((record) => record.time < '09:00').length,
-    weekNight: week.filter((record) => record.time >= '21:00').length,
-    weekSubjects: new Set(week.map((record) => record.subject)).size,
-    weekLong60: week.filter((record) => record.duration >= 60 * MINUTE).length,
-    weekLong90: week.filter((record) => record.duration >= 90 * MINUTE).length,
-    weekExamSessions: week.filter((record) => record.exam).length,
+async function refresh() {
+  clearTimeout(timer)
+  request?.abort()
+  request = new AbortController()
+  const { signal } = request
+  error.value = ''
+  loading.value = true
+  try {
+    const result = await getQuests(signal)
+    if (signal.aborted) return
+    board.value = result
+    timer = setTimeout(refresh, refreshDelay(result))
+  } catch (cause) {
+    if (!signal.aborted) error.value = errorMessage(cause, '퀘스트를 불러오지 못했어요.')
+  } finally {
+    if (!signal.aborted) loading.value = false
   }
-})
-
-const daily = computed(() =>
-  pickQuests(DAILY_QUESTS, DAILY_COUNT, 'daily:' + today).map((quest) =>
-    questProgress(quest, metrics.value),
-  ),
-)
-const weekly = computed(() =>
-  pickQuests(WEEKLY_QUESTS, WEEKLY_COUNT, 'weekly:' + weekStart).map((quest) =>
-    questProgress(quest, metrics.value),
-  ),
-)
-const list = computed(() => (tab.value === 'daily' ? daily.value : weekly.value))
-const doneCount = computed(() => list.value.filter((quest) => quest.done).length)
-const weekLeft = 7 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7)
-
-function claim(quest) {
-  claimed.value = new Set([...claimed.value, quest.id])
 }
+
+function resume() {
+  if (!document.hidden && auth.user) refresh()
+}
+
+watch(
+  () => auth.user?.id,
+  (id) => {
+    request?.abort()
+    clearTimeout(timer)
+    board.value = null
+    tab.value = 'daily'
+    if (id) refresh()
+  },
+  { immediate: true },
+)
+document.addEventListener('visibilitychange', resume)
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', resume)
+  request?.abort()
+  clearTimeout(timer)
+})
 </script>
 
 <template>
@@ -90,43 +82,51 @@ function claim(quest) {
         주간 퀘스트
       </button>
     </div>
-    <div class="quest-summary">
-      <p v-if="tab === 'daily'">
-        오늘의 일일 퀘스트 <strong>{{ DAILY_COUNT }}개</strong>
-        <small>· {{ DAILY_QUESTS.length }}개 중 매일 0시에 새로 뽑혀요</small>
-      </p>
-      <p v-else>
-        이번 주 주간 퀘스트 <strong>{{ WEEKLY_COUNT }}개</strong>
-        <small
-          >· {{ WEEKLY_QUESTS.length }}개 중 월요일 0시에 새로 뽑혀요 ({{ weekLeft }}일 남음)</small
+    <p v-if="loading && !current" role="status">퀘스트를 불러오는 중이에요.</p>
+    <p v-if="error" role="alert">
+      {{ error }}
+      <button class="side-text-button" type="button" @click="refresh">다시 시도</button>
+    </p>
+    <template v-if="current">
+      <div class="quest-summary">
+        <p>
+          {{ tab === 'daily' ? '오늘의 일일' : '이번 주 주간' }} 퀘스트
+          <strong>{{ current.drawCount }}개</strong>
+          <small
+            >· {{ current.candidateCount }}개 중 {{ tab === 'daily' ? '매일' : '월요일' }} 0시에
+            새로 뽑혀요
+            <template v-if="tab === 'weekly'">({{ current.daysLeft }}일 남음)</template>
+          </small>
+        </p>
+        <span class="quest-count"
+          >{{ completedCount(current.quests) }}/{{ current.drawCount }} 완료</span
         >
-      </p>
-      <span class="quest-count">{{ doneCount }}/{{ list.length }} 완료</span>
-    </div>
-    <ul class="quest-list" :class="{ 'quest-list-weekly': tab === 'weekly' }" role="tabpanel">
-      <li
-        v-for="quest in list"
-        :key="quest.id"
-        :class="{ done: quest.done, claimed: claimed.has(quest.id) }"
+      </div>
+      <p class="side-note">순공 30분 이상인 수련만 종료일 기준으로 반영해요. (한국 시간)</p>
+      <ul
+        class="quest-list"
+        :class="{ 'quest-list-weekly': tab === 'weekly' }"
+        role="tabpanel"
+        :aria-labelledby="`quest-${tab}-tab`"
+        :aria-busy="loading"
       >
-        <span class="quest-mark" aria-hidden="true"></span>
-        <div class="quest-body">
-          <strong>{{ quest.title }}</strong>
-          <progress :value="quest.current" :max="quest.goal"></progress>
-          <small>{{ questValue(quest, quest.current) }}</small>
-        </div>
-        <span class="quest-reward">내공 +{{ quest.reward }}</span>
-        <button
-          v-if="quest.done && !claimed.has(quest.id)"
-          class="primary quest-claim"
-          type="button"
-          @click="claim(quest)"
+        <li
+          v-for="quest in current.quests"
+          :key="quest.id"
+          :class="{ done: quest.status !== 'IN_PROGRESS', claimed: quest.status === 'CLAIMED' }"
         >
-          받기
-        </button>
-        <span v-else-if="claimed.has(quest.id)" class="quest-state">받음</span>
-        <span v-else class="quest-state">진행 중</span>
-      </li>
-    </ul>
+          <span class="quest-mark" aria-hidden="true"></span>
+          <div class="quest-body">
+            <strong>{{ quest.title }}</strong>
+            <progress :aria-label="quest.title" :value="quest.current" :max="quest.goal"></progress>
+            <small>{{ quest.current }}/{{ quest.goal }}{{ quest.unit }}</small>
+          </div>
+          <span class="quest-reward">내공 +{{ quest.reward }}</span>
+          <span v-if="quest.status === 'CLAIMABLE'" class="quest-state">받기 가능</span>
+          <span v-else-if="quest.status === 'CLAIMED'" class="quest-state">받음</span>
+          <span v-else class="quest-state">진행 중</span>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>

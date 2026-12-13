@@ -107,6 +107,15 @@ export async function mockApi(
     },
     dailyGoals: [{ effectiveFrom: '2026-11-01', goalMinutes: 120 }],
   }
+  state.quests = {
+    serverTime: '2026-12-02T14:59:00Z',
+    daily: questPage('DAILY', 4),
+    weekly: questPage('WEEKLY', 15),
+  }
+  await page.route('**/api/quests', (route) => {
+    state.calls.push({ type: 'quests' })
+    return route.fulfill(ok(state.quests))
+  })
   await page.route('**/api/auth/me', (route) =>
     route.fulfill(
       state.loggedIn ? ok(state.user) : fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'),
@@ -310,7 +319,17 @@ export async function mockApi(
     if (state.activeSession) {
       return route.fulfill(fail(409, 'SESSION_ALREADY_ACTIVE', '이미 진행 중인 수련이 있어요.'))
     }
-    const { clientDeviceId, kind, placeCode, planId, startedAt, targetSeconds, title, subjectId, examId } = body
+    const {
+      clientDeviceId,
+      kind,
+      placeCode,
+      planId,
+      startedAt,
+      targetSeconds,
+      title,
+      subjectId,
+      examId,
+    } = body
     const session = {
       id: body.clientKey,
       roundNo: sessions.size + 1,
@@ -507,4 +526,26 @@ export async function startTraining(page, { kind = 'prepare', place, subject, mi
   await dialog.getByRole('button', { name: '시작' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
+}
+
+function questPage(periodType, count) {
+  const daily = periodType === 'DAILY'
+  return {
+    periodType,
+    catalogVersion: 'v1',
+    periodStart: daily ? '2026-12-02' : '2026-11-30',
+    expiresAt: daily ? '2026-12-02T15:00:00Z' : '2026-12-06T15:00:00Z',
+    candidateCount: daily ? 7 : 40,
+    drawCount: count,
+    daysLeft: daily ? 1 : 5,
+    quests: Array.from({ length: count }, (_, i) => ({
+      id: (daily ? 'd-' : 'w-') + i,
+      title: i === 0 ? '순공 30분 쌓기' : '수련 ' + (i + 1) + '회 마치기',
+      goal: i === 0 ? 30 : i + 1,
+      unit: i === 0 ? '분' : '회',
+      current: i === 0 ? 30 : 2,
+      reward: 20,
+      status: i === 0 ? 'CLAIMABLE' : i === 1 ? 'CLAIMED' : 'IN_PROGRESS',
+    })),
+  }
 }

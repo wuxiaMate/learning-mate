@@ -86,3 +86,9 @@ QuestApiTest 통과. 실제 HTTP에서 두 기기 결과 일치, 비로그인 �
 QuestApiTest 2건 통과. 일요일 23시 59분까지 후보와 목록을 유지하고 다음 월요일 0시에 40개 후보로 복귀했다. 2열과 모바일 배치는 탭 단계에서 확인한다.
 
 [QuestBoard.java](FC-QT-100-003/QuestBoard.java.md) · [QuestService.java](FC-QT-100-003/QuestService.java.md) · [QuestApiTest.java](FC-QT-100-003/QuestApiTest.java.md) · [yard-features.css](FC-QT-100-003/yard-features.css.md)
+
+### FC-QT-100-001 · 서버 기준 일일·주간 탭과 자정 갱신 연결
+
+Vitest 2건과 Playwright 2건 통과. 390px, 자정, 주간 탭 보존, 실패 후 재시도를 확인했다. 로컬 추첨과 수령 Set은 제거하고 검증된 상태만 표시한다.
+
+[quests.spec.js](FC-QT-100-001/e2e-quests.spec.js.md) · [support.js](FC-QT-100-001/support.js.md) · [QuestPanel.vue](FC-QT-100-001/QuestPanel.vue.md) · [quests.spec.js](FC-QT-100-001/__tests__-quests.spec.js.md) · [quests.js](FC-QT-100-001/quests.js.md)
