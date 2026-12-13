@@ -152,3 +152,9 @@ RankingApiTest와 RankingRewardEvidenceTest 7건 통과. 지급 전 발행한 �
 프로젝트 절기 계산기로 2026년 12월 7일 대설을 확인했다. 해당 날짜의 지급 테스트에서 순공 30분 퀘스트와 원장 증가량은 20이다. 출관 배율 계산 자체는 이번 범위에서 변경하지 않았다.
 
 [QuestClaimTest.java](FC-TR-120-035/QuestClaimTest.java.md) · [PlanBoard.vue](FC-TR-120-035/PlanBoard.vue.md)
+
+### FC-CM-000-007 · 한국 자정 경계의 일일·주간 귀속 검증
+
+QuestProgressTest와 QuestClaimTest 11건 통과. 월요일 0시 직전·정각·이후 회차와 주간 입장·지급 날짜를 구분했다.
+
+[QuestProgressTest.java](FC-CM-000-007/QuestProgressTest.java.md)

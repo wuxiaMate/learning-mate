@@ -85,4 +85,20 @@ class QuestProgressTest extends FocusDataApiTestSupport {
 			jdbcTemplate.update("DELETE FROM study_rooms WHERE id=?", room);
 		}
 	}
+
+	/**
+	 * 1. 일요일 밤에 시작해 월요일 경계 직전·정각·이후에 끝낸 세 회차 준비
+	 * 2. 한국 종료일에 따라 주간 순공과 밤 수련 횟수 분리 검증
+	 */
+	@Test
+	void assignsCrossingSessionsToTheKoreanEndDate() {
+		var member = user();
+		session(member, 1, "ENDED", midnight.minusSeconds(1801), midnight.minusSeconds(1));
+		session(member, 2, "ENDED", midnight.minusSeconds(1800), midnight);
+		session(member, 3, "ENDED", midnight.minusSeconds(1800), midnight.plusSeconds(1800));
+		assertThat(progress.calculate(member.getId(), midnight.minusSeconds(1)))
+				.containsEntry(weekMinutes, 30).containsEntry(weekNight, 1);
+		assertThat(progress.calculate(member.getId(), midnight.plusSeconds(1800)))
+				.containsEntry(todayMinutes, 90).containsEntry(weekMinutes, 90).containsEntry(weekNight, 2);
+	}
 }
