@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { MINUTE, shiftDate, startOfWeek } from '@/lib/dates'
+import { MINUTE, startOfWeek } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
 import {
   DAILY_COUNT,
@@ -10,6 +10,7 @@ import {
   pickQuests,
   questProgress,
   questValue,
+  questWeekRecords,
 } from '@/lib/quests'
 import { useJournalStore } from '@/stores/journal'
 
@@ -20,39 +21,29 @@ const claimed = ref(new Set())
 const today = journal.focusToday()
 const weekStart = startOfWeek(today)
 
-/**
- * 퀘스트 지표 계산
- * 1. 수련록 기록을 오늘·이번 주로 나눠 순공, 회차, 아침·밤 수련, 과목 수 집계
- * 2. 오늘 계획 완료 수와 하루 목표 달성 여부 반영
- * 3. 아직 기록하지 않는 지표(합동 수련, 타임랩스 등)는 0
- */
+// 퀘스트 전용 최소 순공과 종료일을 적용하고 일반 순공 통계는 그대로 둔다.
 const metrics = computed(() => {
-  const overview = journal.overview()
-  const week = journal.weekRecords(today)
-  const todays = week.filter((record) => journal.recordDate(record) === today)
-  const hour = (record) => Number(new Date(record.startedAt).getHours())
+  const week = questWeekRecords(journal.records, today)
+  const todays = week.filter((record) => record.day === today)
   const minutes = (entries) => Math.floor(journal.totalDuration(entries) / MINUTE)
-  const days = new Set(week.map((record) => journal.recordDate(record)))
+  const days = new Set(week.map((record) => record.day))
+  const goal = journal.goalForDate(today)
   return {
-    todayMinutes: Math.floor(overview.duration / MINUTE),
+    todayMinutes: minutes(todays),
     todaySessions: todays.filter((record) => record.target !== null).length,
     todayBreathing: todays.filter((record) => record.target === null).length,
-    todayPlans: journal.dayPlans(today).filter((plan) => plan.completed).length,
-    todayNotes: todays.filter((record) => record.note).length,
-    todayMorning: todays.some((record) => hour(record) < 9) ? 1 : 0,
-    todayGoal: overview.goal !== null && overview.duration >= overview.goal ? 1 : 0,
+    todayNotes: todays.filter((record) => record.note?.trim()).length,
+    todayMorning: todays.some((record) => record.time < '09:00') ? 1 : 0,
+    todayGoal: goal !== null && minutes(todays) >= goal ? 1 : 0,
     weekMinutes: minutes(week),
     weekDays: days.size,
     weekSessions: week.filter((record) => record.target !== null).length,
-    weekMorning: week.filter((record) => hour(record) < 9).length,
-    weekNight: week.filter((record) => hour(record) >= 22).length,
+    weekMorning: week.filter((record) => record.time < '09:00').length,
+    weekNight: week.filter((record) => record.time >= '21:00').length,
     weekSubjects: new Set(week.map((record) => record.subject)).size,
     weekLong60: week.filter((record) => record.duration >= 60 * MINUTE).length,
     weekLong90: week.filter((record) => record.duration >= 90 * MINUTE).length,
     weekExamSessions: week.filter((record) => record.exam).length,
-    weekPlans: Array.from({ length: 7 }, (_, day) => shiftDate(weekStart, day))
-      .flatMap((day) => journal.dayPlans(day))
-      .filter((plan) => plan.completed).length,
   }
 })
 

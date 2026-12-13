@@ -1,77 +1,26 @@
-/**
- * 일일·주간 퀘스트
- * - 일일 퀘스트 8개 중 하루 4개, 주간 퀘스트 45개 중 한 주 15개를 날짜 기준으로 고정 추첨
- * - 진행도는 지표(metric) 값과 목표(goal)를 비교
- */
-export const DAILY_COUNT = 4
-export const WEEKLY_COUNT = 15
+import { MINUTE, SERVICE_TIME_ZONE, clockFormatter, startOfWeek, zonedDateKey } from './dates.js'
+import catalog from '../../../backend/src/main/resources/quest/catalog-v1.json' with { type: 'json' }
 
-export const DAILY_QUESTS = [
-  { id: 'd-focus-30', title: '순공 30분 쌓기', metric: 'todayMinutes', goal: 30, reward: 20 },
-  { id: 'd-focus-90', title: '순공 1시간 30분 쌓기', metric: 'todayMinutes', goal: 90, reward: 40 },
-  { id: 'd-retreat', title: '폐관 수련 1회 마치기', metric: 'todaySessions', goal: 1, reward: 20 },
-  { id: 'd-breathing', title: '운기 조식 1회 하기', metric: 'todayBreathing', goal: 1, reward: 15 },
-  { id: 'd-plan', title: '오늘 계획 1개 완료하기', metric: 'todayPlans', goal: 1, reward: 20 },
-  { id: 'd-note', title: '수련록에 한 줄 남기기', metric: 'todayNotes', goal: 1, reward: 10 },
-  {
-    id: 'd-morning',
-    title: '아침 9시 전에 수련 시작하기',
-    metric: 'todayMorning',
-    goal: 1,
-    reward: 25,
-  },
-  { id: 'd-goal', title: '하루 순공 목표 채우기', metric: 'todayGoal', goal: 1, reward: 30 },
-]
+// 퀘스트 조회 API 연결 전까지 서버 리소스의 목록과 추첨 수를 그대로 사용한다.
+export const { drawCount: DAILY_COUNT, quests: DAILY_QUESTS } = catalog.daily
+export const { drawCount: WEEKLY_COUNT, quests: WEEKLY_QUESTS } = catalog.weekly
 
-const weekly = (id, title, metric, goal, reward) => ({ id: `w-${id}`, title, metric, goal, reward })
-
-export const WEEKLY_QUESTS = [
-  weekly('focus-300', '이번 주 순공 5시간', 'weekMinutes', 300, 60),
-  weekly('focus-600', '이번 주 순공 10시간', 'weekMinutes', 600, 120),
-  weekly('focus-900', '이번 주 순공 15시간', 'weekMinutes', 900, 180),
-  weekly('focus-1200', '이번 주 순공 20시간', 'weekMinutes', 1200, 240),
-  weekly('days-3', '3일 수련하기', 'weekDays', 3, 40),
-  weekly('days-4', '4일 수련하기', 'weekDays', 4, 55),
-  weekly('days-5', '5일 수련하기', 'weekDays', 5, 70),
-  weekly('days-6', '6일 수련하기', 'weekDays', 6, 85),
-  weekly('days-7', '7일 내내 수련하기', 'weekDays', 7, 120),
-  weekly('sessions-5', '폐관 수련 5회', 'weekSessions', 5, 40),
-  weekly('sessions-10', '폐관 수련 10회', 'weekSessions', 10, 80),
-  weekly('sessions-15', '폐관 수련 15회', 'weekSessions', 15, 110),
-  weekly('sessions-20', '폐관 수련 20회', 'weekSessions', 20, 150),
-  weekly('breathing-2', '운기 조식 2회', 'weekBreathing', 2, 25),
-  weekly('breathing-4', '운기 조식 4회', 'weekBreathing', 4, 45),
-  weekly('breathing-6', '운기 조식 6회', 'weekBreathing', 6, 65),
-  weekly('plans-5', '계획 5개 완료', 'weekPlans', 5, 45),
-  weekly('plans-10', '계획 10개 완료', 'weekPlans', 10, 90),
-  weekly('plans-15', '계획 15개 완료', 'weekPlans', 15, 130),
-  weekly('morning-1', '아침 수련 1회', 'weekMorning', 1, 20),
-  weekly('morning-3', '아침 수련 3회', 'weekMorning', 3, 50),
-  weekly('morning-5', '아침 수련 5회', 'weekMorning', 5, 80),
-  weekly('night-1', '밤 10시 이후 수련 1회', 'weekNight', 1, 20),
-  weekly('night-3', '밤 10시 이후 수련 3회', 'weekNight', 3, 45),
-  weekly('waterfall', '폭포 석굴에서 수련하기', 'placeWaterfall', 1, 30),
-  weekly('cave', '사생동에서 수련하기', 'placeCave', 1, 30),
-  weekly('chamber', '폐관실에서 수련하기', 'placeChamber', 1, 30),
-  weekly('pavilion', '운해정에서 수련하기', 'placePavilion', 1, 30),
-  weekly('subjects-2', '과목 2개 이상 수련', 'weekSubjects', 2, 30),
-  weekly('subjects-3', '과목 3개 이상 수련', 'weekSubjects', 3, 45),
-  weekly('subjects-4', '과목 4개 이상 수련', 'weekSubjects', 4, 60),
-  weekly('long-60', '한 번에 60분 수련 1회', 'weekLong60', 1, 35),
-  weekly('long-60x3', '한 번에 60분 수련 3회', 'weekLong60', 3, 80),
-  weekly('long-90', '한 번에 90분 수련 1회', 'weekLong90', 1, 50),
-  weekly('goal-2', '하루 목표 2일 달성', 'weekGoalDays', 2, 40),
-  weekly('goal-4', '하루 목표 4일 달성', 'weekGoalDays', 4, 75),
-  weekly('goal-6', '하루 목표 6일 달성', 'weekGoalDays', 6, 110),
-  weekly('exam-2', '시험 연결 수련 2회', 'weekExamSessions', 2, 30),
-  weekly('exam-5', '시험 연결 수련 5회', 'weekExamSessions', 5, 65),
-  weekly('note-2', '수련록 정리 2회', 'weekNotes', 2, 25),
-  weekly('note-5', '수련록 정리 5회', 'weekNotes', 5, 55),
-  weekly('together-1', '합동 수련방 1회 참여', 'weekTogether', 1, 30),
-  weekly('together-3', '합동 수련방 3회 참여', 'weekTogether', 3, 70),
-  weekly('timelapse-1', '타임랩스 1개 남기기', 'weekTimelapse', 1, 20),
-  weekly('timelapse-3', '타임랩스 3개 남기기', 'weekTimelapse', 3, 45),
-]
+// 조회 API 연결 전 화면용 기록이다. 서버 보상의 근거로 사용하지 않는다.
+const kstClock = clockFormatter(SERVICE_TIME_ZONE)
+export function questWeekRecords(records, today) {
+  const from = startOfWeek(today)
+  return records
+    .filter(
+      (record) => (!record.status || record.status === 'ENDED') && record.duration >= 30 * MINUTE,
+    )
+    .map((record) => {
+      // 기존 예시 기록에는 종료 시각이 없어 시작 시각과 순공으로 계산한다.
+      const start = new Date(record.startedAt).getTime()
+      const end = record.endedAt ? new Date(record.endedAt).getTime() : start + record.duration
+      return { ...record, day: zonedDateKey(end, SERVICE_TIME_ZONE), time: kstClock.format(start) }
+    })
+    .filter(({ day }) => day >= from && day <= today)
+}
 
 /**
  * 문자열 시드 기반 난수 생성기
