@@ -204,7 +204,7 @@ async function turn(step) {
         오늘 순공을 불러오는 중이에요.
       </p>
       <p v-if="solarTerm" class="solar-term-bonus" role="note">
-        {{ solarTerm }} 수련 · 오늘 쌓는 내공 {{ SOLAR_TERM_BONUS }}배
+        {{ solarTerm }} 수련 · 수련 내공 {{ SOLAR_TERM_BONUS }}배 (퀘스트 제외)
       </p>
       <div v-if="todayStatus" class="status-progress-line">
         <progress

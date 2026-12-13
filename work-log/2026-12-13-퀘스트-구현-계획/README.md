@@ -146,3 +146,9 @@ Playwright 퀘스트 지급 후 이류의 여섯 번째 쪽 열람과 남은 한
 RankingApiTest와 RankingRewardEvidenceTest 7건 통과. 지급 전 발행한 순위는 같은 시간대에 바뀌지 않고 다음 집계에 한 번만 반영됐다.
 
 [RankingApiTest.java](FC-ST-900-009/RankingApiTest.java.md)
+
+### FC-TR-120-035 · 절기 안내에서 퀘스트 제외와 정액 지급 검증
+
+프로젝트 절기 계산기로 2026년 12월 7일 대설을 확인했다. 해당 날짜의 지급 테스트에서 순공 30분 퀘스트와 원장 증가량은 20이다. 출관 배율 계산 자체는 이번 범위에서 변경하지 않았다.
+
+[QuestClaimTest.java](FC-TR-120-035/QuestClaimTest.java.md) · [PlanBoard.vue](FC-TR-120-035/PlanBoard.vue.md)

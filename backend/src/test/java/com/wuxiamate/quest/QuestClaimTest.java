@@ -210,4 +210,24 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 		}
 		throw new AssertionError("주간 순공 과제 미선정");
 	}
+
+	/**
+	 * 1. 대설 당일에 순공 30분 과제가 선정된 일반 회원 준비
+	 * 2. 퀘스트 정액 20과 지급 원장 합계가 동일함을 검증
+	 */
+	@Test
+	void paysFixedCatalogAmountOnSolarTerm() {
+		for (int i = 0; i < 64; i++) {
+			if (service.board(id).daily().quests().stream().anyMatch(q -> q.id().equals("d-focus-30"))) {
+				train();
+				var result = service.claim(id, "d-focus-30", request);
+				assertThat(result.reward()).isEqualTo(20);
+				assertThat(result.growth().todayPower()).isEqualTo(20);
+				return;
+			}
+			owner = user();
+			id = owner.getId();
+		}
+		throw new AssertionError("순공 30분 과제 미선정");
+	}
 }
