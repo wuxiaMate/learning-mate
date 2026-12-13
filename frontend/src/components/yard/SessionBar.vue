@@ -77,6 +77,9 @@ defineExpose({
         </span>
       </div>
       <p v-if="training.cameraLost" role="status">카메라 연결이 끊겼어요.</p>
+      <p v-if="training.timelapseMessage && !training.focusView" role="status">
+        {{ training.timelapseMessage }}
+      </p>
       <button v-if="training.cameraLost" type="button" :disabled="reconnecting" @click="reconnect">
         카메라 다시 연결
       </button>
