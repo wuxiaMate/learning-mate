@@ -176,3 +176,9 @@ QuestProgressTest와 QuestClaimTest 11건 통과. 월요일 0시 직전·정각�
 QuestClaimTest와 RankingApiTest 15건 통과. 성장 버전의 DB 한계로 마지막 쓰기를 실패시킨 후 수령 가능 상태와 원장 합계 0을 확인했다. 지급 근거에 지표명·목표·실제 집계만 저장한다.
 
 [QuestDao.java](FC-QT-100-005-지급-근거/QuestDao.java.md) · [QuestService.java](FC-QT-100-005-지급-근거/QuestService.java.md) · [QuestDao.xml](FC-QT-100-005-지급-근거/QuestDao.xml.md) · [QuestClaimTest.java](FC-QT-100-005-지급-근거/QuestClaimTest.java.md)
+
+### FC-QT-100-004-복수-목표 · 한 회차로 순공 30분·90분 동시 달성과 개별 지급 검증
+
+Maven clean package 178건 통과. 같은 기간의 90분 회차 한 건으로 목표 30분과 90분이 둘 다 달성되어 20과 40이 따로 지급됐다. 진행도 집계와 메모 검증의 선언부 설명도 보완했다.
+
+[QuestProgress.java](FC-QT-100-004-복수-목표/QuestProgress.java.md) · [TrainingRecordApiTest.java](FC-QT-100-004-복수-목표/TrainingRecordApiTest.java.md) · [QuestClaimTest.java](FC-QT-100-004-복수-목표/QuestClaimTest.java.md)

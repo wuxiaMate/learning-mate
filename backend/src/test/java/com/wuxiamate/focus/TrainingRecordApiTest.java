@@ -14,6 +14,7 @@ import com.wuxiamate.support.FocusDataApiTestSupport;
 
 /** 회원별 종료 회차의 조회와 수정 권한 검증 */
 class TrainingRecordApiTest extends FocusDataApiTestSupport {
+	/** 1. 본인 회차의 이름 변경과 순공 불변 및 타인 요청 거부 확인 */
 	@Test
 	void editsOnlyOwnedRecordMetadataAndPreservesFocus() throws Exception {
 		var member = user();
@@ -32,6 +33,7 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		assertThat(detail.path("focusSeconds").asInt()).isEqualTo(42);
 	}
 
+	/** 1. 로그인 쿠키와 수정 본문 전송 후 HTTP 상태 반환 */
 	private int patch(String path, String cookie, String body) throws Exception {
 		URI address = uri(path);
 		var request = HttpRequest.newBuilder(address).header("Cookie", cookie)
@@ -40,6 +42,7 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
 	}
 
+	/** 1. 조건에 맞는 날짜 목록과 선택한 날짜의 필터 적용 결과 비교 */
 	@Test
 	void searchesMatchingDatesBeforeFetchingOnlyTheirMatchingRows() throws Exception {
 		var member = user();
@@ -64,6 +67,7 @@ class TrainingRecordApiTest extends FocusDataApiTestSupport {
 		get("/api/records/search?date=2026-11-01&month=12&" + filters, cookie, 400);
 	}
 
+	/** 1. 한국 날짜 경계와 본인 종료 회차의 상세 조회 범위 검증 */
 	@Test
 	void calendarAndDetailUseKoreanDateAndOnlyReturnOwnedEndedRecords() throws Exception {
 		var member = user();

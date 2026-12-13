@@ -278,4 +278,24 @@ class QuestClaimTest extends FocusDataApiTestSupport {
 		assertThat(questService.board(id).daily().quests())
 				.anyMatch(item -> item.id().equals(code) && item.status() == Status.CLAIMABLE);
 	}
+
+	/**
+	 * 1. 일일 순공 30분과 90분 과제가 함께 선정된 기간 선택
+	 * 2. 90분 종료 회차 하나로 두 과제를 각각 수령하고 합계 60 확인
+	 */
+	@Test
+	void paysSeparateGoalsForOneMetric() {
+		for (int offset = 0; offset < 180; offset++) {
+			testClock.set(start.plusSeconds(86400L * offset + 10800));
+			var page = questService.board(id).daily();
+			if (page.quests().stream().filter(item -> item.id().startsWith("d-focus-")).count() != 2) continue;
+			session(owner, 1, "ENDED", testClock.instant().minusSeconds(5400), testClock.instant());
+			var key = new ClaimRequest(QuestPeriod.DAILY, page.periodStart(), page.catalogVersion());
+			assertThat(questService.claim(id, "d-focus-30", key).reward()).isEqualTo(20);
+			assertThat(questService.claim(id, "d-focus-90", key).reward()).isEqualTo(40);
+			assertThat(growthService.summary(id).todayPower()).isEqualTo(60);
+			return;
+		}
+		throw new AssertionError("순공 과제 동시 선정 실패");
+	}
 }
