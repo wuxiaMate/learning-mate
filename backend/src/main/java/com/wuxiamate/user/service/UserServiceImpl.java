@@ -14,12 +14,12 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
-import com.wuxiamate.room.RoomAdministration;
+import com.wuxiamate.room.service.RoomAdministration;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDao;
-import com.wuxiamate.user.dto.response.UserResponse;
 import com.wuxiamate.user.dto.SocialAccount;
 import com.wuxiamate.user.dto.User;
+import com.wuxiamate.user.dto.response.UserResponse;
 
 import lombok.RequiredArgsConstructor;
 

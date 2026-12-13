@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.wuxiamate.room.RoomDao">
+<mapper namespace="com.wuxiamate.room.dao.RoomDao">
     <sql id="directoryColumns">
         SELECT r.id, r.name, r.category, r.goal_minutes, r.capacity, r.description,
                r.password_hash IS NOT NULL AS password_protected,
@@ -13,7 +13,7 @@
                EXISTS(SELECT 1 FROM room_members m
                       WHERE m.active_room_id = r.id AND m.user_id = #{viewerId}) AS `member`
     </sql>
-    <select id="list" resultType="com.wuxiamate.room.RoomSummary">
+    <select id="list" resultType="com.wuxiamate.room.dto.response.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.status = 'OPEN'
@@ -28,16 +28,16 @@
     <update id="saveInvite">
         UPDATE study_rooms SET invite_code = #{code}, invite_expires_at = #{expiresAt} WHERE id = #{roomId}
     </update>
-    <select id="findInvite" resultType="com.wuxiamate.room.RoomInviteService$Invite">
+    <select id="findInvite" resultType="com.wuxiamate.room.dto.response.RoomInvite">
         SELECT invite_code AS code, invite_expires_at AS expires_at FROM study_rooms
         WHERE id = #{roomId} AND status = 'OPEN' AND invite_expires_at > #{now}
     </select>
-    <select id="resolveInvite" resultType="com.wuxiamate.room.RoomSummary">
+    <select id="resolveInvite" resultType="com.wuxiamate.room.dto.response.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.status = 'OPEN' AND r.invite_code = #{code} AND r.invite_expires_at > #{now}
     </select>
-    <select id="findCreated" resultType="com.wuxiamate.room.RoomSummary">
+    <select id="findCreated" resultType="com.wuxiamate.room.dto.response.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.created_by = #{viewerId} AND r.creation_key = #{requestKey}
@@ -66,7 +66,7 @@
         INSERT INTO room_activity_logs (id, room_id, user_id, type, created_at)
         VALUES (#{id}, #{roomId}, #{userId}, #{type}, #{now})
     </insert>
-    <select id="findSummary" resultType="com.wuxiamate.room.RoomSummary">
+    <select id="findSummary" resultType="com.wuxiamate.room.dto.response.RoomSummary">
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.id = #{roomId} AND r.status = 'OPEN'
@@ -76,7 +76,7 @@
         FROM room_participations p
         JOIN focus_sessions f ON f.active_user_id = p.present_user_id
     </sql>
-    <select id="listLiveSessions" resultType="com.wuxiamate.room.RoomDao$LiveSession">
+    <select id="listLiveSessions" resultType="com.wuxiamate.room.dao.RoomDao$LiveSession">
         SELECT p.member_id, f.id AS session_id, f.last_seen_at
         <include refid="liveStudies"/>
         WHERE p.room_id = #{roomId}
@@ -89,7 +89,7 @@
         ORDER BY e.session_id, e.seq
     </select>
 
-    <select id="listSeats" resultType="com.wuxiamate.room.RoomSnapshot$Seat">
+    <select id="listSeats" resultType="com.wuxiamate.room.dto.response.RoomSnapshot$Seat">
         SELECT m.id, m.nickname, m.status_message, m.user_id = r.host_id AS host, m.user_id = #{viewerId} AS me,
                CASE WHEN p.video_consented_at IS NOT NULL THEN m.display_mode ELSE 'PET' END AS display_mode,
                m.pet_look, COALESCE(history.focus_seconds, 0) AS today_seconds,
@@ -132,7 +132,7 @@
         LIMIT 1
     </select>
 
-    <select id="listNotices" resultType="com.wuxiamate.room.RoomNoticeService$NoticeRow">
+    <select id="listNotices" resultType="com.wuxiamate.room.dao.RoomDao$NoticeRow">
         SELECT n.id, COALESCE(m.nickname, '탈퇴한 멤버') AS author, n.body AS text, n.pinned, n.created_at, n.version
         FROM room_notices n
         LEFT JOIN room_members m ON m.id = n.author_member_id
@@ -140,7 +140,7 @@
         ORDER BY n.pinned DESC, n.created_at DESC, n.id DESC
     </select>
 
-    <select id="listNoticeReplies" resultType="com.wuxiamate.room.RoomNoticeService$Reply">
+    <select id="listNoticeReplies" resultType="com.wuxiamate.room.dto.response.RoomNoticeBoard$Reply">
         SELECT a.id, a.notice_id, COALESCE(m.user_id = #{viewerId}, FALSE) AS mine,
                COALESCE(m.nickname, '탈퇴한 멤버') AS author,
                a.body AS text, a.created_at
@@ -168,7 +168,7 @@
         VALUES (#{id}, #{noticeId}, #{memberId}, #{body}, #{now})
     </insert>
 
-    <select id="findReplyAuthor" resultType="com.wuxiamate.room.RoomNoticeService$ReplyAuthor">
+    <select id="findReplyAuthor" resultType="com.wuxiamate.room.dao.RoomDao$ReplyAuthor">
         SELECT a.id, m.user_id AS author_user_id
         FROM room_notices n
         JOIN room_notice_replies a ON a.notice_id = n.id
@@ -181,7 +181,7 @@
         UPDATE room_notice_replies SET deleted_at = #{now} WHERE id = #{id}
     </update>
 
-    <select id="findSocketSeat" resultType="com.wuxiamate.room.RoomDao$SocketSeat">
+    <select id="findSocketSeat" resultType="com.wuxiamate.room.dao.RoomDao$SocketSeat">
         SELECT m.id AS member_id,
                m.display_mode = 'CAMERA' AND p.video_consented_at IS NOT NULL AS camera_allowed
         FROM room_participations p
@@ -191,7 +191,7 @@
         WHERE p.id = #{participationId} AND p.room_id = #{roomId} AND p.present_user_id = #{userId}
     </select>
 
-    <select id="findEntriesOlderThan" resultType="com.wuxiamate.room.RoomDao$EntryRef">
+    <select id="findEntriesOlderThan" resultType="com.wuxiamate.room.dao.RoomDao$EntryRef">
         SELECT id, room_id, user_id FROM room_participations
         WHERE left_at IS NULL AND joined_at &lt;= #{cutoff}
     </select>
@@ -206,11 +206,11 @@
         DELETE FROM room_activity_logs WHERE created_at &lt; #{cutoff}
     </delete>
 
-    <select id="activityKey" resultType="com.wuxiamate.room.RoomActivityService$Key">
+    <select id="activityKey" resultType="com.wuxiamate.room.dao.RoomDao$ActivityKey">
         SELECT id, created_at AS occurred_at FROM room_activity_logs WHERE room_id = #{roomId} AND id = #{id}
     </select>
 
-    <select id="listActivities" resultType="com.wuxiamate.room.RoomActivityService$Item">
+    <select id="listActivities" resultType="com.wuxiamate.room.dto.response.RoomActivityPage$Item">
         SELECT l.id, l.type,
                (SELECT m.nickname
                 FROM room_members m
@@ -231,20 +231,20 @@
         SELECT id, host_id, capacity, password_hash, nickname_rule, status, version
         FROM study_rooms WHERE id = #{roomId}
     </sql>
-    <select id="findRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+    <select id="findRoom" resultType="com.wuxiamate.room.dao.RoomDao$RoomRow">
         <include refid="roomById"/>
     </select>
-    <select id="lockRoom" resultType="com.wuxiamate.room.RoomDao$RoomRow">
+    <select id="lockRoom" resultType="com.wuxiamate.room.dao.RoomDao$RoomRow">
         <include refid="roomById"/>
         FOR UPDATE
     </select>
 
-    <select id="findMember" resultType="com.wuxiamate.room.RoomEntry$Member">
+    <select id="findMember" resultType="com.wuxiamate.room.dto.response.RoomEntry$Member">
         SELECT id, nickname, status_message, display_mode, pet_look, version
         FROM room_members WHERE active_room_id = #{roomId} AND user_id = #{userId}
     </select>
 
-    <select id="findActiveParticipation" resultType="com.wuxiamate.room.RoomDao$ActiveParticipation">
+    <select id="findActiveParticipation" resultType="com.wuxiamate.room.dao.RoomDao$ActiveParticipation">
         SELECT id, room_id, video_consented_at
         FROM room_participations WHERE present_user_id = #{userId}
     </select>
@@ -257,7 +257,7 @@
         SELECT room_id FROM room_members WHERE user_id = #{userId} AND left_at IS NULL ORDER BY room_id
     </select>
 
-    <select id="pickWithdrawalSuccessor" resultType="com.wuxiamate.room.RoomDao$WithdrawalSuccessor">
+    <select id="pickWithdrawalSuccessor" resultType="com.wuxiamate.room.dao.RoomDao$WithdrawalSuccessor">
         SELECT m.id, m.user_id
         FROM room_members m
         JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'

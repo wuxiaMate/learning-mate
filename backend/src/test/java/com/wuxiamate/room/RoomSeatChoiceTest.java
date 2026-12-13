@@ -8,8 +8,9 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 import com.wuxiamate.global.exception.BusinessException;
-import com.wuxiamate.room.RoomSeatChoice.Mode;
-import com.wuxiamate.room.RoomSeatChoice.PetLook;
+import com.wuxiamate.room.dto.RoomSeatChoice;
+import com.wuxiamate.room.dto.RoomSeatChoice.Mode;
+import com.wuxiamate.room.dto.RoomSeatChoice.PetLook;
 
 class RoomSeatChoiceTest {
 	@Test
