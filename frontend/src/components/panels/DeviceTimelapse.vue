@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, shallowRef, watch } from 'vue'
 import { SERVICE_TIME_ZONE, zonedDateKey } from '@/lib/dates'
-import { finalizeTimelapse, markTimelapseExported } from '@/lib/timelapse'
+import { discardTimelapseFrames, finalizeTimelapse } from '@/lib/timelapse'
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -11,7 +11,7 @@ const url = ref('')
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
-const approval = ref(0)
+const approval = ref([])
 const filename = computed(() => props.record.name.replace(/[\\/:*?"<>|]/g, '-') + '-타임랩스.webm')
 
 watch(video, (value, _, onCleanup) => {
@@ -20,20 +20,21 @@ watch(video, (value, _, onCleanup) => {
   if (objectUrl) onCleanup(() => URL.revokeObjectURL(objectUrl))
 })
 
-async function load(approvedCount = 0) {
+async function load(approvedIds = [], discard = false) {
   const { sessionId, startedAt } = props.record
   if (loading.value) return
   loading.value = true
   error.value = ''
   try {
+    if (discard) await discardTimelapseFrames(sessionId)
     const entry = await finalizeTimelapse(
       sessionId,
       zonedDateKey(startedAt, SERVICE_TIME_ZONE),
-      (count) => count <= approvedCount,
+      (ids) => ids.every((id) => approvedIds.includes(id)),
     )
     if (props.record.sessionId !== sessionId) return
-    approval.value = entry?.needsApproval ?? 0
-    video.value = approval.value ? null : entry
+    approval.value = entry?.needsApproval ?? []
+    video.value = approval.value.length ? null : entry
   } catch {
     error.value = '타임랩스를 이 브라우저에 저장하지 못했어요.'
   } finally {
@@ -42,16 +43,12 @@ async function load(approvedCount = 0) {
   }
 }
 
-function onExport() {
-  notice.value = '저장을 요청했어요.'
-  void markTimelapseExported(video.value.id).catch(() => {})
-}
-
 async function exportVideo() {
+  const entry = video.value
   error.value = ''
   notice.value = ''
   try {
-    const file = new File([video.value.blob], filename.value, { type: video.value.blob.type })
+    const file = new File([entry.blob], filename.value, { type: entry.blob.type })
     const share = { files: [file] }
     const mobile = matchMedia('(pointer: coarse)').matches
     if (mobile && navigator.canShare?.(share)) {
@@ -62,9 +59,10 @@ async function exportVideo() {
       download.download = filename.value
       download.click()
     }
-    onExport()
+    if (video.value === entry) notice.value = '기기에서 파일이 저장됐는지 확인해 주세요.'
   } catch (cause) {
-    if (cause?.name !== 'AbortError') error.value = '저장하지 못했어요. 다시 시도해 주세요.'
+    if (video.value === entry && cause?.name !== 'AbortError')
+      error.value = '저장하지 못했어요. 다시 시도해 주세요.'
   }
 }
 
@@ -72,7 +70,7 @@ watch(
   () => props.record.sessionId,
   () => {
     video.value = null
-    approval.value = 0
+    approval.value = []
     notice.value = ''
     void load()
   },
@@ -84,13 +82,16 @@ watch(
   <section class="record-detail-section">
     <h4>타임랩스</h4>
     <p v-if="loading" role="status">타임랩스를 불러오고 있어요.</p>
-    <template v-else-if="approval">
+    <template v-else-if="approval.length">
       <p role="alert">
-        저장 한도에 도달했어요. 이 영상을 보관하면 아직 기기에 따로 저장하지 않은 영상
-        {{ approval }}개를 포함해 오래된 영상이 삭제돼요.
+        저장 한도에 도달했어요. 이 영상을 보관하면 오래된 영상 {{ approval.length }}개가 삭제돼요.
+        계속하기 전에 필요한 영상이 기기에 따로 저장돼 있는지 확인해 주세요.
       </p>
       <button class="side-text-button" type="button" @click="load(approval)">
         오래된 영상 삭제 후 보관
+      </button>
+      <button class="side-text-button" type="button" @click="load([], true)">
+        이번 영상 버리기
       </button>
     </template>
     <template v-else-if="url">

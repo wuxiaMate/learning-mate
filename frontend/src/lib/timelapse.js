@@ -7,7 +7,6 @@ const width = 854
 const height = 480
 let database
 const frameWrites = new Map()
-const videoWrites = new Map()
 
 export function timelapseEnabled() {
   try {
@@ -24,11 +23,25 @@ export function setTimelapseEnabled(enabled) {
 function openDatabase() {
   if (!database) {
     database = new Promise((resolve, reject) => {
-      const request = indexedDB.open('learning-mate-timelapses', 1)
-      request.onupgradeneeded = () => {
+      const request = indexedDB.open('learning-mate-timelapses', 2)
+      request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result
-        db.createObjectStore('videos', { keyPath: 'id' })
-        db.createObjectStore('frames', { autoIncrement: true }).createIndex('session', 'session')
+        if (oldVersion === 0) {
+          db.createObjectStore('videos', { keyPath: 'id' })
+          db.createObjectStore('frames', { autoIncrement: true }).createIndex('session', 'session')
+        }
+        const state = db.createObjectStore('frameState')
+        const frames = request.transaction.objectStore('frames').openCursor()
+        let bytes = 0
+        frames.onsuccess = () => {
+          const cursor = frames.result
+          if (cursor) {
+            bytes += cursor.value.frame.size
+            cursor.continue()
+          } else {
+            state.put({ bytes, pending: [] }, 'capture')
+          }
+        }
       }
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
@@ -42,8 +55,11 @@ function openDatabase() {
 
 async function read(store, getter) {
   const db = await openDatabase()
+  return resultOf(getter(db.transaction(store).objectStore(store)))
+}
+
+function resultOf(request) {
   return new Promise((resolve, reject) => {
-    const request = getter(db.transaction(store).objectStore(store))
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
@@ -51,16 +67,25 @@ async function read(store, getter) {
 
 async function write(stores, update) {
   const db = await openDatabase()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(stores, 'readwrite')
+  const transaction = db.transaction(stores, 'readwrite')
+  const committed = new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
-    update(transaction)
   })
-}
-
-export function getTimelapse(id) {
-  return read('videos', (store) => store.get(id))
+  try {
+    const result = await update(transaction)
+    await committed
+    return result
+  } catch (error) {
+    // A failed request may already have aborted the transaction.
+    try {
+      transaction.abort()
+    } catch {
+      // The transaction has already finished.
+    }
+    await committed.catch(() => {})
+    throw error
+  }
 }
 
 export async function listTimelapses() {
@@ -69,32 +94,43 @@ export async function listTimelapses() {
   return rows.map(({ id, date }) => ({ id, date }))
 }
 
-export function markTimelapseExported(id) {
-  return write('videos', (transaction) => {
-    const store = transaction.objectStore('videos')
-    const request = store.get(id)
-    request.onsuccess = () => {
-      if (request.result) store.put({ ...request.result, exported: true })
-    }
-  })
-}
-
-function clearFrames(transaction, id) {
-  const cursor = transaction.objectStore('frames').index('session').openKeyCursor(id)
+function clearFrames(transaction, id, state, bytes) {
+  const store = transaction.objectStore('frames')
+  const cursor = store.index('session').openKeyCursor(id)
   cursor.onsuccess = () => {
     const frame = cursor.result
     if (!frame) return
-    transaction.objectStore('frames').delete(frame.primaryKey)
+    store.delete(frame.primaryKey)
     frame.continue()
   }
+  state.bytes -= bytes
+  state.pending = state.pending.filter((sessionId) => sessionId !== id)
+  transaction.objectStore('frameState').put(state, 'capture')
 }
 
 export async function discardTimelapseFrames(id) {
   await frameWrites.get(id)
-  return write('frames', (transaction) => clearFrames(transaction, id))
+  return write(['frames', 'frameState'], async (transaction) => {
+    const [state, frames] = await Promise.all([
+      resultOf(transaction.objectStore('frameState').get('capture')),
+      resultOf(transaction.objectStore('frames').index('session').getAll(id)),
+    ])
+    clearFrames(
+      transaction,
+      id,
+      state,
+      frames.reduce((sum, item) => sum + item.frame.size, 0),
+    )
+  })
 }
 
-export function createTimelapseCapture(stream, activeSession, onError) {
+function captureBlock(state) {
+  if (state.pending.length) return 'approval'
+  if (state.bytes >= limit) return 'limit'
+  return null
+}
+
+export function createTimelapseCapture(stream, activeSession, onError, onBlocked) {
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
@@ -107,6 +143,9 @@ export function createTimelapseCapture(stream, activeSession, onError) {
   let stopped = false
 
   async function capture(id) {
+    const state = await read('frameState', (store) => store.get('capture'))
+    const blocked = captureBlock(state)
+    if (blocked || stopped) return blocked
     const scale = Math.min(width / video.videoWidth, height / video.videoHeight)
     const w = Math.round(video.videoWidth * scale)
     const h = Math.round(video.videoHeight * scale)
@@ -116,9 +155,23 @@ export function createTimelapseCapture(stream, activeSession, onError) {
     const snapshot = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.18))
     const frame = await vp8Snapshot(snapshot)
     if (!frame) throw new Error('VP8 capture is unavailable')
-    await write('frames', (transaction) =>
-      transaction.objectStore('frames').add({ session: id, frame }),
-    )
+    return write(['frames', 'videos', 'frameState'], async (transaction) => {
+      const states = transaction.objectStore('frameState')
+      const videos = transaction.objectStore('videos')
+      const [current, rows] = await Promise.all([
+        resultOf(states.get('capture')),
+        resultOf(videos.getAll()),
+      ])
+      const reason = captureBlock(current)
+      if (reason) return reason
+      if (stopped || rows.some((row) => row.id === id)) return null
+      const used = rows.reduce((sum, row) => sum + row.blob.size, current.bytes)
+      if (used + frame.size > limit) return 'limit'
+      transaction.objectStore('frames').add({ session: id, frame })
+      current.bytes += frame.size
+      states.put(current, 'capture')
+      return null
+    })
   }
 
   function stop() {
@@ -133,6 +186,9 @@ export function createTimelapseCapture(stream, activeSession, onError) {
     const id = activeSession()
     if (stopped || !id || pending || !video.videoWidth || video.readyState < 2) return
     pending = capture(id)
+      .then((reason) => {
+        if (!stopped) onBlocked(reason)
+      })
       .catch((error) => {
         stop()
         onError(error)
@@ -165,43 +221,42 @@ export function videosToRemove(rows, bytes, count = maxVideos, budget = limit) {
 export async function finalizeTimelapse(id, date, approveRemoval) {
   if (!globalThis.indexedDB) return null
   await frameWrites.get(id)
-  const pending = videoWrites.get(id)
-  if (pending) return pending
-  const saveVideo = async () => {
-    const existing = await getTimelapse(id)
+  const quota = await navigator.storage?.estimate?.().catch(() => undefined)
+  return write(['videos', 'frames', 'frameState'], async (transaction) => {
+    const videos = transaction.objectStore('videos')
+    const states = transaction.objectStore('frameState')
+    const [state, frames, rows] = await Promise.all([
+      resultOf(states.get('capture')),
+      resultOf(transaction.objectStore('frames').index('session').getAll(id)),
+      resultOf(videos.getAll()),
+    ])
+    const existing = rows.find((row) => row.id === id)
     if (existing) return existing
-    const frames = await read('frames', (store) => store.index('session').getAll(id))
     if (!frames.length) return null
     const blob = timelapseWebm(
       frames.map(({ frame }) => frame),
       width,
       height,
     )
-    if (blob.size > limit) throw new Error('Timelapse exceeds the device video limit')
-    const rows = await read('videos', (store) => store.getAll())
-    const removed = videosToRemove(rows, blob.size)
-    const unexported = removed.filter((item) => !item.exported).length
-    if (unexported && !approveRemoval?.(unexported)) return { needsApproval: unexported }
-    const quota = await navigator.storage?.estimate?.().catch(() => undefined)
-    const freed =
-      frames.reduce((sum, item) => sum + item.frame.size, 0) +
-      removed.reduce((sum, item) => sum + item.blob.size, 0)
+    const bytes = frames.reduce((sum, item) => sum + item.frame.size, 0)
+    const staged = state.bytes - bytes
+    if (staged + blob.size > limit) throw new Error('Timelapse exceeds the device video limit')
+    const removed = videosToRemove(rows, staged + blob.size)
+    const ids = removed.map((item) => item.id)
+    if (ids.length && !approveRemoval?.(ids)) {
+      if (!state.pending.includes(id)) {
+        state.pending.push(id)
+        states.put(state, 'capture')
+      }
+      return { needsApproval: ids }
+    }
+    const freed = removed.reduce((sum, item) => sum + item.blob.size, bytes)
     if (quota?.quota && quota.usage + blob.size - freed > quota.quota)
       throw new Error('Storage quota exceeded')
-    const video = { id, date, blob, exported: false, savedAt: Date.now() }
-    await write(['videos', 'frames'], (transaction) => {
-      const videos = transaction.objectStore('videos')
-      for (const item of removed) videos.delete(item.id)
-      videos.put(video)
-      clearFrames(transaction, id)
-    })
+    const video = { id, date, blob, savedAt: Date.now() }
+    for (const item of removed) videos.delete(item.id)
+    videos.put(video)
+    clearFrames(transaction, id, state, bytes)
     return video
-  }
-  const saving = navigator.locks?.request('learning-mate-timelapse-save', saveVideo) ?? saveVideo()
-  videoWrites.set(id, saving)
-  try {
-    return await saving
-  } finally {
-    videoWrites.delete(id)
-  }
+  })
 }
