@@ -99,6 +99,16 @@ export const useTrainingStore = defineStore('training', () => {
         () => {
           timelapseMessage.value = '이 브라우저에서 타임랩스를 촬영하지 못했어요.'
         },
+        (reason) => {
+          if (reason === 'approval') {
+            timelapseMessage.value =
+              '이전 타임랩스를 수련 상세에서 보관하거나 버리면 촬영을 다시 시작해요.'
+          } else if (reason === 'limit') {
+            timelapseMessage.value = '기기 저장 한도에 도달해 타임랩스 촬영을 멈췄어요.'
+          } else {
+            timelapseMessage.value = '타임랩스 촬영 준비됨'
+          }
+        },
       )
     }
     stream?.getVideoTracks().forEach((track) => {

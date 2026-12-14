@@ -143,7 +143,11 @@ test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어
   await openFromNav(page, '설정')
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('설정')
-  await expect(dialog.locator('.settings-group h3')).toHaveText(['순공 기준', '내 계정'])
+  await expect(dialog.locator('.settings-group h3')).toHaveText([
+    '순공 기준',
+    '타임랩스',
+    '내 계정',
+  ])
   const goal = dialog.getByRole('spinbutton', { name: '하루 순공 목표 (분)' })
   await expect(goal).toHaveValue('120')
   await expect(goal).toHaveAttribute('min', '60')
