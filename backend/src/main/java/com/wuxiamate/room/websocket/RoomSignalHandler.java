@@ -121,7 +121,15 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 					if (liveKit.enabled() && enabled && !track.matches("TR_[a-zA-Z0-9]+")) {
 						error(source, "INVALID_MESSAGE");
 					} else {
-						camera(source, current.get().cameraAllowed(), enabled);
+						synchronized (source) {
+							boolean newTrack = enabled && !track.equals(source.trackSid);
+							source.trackSid = enabled ? track : "";
+							camera(source, current.get().cameraAllowed(), enabled);
+							if (liveKit.enabled() && current.get().cameraAllowed() && newTrack) {
+								// 새로 발행된 카메라 트랙의 녹화를 요청한다.
+								liveKit.record(source.identity.roomId(), source.mediaIdentity, track);
+							}
+						}
 					}
 				}
 				case "signal" -> {
@@ -331,6 +339,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		private final ConcurrentWebSocketSessionDecorator socket;
 		private volatile boolean camera;
 		private volatile boolean mayPublish;
+		private String trackSid = "";
 		private volatile Instant lastResponse;
 
 		/** 1. 식별 정보와 멤버·소켓 및 마지막 응답 시각 보관 */

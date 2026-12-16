@@ -35,14 +35,17 @@ public class RoomLiveKit {
 	private final String apiUrl;
 	private final String key;
 	private final String secret;
+	private final String recordingDirectory;
 
 	public RoomLiveKit(@Value("${LIVEKIT_PUBLIC_URL:}") String url,
 			@Value("${LIVEKIT_API_URL:}") String apiUrl, @Value("${LIVEKIT_API_KEY:}") String key,
-			@Value("${LIVEKIT_API_SECRET:}") String secret) {
+			@Value("${LIVEKIT_API_SECRET:}") String secret,
+			@Value("${ROOM_RECORDING_DIR:}") String recordingDirectory) {
 		this.url = url;
 		this.apiUrl = apiUrl;
 		this.key = key;
 		this.secret = secret;
+		this.recordingDirectory = recordingDirectory;
 		if (enabled() && (apiUrl.isBlank() || key.isBlank() || secret.length() < 32)) {
 			throw new IllegalArgumentException("LiveKit requires an API URL, key and secret");
 		}
@@ -72,6 +75,28 @@ public class RoomLiveKit {
 				Map.of("room", roomName(roomId), "identity", identity,
 						"permission", Map.of("canSubscribe", true, "canPublish", false, "canPublishData", false)),
 				Duration.ofSeconds(4), true);
+	}
+
+	public void record(UUID roomId, String identity, String trackSid) {
+		if (recordingDirectory.isBlank()) return;
+		String room = roomName(roomId);
+		String file = recordingDirectory.replaceFirst("/+$", "") + "/" + roomId + "/" + trackSid;
+		// 브라우저가 보낸 SID가 이 멤버가 발행한 카메라 트랙과 일치할 때 녹화를 요청한다.
+		request("RoomService/GetParticipant", Map.of("room", room, "roomAdmin", true),
+				Map.of("room", room, "identity", identity), Duration.ofSeconds(4), true).thenAccept(response -> {
+					if (response.statusCode() != 200) return;
+					for (var track : json.readTree(response.body()).path("tracks")) {
+						if (trackSid.equals(track.path("sid").asText()) && "CAMERA".equals(track.path("source").asText())) {
+							request("Egress/StartTrackEgress", Map.of("roomRecord", true),
+									Map.of("roomName", room, "trackId", trackSid,
+											"file", Map.of("filepath", file, "disableManifest", true)), Duration.ofSeconds(15), false);
+							return;
+						}
+					}
+				}).exceptionally(failure -> {
+					log.warn("Could not verify the camera track in room {}", roomId);
+					return null;
+				});
 	}
 
 	private CompletableFuture<HttpResponse<String>> request(String method, Map<String, ?> grant, Map<String, ?> body,

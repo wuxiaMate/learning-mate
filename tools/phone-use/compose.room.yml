@@ -14,6 +14,7 @@ services:
           advertise_internal_ip: true
           enable_loopback_candidate: true
         redis:
+          # LiveKit과 Egress가 같은 Redis를 통해 녹화 요청을 전달한다.
           address: redis:6379
         keys:
           "${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}": "${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}"
@@ -23,3 +24,35 @@ services:
       - "${LIVEKIT_BIND_IP:-127.0.0.1}:7882:7882/udp"
     depends_on:
       - redis
+  recordings-init:
+    # Egress가 사용하는 UID 1001에 녹화 볼륨의 쓰기 권한을 준다.
+    image: redis:7.4-alpine
+    user: "0:0"
+    command: ["sh", "-c", "chown 1001:0 /recordings && chmod 750 /recordings"]
+    volumes:
+      - recordings:/recordings
+  egress:
+    image: livekit/egress:v1.13.0
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: "${LIVEKIT_API_KEY}"
+        api_secret: "${LIVEKIT_API_SECRET}"
+        ws_url: ws://livekit:7880
+        insecure: true
+        redis:
+          address: redis:6379
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - recordings:/recordings
+    depends_on:
+      livekit:
+        condition: service_started
+      redis:
+        condition: service_started
+      recordings-init:
+        condition: service_completed_successfully
+volumes:
+  recordings:
