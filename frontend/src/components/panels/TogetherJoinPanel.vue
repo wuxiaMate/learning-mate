@@ -253,7 +253,7 @@ function back() {
             <input v-model="form.cameraAgreed" name="cameraAgreed" type="checkbox" />
             이 방 멤버에게 카메라 영상 공유에 동의해요
           </label>
-          <p class="hint">영상 서버를 사용하는 방에서는 공유 영상을 녹화할 수 있어요.</p>
+          <p class="hint">영상 서버를 사용하는 방에서는 공유 영상을 AI로 분석하고 녹화할 수 있어요.</p>
         </template>
       </fieldset>
     </div>

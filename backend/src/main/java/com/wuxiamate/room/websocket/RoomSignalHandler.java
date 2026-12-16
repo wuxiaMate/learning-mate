@@ -126,7 +126,8 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 							source.trackSid = enabled ? track : "";
 							camera(source, current.get().cameraAllowed(), enabled);
 							if (liveKit.enabled() && current.get().cameraAllowed() && newTrack) {
-								// 새로 발행된 카메라 트랙의 녹화를 요청한다.
+								// 새 트랙 ID를 기준으로 판정을 받고 그 트랙의 녹화를 요청한다.
+								source.lastAnalysis = Instant.MIN;
 								liveKit.record(source.identity.roomId(), source.mediaIdentity, track);
 							}
 						}
@@ -156,6 +157,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 				roomDao.insertActivity(UUID.randomUUID(), source.identity.roomId(), source.identity.userId(),
 						sharing ? "SHARE_ON" : "SHARE_OFF", appTime.now());
 				source.camera = sharing;
+				if (!sharing) source.lastAnalysis = Instant.MIN;
 			}
 		}
 		if (revoke) liveKit.restrictToViewing(source.identity.roomId(), source.mediaIdentity);
@@ -283,6 +285,24 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		broadcast(roomId);
 	}
 
+	public boolean sendAnalysis(UUID roomId, UUID memberId, String mediaIdentity, String trackSid, String presenceState,
+			boolean usingPhone, Instant observedAt) {
+		// 방과 카메라 발행 연결이 일치하고 공유 권한이 남아 있는 멤버의 소켓을 찾는다.
+		var peer = peers.get(memberId);
+		if (!liveKit.enabled() || peer == null || !peer.identity.roomId().equals(roomId)
+				|| !peer.mediaIdentity.equals(mediaIdentity) || !seat(peer.identity).map(RoomDao.SocketSeat::cameraAllowed).orElse(false)) {
+			return false;
+		}
+		synchronized (peer) {
+			// 카메라를 끄기 전 트랙의 판정이나 순서가 뒤집힌 판정은 버린다.
+			if (!peer.camera || !trackSid.equals(peer.trackSid) || !observedAt.isAfter(peer.lastAnalysis)) return false;
+			peer.lastAnalysis = observedAt;
+			send(peer, Map.of("type", "analysis", "presence", presenceState,
+					"usingPhone", usingPhone, "observedAt", observedAt.toString()));
+			return true;
+		}
+	}
+
 	// ------------------------------------------------------------
 	// 5. 메시지 전송과 연결 정리
 	// ------------------------------------------------------------
@@ -340,6 +360,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		private volatile boolean camera;
 		private volatile boolean mayPublish;
 		private String trackSid = "";
+		private Instant lastAnalysis = Instant.MIN;
 		private volatile Instant lastResponse;
 
 		/** 1. 식별 정보와 멤버·소켓 및 마지막 응답 시각 보관 */

@@ -333,6 +333,17 @@ function clock(ms) {
     <p v-if="media.roomId === room.id && media.error" class="hint" role="status">
       {{ media.error }}
     </p>
+    <!-- 본인 카메라의 분석 상태를 수련방 안내에 표시한다. -->
+    <p
+      v-if="media.roomId === room.id && media.analysis && media.analysis.presence !== 'PRESENT'"
+      class="hint"
+      role="status"
+    >
+      {{ media.analysis.presence === 'UNKNOWN' ? '카메라 분석이 잠시 중단됐어요.' : '카메라에서 상체가 보이지 않아요.' }}
+    </p>
+    <p v-if="media.roomId === room.id && media.analysis?.usingPhone" class="hint" role="status">
+      휴대폰을 사용하는 동작이 감지됐어요.
+    </p>
     <p v-if="exitError" class="hint" role="alert">{{ exitError }}</p>
     <div v-if="confirmingQuit" class="schedule-actions">
       <p class="hint">방을 그만두면 멤버 자리가 비고, 다시 들어오려면 입장 준비부터 해야 해요.</p>

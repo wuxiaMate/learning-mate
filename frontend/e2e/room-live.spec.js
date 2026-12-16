@@ -36,7 +36,7 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
         }
       })
     })
-    // 화면 밝기가 바뀌는 가상 카메라로 실제 송출을 검사한다.
+    // 화면 밝기가 바뀌는 가상 카메라로 실제 송출과 상체 미감지를 함께 검사한다.
     await b.addInitScript(() => {
       window.cameraOpens = 0
       navigator.mediaDevices.getUserMedia = async () => {
@@ -106,6 +106,10 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
         canPublishSources: [],
       })
       expect(await b.evaluate(() => window.cameraOpens)).toBe(1)
+      await expect(panel(b).getByText('카메라에서 상체가 보이지 않아요.')).toBeVisible({
+        timeout: 20000,
+      })
+      await expect(panel(a).getByText('카메라에서 상체가 보이지 않아요.')).toHaveCount(0)
     }
     await expect(panel(a).locator('[data-seat="me"] video')).toHaveCount(0)
     await button(a, '창 닫기').click()

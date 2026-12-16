@@ -18,10 +18,17 @@ services:
           address: redis:6379
         keys:
           "${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}": "${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}"
+        webhook:
+          # 카메라 트랙이 발행되면 Python 워커에 이벤트를 보낸다.
+          api_key: "${LIVEKIT_API_KEY}"
+          urls:
+            - "${LIVEKIT_WEBHOOK_URL:-http://host.docker.internal:8090/livekit/webhook}"
     ports:
       - "${LIVEKIT_BIND_IP:-127.0.0.1}:7880:7880/tcp"
       - "${LIVEKIT_BIND_IP:-127.0.0.1}:7881:7881/tcp"
       - "${LIVEKIT_BIND_IP:-127.0.0.1}:7882:7882/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - redis
   recordings-init:

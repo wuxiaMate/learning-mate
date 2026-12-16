@@ -23,6 +23,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   const rosterRevision = ref(0)
   const connectionState = ref('idle')
   const focusRevision = ref(0)
+  const analysis = shallowRef(null)
   const peers = new Map()
   let socket
   let mediaRoom
@@ -58,6 +59,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
 
   function clearMedia() {
     cameraGeneration++
+    analysis.value = null
     cameraPublication = undefined
     const previousRoom = mediaRoom
     mediaRoom = undefined
@@ -74,6 +76,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     wantsCamera = false
     send({ type: 'camera', enabled: false })
     cameraGeneration++
+    analysis.value = null
     if (cameraPublication?.track && mediaRoom) {
       void mediaRoom.localParticipant.unpublishTrack(cameraPublication.track).catch(() => {})
     }
@@ -253,7 +256,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
           if (localStream.value === stream) stopCamera()
         })
       }
-      // Spring에 발행된 카메라 트랙의 SID를 알린다.
+      // Spring이 현재 트랙의 판정과 녹화를 연결할 수 있도록 SID를 알린다.
       send({ type: 'camera', enabled: true, trackSid: cameraPublication?.trackSid })
     } catch {
       stopTracks(stream)
@@ -314,6 +317,8 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         rosterRevision.value++
       } else if (message.type === 'signal' && !mediaGrant) {
         receiveSignal(message.from, message.payload, message.receiving)
+      } else if (message.type === 'analysis' && localStream.value) {
+        analysis.value = message
       } else if (message.type === 'focus') {
         focusRevision.value++
       } else if (message.type === 'error' && message.code === 'CAMERA_REQUIRED') {
@@ -363,6 +368,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   return {
     roomId,
     localStream,
+    analysis,
     error,
     rosterRevision,
     focusRevision,

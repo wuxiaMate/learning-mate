@@ -97,7 +97,7 @@ describe('수련방 소켓 복구', () => {
     expect(sockets).toHaveLength(1)
   })
 
-  it('LiveKit에 카메라 트랙 하나를 발행하고 끄면 발행을 중단해요', async () => {
+  it('LiveKit에 카메라 트랙 하나를 발행하고 그 카메라의 분석 결과를 표시해요', async () => {
     const track = { addEventListener: vi.fn(), stop: vi.fn() }
     const stream = { getVideoTracks: () => [track], getTracks: () => [track] }
     const getUserMedia = vi.fn().mockResolvedValue(stream)
@@ -118,8 +118,11 @@ describe('수련방 소켓 복구', () => {
     expect(sockets[0].send).toHaveBeenCalledWith(
       JSON.stringify({ type: 'camera', enabled: true, trackSid: 'TR_test' }),
     )
+    sockets[0].message({ type: 'analysis', presence: 'PRESENT', usingPhone: true })
+    expect(media.analysis.usingPhone).toBe(true)
     media.stopCamera()
     expect(livekit.unpublishTrack).toHaveBeenCalledWith(track)
+    expect(media.analysis).toBeNull()
     expect(track.stop).toHaveBeenCalled()
   })
 })
