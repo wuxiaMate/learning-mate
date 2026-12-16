@@ -1,6 +1,6 @@
 <script setup>
 // 수련록(월간 달력 + 날짜별 기록)과 기록 찾기(연도·월·조건으로 걸러 날짜별로 묶기)를 함께 그려요.
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import {
   WEEKDAYS,
   dateRange,
@@ -14,6 +14,8 @@ import {
 import { getRecordCalendar, getRecords, searchRecordDates, searchRecords } from '@/api/records'
 import { useApiQuery } from '@/composables/useApiQuery'
 import { trainingRecord } from '@/lib/records'
+import { listTimelapses } from '@/lib/timelapse'
+import { searchTimelapseDays } from '@/lib/timelapseSearch'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
@@ -26,6 +28,15 @@ const journal = useJournalStore()
 const yard = useYardStore()
 const subjects = useSubjectStore()
 const exams = useExamStore()
+const videoIds = ref(new Set())
+
+onMounted(async () => {
+  try {
+    videoIds.value = new Set((await listTimelapses()).map(({ id }) => id))
+  } catch {
+    // IndexedDB를 사용할 수 없어도 수련록 조회는 계속 제공해요.
+  }
+})
 
 const view = computed(
   () =>
@@ -123,7 +134,16 @@ function showMonth() {
 
 function defaultFilters() {
   const [year, month] = today.value.split('-')
-  return { year: Number(year), month, subject: '', examId: '', kind: '', title: '', sort: 'NEWEST' }
+  return {
+    year: Number(year),
+    month,
+    subject: '',
+    examId: '',
+    kind: '',
+    title: '',
+    sort: 'NEWEST',
+    videoOnly: false,
+  }
 }
 
 const draft = reactive({ ...defaultFilters(), ...view.value.filters })
@@ -144,16 +164,26 @@ const searchParams = computed(() => {
     page: view.value.searchPage ?? 0,
   }
 })
-const datesKey = computed(() => (searchParams.value ? JSON.stringify(searchParams.value) : null))
+const datesKey = computed(() =>
+  searchParams.value
+    ? JSON.stringify({ ...searchParams.value, videoOnly: selected.value.videoOnly })
+    : null,
+)
 const matchesKey = computed(() =>
-  searchParams.value && view.value.searchDay
+  searchParams.value && view.value.searchDay && !selected.value.videoOnly
     ? JSON.stringify({ ...searchParams.value, date: view.value.searchDay })
     : null,
 )
 const datesQuery = useApiQuery(
   datesKey,
-  async (key, signal) =>
-    key ? { key, result: await searchRecordDates(JSON.parse(key), signal) } : null,
+  async (key, signal) => {
+    if (!key) return null
+    const { videoOnly, ...params } = JSON.parse(key)
+    const result = videoOnly
+      ? await searchTimelapseDays(params, signal)
+      : await searchRecordDates(params, signal)
+    return { key, result }
+  },
   '조건에 맞는 날짜를 불러오지 못했어요.',
 )
 const matchesQuery = useApiQuery(
@@ -219,7 +249,7 @@ const results = computed(() => {
         ...day,
         day: day.date,
         label: longDayFormatter.format(localDate(day.date)),
-        list: day.date === view.value.searchDay ? listRows(matches.value) : [],
+        list: day.date === view.value.searchDay ? listRows(day.rows ?? matches.value) : [],
       })),
     }
   }
@@ -365,6 +395,10 @@ function toggleSession(index) {
     <label class="schedule-field">
       수련 이름<input v-model="draft.title" name="title" maxlength="100" />
     </label>
+    <label class="schedule-field">
+      <span>영상 있음</span>
+      <input v-model="draft.videoOnly" type="checkbox" />
+    </label>
     <label v-if="!draft.month" class="schedule-field">
       날짜 정렬<select v-model="draft.sort" name="sort">
         <option value="NEWEST">최신순</option>
@@ -408,6 +442,7 @@ function toggleSession(index) {
             <RecordSession
               :record="record"
               :index="index"
+              :has-device-video="videoIds.has(index) || Boolean(selected.videoOnly && group.rows)"
               :open="String(index) === view.expanded"
               :restoring="restoring"
               :origin="props.name"

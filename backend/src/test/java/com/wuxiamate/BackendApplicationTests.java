@@ -41,9 +41,13 @@ class BackendApplicationTests {
 				"SPRING_SESSION", "SPRING_SESSION_ATTRIBUTES", "exam_subjects", "exams",
 				"focus_segments", "focus_sessions", "inner_power_ledger", "plan_series", "plans",
 				"quest_claims", "ranking_snapshot_runs", "ranking_snapshots", "room_activity_logs",
-				"room_invites", "room_participations", "session_events", "session_rewards",
+				"room_members", "room_participations", "session_events", "session_rewards",
 				"social_accounts", "study_rooms", "subjects", "user_daily_goals", "user_growth",
-				"user_settings", "user_terms_agreements", "users", "shedlock");
+				"user_settings", "user_terms_agreements", "users", "shedlock").doesNotContain("room_invites");
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT column_name FROM information_schema.columns
+				WHERE table_schema = DATABASE() AND table_name = 'room_participations'
+				""", String.class)).contains("member_id").doesNotContain("invite_id");
 	}
 
 	@Test

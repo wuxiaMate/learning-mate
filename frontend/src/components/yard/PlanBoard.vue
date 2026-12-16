@@ -8,10 +8,12 @@ import { dayFormatter, daysBetween, formatDuration, localDate, MINUTE } from '@/
 import { planFocusLabel, scheduleDate } from '@/lib/plans'
 import { SOLAR_TERM_BONUS, solarTermOn } from '@/lib/solarTerms'
 import { useExamStore } from '@/stores/exams'
+import { useGrowthStore } from '@/stores/growth'
 import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 
+const growth = useGrowthStore()
 const exams = useExamStore()
 const journal = useJournalStore()
 const training = useTrainingStore()
@@ -41,6 +43,10 @@ const clockLabel = computed(() => {
   )
   return `${parts.month}.${parts.day} (${parts.weekday}) ${parts.hour}:${parts.minute}`
 })
+watch(
+  () => journal.focusToday(),
+  () => growth.refresh(),
+)
 const solarTerm = computed(() => solarTermOn(journal.focusToday()))
 
 const previous = ref(null)
@@ -177,6 +183,9 @@ async function turn(step) {
           오늘 순공
         </label>
         <span v-else class="status-today-title">오늘 순공</span>
+        <span v-if="growth.summary" class="today-power">
+          오늘 내공 {{ growth.summary.todayPower.toLocaleString() }}
+        </span>
         <time class="status-clock" :datetime="new Date(clock).toISOString()">
           {{ clockLabel }}<b v-if="solarTerm" class="solar-term-name"> ({{ solarTerm }})</b>
         </time>
@@ -195,7 +204,7 @@ async function turn(step) {
         오늘 순공을 불러오는 중이에요.
       </p>
       <p v-if="solarTerm" class="solar-term-bonus" role="note">
-        {{ solarTerm }} 수련 · 오늘 쌓는 내공 {{ SOLAR_TERM_BONUS }}배
+        {{ solarTerm }} 수련 · 수련 내공 {{ SOLAR_TERM_BONUS }}배 (퀘스트 제외)
       </p>
       <div v-if="todayStatus" class="status-progress-line">
         <progress

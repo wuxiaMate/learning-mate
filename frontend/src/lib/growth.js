@@ -126,6 +126,3 @@ export function realmMotions(stage, index = stage.index) {
     }
   })
 }
-
-// TODO(API 연결): 무인 성장 API가 생기면 내공을 받아 옴. 지금은 시안 값
-export const SAMPLE_GROWTH = { sect: '화산문파', power: 680 }

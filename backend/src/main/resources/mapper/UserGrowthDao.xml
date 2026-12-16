@@ -19,6 +19,11 @@
 		WHERE user_id = #{userId}
 	</select>
 
+	<select id="sumLedger" resultType="long">
+		SELECT COALESCE(SUM(amount), 0) FROM inner_power_ledger
+		WHERE user_id = #{userId} AND created_at >= #{from} AND created_at &lt; #{to}
+	</select>
+
 	<insert id="insert" parameterType="com.wuxiamate.growth.dto.UserGrowth">
 		INSERT INTO user_growth (<include refid="columns"/>)
 		VALUES (

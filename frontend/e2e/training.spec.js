@@ -495,6 +495,8 @@ test('서버의 같은 기기 수련을 로컬 기록 없이 복구하고 오래
     dialog.getByText('2분 넘게 연결되지 않은 시간은 순공에 포함하지 않았어요.'),
   ).toBeVisible()
   await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('#elapsed')).toBeVisible()
   await expect(page.locator('#elapsed')).toHaveText('02:00')
   await page.clock.runFor(3000)
   await expect(page.locator('#elapsed')).toHaveText('02:03')

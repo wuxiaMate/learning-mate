@@ -3,7 +3,14 @@ import { defineStore } from 'pinia'
 import { errorCode, errorMessage, NETWORK_ERROR } from '@/api/errors'
 import { createSessionEventOutbox } from '@/api/sessionEvents'
 import { endFocusSession } from '@/api/sessions'
+import { SERVICE_TIME_ZONE, zonedDateKey } from '@/lib/dates'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
+import {
+  createTimelapseCapture,
+  discardTimelapseFrames,
+  finalizeTimelapse,
+  timelapseEnabled,
+} from '@/lib/timelapse'
 import { useJournalStore } from './journal'
 
 /**
@@ -44,7 +51,9 @@ export const useTrainingStore = defineStore('training', () => {
   const endError = ref('')
   const focusView = ref(false)
   const cameraLost = ref(false)
+  const timelapseMessage = ref('')
   let cameraStream
+  let stopTimelapse
   let resumeAfterCamera = false
   const outbox = createSessionEventOutbox()
   let timer = null
@@ -64,6 +73,9 @@ export const useTrainingStore = defineStore('training', () => {
   )
 
   function releaseCamera() {
+    stopTimelapse?.()
+    stopTimelapse = undefined
+    timelapseMessage.value = ''
     cameraStream?.getTracks().forEach((track) => track.stop())
     cameraStream = undefined
     cameraLost.value = false
@@ -72,6 +84,33 @@ export const useTrainingStore = defineStore('training', () => {
   function attachCamera(stream) {
     releaseCamera()
     cameraStream = stream
+    if (stream && session.value?.sessionId && timelapseEnabled()) {
+      timelapseMessage.value = '타임랩스 촬영 준비됨'
+      stopTimelapse = createTimelapseCapture(
+        stream,
+        () =>
+          timelapseEnabled() &&
+          !paused.value &&
+          !cameraLost.value &&
+          !document.hidden &&
+          stream.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted)
+            ? session.value?.sessionId
+            : null,
+        () => {
+          timelapseMessage.value = '이 브라우저에서 타임랩스를 촬영하지 못했어요.'
+        },
+        (reason) => {
+          if (reason === 'approval') {
+            timelapseMessage.value =
+              '이전 타임랩스를 수련 상세에서 보관하거나 버리면 촬영을 다시 시작해요.'
+          } else if (reason === 'limit') {
+            timelapseMessage.value = '기기 저장 한도에 도달해 타임랩스 촬영을 멈췄어요.'
+          } else {
+            timelapseMessage.value = '타임랩스 촬영 준비됨'
+          }
+        },
+      )
+    }
     stream?.getVideoTracks().forEach((track) => {
       track.addEventListener(
         'ended',
@@ -351,6 +390,14 @@ export const useTrainingStore = defineStore('training', () => {
     const savedExamName = (plan?.exam === exam ? plan?.examName : undefined) ?? current.examName
     stopTimer()
     releaseCamera()
+    if (current.sessionId && globalThis.indexedDB) {
+      const localVideo =
+        outcome?.status === 'DISCARDED'
+          ? discardTimelapseFrames(current.sessionId)
+          : finalizeTimelapse(current.sessionId, zonedDateKey(startedAt, SERVICE_TIME_ZONE))
+      // 영상 저장 실패와 한도 경고는 수련 상세에서 따로 처리해요.
+      void localVideo.catch(() => {})
+    }
     session.value = null
     const estimate = trainingReward(duration, target)
     const decision = outcome?.reward
@@ -529,6 +576,7 @@ export const useTrainingStore = defineStore('training', () => {
     session,
     focusView,
     cameraLost,
+    timelapseMessage,
     attachCamera,
     reconnectCamera,
     tick,

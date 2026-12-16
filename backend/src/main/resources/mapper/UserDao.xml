@@ -29,6 +29,12 @@
 		FOR UPDATE
 	</select>
 
+	<select id="findByIdForUpdateNowait" resultMap="user">
+		SELECT <include refid="columns"/>
+		FROM users WHERE id = #{userId}
+		FOR UPDATE NOWAIT
+	</select>
+
 	<select id="findByNickname" resultMap="user">
 		SELECT <include refid="columns"/>
 		FROM users

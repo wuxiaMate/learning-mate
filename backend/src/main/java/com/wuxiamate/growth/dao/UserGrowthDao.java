@@ -15,6 +15,9 @@ public interface UserGrowthDao {
 
 	Optional<UserGrowth> findById(@Param("userId") UUID userId);
 
+	/** 1. 회원의 지정 기간 원장 합계 조회, 내역이 없으면 0 반환 */
+	long sumLedger(@Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to);
+
 	int insert(UserGrowth growth);
 
 	/** 1. 읽었던 버전과 일치하는 성장 행의 내공·경지와 버전을 갱신 */

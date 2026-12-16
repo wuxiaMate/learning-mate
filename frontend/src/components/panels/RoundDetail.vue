@@ -6,6 +6,7 @@ import { hasTimeline, recordEvents } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useJournalStore } from '@/stores/journal'
 import { rewardNote } from '@/stores/training'
+import DeviceTimelapse from './DeviceTimelapse.vue'
 import RecordEditForm from './RecordEditForm.vue'
 import RecordTimelapse from './RecordTimelapse.vue'
 import RecordTimeline from './RecordTimeline.vue'
@@ -170,6 +171,10 @@ async function onVideoDeleted() {
     >
       {{ message }}
     </p>
+    <section v-if="record.note && !editing" class="record-detail-section">
+      <h4>수련 메모</h4>
+      <p class="record-note">{{ record.note }}</p>
+    </section>
     <dl class="overview-totals record-detail-metrics">
       <div v-for="[label, value] in metrics" :key="label">
         <dt>{{ label }}</dt>
@@ -211,9 +216,17 @@ async function onVideoDeleted() {
         </tbody>
       </table>
     </section>
-    <section v-if="journal.hasTimelapse(record)" class="record-detail-section">
+    <DeviceTimelapse v-if="record.sessionId && record.status !== 'DISCARDED'" :record="record" />
+    <section v-else-if="journal.hasTimelapse(record)" class="record-detail-section">
       <h4>타임랩스 (예시)</h4>
       <RecordTimelapse :name="record.name" :index="index" @deleted="onVideoDeleted" />
     </section>
   </template>
 </template>
+
+<style scoped>
+.record-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>
