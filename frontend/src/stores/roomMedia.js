@@ -23,8 +23,13 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   const rosterRevision = ref(0)
   const connectionState = ref('idle')
   const focusRevision = ref(0)
+  const analysis = shallowRef(null)
   const peers = new Map()
   let socket
+  let mediaRoom
+  let mediaConnection
+  let mediaGrant
+  let cameraPublication
   let memberId
   let participationId
   let cameraGeneration = 0
@@ -54,15 +59,28 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
 
   function clearMedia() {
     cameraGeneration++
+    analysis.value = null
+    cameraPublication = undefined
+    const previousRoom = mediaRoom
+    mediaRoom = undefined
+    mediaConnection = undefined
+    mediaGrant = undefined
+    if (previousRoom) void previousRoom.disconnect().catch(() => {})
     stopTracks(localStream.value)
     localStream.value = null
     for (const id of peers.keys()) closePeer(id)
+    remoteStreams.value = {}
   }
 
   function stopCamera() {
     wantsCamera = false
     send({ type: 'camera', enabled: false })
     cameraGeneration++
+    analysis.value = null
+    if (cameraPublication?.track && mediaRoom) {
+      void mediaRoom.localParticipant.unpublishTrack(cameraPublication.track).catch(() => {})
+    }
+    cameraPublication = undefined
     stopTracks(localStream.value)
     localStream.value = null
     for (const [key, peer] of peers) if (!peer.receiving) closePeer(key)
@@ -139,6 +157,37 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     }
   }
 
+  async function openMedia(current, credentials) {
+    const { Room, RoomEvent, Track } = await import('livekit-client')
+    // SDK를 불러오는 사이 나갔거나 방을 바꾼 경우 기존 접속 요청을 버린다.
+    if (socket !== current || mediaGrant !== credentials) return
+    const room = new Room()
+    mediaRoom = room
+    room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+      if (mediaRoom !== room || track.kind !== Track.Kind.Video) return
+      const [id] = participant.identity.split(':')
+      remoteStreams.value = {
+        ...remoteStreams.value,
+        [id]: new MediaStream([track.mediaStreamTrack]),
+      }
+    })
+    room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+      const [id] = participant.identity.split(':')
+      if (mediaRoom !== room || !remoteStreams.value[id]?.getTracks().includes(track.mediaStreamTrack)) return
+      const streams = { ...remoteStreams.value }
+      delete streams[id]
+      remoteStreams.value = streams
+    })
+    room.on(RoomEvent.Disconnected, () => {
+      if (mediaRoom !== room) return
+      stopCamera()
+      remoteStreams.value = {}
+      error.value = '영상 서버 연결이 끊겼어요. 다시 입장하면 영상에 연결할 수 있어요.'
+    })
+    await room.connect(credentials.url, credentials.token)
+    return { room, Track }
+  }
+
   function receiveSignal(id, payload, fromViewer) {
     if (id === memberId) return
     const key = (fromViewer ? 'out:' : 'in:') + id
@@ -171,8 +220,13 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
 
   async function startCamera(current) {
     const generation = ++cameraGeneration
+    const connection = mediaConnection
+    let stream
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      const media = await connection
+      if (connection && !media) return
+      if (socket !== current || generation !== cameraGeneration || !wantsCamera) return
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       if (
         generation !== cameraGeneration ||
         socket !== current ||
@@ -182,14 +236,30 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         stopTracks(stream)
         return
       }
+      if (media) {
+        // 미리보기에 쓰는 카메라의 영상 트랙 하나를 LiveKit에도 발행한다.
+        const [track] = stream.getVideoTracks()
+        const publication = await media.room.localParticipant.publishTrack(track, {
+          source: media.Track.Source.Camera,
+          videoCodec: 'h264',
+        })
+        if (socket !== current || generation !== cameraGeneration || !wantsCamera) {
+          if (publication.track) await media.room.localParticipant.unpublishTrack(publication.track)
+          stopTracks(stream)
+          return
+        }
+        cameraPublication = publication
+      }
       localStream.value = stream
       for (const track of stream.getVideoTracks()) {
         track.addEventListener('ended', () => {
           if (localStream.value === stream) stopCamera()
         })
       }
-      send({ type: 'camera', enabled: true })
+      // Spring이 현재 트랙의 판정과 녹화를 연결할 수 있도록 SID를 알린다.
+      send({ type: 'camera', enabled: true, trackSid: cameraPublication?.trackSid })
     } catch {
+      stopTracks(stream)
       if (socket === current && generation === cameraGeneration) {
         wantsCamera = false
         error.value = '카메라를 사용할 수 없어요. 영물 자리로 수련을 계속할 수 있어요.'
@@ -201,7 +271,8 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
     if (
       participationId === entry.participationId &&
       socket &&
-      connectionState.value === 'connected'
+      connectionState.value === 'connected' &&
+      !(entry.videoAgreed && mediaGrant && !mediaGrant.canPublish)
     ) {
       if (!entry.videoAgreed && wantsCamera) stopCamera()
       if (entry.videoAgreed && !wantsCamera) {
@@ -231,15 +302,27 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
         connectionState.value = 'connected'
         clearTimeout(expiryTimer)
         disconnectedAt = null
+        if (message.media) {
+          mediaGrant = message.media
+          mediaConnection = openMedia(current, mediaGrant).catch(() => {
+            if (socket === current && mediaGrant === message.media) {
+              wantsCamera = false
+              error.value = '영상 서버에 연결하지 못했어요. 영물 자리로 수련을 계속할 수 있어요.'
+            }
+          })
+        }
         if (wantsCamera) startCamera(current)
       } else if (message.type === 'peers') {
-        updatePeers(message.members, message.audience ?? message.members)
+        if (!mediaGrant) updatePeers(message.members, message.audience ?? message.members)
         rosterRevision.value++
-      } else if (message.type === 'signal') {
+      } else if (message.type === 'signal' && !mediaGrant) {
         receiveSignal(message.from, message.payload, message.receiving)
+      } else if (message.type === 'analysis' && localStream.value) {
+        analysis.value = message
       } else if (message.type === 'focus') {
         focusRevision.value++
       } else if (message.type === 'error' && message.code === 'CAMERA_REQUIRED') {
+        if (mediaGrant) mediaGrant.canPublish = false
         stopCamera()
         error.value = '영상 공유 동의를 다시 확인해 주세요.'
       }
@@ -285,6 +368,7 @@ export const useRoomMediaStore = defineStore('roomMedia', () => {
   return {
     roomId,
     localStream,
+    analysis,
     error,
     rosterRevision,
     focusRevision,
