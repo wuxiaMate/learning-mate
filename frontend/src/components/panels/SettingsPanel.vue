@@ -83,7 +83,12 @@ async function findActiveEnd() {
   }
 }
 
+// 창을 취소하고 다시 열면 이전 조회 결과는 새 창에 반영하지 않는다.
+let logoutCheck = 0
 async function requestLogout() {
+  const request = ++logoutCheck
+  const currentDialog = () =>
+    request === logoutCheck && accountAction.value === 'logout' && logoutConfirm.value?.open
   accountAction.value = 'logout'
   activeEnd.value = null
   logoutError.value = ''
@@ -91,13 +96,13 @@ async function requestLogout() {
   checkingActiveEnd.value = true
   try {
     const current = await findActiveEnd()
-    if (accountAction.value === 'logout' && logoutConfirm.value?.open) activeEnd.value = current
+    if (currentDialog()) activeEnd.value = current
   } catch (error) {
-    if (accountAction.value === 'logout' && logoutConfirm.value?.open) {
+    if (currentDialog()) {
       logoutError.value = errorMessage(error)
     }
   } finally {
-    checkingActiveEnd.value = false
+    if (request === logoutCheck) checkingActiveEnd.value = false
   }
 }
 
@@ -121,6 +126,7 @@ function onLogoutCancel(event) {
  * 1. 설정 화면의 로그아웃 버튼에 초점 이동
  */
 function focusAccountTrigger() {
+  if (logoutConfirm.value?.open) return
   const trigger = accountAction.value === 'withdraw' ? withdrawalTrigger.value : logoutTrigger.value
   trigger?.focus({ preventScroll: true })
 }
@@ -222,7 +228,7 @@ async function logout() {
         class="side-text-button"
         type="button"
         data-action="logout"
-        :disabled="signingOut || checkingActiveEnd"
+        :disabled="signingOut"
         @click="requestLogout"
       >
         로그아웃

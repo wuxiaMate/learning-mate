@@ -286,6 +286,14 @@ function toggleSession(index) {
 </script>
 
 <template>
+  <button
+    v-if="!view.searching"
+    class="quiet-button"
+    type="button"
+    @click="yard.openPanel('record-search')"
+  >
+    기록 찾기
+  </button>
   <nav v-if="!searching" class="record-month" aria-label="수련록 월간 달력">
     <div class="record-month-nav">
       <button

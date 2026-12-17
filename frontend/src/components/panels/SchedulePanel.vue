@@ -1,5 +1,5 @@
 <script setup>
-// 수련 일정: 왼쪽 주간표, 오른쪽 선택한 날의 일정. 빈칸에 마우스를 올리거나 초점을 옮기면 +가 보여요.
+// 선택 날짜 목록과 주간표가 같은 주의 계획과 편집기를 공유한다.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { deletePlan, getSchedule } from '@/api/plans'
@@ -298,12 +298,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="planner-tools">
+    <button class="quiet-button" type="button" @click="yard.openPanel('taxonomy')">
+      과목 관리
+    </button>
+    <button
+      class="quiet-button"
+      type="button"
+      @click="yard.openPanel('taxonomy', { tab: 'exams' })"
+    >
+      시험 일정
+    </button>
+    <button
+      class="primary schedule-agent-button"
+      type="button"
+      data-open="study-agent"
+      @click="yard.openPanel('study-agent')"
+    >
+      <span aria-hidden="true">✦</span> 학습 에이전트
+    </button>
+  </div>
   <section id="journal-schedule" class="side-data">
     <div class="journal-date-nav">
       <button type="button" data-journal-step="-1" aria-label="이전 주" @click="step(-1)">‹</button>
       <strong id="journal-date-label" aria-live="polite">{{ rangeLabel }}</strong>
       <button type="button" data-journal-step="1" aria-label="다음 주" @click="step(1)">›</button>
       <button type="button" data-journal-today @click="goToday">오늘</button>
+    </div>
+    <div class="schedule-shortcuts">
+      <button type="button" class="quiet-button" @click="weekTable.focus()">주간표 보기</button>
+      <button
+        type="button"
+        class="primary"
+        :disabled="loading || Boolean(error)"
+        @click="openEditor(null, selected)"
+      >
+        + 계획 추가
+      </button>
     </div>
     <div class="journal-week-layout">
       <div
@@ -457,14 +488,6 @@ onBeforeUnmount(() => {
         </details>
       </section>
     </div>
-    <button
-      class="primary schedule-agent-button"
-      type="button"
-      data-open="study-agent"
-      @click="yard.openPanel('study-agent')"
-    >
-      <span aria-hidden="true">✦</span> 학습 에이전트
-    </button>
   </section>
 </template>
 

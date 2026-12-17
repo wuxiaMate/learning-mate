@@ -32,8 +32,9 @@ function reset() {
   error.value = ''
 }
 
-function onToggle() {
-  if (details.value.open) reset()
+// toggle 이벤트는 다음 작업에서 실행될 수 있어 첫 입력을 덮어쓴다.
+function beforeToggle() {
+  if (!details.value.open) reset()
 }
 
 async function submit() {
@@ -69,8 +70,8 @@ async function submit() {
 </script>
 
 <template>
-  <details ref="details" @toggle="onToggle">
-    <summary>방 설정</summary>
+  <details ref="details">
+    <summary @click="beforeToggle">방 설정</summary>
     <form class="panel-form" @submit.prevent="submit">
       <label class="schedule-field">
         방 이름<input v-model="form.name" :maxlength="ROOM_NAME_MAX" required />
