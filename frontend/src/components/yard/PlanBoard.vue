@@ -1,5 +1,5 @@
 <script setup>
-// 오른쪽 위 두루마리: 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
+// 일정 첫 화면에서 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { getTodayFocus } from '@/api/statistics'
 import { useApiQuery } from '@/composables/useApiQuery'
@@ -130,6 +130,11 @@ const upcoming = computed(() => {
     })
 })
 
+function preparePlan(plan, trigger) {
+  trigger.focus({ preventScroll: true })
+  yard.openPanel('prepare', { plan })
+}
+
 function adjacent(delta) {
   return PAGES[yard.boardIndex + delta]
 }
@@ -194,13 +199,13 @@ async function turn(step) {
         <strong id="status-today-duration">{{ formatDuration(todayStatus.duration) }}</strong>
         <span id="status-goal-notice">{{ todayStatus.remaining }}</span>
       </div>
-      <p v-if="todayFocusError" class="journal-empty" role="alert">
+      <p v-if="todayFocusError" class="board-empty" role="alert">
         {{ todayFocusError }}
         <button class="side-text-button" type="button" @click="refreshTodayFocus">
           다시 불러오기
         </button>
       </p>
-      <p v-else-if="loadingTodayFocus && !todayStatus" class="journal-empty" role="status">
+      <p v-else-if="loadingTodayFocus && !todayStatus" class="board-empty" role="status">
         오늘 순공을 불러오는 중이에요.
       </p>
       <p v-if="solarTerm" class="solar-term-bonus" role="note">
@@ -227,19 +232,19 @@ async function turn(step) {
     <div id="yard-board-today" class="yard-plan-list" :hidden="yard.boardIndex !== 1">
       <ul v-if="today.length" class="plan-task-list" :style="{ '--plan-rows': today.length }">
         <li v-for="plan in today" :key="plan.id">
-          <button class="plan-task" type="button" @click="yard.openPanel('prepare', { plan })">
+          <button class="plan-task" type="button" @click="preparePlan(plan, $event.currentTarget)">
             <time :datetime="plan.startsAt">{{ plan.date < planDay ? '00:00' : plan.time }}</time>
             <strong :title="plan.name">{{ plan.name }}</strong>
             <span>{{ planFocusLabel(plan, journal.planFocusDuration(plan.id)) }}</span>
           </button>
         </li>
       </ul>
-      <p v-else-if="loading" class="journal-empty" role="status">계획을 불러오는 중이에요.</p>
+      <p v-else-if="loading" class="board-empty" role="status">계획을 불러오는 중이에요.</p>
       <template v-else-if="error">
-        <p class="journal-empty" role="alert">{{ error }}</p>
+        <p class="board-empty" role="alert">{{ error }}</p>
         <button class="quiet-button" type="button" @click="refresh">다시 불러오기</button>
       </template>
-      <p v-else class="journal-empty">오늘 남은 일정이 없어요.</p>
+      <p v-else class="board-empty">오늘 남은 일정이 없어요.</p>
     </div>
 
     <div id="yard-board-exams" class="yard-exam-list" :hidden="yard.boardIndex !== 2">
@@ -251,9 +256,9 @@ async function turn(step) {
           }}</time>
         </li>
       </ul>
-      <p v-else-if="exams.loading" class="journal-empty" role="status">시험을 불러오는 중이에요.</p>
-      <p v-else-if="exams.error" class="journal-empty" role="alert">{{ exams.error }}</p>
-      <p v-else class="journal-empty">다가오는 시험이 없어요.</p>
+      <p v-else-if="exams.loading" class="board-empty" role="status">시험을 불러오는 중이에요.</p>
+      <p v-else-if="exams.error" class="board-empty" role="alert">{{ exams.error }}</p>
+      <p v-else class="board-empty">다가오는 시험이 없어요.</p>
     </div>
     <span v-if="solarTerm" class="solar-term-seal" aria-hidden="true">{{ solarTerm }}</span>
   </aside>

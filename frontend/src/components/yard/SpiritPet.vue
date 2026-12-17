@@ -1,7 +1,7 @@
 <script setup>
 // 연무장 무인 옆의 영물(소백). 누르면 질문 입력창만 열리고, 답은 영물 위 말풍선으로 보여요.
 import { nextTick, ref } from 'vue'
-import spiritFox from '@/assets/yard/spirit-fox.svg'
+import spiritFox from '@/assets/yard/spirit-fox.png'
 import { PET_GREETING, PET_NAME, petReply } from '@/lib/petGuide'
 import { useYardStore } from '@/stores/yard'
 

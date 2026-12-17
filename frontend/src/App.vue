@@ -1,3 +1,3 @@
 <template>
-  <RouterView />
+  <div class="app-frame"><RouterView /></div>
 </template>

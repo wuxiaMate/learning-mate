@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { scheduleDate } from '@/lib/plans'
 import { errorCode, errorMessage } from '@/api/errors'
@@ -9,12 +9,13 @@ import { useRoomsStore } from './rooms'
 import { useTrainingStore } from './training'
 
 /**
- * 연무장 화면 상태: 가운데 두루마리(패널), 왼쪽 탐색, 오른쪽 위 수련 현황판,
+ * 연무장 화면 상태: 패널, 하단 탐색, 일정의 수련 현황판,
  * 그리고 일정·통계·수련록이 다시 열려도 이어지는 보기 상태를 담아요.
  */
 
 // 두루마리로 여는 화면과 제목
 export const PANEL_TITLES = {
+  training: '수련 선택',
   schedule: '수련 일정',
   stats: '순공 통계',
   recovery: '진행 중인 수련 복구',
@@ -55,7 +56,7 @@ export const REFERENCE_ROUTES = {
 
 export const RECORD_PANELS = new Set(['records', 'record-search'])
 
-// 왼쪽 탐색에서 어느 항목을 현재 위치로 표시할지
+// 하위 화면이 속한 시작 메뉴
 const OWNERS = {
   'record-history': 'records',
   'record-edit': 'records',
@@ -70,39 +71,13 @@ const OWNERS = {
   'study-agent': 'schedule',
 }
 
-export const NAV_GROUPS = [
-  {
-    id: 'training',
-    label: '수련',
-    items: [
-      { open: 'schedule', icon: '▦', label: '수련 일정' },
-      { open: 'taxonomy', icon: '▧', label: '과목 관리' },
-    ],
-  },
-  {
-    id: 'records',
-    label: '기록',
-    items: [
-      { open: 'records', icon: '▤', label: '수련록' },
-      { open: 'record-search', icon: '⌕', label: '기록 찾기' },
-    ],
-  },
-  {
-    id: 'stats',
-    label: '통계',
-    items: [{ open: 'stats', icon: '▥', label: '순공 통계' }],
-  },
-]
-
-export const NAV_LINKS = [
-  { open: 'quests', icon: '◎', label: '퀘스트' },
-  { open: 'story', icon: '❖', label: '영웅담' },
-  { open: 'together', icon: '♧', label: '문파' },
-  { open: 'ranking', icon: '♔', label: '랭킹' },
-  { open: 'settings', icon: '⚙', label: '설정' },
-]
-
-const NAV_ENTRIES = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_LINKS]
+const NAV_GROUP = {
+  schedule: 'training',
+  taxonomy: 'training',
+  records: 'records',
+  'record-search': 'records',
+  stats: 'stats',
+}
 
 export function isReferencePanel(name) {
   return Boolean(REFERENCE_ROUTES[name])
@@ -110,7 +85,6 @@ export function isReferencePanel(name) {
 
 export const useYardStore = defineStore('yard', () => {
   const panel = reactive({ open: false, name: '', options: {}, key: 0 })
-  const navOpen = ref(false)
   const navGroup = ref('training')
   const navCurrent = ref('')
   const boardIndex = ref(0)
@@ -132,11 +106,8 @@ export const useYardStore = defineStore('yard', () => {
   function setCurrent(route, origin) {
     const own =
       OWNERS[route] === 'records' && origin === 'record-search' ? origin : OWNERS[route] || route
-    const entry = NAV_ENTRIES.find((item) => item.open === own)
-    if (!entry) return
     navCurrent.value = own
-    const group = NAV_GROUPS.find((item) => item.items.includes(entry))
-    if (group) navGroup.value = group.id
+    if (NAV_GROUP[own]) navGroup.value = NAV_GROUP[own]
   }
 
   function isKnown(name) {
@@ -244,9 +215,45 @@ export const useYardStore = defineStore('yard', () => {
     autoEndedSession.value = null
   }
 
+  // 완료된 동작이나 입장 준비로 되돌아가지 않도록 탐색 가능한 부모만 보관한다.
+  const trail = ref([])
+  const canGoBack = computed(() => trail.value.length > 0)
+  const children = {
+    training: ['prepare', 'breathing'],
+    schedule: ['taxonomy', 'study-agent', 'prepare'],
+    taxonomy: ['taxonomy-edit', 'exam-edit'],
+    records: ['record-search', 'record-detail', 'record-edit'],
+    'record-search': ['record-detail', 'record-edit'],
+    growth: ['story'],
+    story: ['prepare'],
+    together: ['together-create', 'together-join'],
+    'together-room': ['together-notice', 'together-join', 'prepare'],
+  }
+
+  function backPanel() {
+    const previous = trail.value.at(-1)
+    if (!previous) return closePanel()
+    showPanel(previous.name, previous.options)
+  }
+
   function showPanel(name, options = {}) {
     const journal = useJournalStore()
     if (!isKnown(name)) return
+    const index = trail.value.findIndex((item) => item.name === name)
+    if (!panel.open) trail.value = []
+    else if (index >= 0) {
+      const [parent] = trail.value.splice(index)
+      if (parent.view) recordView.value = parent.view
+      if (RECORD_PANELS.has(name)) options = { ...options, origin: name }
+    } else if (children[panel.name]?.includes(name)) {
+      const parentOptions = name === 'exam-edit' ? { tab: 'exams' } : panel.options
+      trail.value.push({ name: panel.name, options: parentOptions, view: recordView.value })
+    } else if (
+      name !== panel.name &&
+      !(name === 'together-join' && panel.name === 'together-create')
+    ) {
+      trail.value = []
+    }
     const { plan, recordDate, key, record, origin, subject, exam, tab } = options
     if (RECORD_PANELS.has(name)) {
       const current = recordView.value
@@ -280,6 +287,7 @@ export const useYardStore = defineStore('yard', () => {
 
   function closePanel() {
     if (panel.name === 'end' && useTrainingStore().ending) return
+    trail.value = []
     panel.open = false
   }
 
@@ -288,7 +296,6 @@ export const useYardStore = defineStore('yard', () => {
     const training = useTrainingStore()
     training.start(options)
     training.attachCamera(camera)
-    navOpen.value = false
     closePanel()
   }
 
@@ -323,20 +330,15 @@ export const useYardStore = defineStore('yard', () => {
       current.mode = 'dev-no-camera'
     }
     closePanel()
-    navOpen.value = false
     training.sceneActive = true
     if (current.started === null) training.togglePause()
     return true
   }
 
-  function setNavOpen(open) {
-    navOpen.value = open
-  }
-
   function reset() {
+    trail.value = []
     panel.open = false
     panel.name = ''
-    navOpen.value = false
     navCurrent.value = ''
     navGroup.value = 'training'
     boardIndex.value = 0
@@ -353,7 +355,6 @@ export const useYardStore = defineStore('yard', () => {
 
   return {
     panel,
-    navOpen,
     navGroup,
     navCurrent,
     boardIndex,
@@ -361,6 +362,8 @@ export const useYardStore = defineStore('yard', () => {
     stats,
     recordView,
     openPanel,
+    canGoBack,
+    backPanel,
     checkTraining,
     cancelTrainingLookup,
     trainingLookup,
@@ -371,7 +374,6 @@ export const useYardStore = defineStore('yard', () => {
     startSession,
     finishSession,
     resumeSession,
-    setNavOpen,
     setCurrent,
     reset,
   }

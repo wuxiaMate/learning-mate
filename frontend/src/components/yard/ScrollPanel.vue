@@ -1,10 +1,12 @@
 <script setup>
-// 화면 정중앙의 아이보리 원단 두루마리예요. 모든 기능을 이 안에서 열어요.
+// 긴 화면과 짧은 선택창의 제목, 초점, 닫기를 한 곳에서 처리한다.
 import { computed, nextTick, ref, watch } from 'vue'
 import { sideReferences } from '@/lib/references'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '@/stores/yard'
+import PlanBoard from './PlanBoard.vue'
+import TrainingChoice from '@/components/yard/TrainingChoice.vue'
 import SchedulePanel from '@/components/panels/SchedulePanel.vue'
 import TaxonomyPanel from '@/components/panels/TaxonomyPanel.vue'
 import TaxonomyEditPanel from '@/components/panels/TaxonomyEditPanel.vue'
@@ -40,6 +42,7 @@ const closeButton = ref(null)
 let returnFocus = null
 
 const PANELS = {
+  training: TrainingChoice,
   schedule: SchedulePanel,
   taxonomy: TaxonomyPanel,
   'taxonomy-edit': TaxonomyEditPanel,
@@ -103,14 +106,18 @@ const title = computed(() => {
 })
 
 // 내용이 바뀔 때마다 맨 위에서 시작하고, 내용이 정한 곳(data-autofocus)이나 닫기 버튼에 초점을 둬요.
+let boardTrigger
 async function focusContent() {
   await nextTick()
   if (!content.value) return
   content.value.scrollTop = 0
-  const restored = content.value.querySelector('[data-restore-focus]')
-  if (restored) {
-    restored.scrollIntoView({ block: 'nearest' })
-    restored.focus({ preventScroll: true })
+  if (
+    name.value === 'schedule' &&
+    boardTrigger?.isConnected &&
+    boardTrigger.getClientRects().length
+  ) {
+    boardTrigger.focus()
+    boardTrigger = null
     return
   }
   const target = content.value.querySelector('[data-autofocus]') || closeButton.value
@@ -123,6 +130,7 @@ watch(
     const element = dialog.value
     if (!element) return
     if (open) {
+      if (document.activeElement?.closest('.yard-plan-board')) boardTrigger = document.activeElement
       if (!element.open) {
         returnFocus = document.activeElement
         element.showModal()
@@ -134,12 +142,20 @@ watch(
   },
 )
 
+function goBack() {
+  const step = content.value?.querySelector('[data-setup-back]:not([hidden])')
+  if (step) step.click()
+  else yard.backPanel()
+}
+
 function onClose() {
+  if (dialog.value?.open) return
   yard.closePanel()
   // 수련을 마친 뒤 풍경만 남아 있으면 연무장으로 돌아가요.
   if (!training.session && training.sceneActive) training.sceneActive = false
   const target =
     returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : null
+  boardTrigger = null
   returnFocus = null
   emit('closed', target)
 }
@@ -166,12 +182,20 @@ function onClick(event) {
     aria-labelledby="panel-title"
     :data-panel="name || null"
     :class="{ 'side-reference-panel': isReferencePanel(name) }"
-    @cancel.prevent="yard.closePanel()"
+    @cancel.prevent="yard.backPanel()"
     @close="onClose"
     @click="onClick"
   >
-    <div class="panel-fabric" aria-hidden="true"></div>
     <header class="panel-heading">
+      <button
+        v-if="yard.canGoBack"
+        class="panel-back"
+        type="button"
+        aria-label="뒤로 가기"
+        @click="goBack"
+      >
+        ‹
+      </button>
       <h2 id="panel-title">{{ title }}</h2>
       <button
         ref="closeButton"
@@ -181,10 +205,11 @@ function onClick(event) {
         aria-label="창 닫기"
         @click="yard.closePanel()"
       >
-        ×
+        <img src="@/assets/icons/cross_mark.png" alt="" />
       </button>
     </header>
     <div ref="content" class="panel-content">
+      <PlanBoard v-show="name === 'schedule'" />
       <component
         :is="component"
         v-if="yard.panel.open && component"

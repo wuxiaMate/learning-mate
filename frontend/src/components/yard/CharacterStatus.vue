@@ -38,10 +38,12 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
     <span class="yard-character-info">
       <span class="yard-character-identity">
         <strong>{{ nickname }}</strong
-        ><span>화산문파</span>
+        ><span><img src="@/assets/icons/cherry_blossom.png" alt="" />화산문파</span>
       </span>
-      <span v-if="!growth.summary">{{ growth.error ? '내공 조회 실패' : '내공 확인 중' }}</span>
-      <template v-else>
+      <span class="growth-loading" v-if="!growth.summary">{{
+        growth.error ? '내공 조회 실패' : '내공 확인 중'
+      }}</span>
+      <span v-else class="growth-meter">
         <span class="yard-rank-line">
           <strong class="yard-rank">{{ stage.realm.name }}</strong>
           <span class="yard-stage">{{ stage.label }}단계</span>
@@ -56,7 +58,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
         <span class="yard-rank-note">
           {{ stage.nextRealm ? stage.nextRealm.name + '까지 내공 ' + remaining : '최고 경지' }}
         </span>
-      </template>
+      </span>
     </span>
   </button>
 </template>
