@@ -4,6 +4,7 @@ import { openFromNav, panel } from './support.js'
 
 // 로컬 테스트 DB와 실제 Spring 서버를 연결한 경우에만 실행한다.
 test.skip(process.env.ROOM_LIVE_TEST !== '1', '별도 테스트 DB와 로컬 로그인 필요')
+const liveKitEnabled = process.env.ROOM_MEDIA_LIVEKIT_TEST === '1'
 
 async function post(page, path, data) {
   const response = await page.request.post('/api' + path, { data })
@@ -23,6 +24,42 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
   const title = '합동검증' + randomUUID().slice(0, 6)
   const button = (page, name) => panel(page).getByRole('button', { name, exact: true })
   const remote = panel(a).locator('[data-seat="member"]')
+  let hostGrant
+  if (liveKitEnabled) {
+    a.on('websocket', (socket) => {
+      if (!new URL(socket.url()).pathname.endsWith('/api/room-socket')) return
+      socket.on('framereceived', ({ payload }) => {
+        const message = JSON.parse(payload.toString())
+        if (message.type === 'hello' && message.media && !hostGrant) {
+          const claims = Buffer.from(message.media.token.split('.')[1], 'base64url')
+          hostGrant = JSON.parse(claims.toString()).video
+        }
+      })
+    })
+    // 화면 밝기가 바뀌는 가상 카메라로 실제 송출과 상체 미감지를 함께 검사한다.
+    await b.addInitScript(() => {
+      window.cameraOpens = 0
+      navigator.mediaDevices.getUserMedia = async () => {
+        window.cameraOpens++
+        const source = document.createElement('canvas')
+        source.width = 640
+        source.height = 360
+        const context = source.getContext('2d')
+        let frame = 0
+        const draw = () => {
+          context.fillStyle = frame++ % 2 ? '#282828' : '#181818'
+          context.fillRect(0, 0, source.width, source.height)
+        }
+        draw()
+        const stream = source.captureStream(15)
+        const timer = setInterval(() => {
+          if (stream.active) draw()
+          else clearInterval(timer)
+        }, 70)
+        return stream
+      }
+    })
+  }
   let focus
   await post(a, '/dev/login', { nickname: '테스트 계정 A' })
   const room = await post(a, '/rooms', {
@@ -62,6 +99,18 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
     await expect
       .poll(() => remote.locator('video').evaluateAll((list) => list[0]?.videoWidth ?? 0))
       .toBeGreaterThan(0)
+    if (liveKitEnabled) {
+      expect(hostGrant).toMatchObject({
+        canSubscribe: true,
+        canPublish: false,
+        canPublishSources: [],
+      })
+      expect(await b.evaluate(() => window.cameraOpens)).toBe(1)
+      await expect(panel(b).getByText('카메라에서 상체가 보이지 않아요.')).toBeVisible({
+        timeout: 20000,
+      })
+      await expect(panel(a).getByText('카메라에서 상체가 보이지 않아요.')).toHaveCount(0)
+    }
     await expect(panel(a).locator('[data-seat="me"] video')).toHaveCount(0)
     await button(a, '창 닫기').click()
     await openFromNav(a, '문파')

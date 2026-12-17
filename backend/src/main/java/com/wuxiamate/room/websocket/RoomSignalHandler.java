@@ -26,6 +26,7 @@ import com.wuxiamate.global.constant.SessionConst;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.room.dao.RoomDao;
 import com.wuxiamate.room.event.MembershipsWithdrawn;
+import com.wuxiamate.room.service.RoomLiveKit;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.core.JacksonException;
@@ -44,6 +45,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private final RoomPresence presence;
 	private final AppTime appTime;
 	private final SessionRepository<? extends Session> sessions;
+	private final RoomLiveKit liveKit;
 	private final JsonMapper json = JsonMapper.builder().build();
 	private final ConcurrentMap<UUID, Peer> peers = new ConcurrentHashMap<>();
 
@@ -79,10 +81,16 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		session.setTextMessageSizeLimit(MESSAGE_LIMIT);
 		var client = new Peer(identity, seat.get().memberId(),
 				new ConcurrentWebSocketSessionDecorator(session, 3000, 2 * MESSAGE_LIMIT), appTime.now());
+		client.mayPublish = liveKit.enabled() && seat.get().cameraAllowed();
 		session.getAttributes().put(PEER, client);
 		var previous = peers.put(client.memberId, client);
 		if (previous != null) terminate(previous, CloseStatus.NORMAL.withReason("replaced"));
-		send(client, Map.of("type", "hello", "memberId", client.memberId));
+		if (liveKit.enabled()) {
+			send(client, Map.of("type", "hello", "memberId", client.memberId, "media",
+					liveKit.connection(identity.roomId(), client.mediaIdentity, seat.get().cameraAllowed())));
+		} else {
+			send(client, Map.of("type", "hello", "memberId", client.memberId));
+		}
 		broadcast(client.identity.roomId());
 	}
 
@@ -107,8 +115,27 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		try {
 			var message = json.readTree(text.getPayload());
 			switch (message.path("type").asText()) {
-				case "camera" -> camera(source, current.get().cameraAllowed(), message.path("enabled").asBoolean());
-				case "signal" -> relay(source, current.get().cameraAllowed(), message);
+				case "camera" -> {
+					boolean enabled = message.path("enabled").asBoolean();
+					String track = message.path("trackSid").asText();
+					if (liveKit.enabled() && enabled && !track.matches("TR_[a-zA-Z0-9]+")) {
+						error(source, "INVALID_MESSAGE");
+					} else {
+						synchronized (source) {
+							boolean newTrack = enabled && !track.equals(source.trackSid);
+							source.trackSid = enabled ? track : "";
+							camera(source, current.get().cameraAllowed(), enabled);
+							if (liveKit.enabled() && current.get().cameraAllowed() && newTrack) {
+								// 새 트랙 ID를 기준으로 판정을 받고 그 트랙의 녹화를 요청한다.
+								source.lastAnalysis = Instant.MIN;
+								liveKit.record(source.identity.roomId(), source.mediaIdentity, track);
+							}
+						}
+					}
+				}
+				case "signal" -> {
+					if (!liveKit.enabled()) relay(source, current.get().cameraAllowed(), message);
+				}
 				default -> error(source, "INVALID_MESSAGE");
 			}
 		} catch (IllegalArgumentException | JacksonException exception) {
@@ -122,14 +149,21 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	 */
 	private void camera(Peer source, boolean allowed, boolean enabled) {
 		boolean sharing = enabled && allowed;
+		boolean revoke;
 		synchronized (source) {
+			revoke = !allowed && source.mayPublish;
+			if (revoke) source.mayPublish = false;
 			if (source.camera != sharing) {
 				roomDao.insertActivity(UUID.randomUUID(), source.identity.roomId(), source.identity.userId(),
 						sharing ? "SHARE_ON" : "SHARE_OFF", appTime.now());
 				source.camera = sharing;
+				if (!sharing) source.lastAnalysis = Instant.MIN;
 			}
 		}
-		if (enabled && !allowed) error(source, "CAMERA_REQUIRED");
+		if (revoke) liveKit.restrictToViewing(source.identity.roomId(), source.mediaIdentity);
+		if (!allowed && (enabled || revoke)) {
+			error(source, "CAMERA_REQUIRED");
+		}
 		broadcast(source.identity.roomId());
 	}
 
@@ -182,7 +216,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 			if (current.isEmpty() || !peer.lastResponse.isAfter(staleAt)) {
 				terminate(peer, CloseStatus.POLICY_VIOLATION);
 			} else {
-				if (peer.camera && !current.get().cameraAllowed()) camera(peer, false, false);
+				if ((peer.camera || peer.mayPublish) && !current.get().cameraAllowed()) camera(peer, false, false);
 				try {
 					peer.socket.sendMessage(new PingMessage());
 				} catch (IOException | RuntimeException exception) {
@@ -199,7 +233,10 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 		var client = (Peer) session.getAttributes().get(PEER);
 		if (client != null) {
 			presence.detach(client.identity.participationId(), client.socket.getId());
-			if (peers.remove(client.memberId, client)) broadcast(client.identity.roomId());
+			if (peers.remove(client.memberId, client)) {
+				liveKit.remove(client.identity.roomId(), client.mediaIdentity);
+				broadcast(client.identity.roomId());
+			}
 		}
 	}
 
@@ -217,7 +254,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	/** 1. 영상 권한이 해제된 좌석의 공유 중지 후 방 갱신 알림 */
 	public void notifySeatChanged(UUID roomId, UUID memberId, boolean canShare) {
 		var peer = peers.get(memberId);
-		if (peer != null && peer.camera && !canShare) {
+		if (peer != null && (peer.camera || peer.mayPublish) && !canShare) {
 			camera(peer, false, false);
 		} else {
 			broadcast(roomId);
@@ -246,6 +283,24 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	/** 1. 변경된 방의 연결에 현황 갱신 요청 */
 	public void notifyChanged(UUID roomId) {
 		broadcast(roomId);
+	}
+
+	public boolean sendAnalysis(UUID roomId, UUID memberId, String mediaIdentity, String trackSid, String presenceState,
+			boolean usingPhone, Instant observedAt) {
+		// 방과 카메라 발행 연결이 일치하고 공유 권한이 남아 있는 멤버의 소켓을 찾는다.
+		var peer = peers.get(memberId);
+		if (!liveKit.enabled() || peer == null || !peer.identity.roomId().equals(roomId)
+				|| !peer.mediaIdentity.equals(mediaIdentity) || !seat(peer.identity).map(RoomDao.SocketSeat::cameraAllowed).orElse(false)) {
+			return false;
+		}
+		synchronized (peer) {
+			// 카메라를 끄기 전 트랙의 판정이나 순서가 뒤집힌 판정은 버린다.
+			if (!peer.camera || !trackSid.equals(peer.trackSid) || !observedAt.isAfter(peer.lastAnalysis)) return false;
+			peer.lastAnalysis = observedAt;
+			send(peer, Map.of("type", "analysis", "presence", presenceState,
+					"usingPhone", usingPhone, "observedAt", observedAt.toString()));
+			return true;
+		}
 	}
 
 	// ------------------------------------------------------------
@@ -283,6 +338,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private void terminate(Peer client, CloseStatus status) {
 		presence.detach(client.identity.participationId(), client.socket.getId());
 		boolean removed = peers.remove(client.memberId, client);
+		liveKit.remove(client.identity.roomId(), client.mediaIdentity);
 		try {
 			client.socket.close(status);
 		} catch (IOException ignored) {
@@ -299,14 +355,19 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	private static final class Peer {
 		private final Identity identity;
 		private final UUID memberId;
+		private final String mediaIdentity;
 		private final ConcurrentWebSocketSessionDecorator socket;
 		private volatile boolean camera;
+		private volatile boolean mayPublish;
+		private String trackSid = "";
+		private Instant lastAnalysis = Instant.MIN;
 		private volatile Instant lastResponse;
 
 		/** 1. 식별 정보와 멤버·소켓 및 마지막 응답 시각 보관 */
 		private Peer(Identity identity, UUID memberId, ConcurrentWebSocketSessionDecorator socket, Instant lastResponse) {
 			this.identity = identity;
 			this.memberId = memberId;
+			this.mediaIdentity = memberId + ":" + UUID.randomUUID();
 			this.socket = socket;
 			this.lastResponse = lastResponse;
 		}
