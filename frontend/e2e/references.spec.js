@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, panel, panelTitle, startTraining } from './support.js'
+import { chooseTraining, enterYard, panel, panelTitle, startTraining } from './support.js'
 
 test('복구 예시에서 카메라 판정 예시 장면들을 오가고, 연결되지 않은 버튼은 예시로 꺼 둬요', async ({
   page,
@@ -9,7 +9,7 @@ test('복구 예시에서 카메라 판정 예시 장면들을 오가고, 연결
   await page.clock.fastForward('05:00')
   await page.locator('.session-bar').getByRole('button', { name: '일시정지' }).click()
   await page.locator('.session-bar').getByRole('button', { name: '연무장' }).click()
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
 
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '카메라 복구 예시' }).click()
@@ -71,13 +71,13 @@ test('기록 예시에서 수련록으로 돌아가요', async ({ page }) => {
   await startTraining(page, { subject: '영어' })
   await page.locator('.session-bar').getByRole('button', { name: '일시정지' }).click()
   await page.locator('.session-bar').getByRole('button', { name: '연무장' }).click()
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '카메라 복구 예시' }).click()
   await dialog.locator('.reference-content').getByRole('button', { name: '나중에' }).click()
   await expect(dialog).toBeHidden()
 
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '카메라 복구 예시' }).click()
   await dialog
     .locator('.reference-content')

@@ -19,7 +19,22 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
 }) => {
   test.setTimeout(90000)
   expect(new URL(baseURL).hostname).toMatch(/^(127[.]0[.]0[.]1|localhost)$/)
-  const b = await browser.newPage({ baseURL, permissions: ['camera'] })
+  const b = await browser.newPage({
+    baseURL,
+    permissions: ['camera'],
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  // 실제 연결 중 수련방 제어 소켓만 끊어 재접속과 구독 복원을 확인한다.
+  await a.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(...args) {
+        super(...args)
+        if (new URL(this.url).pathname === '/api/room-socket') window.roomSocket = this
+      }
+    }
+  })
   const clientDeviceId = randomUUID()
   const title = '합동검증' + randomUUID().slice(0, 6)
   const button = (page, name) => panel(page).getByRole('button', { name, exact: true })
@@ -52,6 +67,7 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
         }
         draw()
         const stream = source.captureStream(15)
+        window.cameraTrack = stream.getVideoTracks()[0]
         const timer = setInterval(() => {
           if (stream.active) draw()
           else clearInterval(timer)
@@ -112,7 +128,17 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
       await expect(panel(a).getByText('카메라에서 상체가 보이지 않아요.')).toHaveCount(0)
     }
     await expect(panel(a).locator('[data-seat="me"] video')).toHaveCount(0)
-    await button(a, '창 닫기').click()
+    await a.evaluate(() => window.roomSocket.close())
+    const reconnect = panel(a).getByText('연결이 끊겼어요. 수련방에 다시 연결하는 중이에요.')
+    await expect(reconnect).toBeVisible()
+    await expect(reconnect).toBeHidden()
+    await expect
+      .poll(() => remote.locator('video').evaluateAll((items) => items[0]?.videoWidth ?? 0), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(0)
+    await a.goBack()
+    await expect(panel(a)).toBeHidden()
     await openFromNav(a, '문파')
     await expect(remote.locator('video')).toBeVisible()
     await panel(a).locator('.room-notice-bar').click()
@@ -164,9 +190,13 @@ test('초대로 참여한 B의 영상·순공과 방장 A의 공지를 두 브�
       .toBeGreaterThan(0)
     await expect(remote.locator('video')).toBeVisible()
     await button(b, '영상 끄기').click()
+    if (liveKitEnabled)
+      await expect.poll(() => b.evaluate(() => window.cameraTrack.readyState)).toBe('ended')
     await expect(otherVideo).toBeVisible()
     await expect(remote.locator('video')).toHaveCount(0)
     await expect(remote.locator('img.seat-pet')).toBeVisible()
+    await button(b, '‹ 문파로 나가기').click()
+    await expect(panel(b)).toHaveAttribute('data-panel', 'together')
     await a.reload()
     await openFromNav(a, '문파')
     await expect(remote).toContainText('영상검증')

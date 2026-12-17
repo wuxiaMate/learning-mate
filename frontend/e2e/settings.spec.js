@@ -37,7 +37,8 @@ test('마케팅 약관이 바뀌면 선택을 복원하고 새 약관으로 다�
     },
     { times: 1 },
   )
-  await control.check()
+  // 거절되면 즉시 체크가 풀리므로 클릭 후 오류와 복원 상태를 확인한다.
+  await control.click()
   await expect(
     panel(page).getByText('약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요.'),
   ).toBeVisible()

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+  chooseTraining,
   enterYard,
   openFromNav,
   panel,
@@ -18,9 +19,8 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   const api = await enterYard(page, { paused: true })
   const dialog = panel(page)
   const yard = page.locator('main.yard')
-  const actions = page.locator('.training-actions')
 
-  await actions.getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await expect(panelTitle(page)).toHaveText('폐관 수련')
   await expect(dialog.getByRole('heading', { name: '수련 보상' })).toBeFocused()
   await expect(dialog.locator('[data-setup-seclusion]')).toHaveText(
@@ -78,7 +78,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await expect(yard).toHaveAttribute('aria-label', '폐관 수련')
   await expect(page.locator('[data-static-place="waterfall"]')).toBeVisible()
   await expect(page.locator('.yard-top')).toBeHidden()
-  await expect(actions).toBeHidden()
+  await expect(page.locator('.yard-navigation')).toBeHidden()
   const bar = page.locator('.session-bar')
   await expect(bar).toHaveAttribute('aria-label', '진행 중인 폐관 수련')
   await expect(bar.locator('#elapsed')).toHaveText('00:00')
@@ -98,10 +98,10 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
 
   await bar.getByRole('button', { name: '연무장' }).click()
   await expect(yard).not.toHaveClass(/focus-mode/)
-  await expect(actions.getByRole('button', { name: '폐관 수련' })).toBeFocused()
+  await expect(page.getByRole('button', { name: '수련', exact: true })).toBeFocused()
   await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
 
-  await actions.getByRole('button', { name: '운기 조식' }).click()
+  await chooseTraining(page, '운기 조식')
   await expect(panelTitle(page)).toHaveText('진행 중인 수련 복구')
   await expect(dialog.locator('#recovery-name')).toHaveText('폐관 수련')
   await expect(dialog.locator('#recovery-detail')).toHaveText('알고리즘 / 폐관 수련')
@@ -209,7 +209,7 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   const bar = page.locator('.session-bar')
   await expect(bar.locator('#session-task')).toHaveText('정규화 개념 정리')
   await expect(bar.locator('#session-target')).toHaveText('50:00')
-  await expect(page.locator('#yard-side')).toBeHidden()
+  await expect(page.locator('.yard-navigation')).toBeHidden()
   await page.clock.fastForward('20:00')
   await bar.getByRole('button', { name: '일시정지' }).click()
   await bar.getByRole('button', { name: '연무장' }).click()
@@ -221,7 +221,7 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
       .locator('.side-plan-state'),
   ).toHaveText('수련 중')
   await page.keyboard.press('Escape')
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
   await expect(dialog).toBeHidden()
   await page.keyboard.press('Escape')
@@ -259,7 +259,7 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
 test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마쳐요', async ({ page }) => {
   await enterYard(page, { paused: true })
   const dialog = panel(page)
-  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  await chooseTraining(page, '운기 조식')
   await expect(panelTitle(page)).toHaveText('운기 조식')
   await expect(dialog.locator('[data-setup-breathing]')).toHaveText(
     '시간 제한 없이 자유롭게 수련하고, 실제로 공부한 만큼 내공을 얻어요.',
@@ -352,8 +352,7 @@ test('개발 모드에서 카메라 없이 입관하고 이어서 출관해요',
     }
   })
   const dialog = panel(page)
-  const actions = page.locator('.training-actions')
-  await actions.getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '다음' }).click()
   await expect(dialog.getByRole('button', { name: '다음' })).toBeDisabled()
   await selectSubject(page, '알고리즘', dialog)
@@ -365,7 +364,7 @@ test('개발 모드에서 카메라 없이 입관하고 이어서 출관해요',
   await page.clock.fastForward('02:00')
   await bar.getByRole('button', { name: '일시정지' }).click()
   await bar.getByRole('button', { name: '연무장' }).click()
-  await actions.getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '카메라 없이 이어하기' }).click()
   await expect(bar.locator('#elapsed')).toHaveText('02:00')
   await bar.getByRole('button', { name: '출관' }).click()
@@ -384,7 +383,7 @@ test('카메라 권한이 없거나 꺼지면 다음 단계로 가지 않아요'
   })
   await enterYard(page)
   const dialog = panel(page)
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await expect(dialog.locator('.prepare-camera [role="status"]')).toHaveText(
@@ -398,7 +397,7 @@ test('카메라 권한이 없거나 꺼지면 다음 단계로 가지 않아요'
 test('카메라를 끄면 다시 켤 때까지 시작할 수 없어요', async ({ page }) => {
   await enterYard(page, { paused: true })
   const dialog = panel(page)
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await selectSubject(page, '영어', dialog)
@@ -415,7 +414,7 @@ test('카메라를 끄면 다시 켤 때까지 시작할 수 없어요', async (
 test('과목을 고르지 않으면 수련 환경에서 멈춰요', async ({ page }) => {
   await enterYard(page)
   const dialog = panel(page)
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await dialog.getByRole('button', { name: '다음' }).click()
@@ -437,7 +436,7 @@ test('입관 응답을 받지 못하면 같은 요청으로 재시도해요', as
     await route.abort('failed')
   })
 
-  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  await chooseTraining(page, '운기 조식')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
@@ -510,7 +509,7 @@ test('입관 중 다른 기기의 수련을 발견하면 이어하기 대신 다
     api.activeSession = { id: '660ab044-0707-430b-b21b-7d1296a5af7f', clientDeviceId: '다른 기기' }
     await route.fallback()
   })
-  await page.locator('.training-actions').getByRole('button', { name: '운기 조식' }).click()
+  await chooseTraining(page, '운기 조식')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()

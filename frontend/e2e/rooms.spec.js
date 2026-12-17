@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, mockExampleRoomDirectory, openFromNav, panel, panelTitle } from './support.js'
 
 /**
  * 1. 공동 순위와 집계 시각이 포함된 누적 응답으로 단상·내 순위 표시 확인
@@ -93,35 +93,6 @@ test('한국 시간 월요일에는 전주 랭킹을 표시하지 않아요', as
   await page.clock.fastForward(31_000)
   await expect(dialog.getByText(member.nickname)).toHaveCount(0)
 })
-
-async function mockExampleRoomDirectory(page) {
-  const exampleRooms = [
-    ['engineer', '정처기 실기 D-11 합숙', 'CERTIFICATE', 18, 11],
-    ['toeic', '새벽 토익 900 문파', 'LANGUAGE', 30, 24],
-    ['civil', '공시 합격 기원 화산방', 'CIVIL_SERVICE', 20, 17],
-    ['ncs', 'NCS 모듈형 하루 2세트', 'NCS_JOB', 12, 8],
-    ['coding', '코테 매일 두 문제', 'CODING', 10, 6],
-    ['reading', '아침 독서 한 시간', 'SELF_GROWTH', 15, 4],
-  ]
-  await page.route('**/api/rooms**', (route) => {
-    const selected = new URL(route.request().url()).searchParams.get('category')
-    const rooms = exampleRooms
-      .filter(([, , category]) => !selected || category === selected)
-      .map(([id, name, category, capacity, memberCount]) => ({
-        id,
-        name,
-        category,
-        capacity,
-        memberCount,
-        description: '',
-        goalMinutes: 240,
-        studyingCount: 0,
-        passwordProtected: id === 'civil' || id === 'ncs',
-        member: false,
-      }))
-    return route.fulfill({ json: { success: true, data: { rooms, totalCount: rooms.length } } })
-  })
-}
 
 test('서버의 카테고리별 방 목록과 정원 마감을 표시해요', async ({ page }) => {
   await enterYard(page)
@@ -811,5 +782,11 @@ test('수련 상태를 먼저 적용하고 같은 상태에서는 오늘 순공�
   await expect(mine.locator('.seat-desk-badge')).toBeVisible()
   await expect(mine).toContainText('오늘 아직')
   await expect(dialog.locator('[data-seat="empty"] .seat-desk')).toHaveCount(1)
-  await expect(dialog.locator('[data-seat="empty"] img')).toHaveCount(0)
+  await expect(dialog.locator('[data-seat="empty"] img.seat-desk')).toHaveAttribute(
+    'src',
+    /books.*png/,
+  )
+  await expect(dialog.locator('[data-seat="empty"] :is(.seat-camera,.seat-pet,video)')).toHaveCount(
+    0,
+  )
 })

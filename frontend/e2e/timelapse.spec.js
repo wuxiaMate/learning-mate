@@ -134,7 +134,20 @@ test('타임랩스는 기기에서 촬영·재생하고 영상이 있는 수련�
   expect(await frameCount()).toBe(1)
   await nextPage.close()
 
+  // 터치 화면의 공유 경로와 다운로드 대체 경로를 각각 검사한다.
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+    await page.evaluate(() => {
+      navigator.canShare = ({ files }) => files.length === 1
+      navigator.share = async ({ files }) => {
+        window.sharedFilename = files[0].name
+      }
+    })
+    await dialog.getByRole('button', { name: '기기에 저장' }).click()
+    await expect.poll(() => page.evaluate(() => window.sharedFilename)).toMatch(/타임랩스\.webm$/)
+    await expect(dialog.getByText('기기에서 파일이 저장됐는지 확인해 주세요.')).toBeVisible()
+  }
   await page.evaluate(() => {
+    navigator.canShare = () => false
     const click = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function () {
       HTMLAnchorElement.prototype.click = click // 브라우저가 이번 다운로드 요청을 무시해요.

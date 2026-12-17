@@ -114,7 +114,9 @@ test('시험을 등록하고 수정한 다음 숨겨도 계획과 수련록에 �
   await dialog.getByRole('button', { name: '삭제', exact: true }).click()
   await expect(dialog.getByText('연결된 계획과 수련록에는 시험 이름이 남아요.')).toBeVisible()
   await dialog.getByRole('button', { name: '시험 삭제', exact: true }).click()
-  await expect(dialog.getByText('다가오는 시험이 없어요.')).toBeVisible()
+  await expect(
+    dialog.getByRole('tabpanel', { name: '시험' }).getByText('다가오는 시험이 없어요.'),
+  ).toBeVisible()
   expect(api.exams).toEqual([])
 
   await page.reload()
