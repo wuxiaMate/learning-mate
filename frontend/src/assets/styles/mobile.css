@@ -292,9 +292,17 @@ button:active:not(:disabled) {
 }
 
 .yard-character-identity strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 긴 닉네임은 글자를 줄이고, 더 길면 두 줄까지 감싸 잘리지 않게 한다. */
+.yard-character-identity strong[data-length='medium'] {
+  font-size: 4.4cqw;
+}
+.yard-character-identity strong[data-length='long'] {
+  font-size: 3.6cqw;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .yard-character-identity span {
   white-space: nowrap;
