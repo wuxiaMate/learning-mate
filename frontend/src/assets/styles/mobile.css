@@ -805,27 +805,18 @@ dialog.panel:not(#yard-panel) .panel-content {
   width: 44px;
   height: 44px;
 }
-.planner-tools,
-.schedule-shortcuts {
+.planner-tools {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.journal-week-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-.journal-week-table {
-  max-height: 36dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.journal-daily {
-  order: -1;
-  padding: 0;
-}
+#journal-schedule,
 .schedule-day {
   display: grid;
   gap: 10px;
+}
+.side-data .journal-date-nav {
+  margin-block: 0;
 }
 .schedule-add {
   min-height: 44px;
@@ -838,6 +829,85 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .schedule-error .hint {
   margin: 0;
+}
+/* 주간표: 24시간을 스크롤 없이 한 화면에 맞춘다. */
+.week-board {
+  --week-hour-column: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fffaf0;
+}
+.week-board-head,
+.week-board-body {
+  display: grid;
+  grid-template-columns: var(--week-hour-column) repeat(7, minmax(0, 1fr));
+}
+.week-board-head {
+  border-bottom: 1px solid var(--line);
+  background: #eee1cd;
+}
+.side-data .week-board-day {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--paper);
+  font: 12px/1.15 var(--sans);
+}
+.week-board-day b {
+  font-size: 15px;
+}
+.week-board-day[aria-current='date'] {
+  color: #872f25;
+  box-shadow: inset 0 -3px #872f25;
+}
+.week-board-body {
+  height: clamp(264px, calc(100dvh - 318px - var(--safe-top) - var(--safe-bottom)), 720px);
+  background: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) 0) 0 0 / 100%
+    calc(100% / 24);
+}
+.week-board-hours {
+  display: grid;
+  grid-template-rows: repeat(24, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.week-board-hours li {
+  padding-top: 1px;
+  overflow: hidden;
+}
+.week-board-column {
+  position: relative;
+  border-inline-start: 1px solid var(--line);
+  cursor: pointer;
+}
+.week-board-column:hover {
+  background: rgb(128 72 40 / 6%);
+}
+.week-board-column.week-board-today {
+  background: rgb(135 47 37 / 7%);
+}
+.week-board-block {
+  position: absolute;
+  inset-inline: 2px;
+  min-height: 3px;
+  border-radius: 3px;
+  background: var(--schedule-accent, #6f8f4e);
+  box-shadow: inset 0 0 0 1px rgb(40 20 10 / 14%);
+}
+.week-board-block.week-board-unplanned {
+  inset-inline-start: 55%;
+  background: repeating-linear-gradient(135deg, #a88b67 0 3px, #d6c2a2 3px 6px);
 }
 /* 하루 일정: 색상 카드로 크게 보여 준다. */
 .schedule-day-nav strong {
