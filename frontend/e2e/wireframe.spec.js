@@ -5,8 +5,10 @@ import {
   NOW,
   mockApi,
   mockExampleRoomDirectory,
+  addPlanOn,
   chooseTraining,
   openFromNav,
+  openScheduleDay,
   panel,
   selectSubject,
 } from './support.js'
@@ -321,17 +323,12 @@ const GROUPS = [
     title: '수련 일정과 과목',
     scenes: [
       ['주간 수련 일정', (page) => nav(page, '수련 일정')],
-      [
-        '빈 시간을 눌러 계획 추가 창',
-        async (page) => {
-          await nav(page, '수련 일정')
-          await page.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
-        },
-      ],
+      ['날짜를 눌러 하루 일정', (page) => openScheduleDay(page, '2026-12-02')],
+      ['하루 일정에서 계획 추가 창', (page) => addPlanOn(page, '2026-12-02', '15:00')],
       [
         '계획을 눌러 수정 창',
         async (page) => {
-          await nav(page, '수련 일정')
+          await openScheduleDay(page, '2026-12-02')
           await page.locator('[data-schedule-edit="db"]').click()
         },
       ],

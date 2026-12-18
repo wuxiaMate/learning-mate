@@ -492,6 +492,52 @@ export async function openFromNav(page, label) {
     await panel(page).getByRole('button', { name: label, exact: true }).click()
 }
 
+// 홈 상단 아이콘으로 수련 현황판을 켠다.
+export async function showStatusBoard(page) {
+  const toggle = page.getByRole('button', { name: '수련 현황', exact: true })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await expect(page.locator('#yard-home-board .yard-plan-board')).toBeVisible()
+}
+
+// 주간표에서 날짜를 눌러 하루 일정 화면으로 이동한다. 이미 하루 화면이면 주간표로 돌아간 뒤 이동한다.
+export async function openScheduleDay(page, date) {
+  const dialog = panel(page)
+  if (!(await dialog.isVisible())) await openFromNav(page, '수련 일정')
+  if ((await dialog.getAttribute('data-panel')) === 'schedule-day') {
+    await dialog.getByRole('button', { name: '뒤로 가기' }).click()
+  }
+  await dialog.locator(`.week-board-day[data-journal-date="${date}"]`).click()
+  await expect(dialog).toHaveAttribute('data-panel', 'schedule-day')
+}
+
+// 하루 일정 카드 목록
+export function dayCards(page) {
+  return panel(page).locator('#schedule-day .day-cards')
+}
+
+// 하루 일정 화면에서 계획 추가 창을 열고, 시작 시각을 주면 50분 계획으로 채운다.
+export async function addPlanOn(page, date, start) {
+  await openScheduleDay(page, date)
+  await panel(page).getByRole('button', { name: '+ 이 날 계획 추가' }).click()
+  const form = page.locator('#schedule-form')
+  await expect(form).toBeVisible()
+  if (!start) return form
+  const [hour, minute] = start.split(':').map(Number)
+  const end = hour * 60 + minute + 50
+  for (const [label, total] of [
+    ['시작 시각', hour * 60 + minute],
+    ['종료 시각', end % 1440],
+  ]) {
+    const h = Math.floor(total / 60)
+    await form.getByLabel(`${label} 오전·오후`, { exact: true }).selectOption(h < 12 ? 'am' : 'pm')
+    await form
+      .getByLabel(`${label} 시`, { exact: true })
+      .fill(String(h % 12 || 12).padStart(2, '0'))
+    await form.getByLabel(`${label} 분`, { exact: true }).fill(String(total % 60).padStart(2, '0'))
+  }
+  return form
+}
+
 export async function chooseTraining(page, label) {
   await openFromNav(page, '수련')
   await panel(page).getByRole('button', { name: label, exact: true }).click()

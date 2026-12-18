@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
   chooseTraining,
+  dayCards,
   enterYard,
   openFromNav,
+  openScheduleDay,
   panel,
   panelTitle,
   selectSubject,
@@ -186,8 +188,8 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await expect(dialog.locator('#selected-task')).toHaveText('정규화 개념 정리')
   await page.keyboard.press('Escape')
   await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
-  await openFromNav(page, '수련 일정')
-  const record = dialog.locator('.schedule-record', { hasText: '폐관 수련' })
+  await openScheduleDay(page, '2026-12-02')
+  const record = dayCards(page).locator('.day-card-record', { hasText: '폐관 수련' })
   await expect(record).toContainText('계획 없이 한 수련')
   await expect(record).toContainText('26분')
 })
@@ -197,8 +199,8 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
 }) => {
   await enterYard(page, { paused: true })
   const dialog = panel(page)
-  await openFromNav(page, '수련 일정')
-  await dialog.locator('#journal-schedule-list .plan-task', { hasText: '정규화 개념 정리' }).click()
+  await openScheduleDay(page, '2026-12-02')
+  await dayCards(page).locator('.day-card', { hasText: '정규화 개념 정리' }).click()
   await dialog.getByRole('button', { name: '폐관 준비' }).click()
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
@@ -214,13 +216,11 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   await bar.getByRole('button', { name: '일시정지' }).click()
   await bar.getByRole('button', { name: '연무장' }).click()
 
-  await openFromNav(page, '수련 일정')
+  await openScheduleDay(page, '2026-12-02')
   await expect(
-    dialog
-      .locator('#journal-schedule-list .plan-task', { hasText: '정규화 개념 정리' })
-      .locator('.side-plan-state'),
+    dayCards(page).locator('.day-card', { hasText: '정규화 개념 정리' }).locator('.day-card-state'),
   ).toHaveText('수련 중')
-  await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: '창 닫기' }).click()
   await chooseTraining(page, '폐관 수련')
   await dialog.getByRole('button', { name: '카메라 확인 후 이어하기' }).click()
   await expect(dialog).toBeHidden()
@@ -250,10 +250,10 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   await expect(dialog.locator('.record-entry').last()).toContainText('정규화 개념 정리 (20분)')
   await page.keyboard.press('Escape')
   await expect(page.locator('#status-totals dd').last()).toHaveText('3/5 완료')
-  await openFromNav(page, '수련 일정')
-  await expect(
-    dialog.locator('#journal-schedule-list .plan-task', { hasText: '정규화 개념 정리' }),
-  ).toContainText('20분 / 50분')
+  await openScheduleDay(page, '2026-12-02')
+  await expect(dayCards(page).locator('.day-card', { hasText: '정규화 개념 정리' })).toContainText(
+    '20분 / 50분',
+  )
 })
 
 test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마쳐요', async ({ page }) => {

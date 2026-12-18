@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import {
+  addPlanOn,
+  dayCards,
+  enterYard,
+  openFromNav,
+  openScheduleDay,
+  panel,
+  panelTitle,
+} from './support.js'
 
 test('시험을 날짜순으로 표시하고 한국 시간 자정이 지나면 지난 시험으로 옮겨요', async ({
   page,
@@ -55,13 +63,11 @@ test('시험을 등록하고 수정한 다음 숨겨도 계획과 수련록에 �
   expect(api.exams[0].subjectIds).toEqual(['math', 'english'])
 
   await dialog.getByRole('button', { name: '창 닫기' }).click()
-  await openFromNav(page, '수련 일정')
-  await dialog.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
-  const schedule = dialog.locator('#schedule-form')
+  const schedule = await addPlanOn(page, '2026-12-02', '15:00')
   await schedule.getByLabel('계획 이름').fill('시험 대비')
   await schedule.locator('select[name="exam"]').selectOption({ label: '자격 시험' })
   await schedule.getByRole('button', { name: '저장' }).click()
-  await expect(dialog.locator('#journal-schedule-list')).toContainText('자격 시험')
+  await expect(dayCards(page)).toContainText('자격 시험')
 
   async function openRecord() {
     await openFromNav(page, '수련록')
@@ -120,8 +126,8 @@ test('시험을 등록하고 수정한 다음 숨겨도 계획과 수련록에 �
   expect(api.exams).toEqual([])
 
   await page.reload()
-  await openFromNav(page, '수련 일정')
-  await expect(dialog.locator('#journal-schedule-list')).toContainText('자격 시험 필기')
+  await openScheduleDay(page, '2026-12-02')
+  await expect(dayCards(page)).toContainText('자격 시험 필기')
   const restoredLocalPlans = await page.evaluate(() => {
     const key = Object.keys(localStorage).find((item) =>
       item.startsWith('learning-mate-pc-journal-v1:'),

@@ -2,7 +2,14 @@ import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { NOW, mockApi, mockExampleRoomDirectory, openFromNav, selectSubject } from './support.js'
+import {
+  NOW,
+  addPlanOn,
+  mockApi,
+  mockExampleRoomDirectory,
+  openFromNav,
+  selectSubject,
+} from './support.js'
 
 // 시안(PC 수련장 최종본 v3 index.html)과 Vue 화면을 같은 시각·같은 예시 기록으로 찍어 나란히 비교해요.
 // 시안 폴더가 있는 PC에서만 돌아요: PROTOTYPE_DIR=<시안 폴더> npx playwright test visual-compare
@@ -54,7 +61,11 @@ const SCENES = {
   schedule: async (page) => {
     await navigate(page, 'schedule')
   },
-  'schedule-add': async (page) => {
+  'schedule-add': async (page, kind) => {
+    if (kind === 'vue') {
+      await addPlanOn(page, '2026-12-02', '15:00')
+      return
+    }
     await navigate(page, 'schedule')
     await page.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
   },
