@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { chooseTraining, enterYard, openFromNav, panel, panelTitle } from './support.js'
+import {
+  chooseTraining,
+  enterYard,
+  openFromNav,
+  panel,
+  panelTitle,
+  showStatusBoard,
+} from './support.js'
 
 test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식 버튼', async ({ page }) => {
   await enterYard(page)
@@ -10,7 +17,7 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
   await expect(status.locator('.yard-rank')).toHaveText('삼류')
   await expect(status.locator('.yard-rank-note')).toHaveText('이류까지 내공 320')
 
-  await openFromNav(page, '수련 일정')
+  await showStatusBoard(page)
   const board = page.locator('.yard-plan-board')
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
   await expect(board.locator('#status-today-duration')).toHaveText('1시간 26분')
@@ -21,7 +28,6 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
     String(86 * 60000),
   )
 
-  await page.keyboard.press('Escape')
   await openFromNav(page, '수련')
   await expect(page.getByRole('button', { name: '폐관 수련' })).toBeVisible()
   await expect(page.getByRole('button', { name: '운기 조식' })).toBeVisible()
@@ -37,7 +43,7 @@ test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 보�
   })
   api.plans.find((plan) => plan.id === 'db').actualFocusSeconds = 1200
   api.plans.reverse()
-  await openFromNav(page, '수련 일정')
+  await showStatusBoard(page)
   const board = page.locator('.yard-plan-board')
   const previous = board.locator('[data-yard-board-step="-1"]')
   const next = board.locator('[data-yard-board-step="1"]')
@@ -76,6 +82,33 @@ test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 보�
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
 })
 
+test('홈 상단 아이콘으로 수련 현황판을 켜고 끄며, 새로고침해도 상태를 유지해요', async ({
+  page,
+}) => {
+  await enterYard(page)
+  const toggle = page.getByRole('button', { name: '수련 현황', exact: true })
+  const board = page.locator('#yard-home-board')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(board).toHaveCount(0)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
+  await page.reload()
+  await expect(board.locator('#status-today-duration')).toHaveText('1시간 26분')
+
+  await openFromNav(page, '수련 일정')
+  await expect(panel(page).locator('.yard-plan-board')).toHaveCount(0)
+  await panel(page).getByRole('button', { name: '창 닫기' }).click()
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(board).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('main.yard')).toBeVisible()
+  await expect(board).toHaveCount(0)
+})
+
 test.describe('브라우저 시간대가 한국과 다른 경우', () => {
   test.use({ timezoneId: 'America/Los_Angeles' })
 
@@ -85,7 +118,7 @@ test.describe('브라우저 시간대가 한국과 다른 경우', () => {
       paused: true,
       exams: [{ id: 'today', name: '수학 시험', examDate: '2026-12-02', subjectIds: [] }],
     })
-    await openFromNav(page, '수련 일정')
+    await showStatusBoard(page)
     await page.getByRole('button', { name: '오늘의 계획 보기' }).click()
     await page.getByRole('button', { name: '다가오는 시험 보기' }).click()
     const list = page.locator('#yard-board-exams')

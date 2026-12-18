@@ -11,6 +11,7 @@ import {
   openScheduleDay,
   panel,
   selectSubject,
+  showStatusBoard,
 } from './support.js'
 
 /**
@@ -227,18 +228,18 @@ const GROUPS = [
     scenes: [
       ['화산 정문과 로그인', async () => {}, { loggedIn: false }],
       ['연무장', async () => {}],
-      ['수련 현황', (page) => nav(page, '수련 일정')],
+      ['수련 현황', (page) => showStatusBoard(page)],
       [
         '오늘의 계획',
         async (page) => {
-          await nav(page, '수련 일정')
+          await showStatusBoard(page)
           await page.getByLabel('오늘의 계획 보기').click()
         },
       ],
       [
         '다가오는 시험',
         async (page) => {
-          await nav(page, '수련 일정')
+          await showStatusBoard(page)
           await page.getByLabel('오늘의 계획 보기').click()
           await page.getByLabel('다가오는 시험 보기').click()
         },
@@ -430,8 +431,8 @@ const GROUPS = [
     dir: '09-24절기-수련-이벤트',
     title: '[추가] 24절기 수련 이벤트',
     scenes: [
-      ['평일 수련 현황 (날짜·시각 표시)', (page) => nav(page, '수련 일정')],
-      ['절기 날 수련 현황 (대설)', (page) => nav(page, '수련 일정'), { time: SOLAR_DAY }],
+      ['평일 수련 현황 (날짜·시각 표시)', (page) => showStatusBoard(page)],
+      ['절기 날 수련 현황 (대설)', (page) => showStatusBoard(page), { time: SOLAR_DAY }],
       [
         '절기 날 영물의 안내',
         (page) => askPet(page, '오늘 절기 이벤트 있어?'),

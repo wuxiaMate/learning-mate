@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel } from './support.js'
+import { enterYard, openFromNav, panel, showStatusBoard } from './support.js'
 
 test('일일과 주간 완료 수, 모바일 상태, 자정 갱신을 확인해요', async ({ page }) => {
   const api = await enterYard(page, { paused: true })
@@ -76,6 +76,7 @@ test('첫 수령 승급만 알리고 목록 재조회 때는 반복하지 않아
 
 test('수령 후와 새로고침 후 캐릭터 내공이 같아요', async ({ page }) => {
   const api = await enterYard(page)
+  await showStatusBoard(page)
   api.growth.innerPower = 980
   await openFromNav(page, '퀘스트')
   await panel(page).locator('.quest-claim').click()

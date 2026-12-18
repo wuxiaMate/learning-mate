@@ -42,7 +42,7 @@ for (const [width, height] of sizes) {
           )
         }),
       )
-    expect(targets).toEqual(Array(10).fill(true))
+    expect(targets).toEqual(Array(11).fill(true))
     await expect(nav.locator('img')).toHaveCount(7)
     await expect
       .poll(() =>

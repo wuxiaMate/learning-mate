@@ -8,6 +8,7 @@ import {
   panel,
   panelTitle,
   selectSubject,
+  showStatusBoard,
   startTraining,
 } from './support.js'
 
@@ -19,6 +20,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   page,
 }) => {
   const api = await enterYard(page, { paused: true })
+  await showStatusBoard(page)
   const dialog = panel(page)
   const yard = page.locator('main.yard')
 
@@ -198,6 +200,7 @@ test('계획에서 시작한 폐관 수련: 수련 중 표시, 중도 출관 패
   page,
 }) => {
   await enterYard(page, { paused: true })
+  await showStatusBoard(page)
   const dialog = panel(page)
   await openScheduleDay(page, '2026-12-02')
   await dayCards(page).locator('.day-card', { hasText: '정규화 개념 정리' }).click()
@@ -324,6 +327,7 @@ test('운기 조식: 매화 처마 풍경에서 시간 제한 없이 재고 마�
 /** 1. 새로고침으로 복구한 진행 중 시간은 복구 화면에 표시하고 확정 순공에는 미반영 */
 test('새로고침해도 하던 수련을 일시정지 상태로 되살려요', async ({ page }) => {
   await enterYard(page, { paused: true })
+  await showStatusBoard(page)
   await startTraining(page, { subject: '알고리즘', minutes: 30 })
   await page.clock.fastForward('07:00')
   await expect(page.locator('#elapsed')).toHaveText('07:00')

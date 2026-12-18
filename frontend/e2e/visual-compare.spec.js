@@ -9,6 +9,7 @@ import {
   mockExampleRoomDirectory,
   openFromNav,
   selectSubject,
+  showStatusBoard,
 } from './support.js'
 
 // 시안(PC 수련장 최종본 v3 index.html)과 Vue 화면을 같은 시각·같은 예시 기록으로 찍어 나란히 비교해요.
@@ -192,8 +193,8 @@ for (const kind of PROTOTYPE_DIR ? ['prototype', 'vue'] : ['vue']) {
     test(`${name} (${kind})`, async ({ page }) => {
       await open(page, kind)
       await enter(page, kind)
-      if (kind === 'vue' && ['yard-today', 'yard-exams'].includes(name))
-        await navigate(page, 'schedule')
+      if (kind === 'vue' && ['yard-status', 'yard-today', 'yard-exams'].includes(name))
+        await showStatusBoard(page)
       if (kind === 'vue' && /^(prepare|breathing|focus|end|finish)-/.test(name))
         await navigate(page, 'training')
       await scene(page, kind)
