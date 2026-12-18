@@ -147,11 +147,7 @@ onBeforeUnmount(() => {
         <p>
           {{ tab === 'daily' ? '오늘의 일일' : '이번 주 주간' }} 퀘스트
           <strong>{{ current.drawCount }}개</strong>
-          <small
-            >· {{ current.candidateCount }}개 중 {{ tab === 'daily' ? '매일' : '월요일' }} 0시에
-            새로 뽑혀요
-            <template v-if="tab === 'weekly'">({{ current.daysLeft }}일 남음)</template>
-          </small>
+          <small v-if="tab === 'weekly'">({{ current.daysLeft }}일 남음)</small>
         </p>
         <span class="quest-count"
           >{{ completedCount(current.quests) }}/{{ current.drawCount }} 완료</span
