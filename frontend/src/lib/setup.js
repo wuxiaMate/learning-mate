@@ -24,8 +24,6 @@ export const SKY_TIMES = [
   { value: 'target', label: '집중 시간에 맞춤' },
 ]
 
-export const DURATION_PRESETS = [25, 50, 60]
-
 /** kind: 'prepare'(폐관 수련) | 'breathing'(운기 조식) */
 export function resolveEnvironment(settings, kind, overrides) {
   const selected = {

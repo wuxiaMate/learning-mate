@@ -741,7 +741,6 @@ body dialog:not(#yard-panel) {
   margin-inline: 0;
 }
 .prepare-line,
-.prepare-presets,
 .prepare-actions {
   flex-wrap: wrap;
 }

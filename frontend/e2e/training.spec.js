@@ -49,6 +49,7 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await expect(dialog.locator('select[name="skyTime"]')).toBeHidden()
   await expect(dialog.getByLabel('일주향 표시')).toBeChecked()
   await expect(dialog.locator('#minutes')).toHaveValue('50')
+  await expect(dialog.getByText('계획 날짜')).toHaveCount(0)
 
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await expect(dialog.locator('video[aria-label="카메라 미리보기"]')).toBeVisible()
@@ -60,9 +61,9 @@ test('폐관 수련: 보상 안내 → 수련 환경 → 카메라 배치 → �
   await dialog.locator('select[name="sound"]').selectOption('없음')
   await expect(dialog.locator('#prepare-volume')).toBeDisabled()
   await selectSubject(page, '알고리즘', dialog)
-  await dialog.getByRole('button', { name: '25분' }).click()
+  await expect(dialog.getByRole('group', { name: '빠른 시간 선택' })).toHaveCount(0)
+  await dialog.locator('#minutes').fill('25')
   await expect(dialog.locator('#minutes')).toHaveValue('25')
-  await expect(dialog.getByRole('button', { name: '25분' })).toHaveAttribute('aria-pressed', 'true')
 
   await next.click()
   await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeFocused()

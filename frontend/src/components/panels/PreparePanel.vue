@@ -11,7 +11,6 @@ import { placeImages } from '@/lib/assets'
 import { PANEL_PROPS } from '@/lib/panel'
 import { planTimeLabel, scheduleDate } from '@/lib/plans'
 import {
-  DURATION_PRESETS,
   PLACE_NAMES,
   PLACE_ORDER,
   PLACES_BY_MODE,
@@ -55,8 +54,8 @@ const defaultMinutes = ref(validMinutes(previous?.minutes) ?? 50)
 const sessionKind = breathing ? 'BREATHING' : 'SECLUSION'
 const tracks = ['NONE', 'RAIN', 'WIND']
 let setupVersion = null
-const selectedDate = ref(plan.value?.date ?? scheduleDate())
-const queryDate = computed(() => (configuring.value ? selectedDate.value : null))
+const planDate = plan.value?.date ?? scheduleDate()
+const queryDate = computed(() => (configuring.value ? planDate : null))
 const {
   plans,
   loading: plansLoading,
@@ -427,27 +426,21 @@ onBeforeUnmount(() => {
       :hidden="step !== 1"
     >
       <h3 tabindex="-1">수련 환경</h3>
-      <div class="prepare-environment-row">
-        <label class="schedule-field">
-          계획 날짜
-          <input v-model="selectedDate" type="date" :disabled="!configuring || starting" />
-        </label>
-        <label class="schedule-field">
-          연결할 계획 (선택)
-          <select
-            :value="plan?.id ?? ''"
-            :disabled="!configuring || starting"
-            @change="selectPlan($event.target.value)"
-          >
-            <option value="">연결 안 함</option>
-            <option v-for="option in planOptions" :key="option.id" :value="option.id">
-              {{ option.name }} ({{
-                option.startsAt ? planTimeLabel(option.startsAt, option.endsAt) : option.time
-              }})
-            </option>
-          </select>
-        </label>
-      </div>
+      <label class="schedule-field">
+        연결할 계획 (선택)
+        <select
+          :value="plan?.id ?? ''"
+          :disabled="!configuring || starting"
+          @change="selectPlan($event.target.value)"
+        >
+          <option value="">연결 안 함</option>
+          <option v-for="option in planOptions" :key="option.id" :value="option.id">
+            {{ option.name }} ({{
+              option.startsAt ? planTimeLabel(option.startsAt, option.endsAt) : option.time
+            }})
+          </option>
+        </select>
+      </label>
       <p v-if="configuring && plansLoading" class="hint" role="status">계획을 불러오는 중이에요.</p>
       <div v-if="configuring && plansError">
         <p class="hint" role="alert">{{ plansError }}</p>
@@ -599,18 +592,6 @@ onBeforeUnmount(() => {
             aria-label="집중 시간 (분)"
           />
           <span>분</span>
-        </div>
-        <div class="prepare-presets" role="group" aria-label="빠른 시간 선택">
-          <button
-            v-for="preset in DURATION_PRESETS"
-            :key="preset"
-            type="button"
-            :data-duration="preset"
-            :aria-pressed="String(String(preset) === String(form.minutes))"
-            @click="form.minutes = preset"
-          >
-            {{ preset }}분
-          </button>
         </div>
       </div>
       <p v-if="!breathing && Number(form.minutes) > 180" class="hint">
