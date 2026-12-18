@@ -745,8 +745,26 @@ body dialog:not(#yard-panel) {
 .prepare-actions {
   flex-wrap: wrap;
 }
+#yard-panel:is([data-panel='prepare'], [data-panel='breathing']) > .panel-content {
+  grid-auto-rows: auto;
+  align-content: stretch;
+  padding-bottom: 0;
+}
+.prepare-form {
+  display: flex;
+  flex-direction: column;
+}
+.prepare-step {
+  flex: 1 0 auto;
+}
+.prepare-intro {
+  align-content: center;
+}
 .prepare-actions {
-  padding: 10px 0;
+  position: sticky;
+  bottom: 0;
+  margin: auto -4cqw 0;
+  padding: 10px 4cqw calc(16px + var(--safe-bottom));
   background: #fbf1de;
   z-index: 1;
 }
