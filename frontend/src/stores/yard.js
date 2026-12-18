@@ -17,6 +17,7 @@ import { useTrainingStore } from './training'
 export const PANEL_TITLES = {
   training: '수련 선택',
   schedule: '수련 일정',
+  'schedule-day': '하루 일정',
   stats: '순공 통계',
   recovery: '진행 중인 수련 복구',
   'recovery-other-device': '진행 중인 수련',
@@ -69,6 +70,7 @@ const OWNERS = {
   'together-notice': 'together',
   'together-reference': 'together',
   'study-agent': 'schedule',
+  'schedule-day': 'schedule',
 }
 
 const NAV_GROUP = {
@@ -220,7 +222,8 @@ export const useYardStore = defineStore('yard', () => {
   const canGoBack = computed(() => trail.value.length > 0)
   const children = {
     training: ['prepare', 'breathing'],
-    schedule: ['taxonomy', 'study-agent', 'prepare'],
+    schedule: ['schedule-day', 'taxonomy', 'study-agent', 'prepare'],
+    'schedule-day': ['prepare'],
     taxonomy: ['taxonomy-edit', 'exam-edit'],
     records: ['record-search', 'record-detail', 'record-edit'],
     'record-search': ['record-detail', 'record-edit'],

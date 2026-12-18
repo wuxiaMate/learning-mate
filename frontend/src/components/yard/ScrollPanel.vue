@@ -8,6 +8,7 @@ import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '
 import PlanBoard from './PlanBoard.vue'
 import TrainingChoice from '@/components/yard/TrainingChoice.vue'
 import SchedulePanel from '@/components/panels/SchedulePanel.vue'
+import ScheduleDayPanel from '@/components/panels/ScheduleDayPanel.vue'
 import TaxonomyPanel from '@/components/panels/TaxonomyPanel.vue'
 import TaxonomyEditPanel from '@/components/panels/TaxonomyEditPanel.vue'
 import ExamEditPanel from '@/components/panels/ExamEditPanel.vue'
@@ -44,6 +45,7 @@ let returnFocus = null
 const PANELS = {
   training: TrainingChoice,
   schedule: SchedulePanel,
+  'schedule-day': ScheduleDayPanel,
   taxonomy: TaxonomyPanel,
   'taxonomy-edit': TaxonomyEditPanel,
   'exam-edit': ExamEditPanel,

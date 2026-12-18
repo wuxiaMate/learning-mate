@@ -823,6 +823,102 @@ dialog.panel:not(#yard-panel) .panel-content {
   order: -1;
   padding: 0;
 }
+.schedule-day {
+  display: grid;
+  gap: 10px;
+}
+.schedule-add {
+  min-height: 44px;
+}
+.schedule-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.schedule-error .hint {
+  margin: 0;
+}
+/* 하루 일정: 색상 카드로 크게 보여 준다. */
+.schedule-day-nav strong {
+  font: 700 19px/1.3 var(--serif);
+}
+.schedule-day-nav small {
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #872f25;
+  color: #fff5e5;
+  font: 600 11px/1.5 var(--sans);
+  vertical-align: 2px;
+}
+.day-cards {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.side-data .day-card,
+.day-card {
+  --day-accent: var(--day-card-accent, #8a7a62);
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  min-height: 0;
+  padding: 13px 14px 13px 20px;
+  border: 1px solid color-mix(in srgb, var(--day-accent) 45%, transparent);
+  border-radius: 10px;
+  background: var(--day-card-background, #f3ead9);
+  box-shadow: inset 7px 0 var(--day-accent);
+  color: #39291c;
+  text-align: left;
+}
+.side-data .day-card:hover {
+  background: var(--day-card-background, #f3ead9);
+  filter: brightness(0.97);
+}
+.day-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.day-card time {
+  color: color-mix(in srgb, var(--day-accent) 70%, #2a1a10);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.day-card strong {
+  font-size: 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.day-card-meta {
+  color: var(--soft);
+  font-size: 13px;
+}
+.day-card-focus {
+  font-size: 13px;
+  font-weight: 600;
+}
+.day-card-state {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 60%);
+  font-size: 12px;
+}
+.day-card.day-card-record {
+  --day-accent: #a88b67;
+  border-style: dashed;
+  background: #f6efe3;
+}
+.day-empty {
+  padding: 28px 0;
+  text-align: center;
+}
 .journal-date-nav {
   flex-wrap: wrap;
 }
