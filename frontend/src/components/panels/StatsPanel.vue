@@ -324,7 +324,7 @@ function submitRange() {
       <div class="stats-summary" aria-live="polite" aria-atomic="true">
         <p class="stats-span">{{ spanLabel }}</p>
         <p class="stats-total">
-          <strong>{{ total }}</strong> <span>순공</span>
+          <strong>{{ total }}</strong>
         </p>
       </div>
       <div class="stats-tools">
