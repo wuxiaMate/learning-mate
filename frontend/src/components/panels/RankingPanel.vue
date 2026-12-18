@@ -151,7 +151,7 @@ function change(row) {
       >
         {{ label }}
       </button>
-      <p v-if="updatedAt" class="ranking-updated">{{ updatedAt }} 기준 · 매시 정각 갱신</p>
+      <p v-if="updatedAt" class="ranking-updated">{{ updatedAt }} 기준</p>
     </div>
 
     <p v-if="error" class="journal-empty" role="alert">
