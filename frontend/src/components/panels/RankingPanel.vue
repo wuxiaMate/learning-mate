@@ -168,7 +168,6 @@ function change(row) {
     </p>
     <section v-if="mine" class="ranking-mine" aria-label="내 순위">
       <p>
-        <small>화산파 안 내 순위</small>
         <strong data-ranking-mine>{{ mine.rank }}위</strong>
         <span>상위 {{ mine.topPercent }}%</span>
       </p>

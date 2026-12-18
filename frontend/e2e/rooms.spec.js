@@ -721,6 +721,7 @@ test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('화산파 랭킹')
   await expect(dialog.locator('[data-ranking-mine]')).toHaveText('47위')
+  await expect(dialog.locator('.ranking-mine')).not.toContainText('화산파 안 내 순위')
   await expect(dialog.locator('.ranking-me')).toContainText('청연 (나)')
   await expect(dialog.locator('.ranking-me')).toContainText('680')
   await dialog.locator('#ranking-week-tab').click()
