@@ -1391,7 +1391,7 @@ erDiagram
 | `SeatDisplay` · `PetLook` (v0.7) | `CAMERA` · `PET` / `WHITE`(백호) · `GOLD`(금호) · `INK`(묵호) | `room_members.display_mode`, `pet_look` |
 | `SolarTerm` (v0.7) | `IPCHUN`(입춘) · `USU`(우수) · `GYEONGCHIP`(경칩) · `CHUNBUN`(춘분) · `CHEONGMYEONG`(청명) · `GOGU`(곡우) · `IPHA`(입하) · `SOMAN`(소만) · `MANGJONG`(망종) · `HAJI`(하지) · `SOSEO`(소서) · `DAESEO`(대서) · `IPCHU`(입추) · `CHEOSEO`(처서) · `BAEKRO`(백로) · `CHUBUN`(추분) · `HALLO`(한로) · `SANGGANG`(상강) · `IPDONG`(입동) · `SOSEOL`(소설) · `DAESEOL`(대설) · `DONGJI`(동지) · `SOHAN`(소한) · `DAEHAN`(대한). 보너스 1.5배 | `solar_terms.term_code`, `session_rewards.event_code` |
 | [`QuestCatalog`](../../backend/src/main/java/com/wuxiamate/quest/service/QuestCatalog.java) | [목록 v1](../../backend/src/main/resources/quest/catalog-v1.json) 일일 7개 중 4개 · 주간 40개 중 15개. 개정은 다음 기간부터 적용 | `quest_claims.quest_code`·`catalog_version` |
-| `GrowthStage` · `Motion` · `StoryChapter` (v0.7) | 경지마다 x.3 · x.6 · x.9 단계, 동작 3개(예: 삼류 포권례 · 마보 서기 · 검결지), 영웅담 7장(필요 단계 1 · 1 · 1.3 · 1.6 · 1.9 · 2 · 3) | 저장 없음, 누적 내공으로 계산 |
+| `RealmTier` · `Motion` · `StoryChapter` (v0.7) | 경지 구간을 3등분한 `HASU`(하수) · `JUNGSU`(중수) · `GOSU`(고수), 단계마다 동작 1개(예: 삼류 포권례 · 마보 서기 · 검결지), 영웅담 7장(필요 단계 삼류 하수 · 삼류 하수 · 삼류 하수 · 삼류 중수 · 삼류 고수 · 이류 하수 · 일류 하수) | 저장 없음, 누적 내공으로 계산 |
 | `AgentField` · `AgentJob` (v0.7) | `CERTIFICATE` · `LANGUAGE` · `SELF_GROWTH` · `NCS` / `STUDENT`(대학생) · `JOB_SEEKER`(취업 준비) · `EMPLOYEE`(직장인) · `CAREER_CHANGE`(이직 준비) | `study_curricula.field`, `job` |
 
 프론트 값과 매핑: 과목 색 `청록·적갈·황토·남색` ↔ `PINE·CRIMSON·SAND·INK` / 배경음 `없음·빗소리·바람 소리` ↔ `NONE·RAIN·WIND`.

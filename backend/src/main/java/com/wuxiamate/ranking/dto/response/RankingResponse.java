@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.wuxiamate.growth.enums.Realm;
+import com.wuxiamate.growth.enums.RealmTier;
 import com.wuxiamate.ranking.RankingPeriod;
 
 /** 집계 시각, 상위 목록, 내 주변 순위와 내 순위 카드 응답 */
@@ -13,7 +14,7 @@ public record RankingResponse(RankingPeriod period, LocalDate periodStart, Insta
 
 	/** 공동 순위와 표시 위치, 직전 대비 변동과 성장 정보. 상위 비율은 내 행에만 포함 */
 	public record Row(int position, int rank, ChangeType changeType, Integer rankDelta, String nickname,
-			Realm realmCode, String stageLabel, long score, Long weekFocusSeconds, boolean isMe, Integer topPercent) {
+			Realm realmCode, RealmTier realmTier, long score, Long weekFocusSeconds, boolean isMe, Integer topPercent) {
 	}
 
 	/** 직전 집계 대비 신규 진입·상승·하락·유지 상태 */
