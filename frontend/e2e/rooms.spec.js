@@ -43,6 +43,7 @@ test('랭킹은 서버 집계 시각과 공동 순위, 순위가 없는 상태�
   await openFromNav(page, '랭킹')
   const dialog = panel(page)
   await expect(dialog.locator('.ranking-updated')).toContainText('12:00 기준')
+  await expect(dialog.locator('.ranking-updated')).not.toContainText('문하생')
   await expect(dialog.locator('.podium-rank')).toHaveText(['1', '1'])
   await expect(dialog.locator('.ranking-mine')).toContainText('NEW')
   await dialog.locator('#ranking-week-tab').click()
