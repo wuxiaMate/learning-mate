@@ -992,11 +992,10 @@ dialog.panel:not(#yard-panel) .panel-content {
   gap: 5px;
   width: 100%;
   min-height: 0;
-  padding: 13px 14px 13px 20px;
+  padding: 13px 14px;
   border: 1px solid color-mix(in srgb, var(--day-accent) 45%, transparent);
   border-radius: 10px;
   background: var(--day-card-background, #f3ead9);
-  box-shadow: inset 7px 0 var(--day-accent);
   color: #39291c;
   text-align: left;
 }
