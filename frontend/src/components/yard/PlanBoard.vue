@@ -110,7 +110,9 @@ watch(
 watch(
   () => yard.panel.open,
   (open) => {
-    if (!open && yard.panel.name === 'schedule' && planDay.value) refresh()
+    if (!open && ['schedule', 'schedule-day'].includes(yard.panel.name) && planDay.value) {
+      refresh()
+    }
   },
 )
 

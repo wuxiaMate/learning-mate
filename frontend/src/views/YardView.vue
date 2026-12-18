@@ -15,6 +15,7 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
+import PlanBoard from '@/components/yard/PlanBoard.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
 import SpiritPet from '@/components/yard/SpiritPet.vue'
@@ -33,7 +34,10 @@ const owner = String(auth.user?.id ?? '')
 journal.load(owner)
 if (!training.session) training.restore(owner)
 
+const BOARD_STORAGE_KEY = 'yard-board-visible'
+
 const yardElement = ref(null)
+const boardVisible = ref(readBoardVisible())
 const navigation = ref(null)
 const sessionBar = ref(null)
 let focusDayTimer
@@ -66,6 +70,33 @@ const hideIncense = computed(
 const yardLabel = computed(() =>
   training.sceneActive ? (training.breathing ? '운기 조식' : '폐관 수련') : '화산문파 수련장',
 )
+
+/**
+ * 수련 현황판 표시 여부 복원
+ * 1. 브라우저 저장소의 마지막 표시 상태 조회
+ * 2. 저장소 접근 실패(비공개 창 등) 시 숨김 상태로 시작
+ */
+function readBoardVisible() {
+  try {
+    return localStorage.getItem(BOARD_STORAGE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 수련 현황판 켜기·끄기
+ * 1. 표시 상태 반전
+ * 2. 다음 방문에도 유지되도록 저장, 저장 실패는 무시
+ */
+function toggleBoard() {
+  boardVisible.value = !boardVisible.value
+  try {
+    localStorage.setItem(BOARD_STORAGE_KEY, boardVisible.value ? 'on' : 'off')
+  } catch {
+    return
+  }
+}
 
 function goalProgress() {
   const session = training.session
@@ -233,6 +264,16 @@ onBeforeUnmount(() => {
     <header class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
       <button
+        class="yard-settings yard-board-toggle"
+        type="button"
+        aria-label="수련 현황"
+        aria-controls="yard-home-board"
+        :aria-pressed="String(boardVisible)"
+        @click="toggleBoard"
+      >
+        <img src="@/assets/icons/alarm_clock.png" alt="" />
+      </button>
+      <button
         class="yard-settings"
         type="button"
         aria-label="설정"
@@ -241,6 +282,10 @@ onBeforeUnmount(() => {
         <img src="@/assets/icons/gear.png" alt="" />
       </button>
     </header>
+
+    <div v-if="!training.sceneActive && boardVisible" id="yard-home-board" class="yard-home-board">
+      <PlanBoard />
+    </div>
 
     <button
       v-if="!training.sceneActive"

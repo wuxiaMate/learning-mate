@@ -798,6 +798,35 @@ dialog.panel:not(#yard-panel) .panel-content {
   border-radius: 12px;
   background: #fffcf28c;
 }
+/* 홈 상단 아이콘으로 켜고 끄는 수련 현황판 */
+.yard .yard-home-board {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--safe-top) + var(--yard-top-height, 78px) + 8px);
+  left: 3.4cqw;
+  right: 3.4cqw;
+  display: flex;
+  max-height: 52cqh;
+}
+.yard-home-board .yard-plan-board {
+  flex: 1;
+  background: #fff5e5f5;
+  box-shadow: 0 8px 22px #0c192870;
+}
+.yard-top .yard-board-toggle {
+  border-radius: 50%;
+}
+.yard-top .yard-board-toggle img {
+  width: 7.6cqw;
+  filter: sepia(0.3) drop-shadow(0 2px 2px #071922);
+}
+.yard-top .yard-board-toggle[aria-pressed='false'] img {
+  opacity: 0.72;
+}
+.yard-top .yard-board-toggle[aria-pressed='true'] {
+  background: radial-gradient(#ffde9e47, #ffde9e14 70%);
+  box-shadow: inset 0 0 0 1px #ffde9e8c;
+}
 .yard-board-heading {
   grid-template-columns: 44px 1fr 44px;
 }

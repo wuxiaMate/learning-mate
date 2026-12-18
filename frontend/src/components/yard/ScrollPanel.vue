@@ -5,7 +5,6 @@ import { sideReferences } from '@/lib/references'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '@/stores/yard'
-import PlanBoard from './PlanBoard.vue'
 import TrainingChoice from '@/components/yard/TrainingChoice.vue'
 import SchedulePanel from '@/components/panels/SchedulePanel.vue'
 import ScheduleDayPanel from '@/components/panels/ScheduleDayPanel.vue'
@@ -108,20 +107,10 @@ const title = computed(() => {
 })
 
 // 내용이 바뀔 때마다 맨 위에서 시작하고, 내용이 정한 곳(data-autofocus)이나 닫기 버튼에 초점을 둬요.
-let boardTrigger
 async function focusContent() {
   await nextTick()
   if (!content.value) return
   content.value.scrollTop = 0
-  if (
-    name.value === 'schedule' &&
-    boardTrigger?.isConnected &&
-    boardTrigger.getClientRects().length
-  ) {
-    boardTrigger.focus()
-    boardTrigger = null
-    return
-  }
   const target = content.value.querySelector('[data-autofocus]') || closeButton.value
   target?.focus({ preventScroll: true })
 }
@@ -132,7 +121,6 @@ watch(
     const element = dialog.value
     if (!element) return
     if (open) {
-      if (document.activeElement?.closest('.yard-plan-board')) boardTrigger = document.activeElement
       if (!element.open) {
         returnFocus = document.activeElement
         element.showModal()
@@ -157,7 +145,6 @@ function onClose() {
   if (!training.session && training.sceneActive) training.sceneActive = false
   const target =
     returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : null
-  boardTrigger = null
   returnFocus = null
   emit('closed', target)
 }
@@ -211,7 +198,6 @@ function onClick(event) {
       </button>
     </header>
     <div ref="content" class="panel-content">
-      <PlanBoard v-show="name === 'schedule'" />
       <component
         :is="component"
         v-if="yard.panel.open && component"
