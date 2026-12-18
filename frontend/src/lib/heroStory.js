@@ -1,7 +1,7 @@
 /**
  * 영웅담 (툰컷 형식 이야기)
  * - 한 장에 그림 칸(cut) 여러 개와 글을 함께 표시
- * - 장마다 열리는 성장 단계(requires)가 있으며 현재 단계 미만이면 잠김
+ * - 장마다 열리는 경지와 세부 단계(requires)가 있으며 현재 단계 미만이면 잠김
  * - 그림은 수련장 풍경을 잘라 쓰는 시안 이미지, 정식 컷 이미지로 교체 예정
  * - {name}은 사용자 무호로 치환
  */
@@ -10,7 +10,7 @@ export const HERO_STORY = [
     id: 'gate',
     chapter: '제1장 · 산문',
     title: '구름 위의 산문',
-    requires: 1,
+    requires: { realm: 'SAMRYU', tier: 'HASU' },
     cuts: [
       { image: 'huashanMainGate', position: '50% 38%', size: 'cover', wide: true },
       { image: 'huashanMainGate', position: '50% 82%', size: '210%', figure: true },
@@ -23,7 +23,7 @@ export const HERO_STORY = [
     id: 'yard',
     chapter: '제1장 · 산문',
     title: '첫 연무장',
-    requires: 1,
+    requires: { realm: 'SAMRYU', tier: 'HASU' },
     cuts: [
       { image: 'trainingYard', position: '40% 60%', size: 'cover', wide: true, figure: true },
       { image: 'trainingYard', position: '12% 20%', size: '260%' },
@@ -39,7 +39,7 @@ export const HERO_STORY = [
     id: 'bow',
     chapter: '제2장 · 기초',
     title: '첫 포권',
-    requires: 1.3,
+    requires: { realm: 'SAMRYU', tier: 'HASU' },
     cuts: [
       { image: 'trainingYard', position: '38% 75%', size: '190%', wide: true, figure: true },
       { image: 'afternoonLight', position: '50% 50%', size: 'cover' },
@@ -52,7 +52,7 @@ export const HERO_STORY = [
     id: 'chamber',
     chapter: '제2장 · 기초',
     title: '폐관실의 등불',
-    requires: 1.6,
+    requires: { realm: 'SAMRYU', tier: 'JUNGSU' },
     cuts: [
       { image: 'chamber', position: '50% 50%', size: 'cover', wide: true },
       { image: 'chamber', position: '30% 60%', size: '200%', figure: true },
@@ -65,7 +65,7 @@ export const HERO_STORY = [
     id: 'waterfall',
     chapter: '제3장 · 단련',
     title: '폭포 아래',
-    requires: 1.9,
+    requires: { realm: 'SAMRYU', tier: 'GOSU' },
     cuts: [
       { image: 'waterfall', position: '50% 40%', size: 'cover', wide: true },
       { image: 'waterfall', position: '60% 80%', size: '200%', figure: true },
@@ -78,7 +78,7 @@ export const HERO_STORY = [
     id: 'promotion',
     chapter: '제3장 · 단련',
     title: '이류의 문턱',
-    requires: 2,
+    requires: { realm: 'IRYU', tier: 'HASU' },
     cuts: [
       { image: 'pavilion', position: '50% 50%', size: 'cover', wide: true },
       { image: 'pavilion', position: '40% 70%', size: '190%', figure: true },
@@ -91,7 +91,7 @@ export const HERO_STORY = [
     id: 'cave',
     chapter: '제4장 · 사생동',
     title: '사생동의 시험',
-    requires: 3,
+    requires: { realm: 'ILRYU', tier: 'HASU' },
     cuts: [
       { image: 'cave', position: '50% 50%', size: 'cover', wide: true },
       { image: 'cave', position: '35% 60%', size: '210%', figure: true },

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { images } from '@/lib/assets'
 import { PANEL_PROPS } from '@/lib/panel'
-import { REALMS, realmMotions, stageLabel } from '@/lib/growth'
+import { REALMS, TIERS, realmMotions } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
@@ -43,10 +43,10 @@ function realmState(index) {
 }
 
 /**
- * 1. 이전 경지 또는 도달한 세부 단계인지 판정
+ * 1. 이전 경지 또는 도달한 세부 단계(하수·중수·고수)인지 판정
  */
-function stepReached(index, step) {
-  return index < stage.value.index || (index === stage.value.index && stage.value.step >= step)
+function tierReached(index, tier) {
+  return index < stage.value.index || (index === stage.value.index && stage.value.tier >= tier)
 }
 </script>
 
@@ -79,14 +79,14 @@ function stepReached(index, step) {
       <div class="growth-current">
         <p class="growth-name">{{ nickname }}</p>
         <h3 id="growth-current">
-          {{ stage.realm.name }} <span>{{ stage.label }}단계</span>
+          {{ stage.realm.name }} <span>{{ stage.label }}</span>
         </h3>
         <progress :value="progress" :max="span"></progress>
         <p class="growth-next">
           내공 {{ stage.power.toLocaleString() }} ·
           <template v-if="stage.next"
-            >다음 <strong>{{ stage.next.label }}단계</strong>까지
-            {{ (stage.next.at - stage.power).toLocaleString() }}</template
+            >다음 <strong>{{ REALMS[stage.next.index].name }} {{ stage.next.label }}</strong
+            >까지 {{ (stage.next.at - stage.power).toLocaleString() }}</template
           >
           <template v-else>최고 단계</template>
         </p>
@@ -96,7 +96,7 @@ function stepReached(index, step) {
     <section class="growth-track" aria-labelledby="growth-track-title">
       <h3 id="growth-track-title">성장 단계</h3>
       <p class="side-note">
-        경지 1~8마다 x.3 · x.6 · x.9 세 단계. 다음 정수 단계에서 외관이 바뀌어요.
+        경지마다 하수 · 중수 · 고수 세 단계. 다음 경지에 오르면 외관이 바뀌어요.
       </p>
       <ol class="growth-realms">
         <li
@@ -108,7 +108,11 @@ function stepReached(index, step) {
           <span class="growth-realm-level">{{ index + 1 }}</span>
           <strong>{{ realm.name }}</strong>
           <span class="growth-steps" aria-hidden="true">
-            <i v-for="step in 3" :key="step" :class="{ reached: stepReached(index, step) }"></i>
+            <i
+              v-for="(tier, tierIndex) in TIERS"
+              :key="tier.code"
+              :class="{ reached: tierReached(index, tierIndex) }"
+            ></i>
           </span>
           <small>{{ realm.required.toLocaleString() }}</small>
         </li>
@@ -142,7 +146,7 @@ function stepReached(index, step) {
         <span aria-hidden="true">?</span>
       </div>
       <p>
-        <strong>{{ stageLabel(stage.index + 1, 0) }} · {{ stage.nextRealm.name }}</strong>
+        <strong>{{ stage.nextRealm.name }}</strong>
         <small>내공 {{ stage.nextRealm.required.toLocaleString() }}에 외관 변화</small>
       </p>
       <button class="quiet-button" type="button" @click="yard.openPanel('story')">

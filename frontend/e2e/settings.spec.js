@@ -197,12 +197,14 @@ test.describe('브라우저가 다른 시간대인 경우', () => {
   })
 })
 
-test('타임랩스 촬영과 내 계정 사이에는 구분선이 하나만 있어요', async ({ page }) => {
+test('설정 화면에는 구분선이 없어요', async ({ page }) => {
   await enterYard(page)
   await openFromNav(page, '설정')
   const dialog = panel(page)
-  const row = dialog.locator('.settings-timelapse .settings-row')
-  await expect(row).toContainText('타임랩스 촬영')
-  await expect(row).toHaveCSS('border-bottom-style', 'none')
-  await expect(dialog.locator('.settings-account')).toHaveCSS('border-top-style', 'solid')
+  await expect(dialog.locator('.settings-timelapse .settings-row')).toContainText('타임랩스 촬영')
+  for (const row of await dialog.locator('.settings-row').all()) {
+    await expect(row).toHaveCSS('border-bottom-style', 'none')
+  }
+  await expect(dialog.locator('.settings-account')).toHaveCSS('border-top-style', 'none')
+  await expect(dialog.locator('.marketing-consent')).toHaveCSS('border-top-style', 'none')
 })

@@ -121,7 +121,7 @@ export async function mockStatisticsApi(page, state, today) {
         score,
         isMe,
         realmCode: index < 3 ? 'CHOJEOLJEONG' : 'SAMRYU',
-        stageLabel: index < 3 ? '5.3' : '1.6',
+        realmTier: index < 3 ? 'HASU' : 'GOSU',
         weekFocusSeconds: 3600 * (index < 10 ? 20 - index : 6),
         changeType: isMe ? 'UP' : 'SAME',
         rankDelta: isMe ? 2 : 0,

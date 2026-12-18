@@ -171,9 +171,10 @@ test('서버 주간 일정에서 순공·수련 상태와 계획 없는 수련�
   const planBlock = dialog.locator('[data-schedule-day="2026-12-02"] [data-journal-plan]')
   await expect(planBlock).toHaveCSS('background-color', 'rgb(75, 93, 151)')
   await expect(planBlock).toHaveText('')
-  await expect(
-    dialog.locator('[data-schedule-day="2026-12-02"] .week-board-unplanned'),
-  ).toHaveCount(2)
+  await expect(planBlock).toHaveCSS('border-radius', '0px')
+  const unplannedBlocks = dialog.locator('[data-schedule-day="2026-12-02"] .week-board-unplanned')
+  await expect(unplannedBlocks).toHaveCount(2)
+  await expect(unplannedBlocks.first()).toHaveCSS('background-color', 'rgb(168, 139, 103)')
 
   await openScheduleDay(page, '2026-12-02')
   const cards = dayCards(page)
@@ -183,6 +184,8 @@ test('서버 주간 일정에서 순공·수련 상태와 계획 없는 수련�
   await expect(cards).toContainText('수련 때문에 밀렸어요')
   await expect(cards).toContainText('계획 없이 한 수련')
   await expect(cards).toContainText('삭제된 계획 · 숨긴 계획')
+  await expect(cards.locator('.day-card').first()).toHaveCSS('box-shadow', 'none')
+  await expect(cards.locator('.day-card-record').first()).toHaveCSS('border-style', 'solid')
   await expect(cards.locator('[data-schedule-edit="server-night"]')).toHaveCSS(
     'background-color',
     'rgb(220, 225, 239)',

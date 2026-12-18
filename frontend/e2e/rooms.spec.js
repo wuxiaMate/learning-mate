@@ -16,7 +16,7 @@ test('랭킹은 서버 집계 시각과 공동 순위, 순위가 없는 상태�
       rankDelta: null,
       nickname: '봄비',
       realmCode: 'SAMRYU',
-      stageLabel: '1.3',
+      realmTier: 'JUNGSU',
       score: 350,
       weekFocusSeconds: 600,
       isMe: true,
@@ -63,7 +63,7 @@ test('한국 시간 월요일에는 전주 랭킹을 표시하지 않아요', as
     changeType: 'NEW',
     nickname: '지난주문하생',
     realmCode: 'SAMRYU',
-    stageLabel: '1',
+    realmTier: 'HASU',
     score: 50,
     weekFocusSeconds: 600,
     isMe: false,
@@ -728,7 +728,7 @@ test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요
   await dialog.locator('#ranking-week-tab').click()
   await expect(dialog.locator('[data-ranking-mine]')).toHaveText('21위')
   await expect(dialog.locator('.ranking-podium li').nth(1)).toContainText('홍매')
-  await expect(dialog.locator('.ranking-podium small').first()).toHaveText('초절정 5.3단계')
+  await expect(dialog.locator('.ranking-podium small').first()).toHaveText('초절정 하수')
   await expect(dialog.locator('.ranking-table tbody')).not.toContainText('–')
 })
 

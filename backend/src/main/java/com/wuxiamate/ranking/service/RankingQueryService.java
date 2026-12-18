@@ -65,14 +65,14 @@ public class RankingQueryService {
 	/**
 	 * 1. 직전 순위에서 현재 순위를 빼 등락 계산, 직전 행이 없으면 신규 진입 처리
 	 * 2. 내 행에만 집계 문하생 수 대비 순위 백분율을 올림해 포함
-	 * 3. 경지 단계와 현재 점수 포함, 이전 주 집계의 주간 순공은 생략
+	 * 3. 경지와 세부 단계(하수·중수·고수), 현재 점수 포함, 이전 주 집계의 주간 순공은 생략
 	 */
 	private Row row(Standing standing, int memberCount, UUID viewer, boolean hasCurrentWeekFocus) {
 		Integer delta = standing.previousRank() == null ? null : standing.previousRank() - standing.rank();
 		boolean isMe = standing.userId().equals(viewer);
 		Integer topPercent = isMe ? (int) Math.ceilDiv(standing.rank() * 100L, memberCount) : null;
 		return new Row(standing.position(), standing.rank(), change(delta), delta, standing.nickname(), standing.realm(),
-				standing.realm().stageLabel(standing.totalInnerPower()), standing.score(),
+				standing.realm().tier(standing.totalInnerPower()), standing.score(),
 				hasCurrentWeekFocus ? standing.weekFocusSeconds() : null,
 				isMe, topPercent);
 	}

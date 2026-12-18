@@ -11,7 +11,7 @@ import {
   startOfWeek,
   zonedDateKey,
 } from '@/lib/dates'
-import { REALMS } from '@/lib/growth'
+import { REALMS, TIERS } from '@/lib/growth'
 import { PANEL_PROPS } from '@/lib/panel'
 
 defineProps(PANEL_PROPS)
@@ -24,6 +24,7 @@ const EMPTY_MESSAGES = {
   AWAITING_NEXT_SNAPSHOT: '다음 집계에서 순위를 확인할 수 있어요.',
 }
 const realmNames = Object.fromEntries(REALMS.map(({ code, name }) => [code, name]))
+const tierNames = Object.fromEntries(TIERS.map(({ code, name }) => [code, name]))
 const tab = ref('total')
 const period = computed(() => tab.value.toUpperCase())
 const weekStart = ref('')
@@ -176,7 +177,7 @@ function change(row) {
         </div>
         <div>
           <dt>경지</dt>
-          <dd>{{ realmNames[mine.realmCode] }} {{ mine.stageLabel }}단계</dd>
+          <dd>{{ realmNames[mine.realmCode] }} {{ tierNames[mine.realmTier] }}</dd>
         </div>
         <div>
           <dt>지난 집계보다</dt>
@@ -197,7 +198,7 @@ function change(row) {
         <span class="podium-figure"><img :src="images.trainee" alt="" /></span>
         <span class="podium-rank">{{ row.rank }}</span>
         <strong>{{ row.nickname }}<small v-if="row.isMe"> (나)</small></strong>
-        <small>{{ realmNames[row.realmCode] }} {{ row.stageLabel }}단계</small>
+        <small>{{ realmNames[row.realmCode] }} {{ tierNames[row.realmTier] }}</small>
         <span class="podium-score">{{ row.score.toLocaleString() }}</span>
         <small>이번 주 순공 {{ weekFocus(row) }}</small>
       </li>
@@ -229,7 +230,7 @@ function change(row) {
               >
             </td>
             <th scope="row">{{ row.nickname }}<small v-if="row.isMe"> (나)</small></th>
-            <td>{{ realmNames[row.realmCode] }} {{ row.stageLabel }}</td>
+            <td>{{ realmNames[row.realmCode] }} {{ tierNames[row.realmTier] }}</td>
             <td>
               <span class="ranking-bar"
                 ><span :style="{ width: (row.score / maxScore) * 100 + '%' }"></span

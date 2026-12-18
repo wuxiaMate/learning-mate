@@ -96,7 +96,7 @@ class RankingApiTest extends FocusDataApiTestSupport {
 		assertThat(board.path("top").get(2).path("rank").asInt()).isEqualTo(3);
 		assertThat(board.path("top").get(2).path("position").asInt()).isEqualTo(3);
 		assertThat(board.path("me").path("position").asInt()).isGreaterThan(10);
-		assertThat(board.path("me").path("stageLabel").asString()).isEqualTo("1.6");
+		assertThat(board.path("me").path("realmTier").asString()).isEqualTo("GOSU");
 		assertThat(board.path("nearMe").size()).isGreaterThan(2);
 		assertThat(board.path("me").path("changeType").asString()).isEqualTo("NEW");
 		assertThat(board.path("me").path("rankDelta").isNull()).isTrue();

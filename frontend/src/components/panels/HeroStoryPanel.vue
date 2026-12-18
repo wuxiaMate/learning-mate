@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { images, staticPlaces } from '@/lib/assets'
-import { REALMS, stepPower } from '@/lib/growth'
+import { REALMS, TIERS, tierPower } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { HERO_STORY } from '@/lib/heroStory'
 import { PANEL_PROPS } from '@/lib/panel'
@@ -46,15 +46,18 @@ function cutStyle(cut) {
   }
 }
 
-/** 1. 장의 필요 단계에서 경지와 세부 단계 분리 후 해당 누적 내공 계산 */
-function requirement(value) {
-  const level = Math.floor(value + 1e-9)
-  const step = Math.round((value - level) / 0.3)
-  const realm = REALMS[level - 1].name
+/**
+ * 장 열림 조건
+ * 1. 필요 경지·세부 단계 코드로 경지 순번과 단계 순번 조회
+ * 2. 해당 단계에 필요한 누적 내공과 경지·단계 이름 반환
+ */
+function requirement({ realm, tier }) {
+  const realmIndex = REALMS.findIndex(({ code }) => code === realm)
+  const tierIndex = TIERS.findIndex(({ code }) => code === tier)
   return {
-    power: stepPower(level - 1, step),
-    label: step ? `${level}.${step * 3}` : String(level),
-    realm,
+    power: tierPower(realmIndex, tierIndex),
+    label: TIERS[tierIndex].name,
+    realm: REALMS[realmIndex].name,
   }
 }
 
@@ -163,11 +166,11 @@ function train() {
       <div class="panel-content">
         <p class="story-lock-title">「{{ locked.page.title }}」</p>
         <p>
-          다음 장은 <strong>{{ locked.need.realm }} {{ locked.need.label }}단계</strong>를 채워야
-          열려요.
+          다음 장은 <strong>{{ locked.need.realm }} {{ locked.need.label }}</strong
+          >에 올라야 열려요.
         </p>
         <p class="story-lock-progress">
-          지금 {{ stage.label }}단계 · 내공
+          지금 {{ stage.realm.name }} {{ stage.label }} · 내공
           {{ (locked.need.power - stage.power).toLocaleString() }} 더 쌓기
         </p>
         <div class="schedule-actions">

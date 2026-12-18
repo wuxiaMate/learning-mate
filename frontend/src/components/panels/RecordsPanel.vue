@@ -79,6 +79,20 @@ const dayRecords = computed(() =>
   dateQuery.data.value?.key === view.value.date ? dateQuery.data.value.records : [],
 )
 
+/**
+ * 하루 순공 색상 단계
+ * 1. 기록이 없으면 단계 없음
+ * 2. 순공 30분 미만 1단계, 1시간 미만 2단계, 2시간 미만 3단계
+ * 3. 2시간 이상 4단계
+ */
+function focusLevel(summary) {
+  if (!summary) return null
+  const minutes = summary.focusSeconds / 60
+  if (minutes < 30) return 1
+  if (minutes < 60) return 2
+  return minutes < 120 ? 3 : 4
+}
+
 const calendar = computed(() => {
   const { from, to } = month.value
   const summaryByDate = new Map(summaries.value.map((day) => [day.date, day]))
@@ -91,15 +105,15 @@ const calendar = computed(() => {
     return {
       day,
       label: String(Number(day.slice(-2))),
-      hasRecord: Boolean(summary),
-      summary,
+      level: focusLevel(summary),
       note,
       aria: longDayFormatter.format(localDate(day)) + note,
       pressed: !view.value.monthAll && day === view.value.date,
       current: day === today.value,
     }
   })
-  return { padding, days }
+  const trailing = (7 - ((padding + days.length) % 7)) % 7
+  return { padding, days, trailing }
 })
 
 function resetExpansion() {
@@ -328,21 +342,20 @@ function toggleSession(index) {
         class="record-month-day"
         type="button"
         :data-record-day="cell.day"
-        :data-has-record="cell.hasRecord ? '' : null"
+        :data-focus-level="cell.level"
         :title="cell.note.slice(2) || null"
         :aria-label="cell.aria"
         :aria-pressed="String(cell.pressed)"
         :aria-current="cell.current ? 'date' : null"
         @click="selectDay(cell.day)"
       >
-        <span>{{ cell.label }}</span>
-        <small v-if="cell.summary" class="record-calendar-total">
-          {{ cell.summary.sessionCount }}회<br />{{
-            formatDuration(cell.summary.focusSeconds * 1000)
-          }}
-        </small>
+        {{ cell.label }}
       </button>
+      <span v-for="pad in calendar.trailing" :key="'trail-' + pad"></span>
     </div>
+    <p class="record-month-legend" aria-hidden="true">
+      적음<span v-for="level in 4" :key="level" :data-focus-level="level"></span>많음
+    </p>
     <button
       ref="monthAllButton"
       class="side-text-button record-month-all"
@@ -495,12 +508,51 @@ function toggleSession(index) {
 </template>
 
 <style scoped>
-.record-calendar-total {
-  display: block;
-  font-size: 0.65rem;
-  line-height: 1.2;
+.record-month-day[data-focus-level='1'],
+.record-month-legend [data-focus-level='1'] {
+  background: #f3dcc9;
 }
-.record-month-day[data-has-record]::after {
-  display: none;
+.record-month-day[data-focus-level='2'],
+.record-month-legend [data-focus-level='2'] {
+  background: #e8b99a;
+}
+.record-month-day[data-focus-level='3'],
+.record-month-legend [data-focus-level='3'] {
+  background: #d68a68;
+}
+.record-month-day[data-focus-level='4'],
+.record-month-legend [data-focus-level='4'] {
+  background: #b8553f;
+}
+.record-month-day[data-focus-level='3'],
+.record-month-day[data-focus-level='4'] {
+  color: #fff5e5;
+}
+.record-month-day[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #873a2e;
+}
+.record-month-day[aria-pressed='true']:not([data-focus-level]) {
+  background: #f6ead6;
+}
+.record-month-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 6px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+.record-month-legend span {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.record-month-legend span:first-child {
+  margin-inline-start: 2px;
+}
+.record-month-legend span:last-of-type {
+  margin-inline-end: 2px;
 }
 </style>

@@ -9,6 +9,17 @@ import { useYardStore } from '@/stores/yard'
 const auth = useAuthStore()
 const yard = useYardStore()
 const nickname = computed(() => auth.user?.nickname || '청연')
+/**
+ * 닉네임 글자 크기 단계
+ * 1. 6자 이상이면 'long': 작은 글자로 두 줄까지 감싸기
+ * 2. 4~5자면 'medium': 한 단계 작은 글자로 한 줄 표시
+ * 3. 그 외 기본 크기
+ */
+const nicknameLength = computed(() => {
+  const length = [...nickname.value].length
+  if (length >= 6) return 'long'
+  return length >= 4 ? 'medium' : null
+})
 const growth = useGrowthStore()
 const training = useTrainingStore()
 const stage = computed(() => growth.stage)
@@ -37,7 +48,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
     <span class="yard-portrait" aria-hidden="true"><img :src="images.trainee" alt="" /></span>
     <span class="yard-character-info">
       <span class="yard-character-identity">
-        <strong>{{ nickname }}</strong
+        <strong :data-length="nicknameLength">{{ nickname }}</strong
         ><span><img src="@/assets/icons/cherry_blossom.png" alt="" />화산문파</span>
       </span>
       <span class="growth-loading" v-if="!growth.summary">{{
@@ -46,7 +57,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
       <span v-else class="growth-meter">
         <span class="yard-rank-line">
           <strong class="yard-rank">{{ stage.realm.name }}</strong>
-          <span class="yard-stage">{{ stage.label }}단계</span>
+          <span class="yard-stage">{{ stage.label }}</span>
         </span>
         <progress
           :value="stage.power"

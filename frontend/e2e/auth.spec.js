@@ -70,7 +70,11 @@ test('처음 로그인하면 약관 동의, 무호, 문파를 정해 들어가�
   await expect(page.getByRole('radio', { name: /무당파/ })).toBeDisabled()
   await expect(page.getByRole('radio', { name: /아미파/ })).toBeDisabled()
   await page.getByRole('button', { name: '가입하고 입장' }).click()
-  await expect(page.locator('.yard-character-identity strong')).toHaveText('운해검객')
+  const yardNickname = page.locator('.yard-character-identity strong')
+  await expect(yardNickname).toHaveText('운해검객')
+  expect(await yardNickname.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+    true,
+  )
 
   expect(api.calls.find((call) => call.type === 'terms').body).toEqual({
     agreements: [

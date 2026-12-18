@@ -20,6 +20,12 @@ test('오늘을 먼저 선택해 회차를 보여 주고 이 달 전체와 서�
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('수련록')
   await expect(dialog.locator('.record-month-label')).toHaveText('2026년 12월')
+  await expect(dialog.locator('.record-month-grid')).toHaveCSS('border-top-style', 'solid')
+  await expect(dialog.locator('[data-record-day="2026-12-09"]')).toHaveCSS(
+    'border-top-style',
+    'solid',
+  )
+  expect((await dialog.locator('.record-month-grid > *').count()) % 7).toBe(0)
   await expect(dialog.locator('[data-record-day="2026-12-02"]')).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -29,7 +35,13 @@ test('오늘을 먼저 선택해 회차를 보여 주고 이 달 전체와 서�
   await dialog.locator('[data-record-month-all]').click()
   await expect(dialog.locator('#record-day-label')).toHaveText('12월 전체')
   await expect(dialog.locator('#record-total')).toHaveText('2시간 54분')
-  await expect(dialog.locator('[data-record-day="2026-12-02"]')).toContainText('2회')
+  const busyDay = dialog.locator('[data-record-day="2026-12-02"]')
+  await expect(busyDay).toHaveText('2')
+  await expect(busyDay).toHaveAttribute('data-focus-level', '3')
+  await expect(busyDay).toHaveAttribute('aria-label', /수련 2회, 순공 1시간 26분/)
+  await expect(dialog.locator('[data-record-day="2026-12-03"]')).not.toHaveAttribute(
+    'data-focus-level',
+  )
   await dialog.locator('[data-record-day="2026-12-02"]').click()
   await expect(dialog.locator('#record-total')).toHaveText('1시간 26분')
   await expect(dialog.locator('.record-entry')).toHaveCount(2)
@@ -50,7 +62,9 @@ test('다른 달의 요약과 기록 없는 날짜를 확인해요', async ({ pa
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '이전 달' }).click()
   await expect(dialog.locator('.record-month-label')).toHaveText('2026년 11월')
-  await expect(dialog.locator('[data-record-day="2026-11-23"]')).toContainText('52분')
+  const recordDay = dialog.locator('[data-record-day="2026-11-23"]')
+  await expect(recordDay).toHaveAttribute('data-focus-level', '2')
+  await expect(recordDay).toHaveAttribute('aria-label', /순공 52분/)
   await expect(dialog.locator('.record-entry')).toHaveCount(0)
   await dialog.locator('[data-record-day="2026-11-24"]').click()
   await expect(dialog.locator('.journal-empty')).toHaveText('이날 남긴 수련 기록이 없어요.')

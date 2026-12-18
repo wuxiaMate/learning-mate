@@ -91,7 +91,6 @@ onMounted(loadConsent)
 <style scoped>
 .marketing-consent {
   margin-top: 12px;
-  border-top: 1px solid var(--line);
 }
 
 input[role='switch'] {

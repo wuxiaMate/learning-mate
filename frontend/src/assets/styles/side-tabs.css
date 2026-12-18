@@ -154,7 +154,6 @@
   gap: 12px;
   min-height: 43px;
   padding: 2px 1px;
-  border-bottom: 1px solid var(--line);
 }
 .settings-row > span:first-child { font-weight: 700; }
 .settings-number { display: inline-flex; align-items: baseline; gap: 6px; color: var(--soft); }
@@ -163,8 +162,7 @@
 .settings-save { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .settings-save .hint { margin: 0 auto 0 0; }
 .settings-save button { min-width: 90px; }
-.settings-account { padding-top: 9px; border-top: 1px solid var(--line); }
-.settings-account .settings-row, .settings-timelapse .settings-row { border-bottom: 0; }
+.settings-account { padding-top: 9px; }
 .settings-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; margin: 0; }
 .settings-identity span { color: var(--soft); font-size: 13px; }
 .account-back { justify-self: start; }
@@ -204,7 +202,7 @@
 .record-month-day {
   position: relative;
   min-height: 32px;
-  padding: 2px 0 6px;
+  padding: 0;
   border: 0;
   border-radius: 3px;
   background: transparent;
