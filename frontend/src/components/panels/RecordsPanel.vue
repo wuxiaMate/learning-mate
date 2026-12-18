@@ -42,7 +42,7 @@ const view = computed(
   () =>
     yard.recordView ?? {
       date: journal.focusToday(),
-      monthAll: true,
+      monthAll: false,
       filters: {},
     },
 )

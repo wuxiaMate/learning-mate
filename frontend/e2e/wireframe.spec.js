@@ -354,7 +354,7 @@ const GROUPS = [
     dir: '05-수련록과-기록-찾기',
     title: '수련록과 기록 찾기',
     scenes: [
-      ['수련록 월간 전체', (page) => nav(page, '수련록')],
+      ['수련록 오늘 선택', (page) => nav(page, '수련록')],
       [
         '수련 회차 펼침',
         async (page) => {

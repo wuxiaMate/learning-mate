@@ -264,7 +264,7 @@ export const useYardStore = defineStore('yard', () => {
         recordView.value = {
           name,
           date: recordDate || journal.focusToday(),
-          monthAll: !recordDate,
+          monthAll: false,
           filters: {},
           searching: name === 'record-search',
           expanded: record === undefined ? undefined : String(record),

@@ -89,5 +89,5 @@ test('기록 예시에서 수련록으로 돌아가요', async ({ page }) => {
   await dialog.locator('.reference-states').getByRole('button', { name: '수련록으로' }).click()
   await expect(panelTitle(page)).toHaveText('수련록')
   await dialog.locator('.reference-states, .record-month').first().waitFor()
-  await expect(dialog.locator('#record-day-label')).toHaveText('12월 전체')
+  await expect(dialog.locator('#record-day-label')).toHaveText('오늘')
 })
