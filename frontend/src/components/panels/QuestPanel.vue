@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="quest-layout side-data">
-    <div class="subject-tabs" role="tablist" aria-label="퀘스트 종류">
+    <div class="feature-tabs" role="tablist" aria-label="퀘스트 종류">
       <button
         id="quest-daily-tab"
         class="side-text-button"
