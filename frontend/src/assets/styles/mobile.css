@@ -807,8 +807,13 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .planner-tools {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 6px;
+}
+.planner-tools button {
+  padding-inline: 4px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 #journal-schedule,
 .schedule-day {
@@ -1147,7 +1152,6 @@ dialog.panel:not(#yard-panel) .panel-content {
   float: none;
 }
 .planner-tools .schedule-agent-button {
-  grid-column: 1/-1;
   width: 100%;
 }
 #yard-panel:is([data-panel='prepare'], [data-panel='breathing']) .prepare-intro::before {
