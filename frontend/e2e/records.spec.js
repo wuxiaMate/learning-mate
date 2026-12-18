@@ -14,15 +14,22 @@ async function openFirstDetail(dialog) {
   return dialog.locator('.record-detail-body')
 }
 
-test('월간 요약을 먼저 조회하고 선택한 날의 회차와 서버 구간을 불러와요', async ({ page }) => {
-  const api = await enterYard(page)
+test('오늘을 먼저 선택해 회차를 보여 주고 이 달 전체와 서버 구간을 불러와요', async ({ page }) => {
+  await enterYard(page)
   await openFromNav(page, '수련록')
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('수련록')
   await expect(dialog.locator('.record-month-label')).toHaveText('2026년 12월')
+  await expect(dialog.locator('[data-record-day="2026-12-02"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(dialog.locator('#record-day-label')).toHaveText('오늘')
+  await expect(dialog.locator('#record-total')).toHaveText('1시간 26분')
+  await dialog.locator('[data-record-month-all]').click()
+  await expect(dialog.locator('#record-day-label')).toHaveText('12월 전체')
   await expect(dialog.locator('#record-total')).toHaveText('2시간 54분')
   await expect(dialog.locator('[data-record-day="2026-12-02"]')).toContainText('2회')
-  expect(api.calls.some(({ type }) => type === 'record-day')).toBe(false)
   await dialog.locator('[data-record-day="2026-12-02"]').click()
   await expect(dialog.locator('#record-total')).toHaveText('1시간 26분')
   await expect(dialog.locator('.record-entry')).toHaveCount(2)

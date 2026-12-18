@@ -9,14 +9,14 @@ import {
 } from './dates'
 
 export const PLAN_COLORS = {
-  RED: { label: '빨강', background: '#f1d9d2' },
-  ORANGE: { label: '주황', background: '#f2dfcb' },
-  YELLOW: { label: '노랑', background: '#f3e8c5' },
-  GREEN: { label: '초록', background: '#e5e8d1' },
-  BLUE: { label: '파랑', background: '#dce7ec' },
-  NAVY: { label: '남색', background: '#dce1ef' },
-  PURPLE: { label: '보라', background: '#ebddeb' },
-  BLACK: { label: '검정', background: '#e7e2da' },
+  RED: { label: '빨강', background: '#f1d9d2', accent: '#c0584a' },
+  ORANGE: { label: '주황', background: '#f2dfcb', accent: '#cf7f3e' },
+  YELLOW: { label: '노랑', background: '#f3e8c5', accent: '#c9a133' },
+  GREEN: { label: '초록', background: '#e5e8d1', accent: '#6f8f4e' },
+  BLUE: { label: '파랑', background: '#dce7ec', accent: '#4f88a6' },
+  NAVY: { label: '남색', background: '#dce1ef', accent: '#4b5d97' },
+  PURPLE: { label: '보라', background: '#ebddeb', accent: '#8f5f92' },
+  BLACK: { label: '검정', background: '#e7e2da', accent: '#5f574d' },
 }
 
 const clock = clockFormatter(SERVICE_TIME_ZONE, true)

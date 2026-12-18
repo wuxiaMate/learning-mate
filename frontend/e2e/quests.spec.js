@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel } from './support.js'
+import { enterYard, openFromNav, panel, showStatusBoard } from './support.js'
 
 test('일일과 주간 완료 수, 모바일 상태, 자정 갱신을 확인해요', async ({ page }) => {
   const api = await enterYard(page, { paused: true })
@@ -7,9 +7,11 @@ test('일일과 주간 완료 수, 모바일 상태, 자정 갱신을 확인해�
   const dialog = panel(page)
   await expect(dialog.locator('.quest-count')).toHaveText('2/4 완료')
   await expect(dialog.locator('li progress')).toHaveCount(4)
+  await expect(dialog.locator('.quest-summary')).not.toContainText('뽑혀요')
   await dialog.locator('#quest-weekly-tab').click()
   await expect(dialog.locator('li progress')).toHaveCount(15)
   await expect(dialog.locator('.quest-summary')).toContainText('5일 남음')
+  await expect(dialog.locator('.quest-summary')).not.toContainText('뽑혀요')
   await expect(dialog.getByText('받음', { exact: true })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(dialog.getByText('진행 중', { exact: true }).first()).toBeVisible()
@@ -76,6 +78,7 @@ test('첫 수령 승급만 알리고 목록 재조회 때는 반복하지 않아
 
 test('수령 후와 새로고침 후 캐릭터 내공이 같아요', async ({ page }) => {
   const api = await enterYard(page)
+  await showStatusBoard(page)
   api.growth.innerPower = 980
   await openFromNav(page, '퀘스트')
   await panel(page).locator('.quest-claim').click()

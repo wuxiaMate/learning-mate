@@ -444,6 +444,7 @@ export async function enterYard(page, { time = NOW, paused = false, ...options }
     // 가상 시계를 수십 분 이동하는 테스트에는 종료되지 않는 브라우저 영상 트랙을 사용한다.
     await page.addInitScript(() => {
       const camera = { kind: 'videoinput', deviceId: 'test-camera', label: '테스트 카메라' }
+      if (!navigator.mediaDevices) return
       const canvases = new Set()
       navigator.mediaDevices.getUserMedia = async () => {
         const canvas = document.createElement('canvas')
@@ -474,25 +475,72 @@ export async function enterYard(page, { time = NOW, paused = false, ...options }
   return api
 }
 
-const NAV_GROUP = {
-  '수련 일정': '수련',
-  '과목 관리': '수련',
-  수련록: '기록',
-  '기록 찾기': '기록',
-  '순공 통계': '통계',
+// 실제 모바일 진입점에서 이동한다. 부속 기능은 상위 화면을 먼저 연다.
+export async function openFromNav(page, label) {
+  const entry =
+    {
+      '수련 일정': '일정',
+      '과목 관리': '일정',
+      수련록: '기록',
+      '기록 찾기': '기록',
+      '순공 통계': '통계',
+      문파: '합동 수련방',
+    }[label] ?? label
+  await page.getByRole('button', { name: entry, exact: true }).click()
+  await expect(panel(page)).toBeVisible()
+  if (['과목 관리', '기록 찾기'].includes(label))
+    await panel(page).getByRole('button', { name: label, exact: true }).click()
 }
 
-/** 왼쪽 탐색에서 기능을 열어요. 접혀 있으면 펼치고, 묶음이 닫혀 있으면 열어요. */
-export async function openFromNav(page, label) {
-  const toggle = page.locator('.side-toggle')
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-  const nav = page.locator('#yard-side')
-  const item = nav.getByRole('button', { name: label, exact: true })
-  if (!(await item.isVisible())) {
-    await nav.locator('summary', { hasText: NAV_GROUP[label] }).click()
+// 홈 상단 아이콘으로 수련 현황판을 켠다.
+export async function showStatusBoard(page) {
+  const toggle = page.getByRole('button', { name: '수련 현황', exact: true })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await expect(page.locator('#yard-home-board .yard-plan-board')).toBeVisible()
+}
+
+// 주간표에서 날짜를 눌러 하루 일정 화면으로 이동한다. 이미 하루 화면이면 주간표로 돌아간 뒤 이동한다.
+export async function openScheduleDay(page, date) {
+  const dialog = panel(page)
+  if (!(await dialog.isVisible())) await openFromNav(page, '수련 일정')
+  if ((await dialog.getAttribute('data-panel')) === 'schedule-day') {
+    await dialog.getByRole('button', { name: '뒤로 가기' }).click()
   }
-  await item.click()
-  await expect(panel(page)).toBeVisible()
+  await dialog.locator(`.week-board-day[data-journal-date="${date}"]`).click()
+  await expect(dialog).toHaveAttribute('data-panel', 'schedule-day')
+}
+
+// 하루 일정 카드 목록
+export function dayCards(page) {
+  return panel(page).locator('#schedule-day .day-cards')
+}
+
+// 하루 일정 화면에서 계획 추가 창을 열고, 시작 시각을 주면 50분 계획으로 채운다.
+export async function addPlanOn(page, date, start) {
+  await openScheduleDay(page, date)
+  await panel(page).getByRole('button', { name: '+ 이 날 계획 추가' }).click()
+  const form = page.locator('#schedule-form')
+  await expect(form).toBeVisible()
+  if (!start) return form
+  const [hour, minute] = start.split(':').map(Number)
+  const end = hour * 60 + minute + 50
+  for (const [label, total] of [
+    ['시작 시각', hour * 60 + minute],
+    ['종료 시각', end % 1440],
+  ]) {
+    const h = Math.floor(total / 60)
+    await form.getByLabel(`${label} 오전·오후`, { exact: true }).selectOption(h < 12 ? 'am' : 'pm')
+    await form
+      .getByLabel(`${label} 시`, { exact: true })
+      .fill(String(h % 12 || 12).padStart(2, '0'))
+    await form.getByLabel(`${label} 분`, { exact: true }).fill(String(total % 60).padStart(2, '0'))
+  }
+  return form
+}
+
+export async function chooseTraining(page, label) {
+  await openFromNav(page, '수련')
+  await panel(page).getByRole('button', { name: label, exact: true }).click()
 }
 
 export function panel(page) {
@@ -528,10 +576,7 @@ export async function selectSubject(page, name, form = panel(page)) {
 /** 수련 준비를 마치고 시작해요. (카메라 켜기 → 장소 → 과목 → 시간) */
 export async function startTraining(page, { kind = 'prepare', place, subject, minutes } = {}) {
   const dialog = panel(page)
-  await page
-    .locator('.training-actions')
-    .getByRole('button', { name: kind === 'prepare' ? '폐관 수련' : '운기 조식' })
-    .click()
+  await chooseTraining(page, kind === 'prepare' ? '폐관 수련' : '운기 조식')
   await dialog.getByRole('button', { name: '다음' }).click()
   await dialog.getByRole('button', { name: '카메라 켜기' }).click()
   await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
@@ -568,4 +613,33 @@ function questPage(periodType, count) {
       status: i === 0 ? 'CLAIMABLE' : i === 1 ? 'CLAIMED' : 'IN_PROGRESS',
     })),
   }
+}
+
+export async function mockExampleRoomDirectory(page) {
+  const exampleRooms = [
+    ['engineer', '정처기 실기 D-11 합숙', 'CERTIFICATE', 18, 11],
+    ['toeic', '새벽 토익 900 문파', 'LANGUAGE', 30, 24],
+    ['civil', '공시 합격 기원 화산방', 'CIVIL_SERVICE', 20, 17],
+    ['ncs', 'NCS 모듈형 하루 2세트', 'NCS_JOB', 12, 8],
+    ['coding', '코테 매일 두 문제', 'CODING', 10, 6],
+    ['reading', '아침 독서 한 시간', 'SELF_GROWTH', 15, 4],
+  ]
+  await page.route(/\/api\/rooms(?:\?|$)/, (route) => {
+    const selected = new URL(route.request().url()).searchParams.get('category')
+    const rooms = exampleRooms
+      .filter(([, , category]) => !selected || category === selected)
+      .map(([id, name, category, capacity, memberCount]) => ({
+        id,
+        name,
+        category,
+        capacity,
+        memberCount,
+        description: '',
+        goalMinutes: 240,
+        studyingCount: 0,
+        passwordProtected: id === 'civil' || id === 'ncs',
+        member: false,
+      }))
+    return route.fulfill({ json: { success: true, data: { rooms, totalCount: rooms.length } } })
+  })
 }

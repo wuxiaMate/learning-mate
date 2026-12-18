@@ -1,17 +1,29 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { NOW, mockApi, openFromNav, panel, selectSubject } from './support.js'
+import {
+  NOW,
+  mockApi,
+  mockExampleRoomDirectory,
+  addPlanOn,
+  chooseTraining,
+  openFromNav,
+  openScheduleDay,
+  panel,
+  selectSubject,
+  showStatusBoard,
+} from './support.js'
 
 /**
  * 와이어프레임 캡처
- * - 실제 Vue 화면을 예시 기록·고정 시계로 1920×1080 캡처해 webp와 목차(index.html)로 저장
- * - 실행: WIREFRAME_DIR=../Wireframe/v0.5 npx playwright test wireframe
+ * - 실제 Vue 화면을 예시 기록·고정 시계로 390×844 캡처해 webp와 목차(index.html)로 저장
+ * - 실행: WIREFRAME_DIR=../Wireframe/v0.6 npx playwright test wireframe
  */
 const OUT = process.env.WIREFRAME_DIR
-const VERSION = process.env.WIREFRAME_VERSION ?? 'v0.5'
+const VERSION = process.env.WIREFRAME_VERSION ?? 'v0.6'
 
 test.skip(!OUT, 'WIREFRAME_DIR가 없으면 와이어프레임 캡처를 건너뛰어요.')
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 test.describe.configure({ mode: 'parallel' })
 
 const SOLAR_DAY = new Date('2026-12-07T13:00:00+09:00')
@@ -27,14 +39,16 @@ const SUBJECTS = [
 ]
 
 const nav = (page, label) => openFromNav(page, label)
-const navLink = async (page, open) => {
-  await page.locator('.side-toggle').click()
-  await page.locator(`#yard-side [data-open="${open}"]`).click()
-  await expect(panel(page)).toBeVisible()
-}
+const navLink = (page, open) =>
+  openFromNav(
+    page,
+    { together: '문파', ranking: '랭킹', story: '영웅담', settings: '설정', quests: '퀘스트' }[
+      open
+    ],
+  )
 
 async function prepare(page, { kind = 'prepare', camera = true, place, subject } = {}) {
-  await page.locator(`.training-actions [data-open="${kind}"]`).click()
+  await chooseTraining(page, kind === 'prepare' ? '폐관 수련' : '운기 조식')
   await page.locator('#yard-panel .prepare-start').click()
   if (camera) {
     await page.locator('#yard-panel [data-setup-camera]').click()
@@ -120,11 +134,68 @@ async function paintSlots(page) {
 }
 
 async function createRoom(page) {
+  const respond = (route, data) => route.fulfill({ json: { success: true, data } })
+  const member = { id: 'me', nickname: '청연', petLook: 'WHITE', version: 0 }
+  let room
+  const entry = () => ({
+    room,
+    member,
+    owned: true,
+    passwordRequired: false,
+    nicknameRule: room.nicknameRule,
+  })
+  await page.route('**/api/rooms', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const { name, category, goalMinutes, capacity, description, nicknameRule } = route
+      .request()
+      .postDataJSON()
+    room = {
+      id: 'host-example',
+      name,
+      category,
+      goalMinutes,
+      capacity,
+      description,
+      nicknameRule,
+      member: true,
+      memberCount: 1,
+      studyingCount: 0,
+    }
+    return respond(route, room)
+  })
+  await page.route('**/api/rooms/host-example/entry', (route) => respond(route, entry()))
+  await page.route('**/api/rooms/host-example/participations', (route) =>
+    respond(route, { participationId: 'session', displayMode: 'PET', entry: entry() }),
+  )
+  await page.route('**/api/rooms/host-example', (route) =>
+    respond(route, {
+      room,
+      hostNickname: member.nickname,
+      studyingCount: 0,
+      achievedCount: 0,
+      roomVersion: 0,
+      seats: [
+        { ...member, me: true, host: true, todaySeconds: 0, state: 'ONLINE', displayMode: 'PET' },
+      ],
+    }),
+  )
+  await page.route('**/api/rooms/host-example/activities**', (route) =>
+    respond(route, { items: [], nextBeforeId: null }),
+  )
+  await page.route('**/api/rooms/host-example/notices', (route) =>
+    respond(route, {
+      ...entry(),
+      notices: [],
+      hostNickname: member.nickname,
+      myMemberId: member.id,
+    }),
+  )
+
   await navLink(page, 'together')
   await panel(page).getByRole('button', { name: '+ 방 만들기' }).click()
   const form = panel(page)
   await form.locator('input[name="name"]').fill('새벽 SQL 오답 노트')
-  await form.locator('select[name="category"]').selectOption('자격증')
+  await form.locator('select[name="category"]').selectOption('CERTIFICATE')
   await form.locator('input[name="capacity"]').fill('20')
   await form.locator('input[name="goalHours"]').fill('5')
   await form.locator('input[name="locked"]').check()
@@ -144,7 +215,10 @@ async function joinEngineer(page, enter) {
   await panel(page).locator('input[name="nickname"]').fill('청연_SQL')
   await panel(page).locator('input[name="status"]').fill('오늘은 SQL 활용 끝내기')
   await panel(page).locator('[data-look="gold"]').click()
-  if (enter) await panel(page).getByRole('button', { name: '입장하기' }).click()
+  if (enter) {
+    await panel(page).getByRole('button', { name: '입장하기' }).click()
+    await expect(panel(page).locator('.room-seat').first()).toBeVisible()
+  }
 }
 
 const GROUPS = [
@@ -153,40 +227,33 @@ const GROUPS = [
     title: '입구와 연무장',
     scenes: [
       ['화산 정문과 로그인', async () => {}, { loggedIn: false }],
-      ['연무장과 수련 현황 (날짜·시각)', async () => {}],
-      ['오늘의 계획', (page) => page.locator('[data-yard-board-step="1"]').click()],
+      ['연무장', async () => {}],
+      ['수련 현황', (page) => showStatusBoard(page)],
+      [
+        '오늘의 계획',
+        async (page) => {
+          await showStatusBoard(page)
+          await page.getByLabel('오늘의 계획 보기').click()
+        },
+      ],
       [
         '다가오는 시험',
         async (page) => {
-          await page.locator('[data-yard-board-step="1"]').click()
-          await page.locator('[data-yard-board-step="1"]').click()
+          await showStatusBoard(page)
+          await page.getByLabel('오늘의 계획 보기').click()
+          await page.getByLabel('다가오는 시험 보기').click()
         },
       ],
-      ['사이드탭 수련', (page) => page.locator('.side-toggle').click()],
-      [
-        '사이드탭 기록',
-        async (page) => {
-          await page.locator('.side-toggle').click()
-          await page.locator('#yard-side summary', { hasText: '기록' }).click()
-        },
-      ],
-      [
-        '사이드탭 통계',
-        async (page) => {
-          await page.locator('.side-toggle').click()
-          await page.locator('#yard-side summary', { hasText: '통계' }).click()
-        },
-      ],
+      ['수련 선택', (page) => nav(page, '수련')],
+      ['하단 메뉴 기록', (page) => nav(page, '수련록')],
+      ['하단 메뉴 통계', (page) => nav(page, '순공 통계')],
     ],
   },
   {
     dir: '02-폐관-수련',
     title: '폐관 수련',
     scenes: [
-      [
-        '폐관 수련 보상 안내',
-        (page) => page.locator('.training-actions [data-open="prepare"]').click(),
-      ],
+      ['폐관 수련 보상 안내', (page) => chooseTraining(page, '폐관 수련')],
       ['카메라를 연결한 수련 환경', (page) => prepare(page)],
       [
         '수련 장소와 과목 및 집중 시간',
@@ -228,7 +295,7 @@ const GROUPS = [
           await startWaterfall(page)
           await page.locator('.session-bar').getByRole('button', { name: '일시정지' }).click()
           await page.locator('.session-bar').getByRole('button', { name: '연무장' }).click()
-          await page.locator('.training-actions [data-open="prepare"]').click()
+          await chooseTraining(page, '폐관 수련')
         },
       ],
     ],
@@ -237,10 +304,7 @@ const GROUPS = [
     dir: '03-운기-조식',
     title: '운기 조식',
     scenes: [
-      [
-        '운기 조식 보상 안내',
-        (page) => page.locator('.training-actions [data-open="breathing"]').click(),
-      ],
+      ['운기 조식 보상 안내', (page) => chooseTraining(page, '운기 조식')],
       [
         '운기 조식 수련 환경',
         (page) => prepare(page, { kind: 'breathing', place: 'plum', subject: '자유 수련' }),
@@ -260,17 +324,12 @@ const GROUPS = [
     title: '수련 일정과 과목',
     scenes: [
       ['주간 수련 일정', (page) => nav(page, '수련 일정')],
-      [
-        '빈 시간을 눌러 계획 추가 창',
-        async (page) => {
-          await nav(page, '수련 일정')
-          await page.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
-        },
-      ],
+      ['날짜를 눌러 하루 일정', (page) => openScheduleDay(page, '2026-12-02')],
+      ['하루 일정에서 계획 추가 창', (page) => addPlanOn(page, '2026-12-02', '15:00')],
       [
         '계획을 눌러 수정 창',
         async (page) => {
-          await nav(page, '수련 일정')
+          await openScheduleDay(page, '2026-12-02')
           await page.locator('[data-schedule-edit="db"]').click()
         },
       ],
@@ -295,7 +354,7 @@ const GROUPS = [
     dir: '05-수련록과-기록-찾기',
     title: '수련록과 기록 찾기',
     scenes: [
-      ['수련록 월간 전체', (page) => nav(page, '수련록')],
+      ['수련록 오늘 선택', (page) => nav(page, '수련록')],
       [
         '수련 회차 펼침',
         async (page) => {
@@ -372,8 +431,8 @@ const GROUPS = [
     dir: '09-24절기-수련-이벤트',
     title: '[추가] 24절기 수련 이벤트',
     scenes: [
-      ['평일 수련 현황 (날짜·시각 표시)', async () => {}],
-      ['절기 날 수련 현황 (대설)', async () => {}, { time: SOLAR_DAY }],
+      ['평일 수련 현황 (날짜·시각 표시)', (page) => showStatusBoard(page)],
+      ['절기 날 수련 현황 (대설)', (page) => showStatusBoard(page), { time: SOLAR_DAY }],
       [
         '절기 날 영물의 안내',
         (page) => askPet(page, '오늘 절기 이벤트 있어?'),
@@ -427,10 +486,9 @@ const GROUPS = [
     title: '[추가] 영웅담 (툰컷)',
     scenes: [
       [
-        '사이드탭 영웅담',
+        '하단 메뉴 영웅담',
         async (page) => {
-          await page.locator('.side-toggle').click()
-          await page.locator('#yard-side [data-open="story"]').hover()
+          await page.locator('.yard-navigation [data-open="story"]').hover()
         },
       ],
       ['지금 읽을 수 있는 장', (page) => navLink(page, 'story')],
@@ -534,7 +592,7 @@ const GROUPS = [
         '방장 공지 작성',
         async (page) => {
           await createRoom(page)
-          await panel(page).getByRole('button', { name: '방 만들기' }).click()
+          await panel(page).getByRole('button', { name: '방 만들기', exact: true }).click()
           await panel(page).getByRole('button', { name: '입장하기' }).click()
           await panel(page).locator('.room-notice-bar').click()
           await panel(page)
@@ -551,10 +609,9 @@ const GROUPS = [
     title: '[추가] 화산파 랭킹',
     scenes: [
       [
-        '사이드탭 랭킹',
+        '하단 메뉴 랭킹',
         async (page) => {
-          await page.locator('.side-toggle').click()
-          await page.locator('#yard-side [data-open="ranking"]').hover()
+          await page.locator('.yard-navigation [data-open="ranking"]').hover()
         },
       ],
       ['누적 내공 랭킹', (page) => navLink(page, 'ranking')],
@@ -599,6 +656,14 @@ async function capture(page, path, { keepPointer = false } = {}) {
   await page.waitForLoadState('networkidle')
   if (!keepPointer) await page.mouse.move(1919, 1079)
   await page.waitForTimeout(250)
+  const overflow = await page
+    .locator('html, .app-frame, dialog[open], dialog[open] > .panel-content')
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => el.className || el.tagName),
+    )
+  expect(overflow, '화면 가로 넘침').toEqual([])
   const png = await page.screenshot()
   const webp = await page.evaluate(async (base64) => {
     const blob = await (await fetch('data:image/png;base64,' + base64)).blob()
@@ -619,6 +684,7 @@ async function capture(page, path, { keepPointer = false } = {}) {
 const total = GROUPS.reduce((sum, group) => sum + group.scenes.length, 0)
 
 function indexHtml() {
+  const frontend = relative(OUT, process.cwd()).split(sep).join('/') || '.'
   const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   const toc = GROUPS.map(
     (group, index) => `<a href="#group-${index + 1}">${escape(group.title)}</a>`,
@@ -627,16 +693,16 @@ function indexHtml() {
     const shots = group.scenes
       .map(([title], position) => {
         const src = `${group.dir}/${fileName(position, title)}`
-        return `<a class="shot" href="${src}" data-group="${escape(group.title)}"><img width="1920" height="1080" loading="lazy" src="${src}" alt="${escape(title)}"><span>${escape(title)}</span></a>`
+        return `<a class="shot" href="${src}" data-group="${escape(group.title)}"><img width="390" height="844" loading="lazy" src="${src}" alt="${escape(title)}"><span>${escape(title)}</span></a>`
       })
       .join('\n')
     const added = group.title.startsWith('[추가]') ? ' class="added"' : ''
     return `<section id="group-${index + 1}"${added}><h2>${escape(group.title)}</h2><div class="shots">${shots}</div></section>`
   }).join('\n')
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>화산문파 PC 수련장 ${VERSION} 와이어프레임</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>화산문파 모바일 수련장 ${VERSION} 와이어프레임</title>
 <style>
-@font-face{font-family:Yeossi;src:url(../../frontend/src/assets/fonts/yeossi-regular.ttf)}
+@font-face{font-family:Yeossi;src:url(${frontend}/src/assets/fonts/yeossi-regular.ttf)}
 *{box-sizing:border-box}body{margin:0;background:#171f20;color:#f3e8d3;font:16px/1.5 Yeossi,serif;word-break:keep-all}
 main{max-width:1560px;margin:auto;padding:48px 52px 72px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap}
@@ -665,8 +731,8 @@ section.added h2{color:#f0a48f}
 .viewer-hint{position:absolute;bottom:22px;left:50%;translate:-50% 0;padding:3px 12px;border-radius:12px;background:rgb(23 31 32 / 80%);color:#d0c3af;font-size:13px}
 @media (max-width:900px){.viewer-stage{padding:10px}.viewer-stage img{max-width:calc(100vw - 20px)}.viewer-prev,.viewer-next{top:auto;bottom:14px;translate:0}.viewer-hint{display:none}}
 </style></head><body><main>
-<header><div><h1>화산문파 PC 수련장 ${VERSION}</h1><p>실행 화면 ${total}장 (1920 × 1080). 현재 Vue 프론트 기준으로 다시 찍었고, [추가] 묶음은 추가 기능 제안서 화면입니다. 예시 기록·테스트 카메라·예시 API 응답을 사용했습니다.</p></div>
-<a href="../../frontend/README.md">Vue 구현 보기</a></header><nav aria-label="화면 목차">${toc}</nav>
+<header><div><h1>화산문파 모바일 수련장 ${VERSION}</h1><p>실행 화면 ${total}장 (390 × 844). 현재 Vue 프론트 기준으로 다시 찍었고, [추가] 묶음은 추가 기능 제안서 화면입니다. 예시 기록·테스트 카메라·예시 API 응답을 사용했습니다.</p></div>
+<a href="${frontend}/README.md">Vue 구현 보기</a></header><nav aria-label="화면 목차">${toc}</nav>
 ${sections}
 </main>
 <dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
@@ -740,12 +806,13 @@ for (const group of GROUPS) {
     test(`${group.dir} ${title}`, async ({ page }) => {
       mkdirSync(join(OUT, group.dir), { recursive: true })
       await open(page, options)
+      if (group.dir.startsWith('15-')) await mockExampleRoomDirectory(page)
       if (!options.loggedIn && options.loggedIn !== undefined) {
         await expect(page.getByRole('heading', { name: '화산에 들다' })).toBeVisible()
       }
       await scene(page)
       const hover =
-        /버튼|열기|사이드탭 영웅담|사이드탭 랭킹|시험 정보 찾기/.test(title) &&
+        /버튼|열기|하단 메뉴 영웅담|하단 메뉴 랭킹|시험 정보 찾기/.test(title) &&
         !/질문|바로가기/.test(title)
       if (!hover) await page.evaluate(() => document.activeElement?.blur())
       await capture(page, join(OUT, group.dir, fileName(position, title)), { keepPointer: hover })

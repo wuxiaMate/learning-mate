@@ -205,7 +205,7 @@ describe('두루마리 열기', () => {
   it('수련록 보기 상태는 다른 화면에 다녀와도 이어져요', () => {
     const yard = useYardStore()
     yard.openPanel('records')
-    expect(yard.recordView).toMatchObject({ name: 'records', date: '2026-12-02', monthAll: true })
+    expect(yard.recordView).toMatchObject({ name: 'records', date: '2026-12-02', monthAll: false })
     yard.recordView.date = '2026-12-01'
     yard.recordView.monthAll = false
     yard.recordView.expanded = '2'

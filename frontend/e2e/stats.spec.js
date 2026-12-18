@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, openFromNav, panel, panelTitle, showStatusBoard } from './support.js'
 
 /** 1. 서버의 오늘 순공과 목표 초를 기준으로 연무장 시간·달성 상태·달성률 표시 확인 */
 test('연무장 오늘 수련 현황은 서버의 순공과 목표 달성률을 표시해요', async ({ page }) => {
@@ -20,6 +20,7 @@ test('연무장 오늘 수련 현황은 서버의 순공과 목표 달성률을 
     }),
   )
   await page.reload()
+  await showStatusBoard(page)
   await expect(page.locator('#status-today-duration')).toHaveText('2시간 30분')
   await expect(page.locator('#status-goal-notice')).toHaveText('오늘 목표 달성')
   await expect(page.locator('.status-goal-percent')).toHaveText('125%')
@@ -80,6 +81,7 @@ test('주간 통계: 요일별 막대와 하루 목표선, 날짜를 눌러 과�
   await expect(panelTitle(page)).toHaveText('순공 통계')
   await expect(dialog.locator('.stats-span')).toHaveText('11월 30일 ~ 12월 6일')
   await expect(dialog.locator('.stats-total strong')).toHaveText('2시간 54분')
+  await expect(dialog.locator('.stats-total')).toHaveText('2시간 54분')
   await expect(dialog.locator('[data-stats-period="week"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.locator('#stats-chart-title')).toHaveText('요일별 순공')
   await expect(dialog.locator('.stats-goal-note')).toHaveText('하루 목표 2시간')

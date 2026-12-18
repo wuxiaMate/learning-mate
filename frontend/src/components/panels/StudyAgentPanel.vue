@@ -34,6 +34,7 @@ const answers = reactive({
 })
 const slots = ref(new Set())
 let painting = null
+let touchInput = false
 
 const field = computed(() => AGENT_FIELDS.find((item) => item.id === answers.field))
 const targetLabel = computed(() =>
@@ -76,11 +77,13 @@ function setSlot(key, on) {
  * 2. 누른 채 다른 칸으로 옮기면 같은 모드로 이어서 적용
  */
 function startPaint(key, event) {
-  if (event.button !== 0) return
+  touchInput = event.pointerType === 'touch'
+  if (event.button !== 0 || touchInput) return
   event.preventDefault()
   painting = !slots.value.has(key)
   setSlot(key, painting)
-  window.addEventListener('pointerup', stopPaint, { once: true })
+  window.addEventListener('pointerup', stopPaint)
+  window.addEventListener('pointercancel', stopPaint)
 }
 
 function paint(key) {
@@ -88,14 +91,18 @@ function paint(key) {
 }
 
 function stopPaint() {
+  window.removeEventListener('pointerup', stopPaint)
+  window.removeEventListener('pointercancel', stopPaint)
   painting = null
 }
 
-function toggleByKey(key) {
+// 마우스 드래그는 pointerdown에서 처리하고 터치와 키보드는 click에서 처리한다.
+function toggleOnClick(key, event) {
+  if (event.detail && !touchInput) return
   setSlot(key, !slots.value.has(key))
 }
 
-onBeforeUnmount(() => window.removeEventListener('pointerup', stopPaint))
+onBeforeUnmount(stopPaint)
 
 function dayText(item) {
   return `${dayFormatter.format(localDate(item.date))} (${WEEKDAYS[item.weekday]})`
@@ -185,7 +192,7 @@ function restart() {
 
       <div v-else-if="step === 2" class="agent-timetable">
         <p class="agent-timetable-note">
-          칸을 누르거나 누른 채 끌어서 수련할 시간을 칠해요. 칠한 칸이 요일·시각·투자 시간이 돼요.
+          수련할 시간을 한 칸씩 눌러 선택하세요. 마우스는 여러 칸을 끌어 선택할 수 있어요.
         </p>
         <div class="agent-timetable-scroll">
           <table class="agent-grid" aria-label="주간 수련 가능 시간">
@@ -207,8 +214,7 @@ function restart() {
                     :aria-label="`${day}요일 ${hour}시`"
                     @pointerdown="startPaint(slotKey(weekday, hour), $event)"
                     @pointerenter="paint(slotKey(weekday, hour))"
-                    @keydown.enter.prevent="toggleByKey(slotKey(weekday, hour))"
-                    @keydown.space.prevent="toggleByKey(slotKey(weekday, hour))"
+                    @click="toggleOnClick(slotKey(weekday, hour), $event)"
                   ></button>
                 </td>
               </tr>

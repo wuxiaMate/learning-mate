@@ -14,8 +14,7 @@ test('실제 세션으로 연무장에 들어가고, 로그아웃하면 세션�
   await expect(page.locator('main.yard')).toBeVisible()
   await expect(page.locator('.yard-character-identity strong')).toHaveText(user.nickname)
 
-  await page.locator('.side-toggle').click()
-  await page.locator('#yard-side').getByRole('button', { name: '설정' }).click()
+  await page.getByRole('button', { name: '설정' }).click()
   await expect(page.locator('.settings-identity strong')).toHaveText(user.nickname)
   await page.locator('#yard-panel').getByRole('button', { name: '로그아웃' }).click()
   await page

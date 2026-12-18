@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, openFromNav, panel, panelTitle, showStatusBoard } from './support.js'
 
 test('마케팅 수신을 켜고 끄면 저장되고 설정에 다시 들어와도 유지돼요', async ({ page }) => {
   const api = await enterYard(page)
@@ -37,7 +37,8 @@ test('마케팅 약관이 바뀌면 선택을 복원하고 새 약관으로 다�
     },
     { times: 1 },
   )
-  await control.check()
+  // 거절되면 즉시 체크가 풀리므로 클릭 후 오류와 복원 상태를 확인한다.
+  await control.click()
   await expect(
     panel(page).getByText('약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요.'),
   ).toBeVisible()
@@ -140,6 +141,7 @@ test('중복 확인 결과와 저장 중 발생한 무호 충돌을 안내해요
 
 test('하루 목표를 바꾸면 현황과 통계에 반영되고, 다시 들어와도 남아 있어요', async ({ page }) => {
   const api = await enterYard(page)
+  await showStatusBoard(page)
   await openFromNav(page, '설정')
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('설정')
@@ -189,7 +191,18 @@ test.describe('브라우저가 다른 시간대인 경우', () => {
 
   test('한국 날짜로 오늘 순공을 집계해요', async ({ page }) => {
     await enterYard(page)
+    await showStatusBoard(page)
     await expect(page.locator('#status-today-duration')).toHaveText('1시간 26분')
     await expect(page.locator('#status-goal-notice')).toHaveText('목표까지 34분')
   })
+})
+
+test('타임랩스 촬영과 내 계정 사이에는 구분선이 하나만 있어요', async ({ page }) => {
+  await enterYard(page)
+  await openFromNav(page, '설정')
+  const dialog = panel(page)
+  const row = dialog.locator('.settings-timelapse .settings-row')
+  await expect(row).toContainText('타임랩스 촬영')
+  await expect(row).toHaveCSS('border-bottom-style', 'none')
+  await expect(dialog.locator('.settings-account')).toHaveCSS('border-top-style', 'solid')
 })

@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import {
+  chooseTraining,
+  enterYard,
+  openFromNav,
+  panel,
+  panelTitle,
+  showStatusBoard,
+} from './support.js'
 
 test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식 버튼', async ({ page }) => {
   await enterYard(page)
@@ -10,6 +17,7 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
   await expect(status.locator('.yard-rank')).toHaveText('삼류')
   await expect(status.locator('.yard-rank-note')).toHaveText('이류까지 내공 320')
 
+  await showStatusBoard(page)
   const board = page.locator('.yard-plan-board')
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
   await expect(board.locator('#status-today-duration')).toHaveText('1시간 26분')
@@ -20,6 +28,7 @@ test('연무장: 무인 상태판과 수련 현황, 폐관 수련·운기 조식
     String(86 * 60000),
   )
 
+  await openFromNav(page, '수련')
   await expect(page.getByRole('button', { name: '폐관 수련' })).toBeVisible()
   await expect(page.getByRole('button', { name: '운기 조식' })).toBeVisible()
 })
@@ -34,6 +43,7 @@ test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 보�
   })
   api.plans.find((plan) => plan.id === 'db').actualFocusSeconds = 1200
   api.plans.reverse()
+  await showStatusBoard(page)
   const board = page.locator('.yard-plan-board')
   const previous = board.locator('[data-yard-board-step="-1"]')
   const next = board.locator('[data-yard-board-step="1"]')
@@ -72,6 +82,33 @@ test('현황판에서 끝나지 않은 오늘의 계획을 시간순으로 보�
   await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
 })
 
+test('홈 상단 아이콘으로 수련 현황판을 켜고 끄며, 새로고침해도 상태를 유지해요', async ({
+  page,
+}) => {
+  await enterYard(page)
+  const toggle = page.getByRole('button', { name: '수련 현황', exact: true })
+  const board = page.locator('#yard-home-board')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(board).toHaveCount(0)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(board.locator('#yard-board-title')).toHaveText('수련 현황')
+  await page.reload()
+  await expect(board.locator('#status-today-duration')).toHaveText('1시간 26분')
+
+  await openFromNav(page, '수련 일정')
+  await expect(panel(page).locator('.yard-plan-board')).toHaveCount(0)
+  await panel(page).getByRole('button', { name: '창 닫기' }).click()
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(board).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('main.yard')).toBeVisible()
+  await expect(board).toHaveCount(0)
+})
+
 test.describe('브라우저 시간대가 한국과 다른 경우', () => {
   test.use({ timezoneId: 'America/Los_Angeles' })
 
@@ -81,6 +118,7 @@ test.describe('브라우저 시간대가 한국과 다른 경우', () => {
       paused: true,
       exams: [{ id: 'today', name: '수학 시험', examDate: '2026-12-02', subjectIds: [] }],
     })
+    await showStatusBoard(page)
     await page.getByRole('button', { name: '오늘의 계획 보기' }).click()
     await page.getByRole('button', { name: '다가오는 시험 보기' }).click()
     const list = page.locator('#yard-board-exams')
@@ -93,7 +131,7 @@ test.describe('브라우저 시간대가 한국과 다른 경우', () => {
 
 test('폐관 수련 준비에서 계획 연결을 선택하거나 해제해요', async ({ page }) => {
   await enterYard(page)
-  await page.locator('.training-actions').getByRole('button', { name: '폐관 수련' }).click()
+  await chooseTraining(page, '폐관 수련')
   const dialog = panel(page)
   await dialog.getByRole('button', { name: '다음' }).click()
   const plan = dialog.getByLabel('연결할 계획')
@@ -109,55 +147,48 @@ test('폐관 수련 준비에서 계획 연결을 선택하거나 해제해요',
   await expect(dialog.getByLabel('집중 시간 (분)')).toHaveValue('50')
 })
 
-test('왼쪽 탐색은 접혀 시작하고, 묶음은 하나씩 펼치며, 키보드로 오가요', async ({ page }) => {
+test('하단 7개 메뉴를 손가락과 방향키로 이동하고 선택창을 닫는다', async ({ page }) => {
   await enterYard(page)
-  const toggle = page.locator('.side-toggle')
-  const nav = page.locator('#yard-side')
-  await expect(nav).toBeHidden()
-  await expect(toggle).toHaveAttribute('aria-label', '수련 기능 펼치기')
-
-  await toggle.click()
-  await expect(nav).toBeVisible()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(nav.locator('summary', { hasText: '수련' })).toBeFocused()
-  await expect(nav.getByRole('button', { name: '수련 일정' })).toBeVisible()
-
-  await nav.locator('summary', { hasText: '기록' }).click()
-  await expect(nav.getByRole('button', { name: '수련록' })).toBeVisible()
-  await expect(nav.getByRole('button', { name: '수련 일정' })).toBeHidden()
-
-  await nav.locator('summary', { hasText: '기록' }).focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(nav.getByRole('button', { name: '수련록' })).toBeFocused()
+  const nav = page.locator('.yard-navigation')
+  await expect(nav.locator('button')).toHaveText([
+    '일정',
+    '기록',
+    '통계',
+    '수련',
+    '퀘스트',
+    '랭킹',
+    '영웅담',
+  ])
+  const train = nav.getByRole('button', { name: '수련', exact: true })
+  await train.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(nav.getByText('퀘스트')).toBeFocused()
   await page.keyboard.press('End')
-  await expect(nav.getByRole('button', { name: '설정' })).toBeFocused()
+  await expect(nav.getByText('영웅담')).toBeFocused()
   await page.keyboard.press('Home')
-  await expect(nav.locator('summary', { hasText: '수련' })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(nav).toBeHidden()
-  await expect(toggle).toBeFocused()
+  await expect(nav.getByText('일정')).toBeFocused()
+  await train.click()
+  await expect(train).toHaveAttribute('aria-current', 'page')
+  await expect(panel(page).locator('.close-button')).toBeFocused()
+  await page.mouse.click(10, 10)
+  await expect(panel(page)).toBeHidden()
+  await expect(train).toBeFocused()
 })
 
-test('두루마리는 바깥을 누르거나 Esc로 닫고, 연 자리로 초점이 돌아와요', async ({ page }) => {
+test('이전 화면, 창 닫기, Esc, 브라우저 뒤로가기로 초점을 되돌린다', async ({ page }) => {
   await enterYard(page)
   await openFromNav(page, '순공 통계')
   await expect(panelTitle(page)).toHaveText('순공 통계')
-  await expect(
-    page.locator('#yard-side').getByRole('button', { name: '순공 통계' }),
-  ).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.close-button')).toBeFocused()
-  await page.mouse.click(10, 10)
-  await expect(panel(page)).toBeHidden()
-  await expect(page.locator('#yard-side').getByRole('button', { name: '순공 통계' })).toBeFocused()
-
-  await page.locator('#yard-side').getByRole('button', { name: '문파' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.yard-navigation [data-open="stats"]')).toBeFocused()
+  await openFromNav(page, '문파')
   await expect(panelTitle(page)).toHaveText('문파')
   await page.keyboard.press('Escape')
-  await expect(panel(page)).toBeHidden()
-  await expect(page.locator('#yard-side').getByRole('button', { name: '문파' })).toBeFocused()
-
-  await page.getByRole('button', { name: '운기 조식' }).click()
+  await expect(page.locator('.room-sign')).toBeFocused()
+  await chooseTraining(page, '운기 조식')
   await expect(panelTitle(page)).toHaveText('운기 조식')
+  await page.goBack()
+  await expect(panelTitle(page)).toHaveText('수련 선택')
   await panel(page).getByRole('button', { name: '창 닫기' }).click()
-  await expect(page.getByRole('button', { name: '운기 조식' })).toBeFocused()
+  await expect(page.locator('.yard-navigation [data-open="training"]')).toBeFocused()
 })

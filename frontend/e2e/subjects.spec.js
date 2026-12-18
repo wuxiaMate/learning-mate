@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle, selectSubject } from './support.js'
+import {
+  addPlanOn,
+  dayCards,
+  enterYard,
+  openFromNav,
+  panel,
+  panelTitle,
+  selectSubject,
+} from './support.js'
 
 function success(data) {
   return { json: { success: true, data, error: null } }
@@ -12,10 +20,7 @@ test('계획 편집에서 내 과목을 검색하고 결과가 없으면 등록�
       { id: 'english', name: '영어 문법', colorKey: 'SAND', sortOrder: 1 },
     ],
   })
-  await openFromNav(page, '수련 일정')
-  const dialog = panel(page)
-  await dialog.locator('[data-schedule-add="2026-12-02"][data-time="15:00"]').click()
-  const form = dialog.locator('#schedule-form')
+  const form = await addPlanOn(page, '2026-12-02', '15:00')
   await form.locator('input[name="name"]').fill('오후 공부')
   const search = form.getByRole('combobox', { name: '과목', exact: true })
   await search.fill('베이스')
@@ -43,7 +48,7 @@ test('계획 편집에서 내 과목을 검색하고 결과가 없으면 등록�
   const subject = api.subjects.find(({ name }) => name === '네트워크')
   expect(subject?.colorKey).toBe('CRIMSON')
   await form.getByRole('button', { name: '저장' }).click()
-  await expect(dialog.locator('#journal-schedule-list')).toContainText('네트워크')
+  await expect(dayCards(page)).toContainText('네트워크')
   expect(api.plans.find(({ title }) => title === '오후 공부').subjectId).toBe(subject.id)
 })
 

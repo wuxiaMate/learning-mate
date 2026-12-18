@@ -19,7 +19,7 @@ function change(event) {
 </script>
 
 <template>
-  <section class="settings-group" aria-labelledby="settings-timelapse-title">
+  <section class="settings-group settings-timelapse" aria-labelledby="settings-timelapse-title">
     <h3 id="settings-timelapse-title">타임랩스</h3>
     <label class="settings-row">
       <span>타임랩스 촬영</span>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterYard, openFromNav, panel, panelTitle } from './support.js'
+import { enterYard, mockExampleRoomDirectory, openFromNav, panel, panelTitle } from './support.js'
 
 /**
  * 1. 공동 순위와 집계 시각이 포함된 누적 응답으로 단상·내 순위 표시 확인
@@ -43,6 +43,7 @@ test('랭킹은 서버 집계 시각과 공동 순위, 순위가 없는 상태�
   await openFromNav(page, '랭킹')
   const dialog = panel(page)
   await expect(dialog.locator('.ranking-updated')).toContainText('12:00 기준')
+  await expect(dialog.locator('.ranking-updated')).toHaveText('12.2 (수) 12:00 기준')
   await expect(dialog.locator('.podium-rank')).toHaveText(['1', '1'])
   await expect(dialog.locator('.ranking-mine')).toContainText('NEW')
   await dialog.locator('#ranking-week-tab').click()
@@ -93,35 +94,6 @@ test('한국 시간 월요일에는 전주 랭킹을 표시하지 않아요', as
   await page.clock.fastForward(31_000)
   await expect(dialog.getByText(member.nickname)).toHaveCount(0)
 })
-
-async function mockExampleRoomDirectory(page) {
-  const exampleRooms = [
-    ['engineer', '정처기 실기 D-11 합숙', 'CERTIFICATE', 18, 11],
-    ['toeic', '새벽 토익 900 문파', 'LANGUAGE', 30, 24],
-    ['civil', '공시 합격 기원 화산방', 'CIVIL_SERVICE', 20, 17],
-    ['ncs', 'NCS 모듈형 하루 2세트', 'NCS_JOB', 12, 8],
-    ['coding', '코테 매일 두 문제', 'CODING', 10, 6],
-    ['reading', '아침 독서 한 시간', 'SELF_GROWTH', 15, 4],
-  ]
-  await page.route('**/api/rooms**', (route) => {
-    const selected = new URL(route.request().url()).searchParams.get('category')
-    const rooms = exampleRooms
-      .filter(([, , category]) => !selected || category === selected)
-      .map(([id, name, category, capacity, memberCount]) => ({
-        id,
-        name,
-        category,
-        capacity,
-        memberCount,
-        description: '',
-        goalMinutes: 240,
-        studyingCount: 0,
-        passwordProtected: id === 'civil' || id === 'ncs',
-        member: false,
-      }))
-    return route.fulfill({ json: { success: true, data: { rooms, totalCount: rooms.length } } })
-  })
-}
 
 test('서버의 카테고리별 방 목록과 정원 마감을 표시해요', async ({ page }) => {
   await enterYard(page)
@@ -750,11 +722,35 @@ test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('화산파 랭킹')
   await expect(dialog.locator('[data-ranking-mine]')).toHaveText('47위')
+  await expect(dialog.locator('.ranking-mine')).not.toContainText('화산파 안 내 순위')
   await expect(dialog.locator('.ranking-me')).toContainText('청연 (나)')
   await expect(dialog.locator('.ranking-me')).toContainText('680')
   await dialog.locator('#ranking-week-tab').click()
   await expect(dialog.locator('[data-ranking-mine]')).toHaveText('21위')
   await expect(dialog.locator('.ranking-podium li').nth(1)).toContainText('홍매')
+  await expect(dialog.locator('.ranking-podium small').first()).toHaveText('초절정 5.3단계')
+  await expect(dialog.locator('.ranking-table tbody')).not.toContainText('–')
+})
+
+test('랭킹 안내 문구는 스크롤과 관계없이 화면 맨 아래에 고정된다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterYard(page)
+  await openFromNav(page, '랭킹')
+  const dialog = panel(page)
+  const hint = dialog.locator('.ranking-hint')
+  await expect(hint).toHaveText(
+    '내공은 폐관 수련·운기 조식·퀘스트 보상으로 쌓여요. 이번 주 순위는 월요일 0시에 새로 집계해요.',
+  )
+  await expect(dialog.locator('[data-ranking-mine]')).toHaveText('47위')
+  const pinned = () =>
+    dialog.evaluate((root) => {
+      const content = root.querySelector('.panel-content').getBoundingClientRect()
+      const note = root.querySelector('.ranking-hint').getBoundingClientRect()
+      return Math.abs(note.bottom - content.bottom) <= 1
+    })
+  expect(await pinned()).toBe(true)
+  await dialog.locator('.panel-content').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  expect(await pinned()).toBe(true)
 })
 
 test('수련 상태를 먼저 적용하고 같은 상태에서는 오늘 순공이 긴 자리부터 표시한다', async ({
@@ -811,5 +807,11 @@ test('수련 상태를 먼저 적용하고 같은 상태에서는 오늘 순공�
   await expect(mine.locator('.seat-desk-badge')).toBeVisible()
   await expect(mine).toContainText('오늘 아직')
   await expect(dialog.locator('[data-seat="empty"] .seat-desk')).toHaveCount(1)
-  await expect(dialog.locator('[data-seat="empty"] img')).toHaveCount(0)
+  await expect(dialog.locator('[data-seat="empty"] img.seat-desk')).toHaveAttribute(
+    'src',
+    /books.*png/,
+  )
+  await expect(dialog.locator('[data-seat="empty"] :is(.seat-camera,.seat-pet,video)')).toHaveCount(
+    0,
+  )
 })

@@ -237,7 +237,9 @@ async function onKeydown(event) {
       <p v-else-if="loading" class="hint" role="status">과목을 찾는 중이에요.</p>
       <template v-else-if="error">
         <p class="hint" role="alert">{{ error }}</p>
-        <button class="quiet-button" type="button" @click="retrySearch">다시 찾기</button>
+        <button class="quiet-button" type="button" @mousedown.prevent @click="retrySearch">
+          다시 찾기
+        </button>
       </template>
       <p v-else-if="!options.length" class="hint" role="status">
         {{ term ? '검색 결과가 없어요.' : '등록한 과목이 없어요.' }}
@@ -246,6 +248,7 @@ async function onKeydown(event) {
         v-if="canRegister"
         class="quiet-button subject-picker-add"
         type="button"
+        @mousedown.prevent
         @click="startRegistration"
       >
         + 과목 등록

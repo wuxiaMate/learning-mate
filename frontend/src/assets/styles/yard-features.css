@@ -1,28 +1,5 @@
 /* 추가 기능: 무인 성장, 절기 현황판, 영물 길잡이, 시험일정 조회, 퀘스트, 영웅담, 학습 에이전트 */
 
-/* ---------- 왼쪽 위 무인 상태판 (누르면 무인 성장) ---------- */
-button.yard-character-status {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  pointer-events: auto;
-  cursor: pointer;
-}
-button.yard-character-status:hover .yard-portrait { border-color: #f0cf8f; box-shadow: 0 0 0 4px rgb(240 207 143 / 26%), 0 5px 14px rgb(17 30 27 / 28%); }
-button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f; }
-.yard-rank-line { display: flex; align-items: baseline; gap: 7px; }
-.yard-stage {
-  padding: 0 6px;
-  border: 1px solid rgb(229 196 138 / 55%);
-  border-radius: 9px;
-  color: #ffe1a6;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 /* ---------- 수련 현황판: 날짜·시각과 24절기 ---------- */
 .status-today-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .status-clock { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -36,17 +13,11 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
   font-size: 12px;
   font-weight: 700;
 }
-.yard-plan-board.solar-term-day::before {
-  filter: drop-shadow(0 0 10px rgb(214 46 30 / 75%)) drop-shadow(0 6px 12px rgb(44 30 17 / 30%)) sepia(.25) saturate(1.5) hue-rotate(-14deg);
-}
-.yard-plan-board.solar-term-day::after {
-  position: absolute;
-  z-index: -2;
-  inset: -22px -26px;
-  border-radius: 18px;
-  background: radial-gradient(closest-side, rgb(226 54 34 / 45%), transparent 75%);
-  pointer-events: none;
-  content: '';
+.yard-plan-board.solar-term-day {
+  position: relative;
+  border-color: #b3271c;
+  background: linear-gradient(130deg, #fff0d5, #fff9ee 75%);
+  box-shadow: inset 0 0 12px rgb(194 64 46 / 14%);
 }
 .yard-plan-board.solar-term-day .status-today-values strong { color: #8e1f16; }
 .yard-plan-board.solar-term-day .status-progress-line progress::-webkit-progress-value {
@@ -54,27 +25,14 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 }
 .solar-term-seal {
   position: absolute;
-  bottom: -32px;
-  left: -26px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 2px solid #f7d7a6;
-  border-radius: 8px;
+  top: -7px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
   background: #b3271c;
-  box-shadow: 0 3px 10px rgb(90 15 8 / 45%);
   color: #fff3dc;
-  font: 700 15px/1 var(--serif);
-  writing-mode: vertical-rl;
-  rotate: -8deg;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .yard-plan-board.solar-term-day::after { animation: solar-glow 2.6s ease-in-out infinite; }
-}
-@keyframes solar-glow {
-  0%, 100% { opacity: .55; }
-  50% { opacity: 1; }
+  font: 700 12px/1 var(--serif);
+  pointer-events: none;
 }
 
 /* ---------- 영물 길잡이 ---------- */
@@ -226,7 +184,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- 무인 성장 ---------- */
-.panel[data-panel='growth'] { width: min(940px, calc(100vw - 52px)); }
 .growth-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px 22px; }
 .growth-layout h3 { margin: 0 0 6px; font: 700 18px/1.3 var(--serif); }
 .growth-hero { display: grid; grid-row: span 3; align-content: start; gap: 12px; }
@@ -344,7 +301,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .growth-silhouette small { color: var(--soft); }
 
 /* ---------- 퀘스트 ---------- */
-.panel[data-panel='quests'] { width: min(700px, calc(100vw - 52px)); }
 .quest-layout { display: grid; gap: 10px; }
 .quest-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
 .quest-summary p { margin: 0; }
@@ -364,7 +320,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .quest-list-weekly .quest-state { grid-column: 3; justify-self: end; }
 .quest-list-weekly .quest-body { grid-row: span 2; }
 .quest-list-weekly .quest-mark { grid-row: span 2; }
-@media (max-width: 700px) {
+@container (max-width: 700px) {
   .quest-list-weekly { grid-template-columns: minmax(0, 1fr); }
   .quest-layout .quest-list li { grid-template-columns: 12px minmax(0, 1fr) auto; gap: 4px 6px; }
   .quest-list .quest-body, .quest-list .quest-mark { grid-row: span 2; }
@@ -384,7 +340,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .panel .quest-claim { min-height: 32px; padding: 3px 12px; font-size: 13px; }
 
 /* ---------- 영웅담 ---------- */
-.panel[data-panel='story'] { width: min(900px, calc(100vw - 52px)); }
 .story-layout { display: grid; gap: 10px; }
 .story-heading { display: flex; align-items: baseline; gap: 12px; }
 .story-heading p { margin: 0; color: var(--cinnabar); font-size: 13px; font-weight: 700; }
@@ -441,7 +396,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .story-lock-progress { color: var(--cinnabar); font-weight: 700; }
 
 /* ---------- 학습 에이전트 ---------- */
-.panel[data-panel='study-agent'] { width: min(820px, calc(100vw - 52px)); }
 #journal-schedule { position: relative; }
 .panel .schedule-agent-button {
   position: sticky;
@@ -562,11 +516,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .feature-tabs button[aria-selected='true'] { border-bottom: 2px solid var(--cinnabar); color: var(--cinnabar); font-weight: 700; }
 
 /* ---------- 문파 (합동 수련방) ---------- */
-.panel[data-panel='together'] { width: min(920px, calc(100vw - 52px)); }
-.panel[data-panel='together-create'] { width: min(880px, calc(100vw - 52px)); }
-.panel[data-panel='together-join'] { width: min(860px, calc(100vw - 52px)); }
-.panel[data-panel='together-room'] { width: min(1200px, calc(100vw - 52px)); }
-.panel[data-panel='together-notice'] { width: min(1000px, calc(100vw - 52px)); }
 .room-list-view { display: grid; gap: 12px; }
 .room-list-view .side-section-heading { align-items: center; }
 .room-tools { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
@@ -575,7 +524,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .room-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .room-invite p { margin: 0; color: var(--soft); font-size: 13px; }
 .room-copy { flex: 1 1 260px; }
-@media (max-width: 680px) { .room-tools { grid-template-columns: 1fr; } }
+@container (max-width: 680px) { .room-tools { grid-template-columns: 1fr; } }
 .room-list-view h3 small { color: var(--soft); font-size: 14px; font-weight: 400; }
 .panel .room-create-button { min-height: 38px; padding: 4px 16px; font-size: 15px; }
 .room-categories { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -700,7 +649,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .room-display-option input { accent-color: #9e3c32; }
 .room-display-option > span:last-child { display: grid; gap: 2px; }
 .room-display-option small { color: var(--soft); font-size: 12px; }
-.room-display-option .seat-avatar { width: 112px; height: 76px; }
+.room-display-option .seat-avatar { width: 100%;max-width:112px; height: 76px; }
 .room-looks { display: flex; gap: 6px; }
 .room-looks button {
   min-height: 30px;
@@ -728,7 +677,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .seat-avatar > .seat-pet { width: 100%; height: 100%; object-fit: contain; }
 .seat-pet.pet-gold { filter: sepia(.7) saturate(2.6) hue-rotate(-14deg) brightness(.98); }
 .seat-pet.pet-ink { filter: brightness(.48) contrast(1.25) sepia(.25); }
-.seat-desk { width: 64%; fill: none; stroke: #a7988a; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.seat-desk {width:48%;object-fit:contain}
 .seat-avatar > :is(.seat-pet, .seat-camera) { position: absolute; inset: 0; display: block; }
 .seat-clock, .seat-desk-badge {
   position: absolute;
@@ -744,7 +693,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-.seat-desk-badge { stroke-width: 4; }
+
 .seat-live {
   position: absolute;
   right: 5px;
@@ -873,7 +822,6 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .room-board-actions { grid-column: 1 / -1; }
 
 /* ---------- 랭킹 ---------- */
-.panel[data-panel='ranking'] { width: min(880px, calc(100vw - 52px)); }
 .ranking-layout { display: grid; gap: 12px; }
 .ranking-updated { margin: 0 0 0 auto; color: var(--soft); font-size: 13px; }
 .ranking-mine {
@@ -950,7 +898,7 @@ button.yard-character-status:hover .yard-character-info { border-color: #f0cf8f;
 .ranking-me th, .ranking-me td { color: #8b2f22; }
 .ranking-me .ranking-bar span { background: #9e3c32; }
 
-@media (max-width: 760px) {
+@container (max-width: 760px) {
   .room-cards, .room-create-columns, .room-join-columns, .room-board { grid-template-columns: minmax(0, 1fr); }
   .room-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
