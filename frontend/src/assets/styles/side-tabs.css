@@ -204,7 +204,7 @@
 .record-month-day {
   position: relative;
   min-height: 32px;
-  padding: 2px 0 6px;
+  padding: 0;
   border: 0;
   border-radius: 3px;
   background: transparent;
