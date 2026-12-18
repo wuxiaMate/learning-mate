@@ -57,7 +57,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
       <span v-else class="growth-meter">
         <span class="yard-rank-line">
           <strong class="yard-rank">{{ stage.realm.name }}</strong>
-          <span class="yard-stage">{{ stage.label }}단계</span>
+          <span class="yard-stage">{{ stage.label }}</span>
         </span>
         <progress
           :value="stage.power"

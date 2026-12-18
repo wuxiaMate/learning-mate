@@ -99,12 +99,12 @@ test('수령으로 성장 단계와 익힌 동작이 바뀌고 최고 단계도 
   api.growth.innerPower = 880
   await openFromNav(page, '퀘스트')
   await panel(page).locator('.quest-claim').click()
-  await expect(page.locator('.yard-stage')).toHaveText('1.9단계')
+  await expect(page.locator('.yard-stage')).toHaveText('고수')
   await page.keyboard.press('Escape')
   await page.locator('.yard-character-status').click()
-  await expect(panel(page).locator('#growth-current')).toContainText('1.9단계')
+  await expect(panel(page).locator('#growth-current')).toContainText('삼류 고수')
   await expect(panel(page).locator('[data-motion]')).toHaveCount(3)
-  await expect(panel(page).locator('.growth-next')).toContainText('2단계까지 100')
+  await expect(panel(page).locator('.growth-next')).toContainText('이류 하수까지 100')
   api.growth.innerPower = 120000
   await page.reload()
   await page.locator('.yard-character-status').click()
@@ -129,6 +129,8 @@ test('영웅담이 요구하는 경지까지의 부족량을 표시하고 경계
   await page.reload()
   await openFromNav(page, '영웅담')
   await panel(page).locator('[data-story-next]').click()
+  await expect(page.locator('.story-lock-dialog')).toContainText('일류 하수에 올라야')
+  await expect(page.locator('.story-lock-progress')).toContainText('지금 이류 하수')
   await expect(page.locator('.story-lock-progress')).toContainText('2,000 더')
   api.growth.innerPower = 2999
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
