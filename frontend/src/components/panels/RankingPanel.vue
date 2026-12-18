@@ -200,9 +200,7 @@ function change(row) {
         <span class="podium-figure"><img :src="images.trainee" alt="" /></span>
         <span class="podium-rank">{{ row.rank }}</span>
         <strong>{{ row.nickname }}<small v-if="row.isMe"> (나)</small></strong>
-        <small
-          >{{ realmNames[row.realmCode] }} {{ row.stageLabel }}단계 · {{ change(row).mark }}</small
-        >
+        <small>{{ realmNames[row.realmCode] }} {{ row.stageLabel }}단계</small>
         <span class="podium-score">{{ row.score.toLocaleString() }}</span>
         <small>이번 주 순공 {{ weekFocus(row) }}</small>
       </li>
@@ -226,9 +224,12 @@ function change(row) {
           <tr :class="{ 'ranking-me': row.isMe }" :data-ranking-row="row.rank">
             <td>
               <span class="ranking-rank">{{ row.rank }}</span>
-              <small :class="`rank-${change(row).kind}`" :aria-label="change(row).label">{{
-                change(row).mark
-              }}</small>
+              <small
+                v-if="change(row).kind !== 'same'"
+                :class="`rank-${change(row).kind}`"
+                :aria-label="change(row).label"
+                >{{ change(row).mark }}</small
+              >
             </td>
             <th scope="row">{{ row.nickname }}<small v-if="row.isMe"> (나)</small></th>
             <td>{{ realmNames[row.realmCode] }} {{ row.stageLabel }}</td>

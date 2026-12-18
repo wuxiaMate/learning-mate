@@ -726,6 +726,8 @@ test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요
   await dialog.locator('#ranking-week-tab').click()
   await expect(dialog.locator('[data-ranking-mine]')).toHaveText('21위')
   await expect(dialog.locator('.ranking-podium li').nth(1)).toContainText('홍매')
+  await expect(dialog.locator('.ranking-podium small').first()).toHaveText('초절정 5.3단계')
+  await expect(dialog.locator('.ranking-table tbody')).not.toContainText('–')
 })
 
 test('랭킹 안내 문구는 스크롤과 관계없이 화면 맨 아래에 고정된다', async ({ page }) => {
