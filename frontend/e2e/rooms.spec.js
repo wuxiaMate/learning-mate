@@ -728,6 +728,27 @@ test('랭킹에서 화산파 누적 내공과 이번 주 내공 순위를 봐요
   await expect(dialog.locator('.ranking-podium li').nth(1)).toContainText('홍매')
 })
 
+test('랭킹 안내 문구는 스크롤과 관계없이 화면 맨 아래에 고정된다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterYard(page)
+  await openFromNav(page, '랭킹')
+  const dialog = panel(page)
+  const hint = dialog.locator('.ranking-hint')
+  await expect(hint).toHaveText(
+    '내공은 폐관 수련·운기 조식·퀘스트 보상으로 쌓여요. 이번 주 순위는 월요일 0시에 새로 집계해요.',
+  )
+  await expect(dialog.locator('[data-ranking-mine]')).toHaveText('47위')
+  const pinned = () =>
+    dialog.evaluate((root) => {
+      const content = root.querySelector('.panel-content').getBoundingClientRect()
+      const note = root.querySelector('.ranking-hint').getBoundingClientRect()
+      return Math.abs(note.bottom - content.bottom) <= 1
+    })
+  expect(await pinned()).toBe(true)
+  await dialog.locator('.panel-content').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  expect(await pinned()).toBe(true)
+})
+
 test('수련 상태를 먼저 적용하고 같은 상태에서는 오늘 순공이 긴 자리부터 표시한다', async ({
   page,
 }) => {

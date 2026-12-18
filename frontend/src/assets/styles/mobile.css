@@ -1246,6 +1246,24 @@ dialog.panel:not(#yard-panel) .panel-content {
   overflow: auto;
 }
 
+#yard-panel[data-panel='ranking'] > .panel-content {
+  grid-auto-rows: auto;
+  align-content: stretch;
+  padding-bottom: 0;
+}
+.ranking-layout {
+  display: flex;
+  flex-direction: column;
+}
+.ranking-hint {
+  position: sticky;
+  bottom: 0;
+  margin: auto -4cqw 0;
+  padding: 10px 4cqw calc(16px + var(--safe-bottom));
+  border-top: 1px solid #d9c3a0;
+  background: #f9efdd;
+  z-index: 1;
+}
 .ranking-podium {
   gap: 5px;
 }

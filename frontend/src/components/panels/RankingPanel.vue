@@ -243,7 +243,7 @@ function change(row) {
         </template>
       </tbody>
     </table>
-    <p class="hint">
+    <p class="hint ranking-hint">
       내공은 폐관 수련·운기 조식·퀘스트 보상으로 쌓여요. 이번 주 순위는 월요일 0시에 새로 집계해요.
     </p>
   </div>
