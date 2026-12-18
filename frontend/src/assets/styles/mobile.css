@@ -1060,8 +1060,31 @@ dialog.panel:not(#yard-panel) .panel-content {
 .record-filters > * {
   grid-column: auto;
 }
+/* 월간 달력: 칸마다 선을 그어 날짜 구역을 나눈다. */
+.record-month-grid {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fffaf0;
+}
+.record-month-grid > * {
+  border-top: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
+}
+.record-month-grid > :nth-child(-n + 7) {
+  border-top: 0;
+}
+.record-month-grid > :nth-child(7n + 1) {
+  border-inline-start: 0;
+}
+.record-month-grid .record-month-weekday {
+  padding-block: 6px;
+  background: #eee1cd;
+}
 .record-month-grid .record-month-day {
   min-height: 44px;
+  border-radius: 0;
 }
 .record-month .record-month-nav {
   grid-template-columns: 44px 1fr 44px;

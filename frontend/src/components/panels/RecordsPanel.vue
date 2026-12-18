@@ -99,7 +99,8 @@ const calendar = computed(() => {
       current: day === today.value,
     }
   })
-  return { padding, days }
+  const trailing = (7 - ((padding + days.length) % 7)) % 7
+  return { padding, days, trailing }
 })
 
 function resetExpansion() {
@@ -342,6 +343,7 @@ function toggleSession(index) {
           }}
         </small>
       </button>
+      <span v-for="pad in calendar.trailing" :key="'trail-' + pad"></span>
     </div>
     <button
       ref="monthAllButton"

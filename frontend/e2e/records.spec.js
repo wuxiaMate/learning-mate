@@ -20,6 +20,12 @@ test('오늘을 먼저 선택해 회차를 보여 주고 이 달 전체와 서�
   const dialog = panel(page)
   await expect(panelTitle(page)).toHaveText('수련록')
   await expect(dialog.locator('.record-month-label')).toHaveText('2026년 12월')
+  await expect(dialog.locator('.record-month-grid')).toHaveCSS('border-top-style', 'solid')
+  await expect(dialog.locator('[data-record-day="2026-12-09"]')).toHaveCSS(
+    'border-top-style',
+    'solid',
+  )
+  expect((await dialog.locator('.record-month-grid > *').count()) % 7).toBe(0)
   await expect(dialog.locator('[data-record-day="2026-12-02"]')).toHaveAttribute(
     'aria-pressed',
     'true',
