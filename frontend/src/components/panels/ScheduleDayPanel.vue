@@ -120,7 +120,10 @@ onBeforeUnmount(() => clearInterval(timer))
     <ul v-if="entries.length" class="day-cards">
       <li v-for="{ item } in entries" :key="item.id">
         <div v-if="item.unplanned" class="day-card day-card-record">
-          <time :datetime="item.startsAt">{{ planTimeLabel(item.startsAt, item.endsAt) }}</time>
+          <span class="day-card-top">
+            <time :datetime="item.startsAt">{{ planTimeLabel(item.startsAt, item.endsAt) }}</time>
+            <span class="day-card-state">{{ planState(item) }}</span>
+          </span>
           <strong>{{ item.name }}</strong>
           <span class="day-card-meta">
             {{

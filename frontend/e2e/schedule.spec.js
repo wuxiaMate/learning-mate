@@ -183,6 +183,8 @@ test('서버 주간 일정에서 순공·수련 상태와 계획 없는 수련�
   await expect(cards).toContainText('수련 때문에 밀렸어요')
   await expect(cards).toContainText('계획 없이 한 수련')
   await expect(cards).toContainText('삭제된 계획 · 숨긴 계획')
+  await expect(cards.locator('.day-card').first()).toHaveCSS('box-shadow', 'none')
+  await expect(cards.locator('.day-card-record').first()).toHaveCSS('border-style', 'solid')
   await expect(cards.locator('[data-schedule-edit="server-night"]')).toHaveCSS(
     'background-color',
     'rgb(220, 225, 239)',

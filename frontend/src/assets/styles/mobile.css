@@ -962,8 +962,7 @@ dialog.panel:not(#yard-panel) .panel-content {
   box-shadow: inset 0 0 0 1px rgb(40 20 10 / 14%);
 }
 .week-board-block.week-board-unplanned {
-  inset-inline-start: 55%;
-  background: repeating-linear-gradient(135deg, #a88b67 0 3px, #d6c2a2 3px 6px);
+  --schedule-accent: #a88b67;
 }
 /* 하루 일정: 색상 카드로 크게 보여 준다. */
 .schedule-day-nav strong {
@@ -1037,8 +1036,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .day-card.day-card-record {
   --day-accent: #a88b67;
-  border-style: dashed;
-  background: #f6efe3;
 }
 .day-empty {
   padding: 28px 0;
