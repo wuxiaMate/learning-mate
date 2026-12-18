@@ -81,6 +81,7 @@ test('주간 통계: 요일별 막대와 하루 목표선, 날짜를 눌러 과�
   await expect(panelTitle(page)).toHaveText('순공 통계')
   await expect(dialog.locator('.stats-span')).toHaveText('11월 30일 ~ 12월 6일')
   await expect(dialog.locator('.stats-total strong')).toHaveText('2시간 54분')
+  await expect(dialog.locator('.stats-total')).toHaveText('2시간 54분')
   await expect(dialog.locator('[data-stats-period="week"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.locator('#stats-chart-title')).toHaveText('요일별 순공')
   await expect(dialog.locator('.stats-goal-note')).toHaveText('하루 목표 2시간')
