@@ -756,7 +756,8 @@ body dialog:not(#yard-panel) {
 .prepare-step {
   flex: 1 0 auto;
 }
-.prepare-intro {
+.prepare-intro,
+.prepare-guide {
   align-content: center;
 }
 .prepare-actions {
@@ -766,6 +767,10 @@ body dialog:not(#yard-panel) {
   padding: 10px 4cqw calc(16px + var(--safe-bottom));
   background: #fbf1de;
   z-index: 1;
+}
+.prepare-actions .prepare-start {
+  flex: 1;
+  width: auto;
 }
 .prepare-guide-grid {
   gap: 6px;
@@ -1226,9 +1231,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .prepare-intro strong {
   color: #993d2f;
-}
-.prepare-form:has(.prepare-intro:not([hidden])) .prepare-start {
-  width: 100%;
 }
 .panel-content .board-empty {
   text-align: center;

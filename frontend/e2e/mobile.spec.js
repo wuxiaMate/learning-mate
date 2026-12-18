@@ -129,6 +129,49 @@ test('수련 환경에서 뒤로 이동하면 안내와 선택을 거쳐 연무�
   await expect(page.locator('.yard-navigation')).toBeVisible()
 })
 
+for (const kind of ['폐관 수련', '운기 조식']) {
+  test(`${kind} 준비의 안내와 카메라 배치는 가운데, 이동 버튼은 맨 아래에 둔다`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await enterYard(page)
+    await chooseTraining(page, kind)
+    const dialog = panel(page)
+    const layout = (step) =>
+      dialog.evaluate((root, name) => {
+        const section = root.querySelector(`[data-setup-step="${name}"]`)
+        const box = section.getBoundingClientRect()
+        const shown = [...section.children].filter((child) => child.getClientRects().length)
+        const first = shown[0].getBoundingClientRect()
+        const last = shown.at(-1).getBoundingClientRect()
+        const before = getComputedStyle(section, '::before')
+        const image =
+          before.content === 'none'
+            ? 0
+            : parseFloat(before.height) + parseFloat(before.marginBottom)
+        const content = root.querySelector('.panel-content').getBoundingClientRect()
+        const actions = root.querySelector('.prepare-actions').getBoundingClientRect()
+        return {
+          centered: Math.abs(first.top - image - box.top - (box.bottom - last.bottom)) <= 30,
+          padded: first.top - image - box.top > 40,
+          bottom: Math.abs(actions.bottom - content.bottom) <= 1,
+        }
+      }, step)
+
+    await expect(dialog.getByRole('heading', { name: '수련 보상' })).toBeVisible()
+    await expect.poll(() => layout('intro')).toEqual({ centered: true, padded: true, bottom: true })
+    await dialog.getByRole('button', { name: '다음' }).click()
+    await dialog.getByRole('button', { name: '카메라 켜기' }).click()
+    await expect(dialog.getByRole('button', { name: '카메라 끄기' })).toBeVisible()
+    expect((await layout('environment')).bottom).toBe(true)
+    await selectSubject(page, '알고리즘', dialog)
+    await dialog.getByRole('button', { name: '다음' }).click()
+    await expect(dialog.getByRole('heading', { name: '카메라 배치 방법' })).toBeVisible()
+    await expect.poll(() => layout('guide')).toEqual({ centered: true, padded: true, bottom: true })
+    await expect(dialog.locator('.prepare-actions button:visible')).toHaveText(['이전', '시작'])
+  })
+}
+
 test('기록 상세를 닫으면 펼친 항목과 스크롤 위치가 복원된다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await enterYard(page)
