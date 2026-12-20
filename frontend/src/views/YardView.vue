@@ -4,7 +4,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
 import { useYardBack } from '@/lib/yardBack'
-import { images, staticPlaces } from '@/lib/assets'
+import { staticPlaces } from '@/lib/assets'
+import { realmImage } from '@/lib/growth'
+import { useGrowthStore } from '@/stores/growth'
 import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
@@ -22,6 +24,8 @@ import SpiritPet from '@/components/yard/SpiritPet.vue'
 import YardNavigation from '@/components/yard/YardNavigation.vue'
 
 const auth = useAuthStore()
+// 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
+const growth = useGrowthStore()
 const exams = useExamStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
@@ -240,7 +244,14 @@ onBeforeUnmount(() => {
       <div class="floor"></div>
       <div class="plum"></div>
       <div class="shadow"></div>
-      <img class="hero" :src="images.trainee" alt="" />
+      <!-- 경지별 체격과 발 위치를 맞추도록 현재 경지를 전신 그림에 전달한다. -->
+      <img
+        v-if="growth.summary"
+        class="hero"
+        :data-realm="growth.stage.realm.code"
+        :src="realmImage(growth.stage.realm)"
+        alt=""
+      />
     </div>
     <img
       v-for="(src, place) in staticPlaces"

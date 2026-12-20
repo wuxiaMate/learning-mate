@@ -1,3 +1,9 @@
+// 경지 코드와 같은 파일명을 사용해 세부 단계가 바뀌어도 같은 외형을 유지한다.
+export function realmImage(realm) {
+  return new URL(`../assets/images/characters/${realm.code.toLowerCase()}.webp`, import.meta.url)
+    .href
+}
+
 /**
  * 무인 성장 단계
  * - 경지 8개, 경지마다 구간을 3등분한 하수 · 중수 · 고수 세 단계
