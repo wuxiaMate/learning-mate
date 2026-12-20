@@ -52,6 +52,7 @@ public enum ErrorCode {
     SESSION_ALREADY_ENDED(HttpStatus.CONFLICT, "이미 끝난 수련이에요."),
     INVALID_EVENT_TIME(HttpStatus.BAD_REQUEST, "수련 이벤트 시각을 확인해 주세요."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요."),
+    SOBAEK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "소백이 지금 답변할 수 없어요. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
