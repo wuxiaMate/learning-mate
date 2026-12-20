@@ -1,16 +1,23 @@
 <script setup>
 // 연무장 무인 옆의 영물(소백). 누르면 질문 입력창만 열리고, 답은 영물 위 말풍선으로 보여요.
-import { nextTick, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { askSobaek } from '@/api/sobaek'
 import spiritFox from '@/assets/yard/spirit-fox.png'
-import { PET_GREETING, PET_NAME, petReply } from '@/lib/petGuide'
-import { useYardStore } from '@/stores/yard'
+import { useRoomsStore } from '@/stores/rooms'
+import { PANEL_TITLES, useYardStore } from '@/stores/yard'
+
+const PET_NAME = '소백'
+const PET_GREETING = '무엇이 궁금하신가요? 일정, 폐관 수련, 퀘스트처럼 물어봐 주세요.'
 
 const yard = useYardStore()
+const rooms = useRoomsStore()
 const open = ref(false)
 const question = ref('')
 const reply = ref(null)
 const input = ref(null)
 const hopping = ref(0)
+const pending = ref(false)
+let request = null
 
 /**
  * 영물 누르기
@@ -18,12 +25,12 @@ const hopping = ref(0)
  * 2. 열려 있으면 입력창과 말풍선 닫기
  */
 async function toggle() {
-  open.value = !open.value
   hopping.value += 1
-  if (!open.value) {
-    reply.value = null
+  if (open.value) {
+    close()
     return
   }
+  open.value = true
   reply.value = { text: PET_GREETING }
   await nextTick()
   input.value?.focus()
@@ -32,25 +39,83 @@ async function toggle() {
 /**
  * 질문 보내기
  * 1. 빈 질문은 무시
- * 2. 낱말로 안내를 찾아 말풍선에 표시하고 입력창 비우기
+ * 2. 백엔드가 결정한 문장과 목적지만 말풍선에 표시
  */
-function ask() {
+async function ask() {
   const text = question.value.trim()
-  if (!text) return
-  reply.value = { ...petReply(text), question: text }
+  if (!text || pending.value) return
+  const previousQuestion = reply.value?.type === 'clarify' ? reply.value.question : null
+  const activeRequest = new AbortController()
+  request = activeRequest
+  pending.value = true
+  reply.value = { text: '소백이 안내를 찾고 있어요.', question: text }
   question.value = ''
   hopping.value += 1
+  try {
+    const answer = await askSobaek(
+      {
+        question: text,
+        previousQuestion,
+        panel: yard.panel.open ? yard.panel.name : null,
+        previousPanel: yard.panel.open ? null : yard.panel.name || null,
+        roomId: rooms.joinedRoom || null,
+      },
+      activeRequest.signal,
+    )
+    if (request === activeRequest) {
+      const navigation = answer.type === 'guide' ? registeredNavigation(answer.navigation) : null
+      reply.value = { type: answer.type, text: answer.text, question: text, navigation }
+    }
+  } catch {
+    if (request === activeRequest) {
+      reply.value = { text: '소백이 지금 답변할 수 없어요. 잠시 후 다시 시도해 주세요.', question: text }
+      question.value = text
+    }
+  } finally {
+    if (request === activeRequest) {
+      request = null
+      pending.value = false
+    }
+  }
 }
 
+/** 기존 패널과 제한된 옵션만 이동 버튼으로 표시한다. */
+function registeredNavigation(destination) {
+  if (!destination) return null
+  const { panel, tab, directory, roomId } = destination
+  if (!Object.hasOwn(PANEL_TITLES, panel)) return null
+  if (panel === 'taxonomy') {
+    if (!['subjects', 'exams'].includes(tab)) return null
+    return { panel, options: { tab }, label: tab === 'subjects' ? '과목 탭' : '시험 탭' }
+  }
+  if (panel === 'together-room') {
+    if (!roomId) return null
+    return { panel, options: { key: roomId }, label: PANEL_TITLES[panel] }
+  }
+  if (panel === 'together' && directory) {
+    return { panel, options: { directory: true }, label: '문파 방 목록' }
+  }
+  return { panel, options: {}, label: PANEL_TITLES[panel] }
+}
+
+/** 사용자가 눌렀을 때에만 앱의 기존 화면 진입 흐름을 실행한다. */
 function openGuide() {
-  const { open: panel, tab } = reply.value
-  yard.openPanel(panel, tab ? { tab } : {})
+  const navigation = reply.value?.navigation
+  if (!navigation) return
+  close()
+  yard.openPanel(navigation.panel, navigation.options)
 }
 
+/** 닫힌 말풍선에 늦게 도착한 응답이 다시 표시되지 않게 한다. */
 function close() {
+  request?.abort()
+  request = null
+  pending.value = false
   open.value = false
   reply.value = null
 }
+
+onBeforeUnmount(close)
 </script>
 
 <template>
@@ -58,8 +123,8 @@ function close() {
     <div v-if="reply" class="pet-bubble" role="status" aria-live="polite">
       <small v-if="reply.question">“{{ reply.question }}”</small>
       <p>{{ reply.text }}</p>
-      <button v-if="reply.open" class="pet-bubble-link" type="button" @click="openGuide">
-        {{ reply.label }} ›
+      <button v-if="reply.navigation" class="pet-bubble-link" type="button" @click="openGuide">
+        {{ reply.navigation.label }} 열기 ›
       </button>
     </div>
     <button
@@ -81,8 +146,9 @@ function close() {
         :aria-label="`${PET_NAME}에게 물어볼 내용`"
         placeholder="무엇이든 물어보세요"
         autocomplete="off"
+        maxlength="500"
       />
-      <button type="submit" aria-label="묻기">↵</button>
+      <button type="submit" aria-label="묻기" :disabled="pending">↵</button>
     </form>
   </div>
 </template>

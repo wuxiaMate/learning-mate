@@ -1,8 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { images } from '@/lib/assets'
 import { PANEL_PROPS } from '@/lib/panel'
-import { REALMS, TIERS, realmMotions } from '@/lib/growth'
+import { REALMS, TIERS, realmImage, realmMotions } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
@@ -65,9 +64,11 @@ function tierReached(index, tier) {
         @click="play()"
       >
         <span class="growth-aura" aria-hidden="true"></span>
+        <!-- 동작을 다시 재생해도 현재 경지의 전신 이미지를 사용한다. -->
         <img
           :key="playing?.run ?? 0"
-          :src="images.trainee"
+          :data-realm="stage.realm.code"
+          :src="realmImage(stage.realm)"
           alt=""
           :class="playing ? `motion-${playing.kind}` : 'motion-idle'"
         />
@@ -142,7 +143,8 @@ function tierReached(index, tier) {
     <section v-if="stage.nextRealm" class="growth-silhouette" aria-labelledby="growth-next-title">
       <h3 id="growth-next-title">다음 경지의 모습</h3>
       <div class="growth-silhouette-card">
-        <img :src="images.trainee" alt="" />
+        <!-- 다음 경지의 실제 외곽선을 보여 주고 색상은 기존 필터로 가린다. -->
+        <img :src="realmImage(stage.nextRealm)" alt="" />
         <span aria-hidden="true">?</span>
       </div>
       <p>

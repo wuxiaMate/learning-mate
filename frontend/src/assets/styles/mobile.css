@@ -73,10 +73,13 @@ button:active:not(:disabled) {
   mask-image: radial-gradient(ellipse 48% 19% at 0 6%, black 65%, transparent 96%);
 }
 .world .hero {
+  /* 정사각형 전신 그림의 발을 바닥 그림자 중앙에 맞춘다. */
   position: absolute;
-  height: min(34cqh, 78cqw);
+  height: calc(min(34cqh, 78cqw) * var(--realm-size));
   bottom: 19%;
-  left: 45%;
+  left: 47%;
+  /* 발끝 아래 투명 여백을 제외해 체격이 바뀌어도 바닥에 붙인다. */
+  translate: 0 calc(3% + var(--foot-gap));
   transform: translateX(-50%);
   filter: drop-shadow(1px 3px 1px #402e291f);
 }
@@ -141,11 +144,17 @@ button:active:not(:disabled) {
     0 3px 6px #10203088;
 }
 .yard-portrait img {
+  /* 투명 여백을 포함한 전신에서 얼굴과 어깨를 원 안에 맞춘다. */
   position: absolute;
-  height: 330%;
-  top: -2%;
-  left: 49%;
+  height: 310%;
+  top: -6%;
+  left: 50%;
   transform: translateX(-50%);
+}
+/* 삼류는 머리가 큰 소년이라 턱과 어깨까지 보이도록 덜 확대한다. */
+.yard-portrait[data-realm='SAMRYU'] img {
+  height: 225%;
+  top: -9%;
 }
 .yard-character-identity {
   display: grid;

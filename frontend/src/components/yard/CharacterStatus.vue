@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { images } from '@/lib/assets'
+import { realmImage } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { useTrainingStore } from '@/stores/training'
 import { useAuthStore } from '@/stores/auth'
@@ -45,7 +45,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
     aria-label="캐릭터 상태 · 무인 성장 보기"
     @click="yard.openPanel('growth')"
   >
-    <span class="yard-portrait" aria-hidden="true"><img :src="images.trainee" alt="" /></span>
+    <!-- 조회 전 기본 경지가 잠깐 노출되지 않도록 초상 자리는 유지하고 그림만 늦게 표시한다. -->
+    <span class="yard-portrait" :data-realm="stage.realm.code" aria-hidden="true">
+      <img v-if="growth.summary" :src="realmImage(stage.realm)" alt="" />
+    </span>
     <span class="yard-character-info">
       <span class="yard-character-identity">
         <strong :data-length="nicknameLength">{{ nickname }}</strong
