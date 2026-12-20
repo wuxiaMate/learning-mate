@@ -1,24 +1,24 @@
 <script setup>
 import { ref } from 'vue'
 import { useYardStore } from '@/stores/yard'
-import calendar from '@/assets/icons/calendar.png'
-import journal from '@/assets/icons/closed_book.png'
-import chart from '@/assets/icons/bar_chart.png'
-import swords from '@/assets/icons/crossed_swords.png'
-import scroll from '@/assets/icons/scroll.png'
-import trophy from '@/assets/icons/trophy.png'
-import book from '@/assets/icons/open_book.png'
+import schedule from '@/assets/icons/hwasan/schedule.webp'
+import record from '@/assets/icons/hwasan/record.webp'
+import stats from '@/assets/icons/hwasan/stats.webp'
+import training from '@/assets/icons/hwasan/training.webp'
+import quest from '@/assets/icons/hwasan/quest.webp'
+import ranking from '@/assets/icons/hwasan/ranking.webp'
+import story from '@/assets/icons/hwasan/story.webp'
 
 const yard = useYardStore()
 const nav = ref(null)
 const menu = [
-  ['schedule', '일정', calendar],
-  ['records', '기록', journal],
-  ['stats', '통계', chart],
-  ['training', '수련', swords],
-  ['quests', '퀘스트', scroll],
-  ['ranking', '랭킹', trophy],
-  ['story', '영웅담', book],
+  ['schedule', '일정', schedule],
+  ['records', '기록', record],
+  ['stats', '통계', stats],
+  ['training', '수련', training],
+  ['quests', '퀘스트', quest],
+  ['ranking', '랭킹', ranking],
+  ['story', '영웅담', story],
 ]
 function isCurrent(id) {
   if (!yard.panel.open) return false

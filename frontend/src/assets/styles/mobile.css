@@ -847,7 +847,7 @@ dialog.panel:not(#yard-panel) .panel-content {
   border-radius: 50%;
 }
 .yard-top .yard-board-toggle img {
-  width: 7.6cqw;
+  width: 8.7cqw;
   filter: sepia(0.3) drop-shadow(0 2px 2px #071922);
 }
 .yard-top .yard-board-toggle[aria-pressed='false'] img {
