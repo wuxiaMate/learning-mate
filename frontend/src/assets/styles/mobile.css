@@ -856,7 +856,7 @@ dialog.panel:not(#yard-panel) .panel-content {
   border-radius: 50%;
 }
 .yard-top .yard-board-toggle img {
-  width: 7.6cqw;
+  width: 8.7cqw;
   filter: sepia(0.3) drop-shadow(0 2px 2px #071922);
 }
 .yard-top .yard-board-toggle[aria-pressed='false'] img {
@@ -903,13 +903,21 @@ dialog.panel:not(#yard-panel) .panel-content {
 .schedule-error .hint {
   margin: 0;
 }
+/* 주간표·월간 달력 바탕: 두루마리 천 질감을 옅게 비친다. */
+.week-board,
+.record-month-grid {
+  background:
+    linear-gradient(#fffdf766, #fffdf766),
+    url('../yard/scroll-fabric.png') center/300px,
+    url('../yard/scroll-fabric.png') center/300px;
+  background-blend-mode: normal, multiply, normal;
+}
 /* 주간표: 24시간을 스크롤 없이 한 화면에 맞춘다. */
 .week-board {
   --week-hour-column: 24px;
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  background: #fffaf0;
 }
 .week-board-head,
 .week-board-body {
@@ -918,7 +926,7 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .week-board-head {
   border-bottom: 1px solid var(--line);
-  background: #eee1cd;
+  background: #e9d8bdb3;
 }
 .side-data .week-board-day {
   display: grid;
@@ -1075,7 +1083,6 @@ dialog.panel:not(#yard-panel) .panel-content {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  background: #fffaf0;
 }
 .record-month-grid > * {
   border-top: 1px solid var(--line);
@@ -1089,7 +1096,7 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .record-month-grid .record-month-weekday {
   padding-block: 6px;
-  background: #eee1cd;
+  background: #e9d8bdb3;
 }
 .record-month-grid .record-month-day {
   min-height: 44px;

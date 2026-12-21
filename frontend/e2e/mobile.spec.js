@@ -49,7 +49,7 @@ for (const [width, height] of sizes) {
         nav
           .locator('img')
           .evaluateAll((images) =>
-            images.every((img) => img.naturalWidth > 0 && img.src.includes('.png')),
+            images.every((img) => img.naturalWidth > 0 && img.src.includes('/icons/hwasan/')),
           ),
       )
       .toBe(true)

@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
         :aria-pressed="String(boardVisible)"
         @click="toggleBoard"
       >
-        <img src="@/assets/icons/alarm_clock.png" alt="" />
+        <img src="@/assets/icons/hwasan/alarm.webp" alt="" />
       </button>
       <button
         class="yard-settings"
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
         aria-label="설정"
         @click="yard.openPanel('settings')"
       >
-        <img src="@/assets/icons/gear.png" alt="" />
+        <img src="@/assets/icons/hwasan/settings.webp" alt="" />
       </button>
     </header>
 

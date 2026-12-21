@@ -510,19 +510,19 @@ function toggleSession(index) {
 <style scoped>
 .record-month-day[data-focus-level='1'],
 .record-month-legend [data-focus-level='1'] {
-  background: #f3dcc9;
+  background: #ecc7a8a6;
 }
 .record-month-day[data-focus-level='2'],
 .record-month-legend [data-focus-level='2'] {
-  background: #e8b99a;
+  background: #e2a57ec7;
 }
 .record-month-day[data-focus-level='3'],
 .record-month-legend [data-focus-level='3'] {
-  background: #d68a68;
+  background: #d07b57e0;
 }
 .record-month-day[data-focus-level='4'],
 .record-month-legend [data-focus-level='4'] {
-  background: #b8553f;
+  background: #b5503aeb;
 }
 .record-month-day[data-focus-level='3'],
 .record-month-day[data-focus-level='4'] {
@@ -532,7 +532,7 @@ function toggleSession(index) {
   box-shadow: inset 0 0 0 2px #873a2e;
 }
 .record-month-day[aria-pressed='true']:not([data-focus-level]) {
-  background: #f6ead6;
+  background: #f1e2c999;
 }
 .record-month-legend {
   display: flex;
