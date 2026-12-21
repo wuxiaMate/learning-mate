@@ -61,6 +61,10 @@ def plan(material, codes, output):
     """
     slots = [slot['slotId'] for slot in material['slots']]
     tags = material['profile']['tags']
+    coaching = material.get('coachingOnly')
+    assignments = {a['slotId']: a for a in material.get('assignments', [])}
+    if coaching and (set(assignments) != set(slots) or len(tags) != 1):
+        raise ValueError('확정된 학습 범위 누락')
     items = output.get('items')
     if not isinstance(items, list) or len(items) != len(slots):
         raise ValueError(f'항목 수 {len(items) if isinstance(items, list) else "없음"} / 구간 {len(slots)}')
@@ -69,6 +73,13 @@ def plan(material, codes, output):
         slot_id = item.get('slotId')
         if slot_id not in slots or slot_id in by_id:
             raise ValueError('구간 ID 중복 또는 불일치')
+        if coaching:
+            # 기존 Spring 초안 DTO로 전달할 때만 focus와 strategy를 제목·설명 칸에 담는다.
+            focus, strategy = clean(item.get('focus')), clean(item.get('strategy'))
+            if not focus or not strategy:
+                raise ValueError('학습 내용 또는 전략 누락')
+            item = {'tag': tags[0], 'subject': assignments[slot_id]['subject'],
+                    'title': focus, 'detail': strategy}
         if item.get('tag') not in tags:
             raise ValueError('태그')
         subject = item.get('subject') or 'none'
@@ -92,7 +103,7 @@ def plan(material, codes, output):
     diagnosis = output.get('diagnosis') or {}
     attempts = diagnosis.get('attempts') if isinstance(diagnosis.get('attempts'), int) else 0
     weak = [code for code in diagnosis.get('weakSubjects') or [] if code in codes]
-    if weak and not any(item['subject'] in weak for item in by_id.values()):
+    if not coaching and weak and not any(item['subject'] in weak for item in by_id.values()):
         raise ValueError('약한 과목 미포함')
     note = clean(diagnosis.get('note'))[:NOTE_MAX]
 

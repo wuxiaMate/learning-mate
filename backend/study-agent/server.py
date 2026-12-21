@@ -29,7 +29,8 @@ class CurriculumService:
         validate.check_material(material)
         started = time.monotonic()
         output, usage = self.client.structured(
-            prompt.SYSTEM, prompt.user_content(material), 'weekly_curriculum',
+            prompt.COACHING if material.get('coachingOnly') else prompt.SYSTEM,
+            prompt.user_content(material), 'weekly_curriculum',
             prompt.schema(material), prompt.max_output_tokens(material),
         )
         try:
