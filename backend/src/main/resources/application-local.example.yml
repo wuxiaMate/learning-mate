@@ -25,3 +25,6 @@ oauth:
   naver:
     client-id: ""
     client-secret: ""
+
+# 학습 에이전트 Python 서버 내부 토큰 (.env의 STUDY_AGENT_INTERNAL_TOKEN과 같은 값, 32자 이상)
+STUDY_AGENT_INTERNAL_TOKEN:
