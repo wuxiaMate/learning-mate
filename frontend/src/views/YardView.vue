@@ -243,15 +243,6 @@ onBeforeUnmount(() => {
       <div class="land"></div>
       <div class="floor"></div>
       <div class="plum"></div>
-      <div class="shadow"></div>
-      <!-- 경지별 체격과 발 위치를 맞추도록 현재 경지를 전신 그림에 전달한다. -->
-      <img
-        v-if="growth.summary"
-        class="hero"
-        :data-realm="growth.stage.realm.code"
-        :src="realmImage(growth.stage.realm)"
-        alt=""
-      />
     </div>
     <img
       v-for="(src, place) in staticPlaces"
@@ -269,8 +260,6 @@ onBeforeUnmount(() => {
       :timezone="SERVICE_TIME_ZONE"
       :progress="goalProgress"
     />
-
-    <SpiritPet v-if="!training.sceneActive" />
 
     <header class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
@@ -294,18 +283,25 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
+    <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
+    <SpiritPet v-if="!training.sceneActive">
+      <div class="shadow" aria-hidden="true"></div>
+      <img
+        v-if="growth.summary"
+        class="hero"
+        :data-realm="growth.stage.realm.code"
+        :src="realmImage(growth.stage.realm)"
+        alt=""
+      />
+      <button type="button" class="room-sign" @click="yard.openPanel('together')">
+        합동 수련방
+      </button>
+    </SpiritPet>
+
     <div v-if="!training.sceneActive && boardVisible" id="yard-home-board" class="yard-home-board">
       <PlanBoard />
     </div>
 
-    <button
-      v-if="!training.sceneActive"
-      type="button"
-      class="room-sign"
-      @click="yard.openPanel('together')"
-    >
-      합동 수련방
-    </button>
     <YardNavigation v-if="!training.sceneActive" ref="navigation" />
 
     <footer class="yard-bottom yard-dock">

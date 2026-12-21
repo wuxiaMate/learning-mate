@@ -32,6 +32,7 @@ button:active:not(:disabled) {
   filter: brightness(0.91);
 }
 .yard {
+  --yard-stage-lift: clamp(20px, 5dvh, 52px);
   position: relative;
   isolation: isolate;
   height: 100dvh;
@@ -72,11 +73,16 @@ button:active:not(:disabled) {
   background: url(../yard/training-yard.png) no-repeat -10.1cqh 5.7cqh/108cqh auto;
   mask-image: radial-gradient(ellipse 48% 19% at 0 6%, black 65%, transparent 96%);
 }
-.world .hero {
+.pet-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pet-stage .hero {
   /* 정사각형 전신 그림의 발을 바닥 그림자 중앙에 맞춘다. */
   position: absolute;
   height: calc(min(34cqh, 78cqw) * var(--realm-size));
-  bottom: 19%;
+  bottom: calc(19% + var(--yard-stage-lift));
   left: 47%;
   /* 발끝 아래 투명 여백을 제외해 체격이 바뀌어도 바닥에 붙인다. */
   translate: 0 calc(3% + var(--foot-gap));
@@ -87,13 +93,14 @@ button:active:not(:disabled) {
   position: absolute;
   width: 49%;
   height: 3.8%;
-  bottom: 18.7%;
+  bottom: calc(18.7% + var(--yard-stage-lift));
   left: 22%;
   background: radial-gradient(ellipse, #36283691, transparent 68%);
   transform: rotate(-5deg);
 }
 .yard .room-sign {
   position: absolute;
+  pointer-events: auto;
   right: 9%;
   min-height: 44px;
   top: 41.2%;
@@ -347,37 +354,60 @@ button:active:not(:disabled) {
 .training-actions img {
   display: block;
 }
-.yard .spirit-pet {
+.yard .pet-body {
   left: calc(45% + min(10cqw, 5cqh));
   width: min(26cqw, 12.6cqh);
-  bottom: 18%;
-}
-.pet-body img {
-  transform: scaleX(-1);
+  bottom: calc(18% + var(--yard-stage-lift));
 }
 .pet-name {
   display: none;
 }
+/* 대화가 길어지면 페이지가 확장되고, 무인과 입력창은 말풍선 아래에서 각각 공간을 확보한다. */
+.yard:has(.spirit-pet.talking) {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: max(280px, 100dvh);
+  container-type: inline-size;
+}
+.yard:has(.spirit-pet.talking) > :is(.yard-top, .yard-navigation) {
+  position: relative;
+  flex: none;
+}
 .spirit-pet.talking {
-  z-index: 4;
-  bottom: max(23%, calc(24cqw + 70px + var(--safe-bottom)));
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding-top: 12px;
 }
-.spirit-pet .pet-bubble {
-  max-width: 82cqw;
-  width: 300px;
-  left: auto;
-  right: -5cqw;
-  max-height: 40cqh;
-  overflow: auto;
-  overflow-wrap: anywhere;
+.spirit-pet.talking .pet-stage {
+  position: relative;
+  inset: auto;
+  min-height: 72px;
+  margin-bottom: clamp(24px, 8dvh, 84px);
 }
-.spirit-pet .pet-ask {
-  top: 100%;
-  width: 86cqw;
-  left: calc(-38cqw - min(10cqw, 5cqh));
-  transform: none;
-  translate: none;
-  min-height: 44px;
+.spirit-pet.talking .hero {
+  position: relative;
+  display: block;
+  left: 43%;
+  bottom: auto;
+}
+.spirit-pet.talking .shadow {
+  bottom: -2px;
+  left: 18%;
+}
+/* 소백을 말풍선 꼬리 바로 아래에 두고 무인은 옆에 배치한다. */
+.spirit-pet.talking .pet-body {
+  top: 4px;
+  left: 75%;
+  bottom: auto;
+  translate: -50% 0;
+}
+.yard .spirit-pet.talking .room-sign {
+  /* 말풍선과 함께 열려 있어도 수련방 표지판을 누를 수 있도록 장면 안쪽에 둔다. */
+  top: auto;
+  bottom: 8px;
+  right: 7%;
 }
 .pet-ask input {
   font-size: 16px;
@@ -408,12 +438,12 @@ button:active:not(:disabled) {
   }
 }
 @container (aspect-ratio > 3/4) {
-  .yard .spirit-pet,
-  .world .hero {
-    bottom: 29%;
+  .yard .pet-body,
+  .pet-stage .hero {
+    bottom: calc(29% + var(--yard-stage-lift));
   }
   .shadow {
-    bottom: 28%;
+    bottom: calc(28% + var(--yard-stage-lift));
   }
   .yard-navigation {
     padding-block: 6px;
@@ -427,13 +457,6 @@ button:active:not(:disabled) {
   }
   .yard-navigation [data-open='training'] span {
     width: 48px;
-  }
-  .yard .spirit-pet.talking {
-    bottom: calc(130px + var(--safe-bottom));
-  }
-  .spirit-pet .pet-bubble {
-    max-height: calc(100cqh - 190px - var(--safe-bottom));
-    right: -16cqw;
   }
   .yard-top {
     padding-block: calc(8px + var(--safe-top)) 8px;

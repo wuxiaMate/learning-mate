@@ -36,25 +36,21 @@
 }
 
 /* ---------- 영물 길잡이 ---------- */
-.spirit-pet {
+.pet-body {
   position: absolute;
   z-index: 1;
   bottom: 10.6%;
   left: calc(37% + clamp(54px, 5vw, 92px));
-  display: grid;
-  justify-items: center;
   width: clamp(84px, 6.4vw, 118px);
-}
-.pet-body {
-  position: relative;
   display: grid;
   justify-items: center;
-  width: 100%;
   padding: 0;
   border: 0;
   background: transparent;
+  pointer-events: auto;
 }
-.pet-body img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
+/* 버튼의 클릭 영역을 유지하면서 소백 그림만 줄인다. */
+.pet-body img { display: block; width: 54%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
 .pet-body:hover img { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
 .pet-name {
   margin-top: -6px;
@@ -80,11 +76,11 @@
 }
 .pet-bubble {
   --bubble: #fff8ea;
-  position: absolute;
-  bottom: calc(100% + 14px);
-  left: 18%;
-  width: max-content;
-  max-width: 290px;
+  position: relative;
+  z-index: 4;
+  min-width: 0;
+  width: 90%;
+  margin: auto auto 16px;
   padding: 11px 15px 12px;
   border: 1.5px solid #8e6a43;
   border-radius: 14px;
@@ -92,22 +88,23 @@
   box-shadow: 0 6px 16px rgb(36 28 20 / 30%);
   color: #39291c;
   color-scheme: light;
+  overflow-wrap: anywhere;
 }
 .pet-bubble::after {
   position: absolute;
   top: 100%;
-  left: 26px;
+  /* 말풍선의 78% 지점은 연무장 너비의 75%에 있는 소백 가운데와 맞는다. */
+  left: 78%;
   width: 14px;
   height: 14px;
-  translate: 0 -7px;
+  translate: -50% -7px;
   rotate: 45deg;
   border-right: 1.5px solid #8e6a43;
   border-bottom: 1.5px solid #8e6a43;
   background: var(--bubble);
   content: '';
 }
-.pet-bubble small { display: block; color: #7d5b3f; font-size: 12px; }
-.pet-bubble p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; }
+.pet-bubble p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .pet-bubble-link {
   margin-top: 6px;
   padding: 3px 9px;
@@ -120,12 +117,10 @@
 }
 .pet-bubble-link:hover { background: #9e3c32; color: #fff; }
 .pet-ask {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
   display: flex;
-  width: 270px;
-  translate: -50% 0;
+  width: 90%;
+  margin: 0 auto 10px;
+  min-height: 44px;
   border: 1.5px solid #c7a46b;
   border-radius: 22px;
   background: rgb(19 35 31 / 92%);
