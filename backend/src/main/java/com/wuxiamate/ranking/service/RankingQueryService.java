@@ -42,7 +42,7 @@ public class RankingQueryService {
 	 */
 	public RankingResponse get(UUID userId, RankingPeriod period) {
 		var currentWeek = appTime.weekStartAt(appTime.now());
-		var weekStart = period == RankingPeriod.WEEK ? currentWeek : null;
+		var weekStart = (period == RankingPeriod.WEEK) ? currentWeek : null;
 		var runs = rankingDao.recentRuns(weekStart);
 		if (runs.isEmpty()) {
 			return new RankingResponse(period, weekStart, null, null, List.of(), List.of(), null,

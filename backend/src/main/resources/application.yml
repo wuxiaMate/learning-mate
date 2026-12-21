@@ -2,7 +2,6 @@
 # 비밀값(DB 비밀번호, OAuth client-secret) 작성 금지
 #   - 로컬: application-local.yml (gitignore됨, application-local.example.yml을 복사해서 사용)
 #   - 배포: 환경변수
-
 spring:
   application:
     name: wuxia-mate
