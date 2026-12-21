@@ -79,7 +79,9 @@ export function agentMaterials(field, target) {
     items.push({
       kind: '공식',
       title: '큐넷 시험 일정과 출제 기준',
-      url: 'https://www.q-net.or.kr',
+      url: ['정보처리기사', '정처기'].includes(target)
+        ? 'https://www.q-net.or.kr/crf005.do?id=crf00503&jmCd=1320&tabGbn=1'
+        : 'https://www.q-net.or.kr',
     })
   }
   if (field === 'language') {
@@ -127,7 +129,7 @@ export function slotBlocks(slots) {
  * 2. 시간표에서 고른 요일의 연속 구간마다 계획 1개 생성
  * 3. 분야별 주제를 차례로 배치하고 구간 길이를 목표 시간으로 사용
  */
-export function buildCurriculum({ field, target, slots, startDate }) {
+export function buildCurriculum({ field, target, slots, startDate, studyMode, stage }) {
   const topics = TOPICS[field]
   const blocks = slotBlocks(slots)
   const base = new Date(startDate + 'T12:00:00')
@@ -143,13 +145,23 @@ export function buildCurriculum({ field, target, slots, startDate }) {
     ].join('-')
     for (const range of blocks.get(weekday) ?? []) {
       const [tag, task] = topics[result.length % topics.length]
+      const hours = range.hours
+      const mock = studyMode === '모의고사'
+      const count = hours * (stage === 1 ? 10 : 2) * (mock ? 2 : 1)
       result.push({
         date: key,
         weekday,
         time: `${String(range.start).padStart(2, '0')}:00`,
         end: `${String((range.start + range.hours) % 24).padStart(2, '0')}:00`,
-        tag,
-        title: `${target} ${task}`,
+        tag: studyMode || tag,
+        title: studyMode
+          ? `${target} ${stage === 1 ? '필기' : '실기'} ${studyMode} ${result.length + 1}세트 · ${count}문항`
+          : `${target} ${task}`,
+        detail: !studyMode
+          ? null
+          : mock
+            ? `${hours * 40}분 제한 풀이 → ${hours * 10}분 채점과 정답률 기록 → ${hours * 10}분 오답 재풀이`
+            : `${hours * 20}분 핵심 개념 정리 → ${hours * 30}분 예제 풀이 → ${hours * 10}분 자료 없이 개념 설명`,
         minutes: range.hours * 60,
       })
     }

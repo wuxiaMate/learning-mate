@@ -4,6 +4,7 @@ import static com.wuxiamate.global.validation.InputLimits.EXAM_NAME_MAX;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import com.wuxiamate.global.validation.TextLength;
 
@@ -26,6 +27,8 @@ public record CurriculumRequest(
 		@Size(max = 10) @Pattern(regexp = "[0-9A-Za-z]+") String targetCode,
 		@NotBlank @TextLength(min = 1, max = EXAM_NAME_MAX) String targetName,
 		@Min(1) @Max(9) Integer stage,
+		@Pattern(regexp = "개념|모의고사") String studyMode,
+		UUID examId,
 		@NotBlank @Pattern(regexp = "대학생|직장인|취준생") String job,
 		@TextLength(max = CurriculumRequest.REQUEST_MAX) String request,
 		@NotNull LocalDate startDate,

@@ -494,6 +494,8 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .agent-choice legend { color: var(--soft); }
 .agent-choice label { display: inline-flex; align-items: center; gap: 5px; }
 .agent-choice small { color: var(--soft); }
+.agent-choice.agent-exams { flex-direction: column; align-items: flex-start; }
+.agent-exams label { flex-wrap: wrap; }
 .agent-start { max-width: 220px; }
 .agent-summary { margin: 0 0 8px; color: var(--soft); }
 .agent-summary strong { color: var(--paper); font-size: 17px; }

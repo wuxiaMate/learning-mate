@@ -20,6 +20,8 @@ import com.wuxiamate.studyagent.dto.CurriculumResponse;
 import com.wuxiamate.studyagent.dto.StudyTargetResponse;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
+import com.wuxiamate.studyagent.service.InformationExamSchedule;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,12 @@ import lombok.RequiredArgsConstructor;
 public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
+	private final InformationExamSchedule schedule;
+
+	@GetMapping("/information-exams")
+	public ApiResponse<InformationExamSchedule.Schedule> informationExams(@LoginUser UUID userId) {
+		return ApiResponse.ok(schedule.get());
+	}
 
 	// ------------------------------------------------------------
 	// 1. 시험 종목 검색

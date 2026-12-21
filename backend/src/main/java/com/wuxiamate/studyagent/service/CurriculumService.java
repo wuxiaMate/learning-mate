@@ -67,6 +67,7 @@ public class CurriculumService {
 			"ncs", List.of(new Link("NCS 국가직무능력표준", "https://www.ncs.go.kr")));
 	private static final List<String> STAGE_WORDS = List.of("필기", "실기", "1차", "2차");
 	private static final Pattern URL = Pattern.compile("(?i)https?://|www\\.|\\]\\(");
+	private static final Pattern MINUTES = Pattern.compile("(?<![0-9])([0-9]{1,4})\\s*분");
 	private static final Pattern CLOCK = Pattern.compile("\\d{1,2}\\s*:\\s*\\d{2}");
 	private static final String RULE_NOTICE = "에이전트가 지금 답하지 못해 기본 커리큘럼으로 짰어요.";
 
@@ -108,7 +109,9 @@ public class CurriculumService {
 			return fromDraft(context, draft.get(), remaining);
 		}
 		return new CurriculumResponse("RULE", context.grounded(), context.basis(), context.phase(), context.daysLeft(),
-				context.exam(), null, null, RuleBasedCurriculum.build(context), materials(context, List.of()),
+				context.exam(), context.studyMode() == null ? null : "개념".equals(context.studyMode())
+						? "배운 개념을 자료 없이 설명하고 틀린 예제를 다시 풀기" : "회차별 정답률을 기록하고 반복해서 틀린 유형 정리하기",
+				null, RuleBasedCurriculum.build(context), materials(context, List.of()),
 				RULE_NOTICE, remaining);
 	}
 
@@ -138,7 +141,26 @@ public class CurriculumService {
 		String targetName = qualification == null ? request.targetName().strip() : qualification.name();
 		Stage stage = stage(qualification, request.stage());
 		String stageLabel = stage == null ? "" : stage.label();
-		ExamRef exam = matchExam(userId, targetName, stageLabel, request.startDate());
+		boolean information = "1320".equals(request.targetCode());
+		if (!information && (request.studyMode() != null || request.examId() != null)) {
+			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		}
+		ExamRef exam = null;
+		if (request.examId() == null) {
+			if (request.studyMode() == null) exam = matchExam(userId, targetName, stageLabel, request.startDate());
+		} else {
+			exam = examDao.findAllVisible(userId).stream()
+						.filter(e -> e.getId().equals(request.examId()) && e.getName().equals(targetName + " " + stageLabel)
+								&& e.getExamDate().isAfter(request.startDate()))
+						.map(e -> new ExamRef(e.getId(), e.getName(), e.getExamDate())).findFirst()
+						.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_FAILED));
+		}
+		var slots = CurriculumSlots.build(request.startDate(), request.slots());
+		if (information && exam != null && request.studyMode() != null) {
+			var deadline = exam.date();
+			slots = slots.stream().filter(slot -> slot.date().isBefore(deadline)).toList();
+			if (slots.isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		}
 		Integer daysLeft = exam == null ? null : (int) ChronoUnit.DAYS.between(request.startDate(), exam.date());
 		Edition edition = qualification == null || stage == null ? null
 				: studyAgentCatalog.edition(qualification.code(), exam == null ? null : exam.date()).orElse(null);
@@ -147,14 +169,14 @@ public class CurriculumService {
 		boolean grounded = knowledgeStage != null;
 		var profile = studyAgentCatalog.profile(grounded ? knowledgeStage.profile()
 				: GENERAL_PROFILES.get(request.field()));
-		List<Link> links = grounded
+		List<Link> links = grounded || information
 				? studyAgentCatalog.knowledge(qualification.code()).orElseThrow().officialLinks()
 				: FIELD_LINKS.getOrDefault(request.field(), List.of());
-		return new CurriculumContext(request.field(), FIELD_LABELS.get(request.field()), targetName, stageLabel,
+		return new CurriculumContext(request.field(), FIELD_LABELS.get(request.field()), targetName, stageLabel, request.studyMode(),
 				grounded, grounded ? edition.label() : null, knowledgeStage,
 				grounded || stage == null ? List.of() : stage.subjects(), profile,
 				phase(daysLeft), daysLeft, exam, request.job(), Objects.toString(request.request(), "").strip(),
-				CurriculumSlots.build(request.startDate(), request.slots()), links);
+				slots, links);
 	}
 
 	/** 1. 단계 없는 종목·직접 입력은 null, 단계 하나는 자동, 둘 이상은 요청 단계 필수 (없으면 400) */
@@ -231,6 +253,18 @@ public class CurriculumService {
 		profile.put("requiredTags", context.profile().requiredTags());
 		profile.put("rules", context.profile().rules());
 		profile.put("phaseRule", context.profile().phaseRules().getOrDefault(context.phase(), ""));
+		if (context.studyMode() != null) {
+			boolean mock = "모의고사".equals(context.studyMode());
+			String tag = mock ? "모의" : "개념";
+			profile.put("tags", List.of(tag));
+			profile.put("requiredTags", List.of(tag));
+			profile.put("rules", List.of(mock
+					? "매 구간 제한 시간 모의고사 → 채점 → 오답 재풀이. 짧으면 부분 모의고사로 문항 수를 줄인다."
+					: "매 구간 핵심 개념 학습 → 예제 적용 → 백지 설명. 모의고사는 배정하지 않는다.",
+					"제목에 범위와 분량을 적고 설명은 20분 정리 → 30분 풀이 → 10분 복습 형식으로, 각 단계의 분 합이 구간 길이와 같게 쓴다. 총 시간은 반복하지 않는다. 정답 수 등 완료 기준을 넣는다.",
+					"약점부터 시작하되 다른 영역으로 확장하고 이전 오답을 다음 구간에 재확인한다."));
+			profile.put("phaseRule", "시험에 가까울수록 새 범위를 줄이고 복습 비중을 높인다.");
+		}
 		var phase = new HashMap<String, Object>();
 		phase.put("code", context.phase());
 		phase.put("daysLeft", context.daysLeft());
@@ -273,12 +307,16 @@ public class CurriculumService {
 		if (draft.items() == null || draft.items().size() != context.slots().size()) {
 			return "항목 수";
 		}
-		var expected = context.slots().stream().map(Slot::slotId).collect(Collectors.toSet());
+		var expected = context.slots().stream().collect(Collectors.toMap(Slot::slotId, Slot::minutes));
 		var seen = new HashSet<String>();
 		var subjectCodes = context.subjects().stream().map(Subject::code).collect(Collectors.toSet());
 		for (var item : draft.items()) {
-			if (item == null || !expected.contains(item.slotId()) || !seen.add(item.slotId())) {
+			if (item == null || !expected.containsKey(item.slotId()) || !seen.add(item.slotId())) {
 				return "구간 ID";
+			}
+			if (context.studyMode() != null && (!("개념".equals(context.studyMode()) ? "개념" : "모의").equals(item.tag())
+					|| !matchesDuration(item.detail(), expected.get(item.slotId())))) {
+				return "학습 방식 또는 시간 배분";
 			}
 			if (!context.profile().tags().contains(item.tag())) {
 				return "태그";
@@ -298,6 +336,12 @@ public class CurriculumService {
 			return "주간 목표";
 		}
 		return null;
+	}
+
+	private static boolean matchesDuration(String detail, int minutes) {
+		if (detail == null || detail.length() > DETAIL_MAX * 2) return false;
+		var durations = MINUTES.matcher(detail).results().mapToInt(m -> Integer.parseInt(m.group(1))).summaryStatistics();
+		return durations.getCount() >= 2 && durations.getMin() > 0 && durations.getSum() == minutes;
 	}
 
 	/** 1. 길이(코드 포인트) 범위 안이고 URL·마크다운 링크가 없는지 */

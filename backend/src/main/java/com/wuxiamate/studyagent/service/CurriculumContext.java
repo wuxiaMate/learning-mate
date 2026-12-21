@@ -15,7 +15,7 @@ import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
  * - basis: 근거로 쓴 출제기준 판 이름 (grounded일 때만)
  * - referenceSubjects: 공공데이터 과목명 (근거가 아닌 참고, grounded가 아닐 때만)
  */
-public record CurriculumContext(String field, String fieldLabel, String targetName, String stageLabel,
+public record CurriculumContext(String field, String fieldLabel, String targetName, String stageLabel, String studyMode,
 		boolean grounded, String basis, KnowledgeStage knowledgeStage, List<String> referenceSubjects, Profile profile,
 		String phase, Integer daysLeft, ExamRef exam, String job, String request, List<Slot> slots,
 		List<Link> officialLinks) {

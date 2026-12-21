@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useInformationExam } from '@/composables/useInformationExam'
 import { errorCode, errorMessage } from '@/api/errors'
 import { savePlan } from '@/api/plans'
 import { createStudyCurriculum, searchStudyTargets } from '@/api/studyAgent'
@@ -33,7 +34,8 @@ const STEP_TITLES = [
   '수련할 시간을 시간표에 칠해 주세요',
   '이번 주 수련 커리큘럼',
 ]
-const PHASES = { base: '기본 단계', focus: '집중 단계', final: '마무리 단계' }
+const today = journal.focusToday()
+const registering = ref(false)
 const step = ref(0)
 const notice = ref('')
 const answers = reactive({
@@ -45,6 +47,17 @@ const answers = reactive({
   request: '',
   startDate: shiftDate(journal.focusToday(), 1),
 })
+const {
+  active: information,
+  options: examOptions,
+  mode: studyMode,
+  date: examDate,
+  saved: savedExam,
+  loading: loadingDates,
+  unavailable,
+  manual,
+  register,
+} = useInformationExam(answers, today)
 const slots = ref(new Set())
 let painting = null
 let touchInput = false
@@ -57,14 +70,34 @@ const targetLabel = computed(() =>
       ? '집중할 영역'
       : '시험 종류',
 )
+const eligibleSlots = computed(() => {
+  if (!savedExam.value || !answers.startDate) return slots.value
+  const first = (localDate(answers.startDate).getDay() + 6) % 7
+  return new Set(
+    [...slots.value].filter(
+      (key) =>
+        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) <
+        savedExam.value.examDate,
+    ),
+  )
+})
 const canNext = computed(() => {
+  if (registering.value) return false
   if (step.value === 0) return Boolean(answers.field)
   if (step.value === 1) {
     return Boolean(
-      answers.target.trim() && answers.job && (stages.value.length < 2 || answers.stage),
+      answers.target.trim() &&
+      answers.job &&
+      (stages.value.length < 2 || answers.stage) &&
+      (!information.value ||
+        (studyMode.value && (examDate.value ? examDate.value > today : !manual.value))),
     )
   }
-  return slots.value.size > 0
+  return (
+    eligibleSlots.value.size > 0 &&
+    answers.startDate >= today &&
+    answers.startDate <= shiftDate(today, 30)
+  )
 })
 const slotDays = computed(() => new Set([...slots.value].map((key) => key.split('-')[0])).size)
 
@@ -72,6 +105,11 @@ onMounted(() => {
   void exams.refresh()
   void subjects.refresh()
 })
+
+function chooseDate(date, direct = false) {
+  manual.value = direct
+  examDate.value = date
+}
 
 function chooseField(id) {
   if (answers.field !== id) clearTarget()
@@ -234,11 +272,12 @@ const resultNotes = computed(() => {
   else if (!value.grounded) notes.push('출제기준 없이 일반 원칙으로 짰어요.')
   return notes
 })
-const phaseText = computed(() => {
+const examText = computed(() => {
   const value = result.value
-  if (!value?.phase) return ''
-  const label = PHASES[value.phase] ?? ''
-  return value.exam ? `${value.exam.name} D-${value.daysLeft} · ${label}` : label
+  if (value?.exam && value.daysLeft == null) return value.exam.name + ' · ' + value.exam.date
+  return value?.exam
+    ? `${value.exam.name} · ${value.exam.date} · 시작일 기준 D-${value.daysLeft}`
+    : ''
 })
 const diagnosisText = computed(() => {
   const value = result.value?.diagnosis
@@ -250,12 +289,23 @@ const diagnosisText = computed(() => {
   return parts.join(' · ')
 })
 const insightText = computed(() =>
-  [phaseText.value, diagnosisText.value, result.value?.basis ? `근거 ${result.value.basis}` : '']
-    .filter(Boolean)
-    .join(' · '),
+  [examText.value, diagnosisText.value].filter(Boolean).join(' · '),
 )
 
-function nextStep() {
+async function nextStep() {
+  if (!canNext.value) return
+  notice.value = ''
+  if (step.value === 1 && information.value) {
+    registering.value = true
+    try {
+      await register()
+    } catch (cause) {
+      notice.value = errorMessage(cause, '시험을 등록하지 못했어요. 다시 시도해 주세요.')
+      return
+    } finally {
+      registering.value = false
+    }
+  }
   step.value += 1
   if (step.value === 3) void generate()
 }
@@ -287,20 +337,32 @@ async function generate() {
         targetCode: answers.targetCode,
         targetName: target,
         stage: answers.stage,
+        studyMode: studyMode.value || null,
+        examId: savedExam.value?.id ?? null,
         job: answers.job,
         request: answers.request.trim(),
         startDate: answers.startDate,
-        slots: [...slots.value],
+        slots: [...eligibleSlots.value],
       },
       controller.signal,
     )
     if (generateController === controller) result.value = found
   } catch (cause) {
     if (controller.signal.aborted) return
-    const items = buildCurriculum({ ...answers, target, slots: slots.value })
+    if (information.value && errorCode(cause) === 'VALIDATION_FAILED') {
+      notice.value = '시험일과 시작일을 다시 확인해 주세요.'
+      return
+    }
+    const items = buildCurriculum({
+      ...answers,
+      target,
+      slots: eligibleSlots.value,
+      studyMode: studyMode.value,
+    })
     result.value = {
       source: 'RULE',
       grounded: false,
+      exam: savedExam.value && { ...savedExam.value, date: savedExam.value.examDate },
       items,
       materials: agentMaterials(answers.field, target),
       notice:
@@ -390,9 +452,12 @@ async function apply() {
     : `${created}개 계획을 수련 일정에 담았어요.${skippedText}`
 }
 
-function restart() {
+function previous() {
   generateController?.abort()
-  step.value = 0
+  generateController = null
+  window.clearInterval(progressTimer)
+  generating.value = false
+  step.value -= 1
   notice.value = ''
   result.value = null
   applied.value = false
@@ -433,7 +498,7 @@ function restart() {
         </button>
       </div>
 
-      <div v-else-if="step === 1" class="agent-form">
+      <div v-else-if="step === 1" class="agent-form" :inert="registering">
         <div class="agent-target">
           <label class="schedule-field">
             {{ targetLabel }}
@@ -485,6 +550,70 @@ function restart() {
             <small v-if="item.format">{{ item.format }}</small>
           </label>
         </fieldset>
+        <template v-if="information && answers.stage">
+          <fieldset class="agent-choice">
+            <legend>어떻게 공부할까요?</legend>
+            <label v-for="mode in ['개념', '모의고사']" :key="mode">
+              <input v-model="studyMode" type="radio" name="studyMode" :value="mode" />{{ mode }}
+            </label>
+          </fieldset>
+          <fieldset class="agent-choice agent-exams">
+            <legend>{{ stageLabel }} 시험일</legend>
+            <small v-if="loadingDates" role="status">큐넷 일정을 확인하고 있어요.</small>
+            <small v-else-if="unavailable"
+              >큐넷 일정을 갱신하지 못했어요. 응시일을 직접 입력할 수 있어요.</small
+            >
+            <small v-else-if="!examOptions.length"
+              >조회된 다음 회차가 없어요. 응시일을 직접 입력할 수 있어요.</small
+            >
+            <label v-for="([date, label], i) in examOptions" :key="date">
+              <input
+                type="radio"
+                name="exam"
+                :checked="!manual && examDate === date"
+                @change="chooseDate(date)"
+              />
+              {{ date }}{{ label === '내 시험' ? ' · ' : '' }}{{ label }}
+              <span v-if="i === 0" class="agent-tag">가장 가까운 시험</span>
+            </label>
+            <label
+              ><input
+                type="radio"
+                name="exam"
+                :checked="manual"
+                @change="chooseDate('', true)"
+              />직접 입력</label
+            >
+            <input
+              v-if="manual"
+              v-model="examDate"
+              type="date"
+              aria-label="응시일"
+              :min="shiftDate(today, 1)"
+            />
+            <label
+              ><input
+                type="radio"
+                name="exam"
+                :checked="!manual && !examDate"
+                @change="chooseDate('')"
+              />날짜 미정</label
+            >
+            <small
+              >다음으로 넘어가면 선택한 날짜가 내 시험에 등록돼요.
+              <template v-if="answers.stage === 1"
+                >필기는 기간 첫날을 기준으로 해요. 응시일이 정해졌다면 직접 입력하세요.</template
+              >
+              <a
+                href="https://www.q-net.or.kr/cst003.do?artlSeq=5283125&amp;boardId=Q001&amp;gSite=Q&amp;id=cst00302"
+                target="_blank"
+                rel="noopener noreferrer"
+                >큐넷 2027년 시행계획</a
+              >
+            </small>
+          </fieldset>
+        </template>
+        <p v-if="notice" class="hint" role="alert">{{ notice }}</p>
         <fieldset class="agent-choice">
           <legend>직업 (본인 정보)</legend>
           <label v-for="item in AGENT_JOBS" :key="item">
@@ -509,6 +638,9 @@ function restart() {
 
       <div v-else-if="step === 2" class="agent-timetable">
         <p class="agent-timetable-note">
+          <template v-if="savedExam"
+            >내 시험 · {{ savedExam.name }} {{ savedExam.examDate }}<br
+          /></template>
           수련할 시간을 한 칸씩 눌러 선택하세요. 마우스는 여러 칸을 끌어 선택할 수 있어요.
         </p>
         <div class="agent-timetable-scroll">
@@ -538,13 +670,23 @@ function restart() {
             </tbody>
           </table>
         </div>
+        <p v-if="eligibleSlots.size < slots.size" class="hint" role="status">
+          시험일 이후와 당일을 제외한 {{ eligibleSlots.size }}시간만 계획에 포함돼요.
+        </p>
         <div class="agent-timetable-summary">
           <p role="status">
-            <strong>{{ slots.size }}칸</strong> 선택 · 주 {{ slots.size }}시간 · {{ slotDays }}일
+            <strong>{{ slots.size }}칸</strong> 선택 · 주 {{ eligibleSlots.size }}시간 ·
+            {{ slotDays }}일
           </p>
           <label class="schedule-field agent-start">
             시작일
-            <input v-model="answers.startDate" type="date" name="startDate" />
+            <input
+              v-model="answers.startDate"
+              type="date"
+              name="startDate"
+              :min="today"
+              :max="shiftDate(today, 30)"
+            />
           </label>
           <button
             class="side-text-button"
@@ -572,8 +714,10 @@ function restart() {
         </div>
         <template v-else-if="result">
           <p class="agent-summary">
-            <strong>{{ [answers.target.trim(), stageLabel].filter(Boolean).join(' ') }}</strong> ·
-            {{ field?.label }} · {{ answers.job }} · 주 {{ slots.size }}시간 ·
+            <strong>{{
+              [answers.target.trim(), stageLabel, studyMode].filter(Boolean).join(' ')
+            }}</strong>
+            · {{ field?.label }} · {{ answers.job }} · 주 {{ slots.size }}시간 ·
             {{ curriculum.length }}회
           </p>
           <p v-for="note in resultNotes" :key="note" class="agent-note" role="status">
@@ -616,10 +760,15 @@ function restart() {
       >
         수련 일정으로
       </button>
-      <button v-else-if="step < 3" class="quiet-button" type="button" @click="step -= 1">
+      <button
+        v-else
+        class="quiet-button"
+        type="button"
+        :disabled="applying || registering"
+        @click="previous"
+      >
         이전 두루마리
       </button>
-      <button v-else class="quiet-button" type="button" @click="restart">다시 묻기</button>
       <button
         v-if="step < 3"
         class="primary"

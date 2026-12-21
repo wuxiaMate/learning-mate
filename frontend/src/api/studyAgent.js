@@ -1,5 +1,10 @@
 import client from './client'
 
+export async function getInformationExams() {
+  const response = await client.get('/study-agent/information-exams')
+  return response.data.data
+}
+
 /**
  * 학습 에이전트 시험 종목 검색
  * - 서버가 한국산업인력공단 국가자격 종목 목록(공공데이터)에서 이름·별칭으로 검색
