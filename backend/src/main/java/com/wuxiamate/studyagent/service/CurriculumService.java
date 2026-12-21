@@ -80,7 +80,7 @@ public class CurriculumService {
 	private final StudyAgentClient studyAgentClient;
 	private final ExamDao examDao;
 	private final AppTime appTime;
-	private final StudyProgress progress;
+	private final StudyProgress studyProgress;
 
 	// ------------------------------------------------------------
 	// 1. 시험 종목 검색
@@ -181,7 +181,7 @@ public class CurriculumService {
 		String preference = Objects.toString(request.request(), "").strip();
 		StudyRoadmap roadmap = null;
 		if (request.studyMode() != null && grounded) {
-			var history = progress.history(userId, stage.seq());
+			var history = studyProgress.history(userId, stage.seq());
 			slots = CurriculumSlots.learningBlocks(slots, request.studyMode(), history.entries());
 			roadmap = StudyRoadmap.build(knowledgeStage.subjects(), request.studyMode(), preference, history.entries(),
 					slots, request.startDate(), daysLeft);

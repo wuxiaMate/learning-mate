@@ -56,17 +56,17 @@ public class UserController {
 	private final UserService userService;
 	private final TrainingSetupService trainingSetupService;
 
-	private final RequiredTermsService terms;
+	private final RequiredTermsService requiredTermsService;
 
 	@GetMapping("/terms")
 	public ResponseEntity<ApiResponse<List<TermsItemResponse>>> pendingTerms(@LoginUser UUID userId) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(
-				terms.pending(userId).stream().map(TermsItemResponse::of).toList()));
+				requiredTermsService.pending(userId).stream().map(TermsItemResponse::of).toList()));
 	}
 
 	@PostMapping("/terms")
 	public ResponseEntity<Void> acceptTerms(@LoginUser UUID userId, @Valid @RequestBody SignupTermsRequest request) {
-		terms.accept(userId, request);
+		requiredTermsService.accept(userId, request);
 		return ResponseEntity.noContent().build();
 	}
 

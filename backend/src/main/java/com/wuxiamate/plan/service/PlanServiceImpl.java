@@ -60,7 +60,7 @@ public class PlanServiceImpl implements PlanService {
 	private static final Instant MYSQL_MIN = Instant.parse("1000-01-01T00:00:00Z");
 	private static final Instant MYSQL_END = Instant.parse("+10000-01-01T00:00:00Z");
 	private final PlanDao planDao;
-	private final StudyProgress progress;
+	private final StudyProgress studyProgress;
 	private final PlanScheduleDao scheduleDao;
 	private final PlanSeriesDao seriesDao;
 	private final UserDao userDao;
@@ -146,7 +146,7 @@ public class PlanServiceImpl implements PlanService {
 		var plan = schedule(UuidV7.next(), null, body.date(), template);
 		checkOverlap(userId, plan);
 		planDao.insertAll(userId, List.of(plan), appTime.now());
-		if (body.study() != null) progress.attach(plan.id(), body.study());
+		if (body.study() != null) studyProgress.attach(plan.id(), body.study());
 		return get(userId, plan.id());
 	}
 
@@ -169,7 +169,7 @@ public class PlanServiceImpl implements PlanService {
 				|| !current.endsAt().equals(plan.endsAt()) || current.targetMinutes() != template.targetMinutes()
 				|| !Objects.equals(current.subjectId(), template.subjectId()) || !Objects.equals(current.examId(), template.examId())
 				|| current.colorKey() != template.colorKey()) {
-			progress.snapshot(id, "EDIT");
+			studyProgress.snapshot(id, "EDIT");
 		}
 		return get(userId, id);
 	}

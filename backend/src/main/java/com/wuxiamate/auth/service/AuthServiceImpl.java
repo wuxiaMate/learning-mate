@@ -53,7 +53,7 @@ public class AuthServiceImpl implements AuthService {
 	private static final String PENDING_RECOVERY = "PENDING_RECOVERY";
 
 	private final OAuthClient oauthClient;
-	private final SocialAccountDao socialAccounts;
+	private final SocialAccountDao socialAccountDao;
 	private final UserService userService;
 	private final AuthAccountService authAccountService;
 	private final AccountPurgeService accountPurgeService;
@@ -79,7 +79,7 @@ public class AuthServiceImpl implements AuthService {
 
 	@Override
 	public String startWithdrawal(UUID userId, HttpSession session) {
-		var links = socialAccounts.findAllByUserId(userId);
+		var links = socialAccountDao.findAllByUserId(userId);
 		if (links.isEmpty()) {
 			// 소셜 연결이 없는 개발용 계정
 			userService.withdraw(userId);
@@ -128,7 +128,7 @@ public class AuthServiceImpl implements AuthService {
 					|| !appTime.now().isBefore(flow.expiresAt())) {
 				throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
 			}
-			var link = socialAccounts.findAllByUserId(id).stream().filter(a -> a.getProvider() == provider)
+			var link = socialAccountDao.findAllByUserId(id).stream().filter(a -> a.getProvider() == provider)
 					.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.WITHDRAWAL_ACCOUNT_MISMATCH));
 			oauthClient.verifyAndUnlink(provider, code, state, link.getProviderUserId());
 			userService.withdraw(id);

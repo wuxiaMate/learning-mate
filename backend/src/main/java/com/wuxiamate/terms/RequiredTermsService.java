@@ -20,19 +20,19 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class RequiredTermsService {
-	private final TermsCatalog catalog;
-	private final UserTermsAgreementDao agreements;
-	private final UserDao users;
-	private final AppTime time;
+	private final TermsCatalog termsCatalog;
+	private final UserTermsAgreementDao userTermsAgreementDao;
+	private final UserDao userDao;
+	private final AppTime appTime;
 
 	public String requiredVersions() {
-		return catalog.items().stream().filter(TermsCatalog.Item::required)
+		return termsCatalog.items().stream().filter(TermsCatalog.Item::required)
 				.map(item -> item.type() + "=" + item.version()).collect(java.util.stream.Collectors.joining(","));
 	}
 
 	public List<TermsCatalog.Item> pending(UUID id) {
-		var history = agreements.findAllByUserIdOrderByDecidedAtAsc(id);
-		return catalog.items().stream().filter(TermsCatalog.Item::required)
+		var history = userTermsAgreementDao.findAllByUserIdOrderByDecidedAtAsc(id);
+		return termsCatalog.items().stream().filter(TermsCatalog.Item::required)
 				.filter(item -> history.stream().noneMatch(row -> row.isAgreed()
 						&& row.getTermsType() == item.type() && item.version().equals(row.getTermsVersion())))
 				.toList();
@@ -40,18 +40,18 @@ public class RequiredTermsService {
 
 	@Transactional
 	public void accept(UUID id, SignupTermsRequest request) {
-		var user = users.findByIdForUpdate(id).filter(u -> u.getStatus() == User.Status.ACTIVE)
+		var user = userDao.findByIdForUpdate(id).filter(u -> u.getStatus() == User.Status.ACTIVE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		var missing = pending(id);
 		if (missing.isEmpty()) return;
 		var submitted = request.agreements();
 		if (submitted.size() != missing.size()) throw new BusinessException(ErrorCode.TERMS_VERSION_OUTDATED);
-		var now = time.now();
+		var now = appTime.now();
 		for (var item : missing) {
 			var choice = submitted.stream().filter(a -> a.type() == item.type() && item.version().equals(a.version()))
 					.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.TERMS_VERSION_OUTDATED));
 			if (!choice.agreed()) throw new BusinessException(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
-			agreements.insert(UserTermsAgreement.record(user, new TermsDecision(item.type(), item.version(), true, now)));
+			userTermsAgreementDao.insert(UserTermsAgreement.record(user, new TermsDecision(item.type(), item.version(), true, now)));
 		}
 	}
 }

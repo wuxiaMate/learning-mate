@@ -23,8 +23,8 @@ import jakarta.servlet.http.HttpSession;
 @RequiredArgsConstructor
 public class LoginInterceptor implements HandlerInterceptor {
 
-	private final UserDao users;
-	private final RequiredTermsService terms;
+	private final UserDao userDao;
+	private final RequiredTermsService requiredTermsService;
 
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -33,7 +33,7 @@ public class LoginInterceptor implements HandlerInterceptor {
 		if (session == null || !(session.getAttribute(SessionConst.LOGIN_USER_ID) instanceof UUID userId)) {
 			throw new BusinessException(ErrorCode.UNAUTHENTICATED);
 		}
-		var user = users.findById(userId).orElse(null);
+		var user = userDao.findById(userId).orElse(null);
 		if (user == null || user.getStatus() != User.Status.ACTIVE) {
 			session.invalidate();
 			throw new BusinessException(ErrorCode.UNAUTHENTICATED);
@@ -42,9 +42,9 @@ public class LoginInterceptor implements HandlerInterceptor {
 		boolean exempt = path.equals("/api/users/me/terms")
 				|| ("DELETE".equals(request.getMethod()) && path.equals("/api/users/me"));
 		if (!exempt && user.getRole() != User.Role.ADMIN) {
-			String version = userId + ":" + terms.requiredVersions();
+			String version = userId + ":" + requiredTermsService.requiredVersions();
 			if (!version.equals(session.getAttribute("ACCEPTED_REQUIRED_TERMS"))) {
-				if (!terms.pending(userId).isEmpty()) throw new BusinessException(ErrorCode.RECONSENT_REQUIRED);
+				if (!requiredTermsService.pending(userId).isEmpty()) throw new BusinessException(ErrorCode.RECONSENT_REQUIRED);
 				session.setAttribute("ACCEPTED_REQUIRED_TERMS", version);
 			}
 		}

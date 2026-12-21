@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PlanShiftService {
 	private final PlanDao planDao;
-	private final StudyProgress progress;
+	private final StudyProgress studyProgress;
 
 	/** 출관 트랜잭션이 이미 잠근 사용자 계획을 원래 순서대로 이동한다. */
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -48,7 +48,7 @@ public class PlanShiftService {
 			if (planDao.shiftAfterTraining(session.getUserId(), plan.id(), nextStart, end, session.getId(), now) != 1) {
 				throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
 			}
-			progress.snapshot(plan.id(), "SHIFT");
+			studyProgress.snapshot(plan.id(), "SHIFT");
 			nextStart = end;
 			count++;
 		}

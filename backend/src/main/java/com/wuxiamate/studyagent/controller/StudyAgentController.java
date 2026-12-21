@@ -38,18 +38,18 @@ public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
 	private final InformationExamSchedule schedule;
-	private final StudyProgress progress;
+	private final StudyProgress studyProgress;
 
 	@GetMapping("/progress")
 	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
 			@RequestParam int stage) {
-		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(progress.history(userId, stage)));
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(studyProgress.history(userId, stage)));
 	}
 
 	@PutMapping("/progress/{planId}")
 	public ApiResponse<Void> report(@LoginUser UUID userId, @PathVariable UUID planId,
 			@Valid @RequestBody StudyProgress.Feedback feedback) {
-		progress.report(userId, planId, feedback);
+		studyProgress.report(userId, planId, feedback);
 		return ApiResponse.ok(null);
 	}
 
