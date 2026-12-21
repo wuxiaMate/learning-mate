@@ -1,23 +1,22 @@
 /**
- * 학습 에이전트 (주 단위 커리큘럼 시안)
- * - 분야(자격증·어학·자기계발·NCS)와 답변으로 최대 7일 커리큘럼과 학습자료 추천 생성
- * - TODO(API 연결): 학습 에이전트 API가 생기면 서버 생성 결과로 교체
+ * 학습 에이전트 (주 단위 커리큘럼)
+ * - 분야(자격증·어학·자기계발·NCS)와 답변으로 7일 커리큘럼을 서버 에이전트에 요청
+ * - 서버에 닿지 못할 때만 이 파일의 규칙 기반 커리큘럼과 학습자료로 대신 표시
  */
 export const AGENT_FIELDS = [
-  { id: 'cert', label: '자격증', note: '국가기술자격·민간자격 시험 준비' },
+  { id: 'cert', label: '자격증', note: '국가기술자격·국가전문자격 시험 준비' },
   { id: 'language', label: '어학', note: '토익·오픽·JLPT 같은 어학 시험' },
   { id: 'growth', label: '자기계발', note: '독서·코딩·글쓰기 같은 꾸준한 습관' },
   { id: 'ncs', label: 'NCS', note: '공기업 직업기초능력 필기 대비' },
 ]
 
-export const AGENT_TARGETS = {
-  cert: ['정보처리기사', '정보보안기사', 'SQLD', '전기기사', '산업안전기사'],
-  language: ['토익', '토익스피킹', '오픽', 'JLPT N2', 'HSK 5급'],
-  growth: ['코딩 테스트', '독서 습관', '글쓰기', '포트폴리오 정리'],
-  ncs: ['의사소통능력', '수리능력', '문제해결능력', '자원관리능력'],
-}
-
-export const AGENT_JOBS = ['대학생', '취업 준비', '직장인', '이직 준비']
+export const AGENT_JOBS = ['대학생', '직장인', '취준생']
+// 둘째 두루마리 "에이전트에게 요청하기" 최대 글자 수 (서버 검증과 같음)
+export const AGENT_REQUEST_MAX = 300
+// 커리큘럼을 짜는 동안 차례로 보여 줄 진행 문구
+export const AGENT_PROGRESS = ['시간표 확인', '나를 진단하기', '커리큘럼 짜기']
+// 수련 일정에 담을 때 쓰는 계획 색
+export const AGENT_PLAN_COLOR = 'NAVY'
 // 셋째 두루마리 주간 시간표의 시간 칸 (00~23시)
 export const AGENT_HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
