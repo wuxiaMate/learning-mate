@@ -67,7 +67,11 @@ public class CurriculumService {
 			"ncs", List.of(new Link("NCS 국가직무능력표준", "https://www.ncs.go.kr")));
 	private static final List<String> STAGE_WORDS = List.of("필기", "실기", "1차", "2차");
 	private static final Pattern URL = Pattern.compile("(?i)https?://|www\\.|\\]\\(");
-	private static final Pattern MINUTES = Pattern.compile("(?<![0-9])([0-9]{1,4})\\s*분");
+	// 모델이 코칭 문구 안에 별도의 시간표·문항 수·시험 형식을 제안하면 서버 계획만 사용한다.
+	private static final Pattern EXAM_RULE = Pattern.compile(
+			"\\p{N}|필기|실기|필답|객관식|주관식|선다형|단답형|서술형|"
+			+ "(?<![가-힣])(?:[일이삼사오육칠팔구십백]*[십백][일이삼사오육칠팔구십]*|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|스물|서른|마흔)"
+			+ "\\s*(?:분|시간|문항|문제|개씩)");
 	private static final Pattern CLOCK = Pattern.compile("\\d{1,2}\\s*:\\s*\\d{2}");
 	private static final String RULE_NOTICE = "에이전트가 지금 답하지 못해 기본 커리큘럼으로 짰어요.";
 
@@ -76,6 +80,7 @@ public class CurriculumService {
 	private final StudyAgentClient studyAgentClient;
 	private final ExamDao examDao;
 	private final AppTime appTime;
+	private final StudyProgress progress;
 
 	// ------------------------------------------------------------
 	// 1. 시험 종목 검색
@@ -103,16 +108,17 @@ public class CurriculumService {
 	public CurriculumResponse generate(UUID userId, CurriculumRequest request) {
 		CurriculumContext context = prepare(userId, request);
 		int remaining = studyAgentLimiter.consume(userId);
-		Optional<AgentDraft> draft = studyAgentClient.plan(payload(context))
+		List<Item> baseline = context.roadmap() == null ? List.of() : RuleBasedCurriculum.build(context);
+		Optional<AgentDraft> draft = studyAgentClient.plan(payload(context, baseline))
 				.filter(found -> accept(context, found));
 		if (draft.isPresent()) {
-			return fromDraft(context, draft.get(), remaining);
+			return fromDraft(context, draft.get(), remaining, baseline);
 		}
 		return new CurriculumResponse("RULE", context.grounded(), context.basis(), context.phase(), context.daysLeft(),
 				context.exam(), context.studyMode() == null ? null : "개념".equals(context.studyMode())
 						? "배운 개념을 자료 없이 설명하고 틀린 예제를 다시 풀기" : "회차별 정답률을 기록하고 반복해서 틀린 유형 정리하기",
-				null, RuleBasedCurriculum.build(context), materials(context, List.of()),
-				RULE_NOTICE, remaining);
+				null, baseline.isEmpty() ? RuleBasedCurriculum.build(context) : baseline, materials(context, List.of()),
+				RULE_NOTICE, remaining, context.roadmap());
 	}
 
 	/**
@@ -172,11 +178,18 @@ public class CurriculumService {
 		List<Link> links = grounded || information
 				? studyAgentCatalog.knowledge(qualification.code()).orElseThrow().officialLinks()
 				: FIELD_LINKS.getOrDefault(request.field(), List.of());
+		String preference = Objects.toString(request.request(), "").strip();
+		StudyRoadmap roadmap = null;
+		if (request.studyMode() != null && grounded) {
+			var history = progress.history(userId, stage.seq());
+			slots = CurriculumSlots.learningBlocks(slots, request.studyMode(), history.entries());
+			roadmap = StudyRoadmap.build(knowledgeStage.subjects(), request.studyMode(), preference, history.entries(),
+					slots, request.startDate(), daysLeft);
+		}
 		return new CurriculumContext(request.field(), FIELD_LABELS.get(request.field()), targetName, stageLabel, request.studyMode(),
 				grounded, grounded ? edition.label() : null, knowledgeStage,
 				grounded || stage == null ? List.of() : stage.subjects(), profile,
-				phase(daysLeft), daysLeft, exam, request.job(), Objects.toString(request.request(), "").strip(),
-				slots, links);
+				phase(daysLeft), daysLeft, exam, request.job(), preference, slots, links, roadmap);
 	}
 
 	/** 1. 단계 없는 종목·직접 입력은 null, 단계 하나는 자동, 둘 이상은 요청 단계 필수 (없으면 400) */
@@ -235,7 +248,7 @@ public class CurriculumService {
 	 * 1. 분야·시험·학습 방식·단계·직업·요청문·구간만 담음 (닉네임·사용자 ID·시험 ID 제외)
 	 * 2. 근거 있는 시험은 과목 code·주요 항목, 그 밖은 참고 과목명만
 	 */
-	private Map<String, Object> payload(CurriculumContext context) {
+	private Map<String, Object> payload(CurriculumContext context, List<Item> baseline) {
 		var target = new LinkedHashMap<String, Object>();
 		target.put("name", context.targetName());
 		target.put("stage", context.stageLabel());
@@ -258,11 +271,7 @@ public class CurriculumService {
 			String tag = mock ? "모의" : "개념";
 			profile.put("tags", List.of(tag));
 			profile.put("requiredTags", List.of(tag));
-			profile.put("rules", List.of(mock
-					? "매 구간 제한 시간 모의고사 → 채점 → 오답 재풀이. 짧으면 부분 모의고사로 문항 수를 줄인다."
-					: "매 구간 핵심 개념 학습 → 예제 적용 → 백지 설명. 모의고사는 배정하지 않는다.",
-					"제목에 범위와 분량을 적고 설명은 20분 정리 → 30분 풀이 → 10분 복습 형식으로, 각 단계의 분 합이 구간 길이와 같게 쓴다. 총 시간은 반복하지 않는다. 정답 수 등 완료 기준을 넣는다.",
-					"약점부터 시작하되 다른 영역으로 확장하고 이전 오답을 다음 구간에 재확인한다."));
+			profile.put("rules", List.of("구간별 지정 범위에서 세부 학습 내용과 개인별 학습 전략만 작성한다."));
 			profile.put("phaseRule", "시험에 가까울수록 새 범위를 줄이고 복습 비중을 높인다.");
 		}
 		var phase = new HashMap<String, Object>();
@@ -279,6 +288,23 @@ public class CurriculumService {
 		payload.put("job", context.job());
 		payload.put("learnerRequest", context.request());
 		payload.put("slots", slots);
+		if (context.roadmap() != null) {
+			var roadmap = context.roadmap();
+			// 이전에 사용자가 수정한 제목과 개인 일정은 외부 모델에 보내지 않는다.
+			var assignments = new ArrayList<Map<String, Object>>();
+			for (var w : roadmap.work()) {
+				var fixed = baseline.get(assignments.size());
+				assignments.add(Map.of("slotId", w.slotId(), "subject", w.unit().subject(), "scope", w.unit().scope(),
+						"resumeMinutes", w.resumeMinutes(), "reason", w.reason(),
+						"task", w.resumeMinutes() > 0 ? "이전 과제 이어서 풀기" : fixed.title(),
+						"schedule", fixed.detail()));
+			}
+			payload.put("assignments", assignments);
+			payload.put("coachingOnly", true);
+			payload.put("weakSubjects", roadmap.weakSubjects());
+			payload.put("lighter", roadmap.lighter());
+			payload.put("latestScore", roadmap.latestScore());
+		}
 		payload.put("titleMax", InputLimits.PLAN_TITLE_MAX);
 		return payload;
 	}
@@ -307,16 +333,20 @@ public class CurriculumService {
 		if (draft.items() == null || draft.items().size() != context.slots().size()) {
 			return "항목 수";
 		}
-		var expected = context.slots().stream().collect(Collectors.toMap(Slot::slotId, Slot::minutes));
+		var expected = context.slots().stream().map(Slot::slotId).collect(Collectors.toSet());
 		var seen = new HashSet<String>();
 		var subjectCodes = context.subjects().stream().map(Subject::code).collect(Collectors.toSet());
 		for (var item : draft.items()) {
-			if (item == null || !expected.containsKey(item.slotId()) || !seen.add(item.slotId())) {
+			if (item == null || !expected.contains(item.slotId()) || !seen.add(item.slotId())) {
 				return "구간 ID";
 			}
-			if (context.studyMode() != null && (!("개념".equals(context.studyMode()) ? "개념" : "모의").equals(item.tag())
-					|| !matchesDuration(item.detail(), expected.get(item.slotId())))) {
-				return "학습 방식 또는 시간 배분";
+			if (context.roadmap() != null && (!("개념".equals(context.studyMode()) ? "개념" : "모의").equals(item.tag())
+					|| !coachingText(item.title(), InputLimits.PLAN_TITLE_MAX) || !coachingText(item.detail(), DETAIL_MAX))) {
+				return "서버 확정 조건과 충돌하는 학습 조언";
+			}
+			if (context.roadmap() != null && context.roadmap().work().stream()
+					.noneMatch(w -> w.slotId().equals(item.slotId()) && w.unit().subject().equals(item.subject()))) {
+				return "이전 학습과 연결된 과목 불일치";
 			}
 			if (!context.profile().tags().contains(item.tag())) {
 				return "태그";
@@ -338,10 +368,8 @@ public class CurriculumService {
 		return null;
 	}
 
-	private static boolean matchesDuration(String detail, int minutes) {
-		if (detail == null || detail.length() > DETAIL_MAX * 2) return false;
-		var durations = MINUTES.matcher(detail).results().mapToInt(m -> Integer.parseInt(m.group(1))).summaryStatistics();
-		return durations.getCount() >= 2 && durations.getMin() > 0 && durations.getSum() == minutes;
+	private static boolean coachingText(String text, int max) {
+		return validText(text, 1, max) && !EXAM_RULE.matcher(text).find();
 	}
 
 	/** 1. 길이(코드 포인트) 범위 안이고 URL·마크다운 링크가 없는지 */
@@ -359,19 +387,28 @@ public class CurriculumService {
 	 * 2. 진단의 약한 과목 code는 시험 지식 과목 이름으로 바꾸고 모르는 code는 버림
 	 * 3. 학습자료는 공식 링크와 검색어로 만든 유튜브 검색 주소
 	 */
-	private CurriculumResponse fromDraft(CurriculumContext context, AgentDraft draft, int remaining) {
+	private CurriculumResponse fromDraft(CurriculumContext context, AgentDraft draft, int remaining, List<Item> baseline) {
 		var byId = new HashMap<String, AgentDraft.Item>();
 		draft.items().forEach(item -> byId.put(item.slotId(), item));
 		var items = new ArrayList<Item>();
 		for (Slot slot : context.slots()) {
 			var item = byId.get(slot.slotId());
+			if (context.roadmap() != null) {
+				var fixed = baseline.get(items.size());
+				String detail = fixed.detail() + "\n학습 내용 · " + item.title().strip() + "\n학습 전략 · " + item.detail().strip();
+				items.add(new Item(fixed.date(), fixed.weekday(), fixed.time(), fixed.end(), fixed.minutes(),
+						fixed.tag(), fixed.title(), detail));
+				continue;
+			}
 			String detail = item.detail() == null || item.detail().isBlank() ? null : item.detail().strip();
 			items.add(new Item(slot.date(), slot.weekday(), slot.time(), slot.end(), slot.minutes(), item.tag(),
 					item.title().strip(), detail));
 		}
+		String goal = blankToNull(draft.weekGoal());
+		if (context.roadmap() != null && goal != null && EXAM_RULE.matcher(goal).find()) goal = null;
 		return new CurriculumResponse("LLM", context.grounded(), context.basis(), context.phase(), context.daysLeft(), context.exam(),
-				blankToNull(draft.weekGoal()), diagnosis(context, draft.diagnosis()), items,
-				materials(context, Objects.requireNonNullElse(draft.searchKeywords(), List.of())), null, remaining);
+				goal, diagnosis(context, draft.diagnosis()), items,
+				materials(context, Objects.requireNonNullElse(draft.searchKeywords(), List.of())), null, remaining, context.roadmap());
 	}
 
 	/** 1. 진단이 비었으면 null, 응시 횟수 0~20, 메모는 60자·URL 없음일 때만 */
@@ -385,6 +422,7 @@ public class CurriculumService {
 				.map(names::get).filter(Objects::nonNull).distinct().toList();
 		int attempts = found.attempts() == null ? 0 : Math.clamp(found.attempts(), 0, 20);
 		String note = found.note() != null && validText(found.note(), 1, NOTE_MAX) ? found.note().strip() : null;
+		if (context.roadmap() != null && note != null && EXAM_RULE.matcher(note).find()) note = null;
 		if (attempts == 0 && weak.isEmpty() && note == null) {
 			return null;
 		}

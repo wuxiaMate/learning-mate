@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.wuxiamate.studyagent.service.StudyRoadmap;
+
 /**
  * 1주일 커리큘럼 생성 결과
  * - source: LLM(에이전트) 또는 RULE(규칙 기반 대체)
@@ -14,7 +16,7 @@ import java.util.UUID;
  */
 public record CurriculumResponse(String source, boolean grounded, String basis, String phase, Integer daysLeft, ExamRef exam,
 		String weekGoal, Diagnosis diagnosis, List<Item> items, List<Material> materials, String notice,
-		int remaining) {
+		int remaining, StudyRoadmap roadmap) {
 
 	/** 내 시험 요약 */
 	public record ExamRef(UUID id, String name, LocalDate date) {

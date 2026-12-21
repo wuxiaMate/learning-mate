@@ -12,6 +12,11 @@ import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
 /** 에이전트가 답하지 못할 때 학습 방식의 대체 주제를 구간마다 차례로 붙인다. */
 public final class RuleBasedCurriculum {
 
+	// 2027~2029 필기는 4과목 × 20문항. 실기 문항 수는 학습용 모의고사 구성값이다.
+	private static final int WRITTEN_QUESTIONS = 80;
+	private static final int PRACTICAL_PRACTICE_QUESTIONS = 20;
+	private static final int WRITTEN_MINUTES = 120;
+	private static final int PRACTICAL_MINUTES = 150;
 	private static final Set<String> SUBJECT_TAGS = Set.of("개념", "기출", "실습");
 
 	private RuleBasedCurriculum() {
@@ -24,7 +29,7 @@ public final class RuleBasedCurriculum {
 	 * 3. 제목은 "시험 이름 (과목:) 할 일", 계획 제목 최대 길이로 자름
 	 */
 	public static List<Item> build(CurriculumContext context) {
-		if (context.studyMode() != null) return informationPlan(context);
+		if (context.roadmap() != null) return informationPlan(context);
 		var topics = context.profile().fallback();
 		List<Subject> subjects = context.subjects();
 		var items = new ArrayList<Item>();
@@ -49,34 +54,39 @@ public final class RuleBasedCurriculum {
 	private static List<Item> informationPlan(CurriculumContext context) {
 		var items = new ArrayList<Item>();
 		boolean mock = "모의고사".equals(context.studyMode());
-		boolean written = "필기".equals(context.stageLabel());
-		var subjects = new ArrayList<>(context.subjects());
-		subjects.sort(java.util.Comparator.comparing(subject -> !context.request().contains(subject.name().split(" ")[0])));
+		boolean written = "written".equals(context.knowledgeStage().code());
+		String format = written ? "필기 객관식" : "실기 필답형";
+		var roadmap = context.roadmap();
+		boolean reinforce = roadmap.lighter() || roadmap.latestScore() != null && roadmap.latestScore() < 60;
 		for (Slot slot : context.slots()) {
-			int index = items.size();
+			var work = roadmap.work().get(items.size());
 			int minutes = slot.minutes();
-			String scope = context.display();
-			if (!subjects.isEmpty()) {
-				Subject subject = subjects.get(index % subjects.size());
-				var topics = subject.topics();
-				scope = subject.name();
-				if (!topics.isEmpty()) scope += " · " + topics.get(index / subjects.size() % topics.size());
-			}
+			String scope = work.unit().scope();
 			String title;
 			String detail;
-			if (mock) {
-				int solve = Math.min(written ? 120 : 150, minutes * 3 / 4);
-				int count = written ? solve * 2 / 3 : solve / 10;
-				int grade = (minutes - solve) / 3;
-				title = (solve == (written ? 120 : 150) ? context.display() + " 전 범위" : scope)
-						+ " 모의고사 " + count + "문항";
-				detail = "%d분 제한 풀이 → %d분 채점 및 정답률 기록 → %d분 틀리거나 헷갈린 문제를 다시 풀고 근거를 한 줄씩 쓰기."
+			if (work.resumeMinutes() > 0) {
+				// 이어 풀기는 새 시험을 시작하지 않으므로 원래 과제와 잔여 시간을 유지한다.
+				title = "이어서 · " + work.previousTitle().replaceFirst("^이어서 · ", "");
+				int resume = work.resumeMinutes();
+				detail = resume + "분 지난 과제의 남은 문제를 풀고 정답 수 기록"
+						+ (resume < minutes ? " → " + (minutes - resume) + "분 오답 재풀이" : "");
+			} else if (mock) {
+				boolean full = "full".equals(work.unit().key());
+				int solve = full ? (written ? WRITTEN_MINUTES : PRACTICAL_MINUTES)
+						: minutes * (reinforce ? 1 : 2) / 3;
+				int count = full ? (written ? WRITTEN_QUESTIONS : PRACTICAL_PRACTICE_QUESTIONS)
+						: (written ? Math.min(20, solve * 2 / 3) : Math.max(1, solve / 10));
+				int grade = full ? (minutes - solve) / 3 : (minutes - solve) / 2;
+				title = format + " · " + scope + (full ? " 모의고사 " : " 부분 모의고사 ") + count + "문항";
+				if (full) title += written ? " (과목당 20문항)" : " (연습 기준)";
+				detail = "%d분 제한 풀이 → %d분 채점 및 정답률 기록 → %d분 오답 재풀이"
 						.formatted(solve, grade, minutes - solve - grade);
 			} else {
-				int count = slot.hours() * (written ? 5 : 2);
-				title = scope + " 개념 정리와 " + (written ? "객관식 " : "필답형 ") + count + "문항";
-				detail = "%d분 핵심 개념 %d개 정리 → %d분 예제 풀이 → %d분 교재를 덮고 개념을 설명한 뒤 오답을 다시 풀기."
-						.formatted(minutes / 3, slot.hours() * 2, minutes / 2, minutes / 6);
+				int count = slot.hours() * (written ? (reinforce ? 3 : 5) : (reinforce ? 1 : 2));
+				int practice = reinforce ? minutes / 3 : minutes / 2;
+				title = scope + " 개념 정리와 " + format + " " + count + "문항";
+				detail = "%d분 핵심 개념 %d개 정리 → %d분 예제 풀이 → %d분 백지 설명 및 오답 재풀이"
+						.formatted(minutes / 3, slot.hours() * (reinforce ? 1 : 2), practice, minutes - minutes / 3 - practice);
 			}
 			items.add(new Item(slot.date(), slot.weekday(), slot.time(), slot.end(), minutes, mock ? "모의" : "개념",
 					truncate(title, InputLimits.PLAN_TITLE_MAX), detail));

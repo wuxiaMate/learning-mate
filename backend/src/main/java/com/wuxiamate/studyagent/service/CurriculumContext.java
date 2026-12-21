@@ -18,7 +18,7 @@ import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
 public record CurriculumContext(String field, String fieldLabel, String targetName, String stageLabel, String studyMode,
 		boolean grounded, String basis, KnowledgeStage knowledgeStage, List<String> referenceSubjects, Profile profile,
 		String phase, Integer daysLeft, ExamRef exam, String job, String request, List<Slot> slots,
-		List<Link> officialLinks) {
+		List<Link> officialLinks, StudyRoadmap roadmap) {
 
 	/** 1. 화면·제목에 쓰는 시험 이름 (단계가 있으면 "이름 단계") */
 	public String display() {

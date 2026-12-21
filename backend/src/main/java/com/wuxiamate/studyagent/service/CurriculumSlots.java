@@ -63,6 +63,26 @@ public final class CurriculumSlots {
 		return result;
 	}
 
+	/** 개념은 1시간씩, 모의고사는 3시간까지 묶어 채점 시간을 확보한다. */
+	static List<Slot> learningBlocks(List<Slot> slots, String mode, List<StudyProgress.Entry> history) {
+		// 사용자가 연장한 과제는 남은 시간을 담을 수 있게 긴 구간을 보존한다.
+		int limit = "개념".equals(mode) ? 1 : 3;
+		var seen = new java.util.HashSet<String>();
+		for (var entry : history) {
+			if (mode.equals(entry.mode()) && seen.add(entry.unitKey()) && "RETRY".equals(entry.status())) {
+				limit = Math.max(limit, (entry.current().minutes() + 59) / 60);
+			}
+		}
+		List<Slot> result = new ArrayList<>();
+		for (Slot slot : slots) {
+			for (int offset = 0; offset < slot.hours(); offset += limit) {
+				result.add(new Slot("s" + (result.size() + 1), slot.date(), slot.weekday(),
+						slot.startHour() + offset, Math.min(limit, slot.hours() - offset)));
+			}
+		}
+		return result;
+	}
+
 	/** 1. 정렬된 시각을 이어지는 [시작, 시간 수] 묶음으로 변환 */
 	private static List<int[]> ranges(TreeSet<Integer> hours) {
 		var ranges = new ArrayList<int[]>();
