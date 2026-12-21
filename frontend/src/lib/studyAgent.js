@@ -1,23 +1,22 @@
 /**
- * 학습 에이전트 (주 단위 커리큘럼 시안)
- * - 분야(자격증·어학·자기계발·NCS)와 답변으로 최대 7일 커리큘럼과 학습자료 추천 생성
- * - TODO(API 연결): 학습 에이전트 API가 생기면 서버 생성 결과로 교체
+ * 학습 에이전트 (주 단위 커리큘럼)
+ * - 분야(자격증·어학·자기계발·NCS)와 답변으로 7일 커리큘럼을 서버 에이전트에 요청
+ * - 서버에 닿지 못할 때만 이 파일의 규칙 기반 커리큘럼과 학습자료로 대신 표시
  */
 export const AGENT_FIELDS = [
-  { id: 'cert', label: '자격증', note: '국가기술자격·민간자격 시험 준비' },
+  { id: 'cert', label: '자격증', note: '국가기술자격·국가전문자격 시험 준비' },
   { id: 'language', label: '어학', note: '토익·오픽·JLPT 같은 어학 시험' },
   { id: 'growth', label: '자기계발', note: '독서·코딩·글쓰기 같은 꾸준한 습관' },
   { id: 'ncs', label: 'NCS', note: '공기업 직업기초능력 필기 대비' },
 ]
 
-export const AGENT_TARGETS = {
-  cert: ['정보처리기사', '정보보안기사', 'SQLD', '전기기사', '산업안전기사'],
-  language: ['토익', '토익스피킹', '오픽', 'JLPT N2', 'HSK 5급'],
-  growth: ['코딩 테스트', '독서 습관', '글쓰기', '포트폴리오 정리'],
-  ncs: ['의사소통능력', '수리능력', '문제해결능력', '자원관리능력'],
-}
-
-export const AGENT_JOBS = ['대학생', '취업 준비', '직장인', '이직 준비']
+export const AGENT_JOBS = ['대학생', '직장인', '취준생']
+// 둘째 두루마리 "에이전트에게 요청하기" 최대 글자 수 (서버 검증과 같음)
+export const AGENT_REQUEST_MAX = 300
+// 커리큘럼을 짜는 동안 차례로 보여 줄 진행 문구
+export const AGENT_PROGRESS = ['시간표 확인', '나를 진단하기', '커리큘럼 짜기']
+// 수련 일정에 담을 때 쓰는 계획 색
+export const AGENT_PLAN_COLOR = 'NAVY'
 // 셋째 두루마리 주간 시간표의 시간 칸 (00~23시)
 export const AGENT_HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -80,7 +79,9 @@ export function agentMaterials(field, target) {
     items.push({
       kind: '공식',
       title: '큐넷 시험 일정과 출제 기준',
-      url: 'https://www.q-net.or.kr',
+      url: ['정보처리기사', '정처기'].includes(target)
+        ? 'https://www.q-net.or.kr/crf005.do?id=crf00503&jmCd=1320&tabGbn=1'
+        : 'https://www.q-net.or.kr',
     })
   }
   if (field === 'language') {
@@ -128,7 +129,7 @@ export function slotBlocks(slots) {
  * 2. 시간표에서 고른 요일의 연속 구간마다 계획 1개 생성
  * 3. 분야별 주제를 차례로 배치하고 구간 길이를 목표 시간으로 사용
  */
-export function buildCurriculum({ field, target, slots, startDate }) {
+export function buildCurriculum({ field, target, slots, startDate, studyMode, stage }) {
   const topics = TOPICS[field]
   const blocks = slotBlocks(slots)
   const base = new Date(startDate + 'T12:00:00')
@@ -144,13 +145,23 @@ export function buildCurriculum({ field, target, slots, startDate }) {
     ].join('-')
     for (const range of blocks.get(weekday) ?? []) {
       const [tag, task] = topics[result.length % topics.length]
+      const hours = range.hours
+      const mock = studyMode === '모의고사'
+      const count = hours * (stage === 1 ? 10 : 2) * (mock ? 2 : 1)
       result.push({
         date: key,
         weekday,
         time: `${String(range.start).padStart(2, '0')}:00`,
         end: `${String((range.start + range.hours) % 24).padStart(2, '0')}:00`,
-        tag,
-        title: `${target} ${task}`,
+        tag: studyMode || tag,
+        title: studyMode
+          ? `${target} ${stage === 1 ? '필기' : '실기'} ${studyMode} ${result.length + 1}세트 · ${count}문항`
+          : `${target} ${task}`,
+        detail: !studyMode
+          ? null
+          : mock
+            ? `${hours * 40}분 제한 풀이 → ${hours * 10}분 채점과 정답률 기록 → ${hours * 10}분 오답 재풀이`
+            : `${hours * 20}분 핵심 개념 정리 → ${hours * 30}분 예제 풀이 → ${hours * 10}분 자료 없이 개념 설명`,
         minutes: range.hours * 60,
       })
     }

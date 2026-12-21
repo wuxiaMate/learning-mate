@@ -1161,8 +1161,15 @@ dialog.panel:not(#yard-panel) .panel-content {
   grid-column: 1/-1;
   line-height: 1.45;
 }
-.agent-curriculum small {
+.agent-curriculum small,
+.agent-curriculum .agent-detail {
   grid-column: 1/-1;
+}
+.agent-steps .agent-step-name {
+  font-size: 12px;
+}
+.side-data .agent-target-results button {
+  min-height: 44px;
 }
 .agent-materials .agent-tag {
   flex: none;

@@ -1,37 +1,63 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useInformationExam } from '@/composables/useInformationExam'
+import { errorCode, errorMessage } from '@/api/errors'
+import { savePlan } from '@/api/plans'
+import { createStudyCurriculum, searchStudyTargets } from '@/api/studyAgent'
 import { WEEKDAYS, dayFormatter, localDate, shiftDate } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
 import {
   AGENT_FIELDS,
   AGENT_HOURS,
   AGENT_JOBS,
-  AGENT_TARGETS,
+  AGENT_PLAN_COLOR,
+  AGENT_PROGRESS,
+  AGENT_REQUEST_MAX,
   agentMaterials,
   buildCurriculum,
   slotKey,
 } from '@/lib/studyAgent'
+import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
+import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
 defineProps(PANEL_PROPS)
 const journal = useJournalStore()
 const yard = useYardStore()
-const SCROLLS = ['첫째 두루마리', '둘째 두루마리', '셋째 두루마리', '마지막 두루마리']
+const exams = useExamStore()
+const subjects = useSubjectStore()
+const SCROLLS = ['첫째', '둘째', '셋째', '마지막']
 const STEP_TITLES = [
   '무엇을 수련하나요?',
   '목표와 나에 대해 알려 주세요',
   '수련할 시간을 시간표에 칠해 주세요',
   '이번 주 수련 커리큘럼',
 ]
+const today = journal.focusToday()
+const registering = ref(false)
 const step = ref(0)
 const notice = ref('')
 const answers = reactive({
   field: '',
   target: '',
+  targetCode: null,
+  stage: null,
   job: '',
+  request: '',
   startDate: shiftDate(journal.focusToday(), 1),
 })
+const {
+  active: information,
+  options: examOptions,
+  mode: studyMode,
+  date: examDate,
+  saved: savedExam,
+  loading: loadingDates,
+  unavailable,
+  manual,
+  register,
+} = useInformationExam(answers, today)
 const slots = ref(new Set())
 let painting = null
 let touchInput = false
@@ -44,25 +70,142 @@ const targetLabel = computed(() =>
       ? '집중할 영역'
       : '시험 종류',
 )
+const eligibleSlots = computed(() => {
+  if (!savedExam.value || !answers.startDate) return slots.value
+  const first = (localDate(answers.startDate).getDay() + 6) % 7
+  return new Set(
+    [...slots.value].filter(
+      (key) =>
+        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) <
+        savedExam.value.examDate,
+    ),
+  )
+})
 const canNext = computed(() => {
+  if (registering.value) return false
   if (step.value === 0) return Boolean(answers.field)
-  if (step.value === 1) return Boolean(answers.target.trim() && answers.job)
-  return slots.value.size > 0
+  if (step.value === 1) {
+    return Boolean(
+      answers.target.trim() &&
+      answers.job &&
+      (stages.value.length < 2 || answers.stage) &&
+      (!information.value ||
+        (studyMode.value && (examDate.value ? examDate.value > today : !manual.value))),
+    )
+  }
+  return (
+    eligibleSlots.value.size > 0 &&
+    answers.startDate >= today &&
+    answers.startDate <= shiftDate(today, 30)
+  )
 })
 const slotDays = computed(() => new Set([...slots.value].map((key) => key.split('-')[0])).size)
-const curriculum = computed(() =>
-  step.value === 3
-    ? buildCurriculum({ ...answers, target: answers.target.trim(), slots: slots.value })
-    : [],
-)
-const materials = computed(() =>
-  step.value === 3 ? agentMaterials(answers.field, answers.target.trim()) : [],
-)
+
+onMounted(() => {
+  void exams.refresh()
+  void subjects.refresh()
+})
+
+function chooseDate(date, direct = false) {
+  manual.value = direct
+  examDate.value = date
+}
 
 function chooseField(id) {
-  if (answers.field !== id) answers.target = ''
+  if (answers.field !== id) clearTarget()
   answers.field = id
 }
+
+// ------------------------------------------------------------
+// 1. 둘째 두루마리: 자격증 종목 검색
+// ------------------------------------------------------------
+
+const results = ref([])
+const searching = ref(false)
+const searchError = ref('')
+const chosen = ref(null)
+const stages = computed(() => chosen.value?.stages ?? [])
+let searchTimer = null
+let searchController = null
+
+function clearTarget() {
+  answers.target = ''
+  answers.targetCode = null
+  answers.stage = null
+  chosen.value = null
+  results.value = []
+  searchError.value = ''
+}
+
+/**
+ * 시험 종류 입력 변경
+ * 1. 목록에서 고른 종목과 이름이 달라지면 선택 해제
+ * 2. 자격증 분야만 입력을 멈춘 뒤 0.25초 후 서버 검색
+ */
+function onTargetInput() {
+  if (chosen.value && chosen.value.name !== answers.target) {
+    chosen.value = null
+    answers.targetCode = null
+    answers.stage = null
+  }
+  if (answers.field !== 'cert') return
+  window.clearTimeout(searchTimer)
+  searchTimer = window.setTimeout(searchTargets, 250)
+}
+
+/**
+ * 종목 검색
+ * 1. 빈 입력이면 결과를 비우고 중단
+ * 2. 이전 검색을 취소하고 최신 검색 결과만 반영
+ * 3. 오류 시 결과를 비우고 직접 입력으로 진행할 수 있다고 안내
+ */
+async function searchTargets() {
+  const query = answers.target.trim()
+  searchController?.abort()
+  searchError.value = ''
+  if (!query || chosen.value) {
+    results.value = []
+    return
+  }
+  const controller = new AbortController()
+  searchController = controller
+  searching.value = true
+  try {
+    const found = await searchStudyTargets(query, controller.signal)
+    if (searchController === controller) results.value = found
+  } catch (cause) {
+    if (controller.signal.aborted) return
+    results.value = []
+    searchError.value = errorMessage(
+      cause,
+      '종목을 찾지 못했어요. 입력한 이름으로 진행할 수 있어요.',
+    )
+  } finally {
+    if (searchController === controller) searching.value = false
+  }
+}
+
+/**
+ * 검색 결과에서 종목 선택
+ * 1. 이름·코드·시험 단계 확정
+ * 2. 단계가 하나뿐이면 자동 선택
+ */
+function chooseTarget(item) {
+  chosen.value = item
+  answers.target = item.name
+  answers.targetCode = item.code
+  answers.stage = item.stages.length === 1 ? item.stages[0].seq : null
+  results.value = []
+}
+
+onBeforeUnmount(() => {
+  window.clearTimeout(searchTimer)
+  searchController?.abort()
+})
+
+// ------------------------------------------------------------
+// 2. 셋째 두루마리: 시간표 칠하기
+// ------------------------------------------------------------
 
 function setSlot(key, on) {
   const next = new Set(slots.value)
@@ -104,22 +247,220 @@ function toggleOnClick(key, event) {
 
 onBeforeUnmount(stopPaint)
 
+// ------------------------------------------------------------
+// 3. 마지막 두루마리: 커리큘럼 생성
+// ------------------------------------------------------------
+
+const generating = ref(false)
+const progress = ref(0)
+const result = ref(null)
+const applying = ref(false)
+const applied = ref(false)
+let progressTimer = null
+let generateController = null
+
+const curriculum = computed(() => result.value?.items ?? [])
+const materials = computed(() => result.value?.materials ?? [])
+const stageLabel = computed(
+  () => stages.value.find((item) => item.seq === answers.stage)?.label ?? '',
+)
+const resultNotes = computed(() => {
+  const value = result.value
+  if (!value) return []
+  const notes = []
+  if (value.source === 'RULE') notes.push(value.notice || '기본 커리큘럼으로 짰어요.')
+  else if (!value.grounded) notes.push('출제기준 없이 일반 원칙으로 짰어요.')
+  return notes
+})
+const examText = computed(() => {
+  const value = result.value
+  if (value?.exam && value.daysLeft == null) return value.exam.name + ' · ' + value.exam.date
+  return value?.exam
+    ? `${value.exam.name} · ${value.exam.date} · 시작일 기준 D-${value.daysLeft}`
+    : ''
+})
+const diagnosisText = computed(() => {
+  const value = result.value?.diagnosis
+  if (!value) return ''
+  const parts = []
+  if (value.attempts > 0) parts.push(`응시 ${value.attempts}회`)
+  if (value.weakSubjects?.length) parts.push(`약한 과목 ${value.weakSubjects.join(', ')}`)
+  if (value.note) parts.push(value.note)
+  return parts.join(' · ')
+})
+const insightText = computed(() =>
+  [examText.value, diagnosisText.value].filter(Boolean).join(' · '),
+)
+
+async function nextStep() {
+  if (!canNext.value) return
+  notice.value = ''
+  if (step.value === 1 && information.value) {
+    registering.value = true
+    try {
+      await register()
+    } catch (cause) {
+      notice.value = errorMessage(cause, '시험을 등록하지 못했어요. 다시 시도해 주세요.')
+      return
+    } finally {
+      registering.value = false
+    }
+  }
+  step.value += 1
+  if (step.value === 3) void generate()
+}
+
+/**
+ * 커리큘럼 생성 요청
+ * 1. 진행 문구를 3초마다 다음 단계로 바꾸며 서버 응답 대기
+ * 2. 서버 결과(에이전트 또는 서버의 기본 커리큘럼) 표시
+ * 3. 서버에 닿지 못하거나 오류(하루 한도 429 포함)면 화면의 규칙 기반 커리큘럼과 안내로 대신 표시
+ */
+async function generate() {
+  generateController?.abort()
+  const controller = new AbortController()
+  generateController = controller
+  result.value = null
+  notice.value = ''
+  applied.value = false
+  generating.value = true
+  progress.value = 0
+  window.clearInterval(progressTimer)
+  progressTimer = window.setInterval(() => {
+    progress.value = Math.min(progress.value + 1, AGENT_PROGRESS.length - 1)
+  }, 3000)
+  const target = answers.target.trim()
+  try {
+    const found = await createStudyCurriculum(
+      {
+        field: answers.field,
+        targetCode: answers.targetCode,
+        targetName: target,
+        stage: answers.stage,
+        studyMode: studyMode.value || null,
+        examId: savedExam.value?.id ?? null,
+        job: answers.job,
+        request: answers.request.trim(),
+        startDate: answers.startDate,
+        slots: [...eligibleSlots.value],
+      },
+      controller.signal,
+    )
+    if (generateController === controller) result.value = found
+  } catch (cause) {
+    if (controller.signal.aborted) return
+    if (information.value && errorCode(cause) === 'VALIDATION_FAILED') {
+      notice.value = '시험일과 시작일을 다시 확인해 주세요.'
+      return
+    }
+    const items = buildCurriculum({
+      ...answers,
+      target,
+      slots: eligibleSlots.value,
+      studyMode: studyMode.value,
+    })
+    result.value = {
+      source: 'RULE',
+      grounded: false,
+      exam: savedExam.value && { ...savedExam.value, date: savedExam.value.examDate },
+      items,
+      materials: agentMaterials(answers.field, target),
+      notice:
+        errorCode(cause) === 'STUDY_AGENT_LIMIT'
+          ? errorMessage(cause)
+          : '에이전트에 연결하지 못해 기본 커리큘럼으로 짰어요.',
+    }
+  } finally {
+    if (generateController === controller) {
+      generating.value = false
+      window.clearInterval(progressTimer)
+    }
+  }
+}
+
+onBeforeUnmount(() => {
+  generateController?.abort()
+  window.clearInterval(progressTimer)
+})
+
 function dayText(item) {
   return `${dayFormatter.format(localDate(item.date))} (${WEEKDAYS[item.weekday]})`
 }
 
+// ------------------------------------------------------------
+// 4. 수련 일정에 담기
+// ------------------------------------------------------------
+
 /**
- * 커리큘럼을 수련 일정 초안으로 담기
- * 1. 생성한 계획 수를 안내
- * 2. TODO(API 연결): 계획 일괄 등록 API 연결 후 실제 계획 생성
+ * 담을 계획에 연결할 시험과 과목 찾기
+ * 1. 서버가 단계 계산에 쓴 내 시험이 있으면 그 시험
+ * 2. 시험 이름과 같은 이름의 과목이 있을 때만 과목 연결 (새 과목은 만들지 않음)
  */
-function apply() {
-  notice.value = `${curriculum.value.length}개 계획을 수련 일정 초안에 담았어요.`
+function planLinks() {
+  const examId = result.value?.exam?.id
+  const name = answers.target.trim()
+  const subject = subjects.items.find((item) => item.name === name)
+  return { ...(examId ? { examId } : {}), ...(subject ? { subjectId: subject.id } : {}) }
 }
 
-function restart() {
-  step.value = 0
+/**
+ * 커리큘럼을 수련 일정에 담기
+ * 1. 항목마다 기존 계획 등록 API를 차례로 호출
+ * 2. 다른 계획과 겹치면(409 PLAN_OVERLAP) 건너뛴 칸으로 모으고 계속 진행
+ * 3. 그 밖의 오류면 중단하고 그때까지 담은 수와 오류 안내
+ * 4. 수련 일정을 시작일이 있는 주로 맞추고 결과 안내
+ */
+async function apply() {
+  if (applying.value || applied.value || !curriculum.value.length) return
+  applying.value = true
   notice.value = ''
+  const links = planLinks()
+  let created = 0
+  const skipped = []
+  let failure = ''
+  for (const item of curriculum.value) {
+    try {
+      await savePlan(null, {
+        date: item.date,
+        details: {
+          title: item.title,
+          colorKey: AGENT_PLAN_COLOR,
+          startTime: item.time,
+          endTime: item.end,
+          targetMinutes: item.minutes,
+          ...links,
+        },
+      })
+      created += 1
+    } catch (cause) {
+      if (errorCode(cause) === 'PLAN_OVERLAP') {
+        skipped.push(item)
+        continue
+      }
+      failure = errorMessage(cause, '계획을 담지 못했어요.')
+      break
+    }
+  }
+  applying.value = false
+  applied.value = !failure
+  yard.schedule.selectedDate = answers.startDate
+  const skippedText = skipped.length
+    ? ` ${skipped.length}개는 다른 계획과 겹쳐 건너뛰었어요 (${skipped.map(dayText).join(', ')}).`
+    : ''
+  notice.value = failure
+    ? `${created}개를 담은 뒤 멈췄어요. ${failure}`
+    : `${created}개 계획을 수련 일정에 담았어요.${skippedText}`
+}
+
+function previous() {
+  generateController?.abort()
+  generateController = null
+  window.clearInterval(progressTimer)
+  generating.value = false
+  step.value -= 1
+  notice.value = ''
+  result.value = null
+  applied.value = false
 }
 </script>
 
@@ -132,13 +473,13 @@ function restart() {
         :class="{ current: position === step, passed: position < step }"
         :aria-current="position === step ? 'step' : null"
       >
-        <span>{{ position + 1 }}</span
-        >{{ label }}
+        <span>{{ position + 1 }}</span>
+        <em class="agent-step-name">{{ label }}<br />두루마리</em>
       </li>
     </ol>
 
     <section class="agent-scroll" aria-labelledby="agent-step-title">
-      <p class="agent-scroll-label">{{ SCROLLS[step] }}</p>
+      <p class="agent-scroll-label">{{ SCROLLS[step] }} 두루마리</p>
       <h3 id="agent-step-title">{{ STEP_TITLES[step] }}</h3>
 
       <div v-if="step === 0" class="agent-fields" role="radiogroup" aria-label="수련 분야">
@@ -157,41 +498,149 @@ function restart() {
         </button>
       </div>
 
-      <div v-else-if="step === 1" class="agent-form">
-        <label class="schedule-field">
-          {{ targetLabel }}
-          <input
-            v-model="answers.target"
-            name="target"
-            list="agent-targets"
-            placeholder="직접 입력하거나 아래에서 고르기"
-          />
-          <datalist id="agent-targets">
-            <option v-for="item in AGENT_TARGETS[answers.field]" :key="item" :value="item"></option>
-          </datalist>
-        </label>
-        <div class="agent-chips" aria-label="추천 목표">
-          <button
-            v-for="item in AGENT_TARGETS[answers.field]"
-            :key="item"
-            type="button"
-            class="agent-chip"
-            :aria-pressed="String(answers.target === item)"
-            @click="answers.target = item"
+      <div v-else-if="step === 1" class="agent-form" :inert="registering">
+        <div class="agent-target">
+          <label class="schedule-field">
+            {{ targetLabel }}
+            <input
+              v-model="answers.target"
+              name="target"
+              maxlength="40"
+              autocomplete="off"
+              :placeholder="
+                answers.field === 'cert'
+                  ? '종목 이름으로 찾기 (예: 정보처리기사, 정처기)'
+                  : '직접 입력해 주세요'
+              "
+              @input="onTargetInput"
+            />
+          </label>
+          <ul
+            v-if="answers.field === 'cert' && results.length"
+            class="agent-target-results"
+            aria-label="종목 검색 결과"
           >
-            {{ item }}
-          </button>
+            <li v-for="item in results" :key="item.code">
+              <button type="button" :data-target-code="item.code" @click="chooseTarget(item)">
+                <strong>{{ item.name }}</strong>
+                <small>{{ [item.grade, item.field].filter(Boolean).join(' · ') }}</small>
+                <span v-if="item.agentReady" class="agent-tag">에이전트 맞춤</span>
+              </button>
+            </li>
+          </ul>
+          <p v-if="answers.field === 'cert'" class="agent-target-note" role="status">
+            <template v-if="searching">종목을 찾는 중이에요…</template>
+            <template v-else-if="searchError">{{ searchError }}</template>
+            <template v-else-if="chosen">
+              {{ chosen.name }} · {{ chosen.kind }}
+              <span v-if="chosen.agentReady" class="agent-tag">에이전트 맞춤</span>
+            </template>
+            <template v-else-if="answers.target.trim() && !results.length">
+              목록에 없으면 입력한 이름으로 일반 원칙에 맞춰 짜요.
+            </template>
+            <template v-else>한국산업인력공단 국가자격 종목에서 찾아요.</template>
+          </p>
         </div>
+        <fieldset v-if="stages.length > 1" class="agent-choice">
+          <legend>어느 시험을 준비하나요</legend>
+          <label v-for="item in stages" :key="item.seq">
+            <input v-model="answers.stage" type="radio" name="stage" :value="item.seq" />{{
+              item.label
+            }}
+            <small v-if="item.format">{{ item.format }}</small>
+          </label>
+        </fieldset>
+        <template v-if="information && answers.stage">
+          <fieldset class="agent-choice">
+            <legend>어떻게 공부할까요?</legend>
+            <label v-for="mode in ['개념', '모의고사']" :key="mode">
+              <input v-model="studyMode" type="radio" name="studyMode" :value="mode" />{{ mode }}
+            </label>
+          </fieldset>
+          <fieldset class="agent-choice agent-exams">
+            <legend>{{ stageLabel }} 시험일</legend>
+            <small v-if="loadingDates" role="status">큐넷 일정을 확인하고 있어요.</small>
+            <small v-else-if="unavailable"
+              >큐넷 일정을 갱신하지 못했어요. 응시일을 직접 입력할 수 있어요.</small
+            >
+            <small v-else-if="!examOptions.length"
+              >조회된 다음 회차가 없어요. 응시일을 직접 입력할 수 있어요.</small
+            >
+            <label v-for="([date, label], i) in examOptions" :key="date">
+              <input
+                type="radio"
+                name="exam"
+                :checked="!manual && examDate === date"
+                @change="chooseDate(date)"
+              />
+              {{ date }}{{ label === '내 시험' ? ' · ' : '' }}{{ label }}
+              <span v-if="i === 0" class="agent-tag">가장 가까운 시험</span>
+            </label>
+            <label
+              ><input
+                type="radio"
+                name="exam"
+                :checked="manual"
+                @change="chooseDate('', true)"
+              />직접 입력</label
+            >
+            <input
+              v-if="manual"
+              v-model="examDate"
+              type="date"
+              aria-label="응시일"
+              :min="shiftDate(today, 1)"
+            />
+            <label
+              ><input
+                type="radio"
+                name="exam"
+                :checked="!manual && !examDate"
+                @change="chooseDate('')"
+              />날짜 미정</label
+            >
+            <small
+              >다음으로 넘어가면 선택한 날짜가 내 시험에 등록돼요.
+              <template v-if="answers.stage === 1"
+                >필기는 기간 첫날을 기준으로 해요. 응시일이 정해졌다면 직접 입력하세요.</template
+              >
+              <a
+                href="https://www.q-net.or.kr/cst003.do?artlSeq=5283125&amp;boardId=Q001&amp;gSite=Q&amp;id=cst00302"
+                target="_blank"
+                rel="noopener noreferrer"
+                >큐넷 2027년 시행계획</a
+              >
+            </small>
+          </fieldset>
+        </template>
+        <p v-if="notice" class="hint" role="alert">{{ notice }}</p>
         <fieldset class="agent-choice">
           <legend>직업 (본인 정보)</legend>
           <label v-for="item in AGENT_JOBS" :key="item">
             <input v-model="answers.job" type="radio" name="job" :value="item" />{{ item }}
           </label>
         </fieldset>
+        <label class="schedule-field agent-request">
+          <span>에이전트에게 요청하기 <small>(선택)</small></span>
+          <textarea
+            v-model="answers.request"
+            name="request"
+            rows="4"
+            :maxlength="AGENT_REQUEST_MAX"
+            placeholder="예: 필기 두 번 떨어졌고 데이터베이스가 약해요. 주말은 가볍게 짜 주세요."
+          ></textarea>
+          <small
+            >{{ answers.request.length }}/{{ AGENT_REQUEST_MAX }}자 · 응시 이력, 약한 과목, 바라는
+            점을 적으면 반영해요. 민감한 개인정보는 적지 마세요.</small
+          >
+        </label>
       </div>
 
       <div v-else-if="step === 2" class="agent-timetable">
         <p class="agent-timetable-note">
+          <template v-if="savedExam"
+            >내 시험 · {{ savedExam.name }} {{ savedExam.examDate }}<br
+          /></template>
           수련할 시간을 한 칸씩 눌러 선택하세요. 마우스는 여러 칸을 끌어 선택할 수 있어요.
         </p>
         <div class="agent-timetable-scroll">
@@ -221,13 +670,23 @@ function restart() {
             </tbody>
           </table>
         </div>
+        <p v-if="eligibleSlots.size < slots.size" class="hint" role="status">
+          시험일 이후와 당일을 제외한 {{ eligibleSlots.size }}시간만 계획에 포함돼요.
+        </p>
         <div class="agent-timetable-summary">
           <p role="status">
-            <strong>{{ slots.size }}칸</strong> 선택 · 주 {{ slots.size }}시간 · {{ slotDays }}일
+            <strong>{{ slots.size }}칸</strong> 선택 · 주 {{ eligibleSlots.size }}시간 ·
+            {{ slotDays }}일
           </p>
           <label class="schedule-field agent-start">
             시작일
-            <input v-model="answers.startDate" type="date" name="startDate" />
+            <input
+              v-model="answers.startDate"
+              type="date"
+              name="startDate"
+              :min="today"
+              :max="shiftDate(today, 30)"
+            />
           </label>
           <button
             class="side-text-button"
@@ -241,28 +700,53 @@ function restart() {
       </div>
 
       <div v-else class="agent-result">
-        <p class="agent-summary">
-          <strong>{{ answers.target }}</strong> · {{ field?.label }} · {{ answers.job }} · 주
-          {{ slots.size }}시간 · {{ curriculum.length }}회
-        </p>
-        <ol class="agent-curriculum">
-          <li v-for="item in curriculum" :key="item.date + item.time">
-            <time :datetime="item.date">{{ dayText(item) }}</time>
-            <span class="agent-tag">{{ item.tag }}</span>
-            <strong>{{ item.title }}</strong>
-            <small>{{ item.time }}~{{ item.end }} · {{ item.minutes }}분</small>
-          </li>
-        </ol>
-        <h4>추천 학습자료</h4>
-        <ul class="agent-materials">
-          <li v-for="item in materials" :key="item.title">
-            <span class="agent-tag">{{ item.kind }}</span>
-            <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">{{
-              item.title
-            }}</a>
-            <span v-else>{{ item.title }}</span>
-          </li>
-        </ul>
+        <div v-if="generating" class="agent-progress" role="status" aria-live="polite">
+          <ol>
+            <li
+              v-for="(label, index) in AGENT_PROGRESS"
+              :key="label"
+              :class="{ current: index === progress, passed: index < progress }"
+            >
+              {{ label }}
+            </li>
+          </ol>
+          <p>에이전트가 {{ answers.target.trim() }} 커리큘럼을 짜고 있어요. 30초 정도 걸려요.</p>
+        </div>
+        <template v-else-if="result">
+          <p class="agent-summary">
+            <strong>{{
+              [answers.target.trim(), stageLabel, studyMode].filter(Boolean).join(' ')
+            }}</strong>
+            · {{ field?.label }} · {{ answers.job }} · 주 {{ slots.size }}시간 ·
+            {{ curriculum.length }}회
+          </p>
+          <p v-for="note in resultNotes" :key="note" class="agent-note" role="status">
+            {{ note }}
+          </p>
+          <p v-if="result.weekGoal" class="agent-goal">
+            <span class="agent-tag">이번 주 목표</span> {{ result.weekGoal }}
+          </p>
+          <p v-if="insightText" class="agent-insight">{{ insightText }}</p>
+          <ol class="agent-curriculum">
+            <li v-for="item in curriculum" :key="item.date + item.time">
+              <time :datetime="item.date">{{ dayText(item) }}</time>
+              <span class="agent-tag">{{ item.tag }}</span>
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.time }}~{{ item.end }} · {{ item.minutes }}분</small>
+              <p v-if="item.detail" class="agent-detail">{{ item.detail }}</p>
+            </li>
+          </ol>
+          <h4>추천 학습자료</h4>
+          <ul class="agent-materials">
+            <li v-for="item in materials" :key="item.title">
+              <span class="agent-tag">{{ item.kind }}</span>
+              <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">{{
+                item.title
+              }}</a>
+              <span v-else>{{ item.title }}</span>
+            </li>
+          </ul>
+        </template>
         <p v-if="notice" class="hint" role="status">{{ notice }}</p>
       </div>
     </section>
@@ -276,21 +760,37 @@ function restart() {
       >
         수련 일정으로
       </button>
-      <button v-else-if="step < 3" class="quiet-button" type="button" @click="step -= 1">
+      <button
+        v-else
+        class="quiet-button"
+        type="button"
+        :disabled="applying || registering"
+        @click="previous"
+      >
         이전 두루마리
       </button>
-      <button v-else class="quiet-button" type="button" @click="restart">다시 묻기</button>
       <button
         v-if="step < 3"
         class="primary"
         type="button"
         data-agent-next
         :disabled="!canNext"
-        @click="step += 1"
+        @click="nextStep"
       >
         {{ step === 2 ? '커리큘럼 짜기' : '다음 두루마리' }}
       </button>
-      <button v-else class="primary" type="button" @click="apply">수련 일정에 담기</button>
+      <button v-else-if="applied" class="primary" type="button" @click="yard.openPanel('schedule')">
+        수련 일정에서 보기
+      </button>
+      <button
+        v-else
+        class="primary"
+        type="button"
+        :disabled="generating || applying || !curriculum.length"
+        @click="apply"
+      >
+        {{ applying ? '담는 중…' : '수련 일정에 담기' }}
+      </button>
     </div>
   </div>
 </template>
