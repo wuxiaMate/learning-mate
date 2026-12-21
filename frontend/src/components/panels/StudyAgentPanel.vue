@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useInformationExam } from '@/composables/useInformationExam'
+import StudyProgress from './StudyProgress.vue'
 import { errorCode, errorMessage } from '@/api/errors'
 import { savePlan } from '@/api/plans'
 import { createStudyCurriculum, searchStudyTargets } from '@/api/studyAgent'
-import { WEEKDAYS, dayFormatter, localDate, shiftDate } from '@/lib/dates'
+import { WEEKDAYS, dayFormatter, localDate, shiftDate, formatDuration } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
 import {
   AGENT_FIELDS,
@@ -35,9 +36,20 @@ const STEP_TITLES = [
   '이번 주 수련 커리큘럼',
 ]
 const today = journal.focusToday()
+const panel = ref(null)
+let registration = null
 const registering = ref(false)
+const savingProgress = ref(false)
 const step = ref(0)
 const notice = ref('')
+watch(
+  step,
+  () => {
+    const content = panel.value?.closest('.panel-content')
+    if (content) content.scrollTop = 0
+  },
+  { flush: 'post' },
+)
 const answers = reactive({
   field: '',
   target: '',
@@ -71,28 +83,31 @@ const targetLabel = computed(() =>
       : '시험 종류',
 )
 const eligibleSlots = computed(() => {
-  if (!savedExam.value || !answers.startDate) return slots.value
+  if (!information.value || !examDate.value || !answers.startDate) return slots.value
   const first = (localDate(answers.startDate).getDay() + 6) % 7
   return new Set(
     [...slots.value].filter(
       (key) =>
-        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) <
-        savedExam.value.examDate,
+        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) < examDate.value,
     ),
   )
 })
+const missingAnswer = computed(() => {
+  if (!answers.target.trim()) return targetLabel.value + '을 입력해 주세요.'
+  if (stages.value.length > 1 && !answers.stage) return '시험 단계를 선택해 주세요.'
+  if (information.value && !studyMode.value) return '개념 또는 모의고사를 선택해 주세요.'
+  if (information.value && manual.value && !examDate.value)
+    return '응시일을 입력하거나 날짜 미정을 선택해 주세요.'
+  if (information.value && examDate.value && examDate.value <= today)
+    return '오늘 이후의 응시일을 선택해 주세요.'
+  if (!answers.job) return '직업을 선택해 주세요.'
+  return ''
+})
 const canNext = computed(() => {
-  if (registering.value) return false
+  if (registering.value || savingProgress.value) return false
   if (step.value === 0) return Boolean(answers.field)
-  if (step.value === 1) {
-    return Boolean(
-      answers.target.trim() &&
-      answers.job &&
-      (stages.value.length < 2 || answers.stage) &&
-      (!information.value ||
-        (studyMode.value && (examDate.value ? examDate.value > today : !manual.value))),
-    )
-  }
+  if (step.value === 1) return !missingAnswer.value
+  if (information.value && examDate.value && !savedExam.value) return false
   return (
     eligibleSlots.value.size > 0 &&
     answers.startDate >= today &&
@@ -259,6 +274,8 @@ const applied = ref(false)
 let progressTimer = null
 let generateController = null
 
+const roadmap = computed(() => result.value?.roadmap)
+const duration = (minutes) => formatDuration(minutes * 60000)
 const curriculum = computed(() => result.value?.items ?? [])
 const materials = computed(() => result.value?.materials ?? [])
 const stageLabel = computed(
@@ -292,23 +309,41 @@ const insightText = computed(() =>
   [examText.value, diagnosisText.value].filter(Boolean).join(' · '),
 )
 
-async function nextStep() {
+function nextStep() {
   if (!canNext.value) return
   notice.value = ''
-  if (step.value === 1 && information.value) {
-    registering.value = true
-    try {
-      await register()
-    } catch (cause) {
+  step.value += 1
+  if (step.value === 2 && information.value) void registerExam()
+  if (step.value === 3) void generate()
+}
+
+// 시간표는 바로 열고, 시험 연결이 끝날 때까지 생성만 보류한다.
+async function registerExam() {
+  if (registering.value) return
+  const controller = new AbortController()
+  registration = controller
+  registering.value = true
+  notice.value = ''
+  try {
+    await register(controller.signal)
+  } catch (cause) {
+    if (!controller.signal.aborted) {
       notice.value = errorMessage(cause, '시험을 등록하지 못했어요. 다시 시도해 주세요.')
-      return
-    } finally {
+    }
+  } finally {
+    if (registration === controller) {
+      registration = null
       registering.value = false
     }
   }
-  step.value += 1
-  if (step.value === 3) void generate()
 }
+
+function cancelRegistration() {
+  registration?.abort()
+  registration = null
+  registering.value = false
+}
+onBeforeUnmount(cancelRegistration)
 
 /**
  * 커리큘럼 생성 요청
@@ -418,10 +453,18 @@ async function apply() {
   let created = 0
   const skipped = []
   let failure = ''
-  for (const item of curriculum.value) {
+  for (const [index, item] of curriculum.value.entries()) {
     try {
       await savePlan(null, {
         date: item.date,
+        study: information.value
+          ? {
+              stage: answers.stage,
+              mode: studyMode.value,
+              unitKey: roadmap.value?.work[index]?.unit.key ?? 'general',
+              detail: item.detail ?? '',
+            }
+          : undefined,
         details: {
           title: item.title,
           colorKey: AGENT_PLAN_COLOR,
@@ -453,6 +496,7 @@ async function apply() {
 }
 
 function previous() {
+  cancelRegistration()
   generateController?.abort()
   generateController = null
   window.clearInterval(progressTimer)
@@ -465,7 +509,7 @@ function previous() {
 </script>
 
 <template>
-  <div class="agent-layout side-data">
+  <div ref="panel" class="agent-layout side-data">
     <ol class="agent-steps" aria-label="질문 순서">
       <li
         v-for="(label, position) in SCROLLS"
@@ -498,7 +542,7 @@ function previous() {
         </button>
       </div>
 
-      <div v-else-if="step === 1" class="agent-form" :inert="registering">
+      <div v-else-if="step === 1" class="agent-form" :inert="savingProgress">
         <div class="agent-target">
           <label class="schedule-field">
             {{ targetLabel }}
@@ -557,6 +601,7 @@ function previous() {
               <input v-model="studyMode" type="radio" name="studyMode" :value="mode" />{{ mode }}
             </label>
           </fieldset>
+          <StudyProgress :stage="answers.stage" @saving="savingProgress = $event" />
           <fieldset class="agent-choice agent-exams">
             <legend>{{ stageLabel }} 시험일</legend>
             <small v-if="loadingDates" role="status">큐넷 일정을 확인하고 있어요.</small>
@@ -613,7 +658,6 @@ function previous() {
             </small>
           </fieldset>
         </template>
-        <p v-if="notice" class="hint" role="alert">{{ notice }}</p>
         <fieldset class="agent-choice">
           <legend>직업 (본인 정보)</legend>
           <label v-for="item in AGENT_JOBS" :key="item">
@@ -717,7 +761,7 @@ function previous() {
             <strong>{{
               [answers.target.trim(), stageLabel, studyMode].filter(Boolean).join(' ')
             }}</strong>
-            · {{ field?.label }} · {{ answers.job }} · 주 {{ slots.size }}시간 ·
+            · {{ field?.label }} · {{ answers.job }} · 주 {{ eligibleSlots.size }}시간 ·
             {{ curriculum.length }}회
           </p>
           <p v-for="note in resultNotes" :key="note" class="agent-note" role="status">
@@ -727,12 +771,67 @@ function previous() {
             <span class="agent-tag">이번 주 목표</span> {{ result.weekGoal }}
           </p>
           <p v-if="insightText" class="agent-insight">{{ insightText }}</p>
+          <section v-if="roadmap" class="agent-roadmap">
+            <strong
+              >{{ studyMode }} 1회독 · {{ roadmap.completed }}/{{ roadmap.total }}개 완료</strong
+            >
+            <progress
+              :max="roadmap.total"
+              :value="roadmap.completed"
+              aria-label="학습 진도"
+            ></progress>
+            <p>
+              예정 {{ roadmap.pending }}개 · 다시 학습 {{ roadmap.retry }}개 · 직접 수정한 계획
+              {{ roadmap.edited }}건
+            </p>
+            <p>
+              남은 예상 학습량 {{ duration(roadmap.remainingMinutes) }}
+              <template v-if="roadmap.availableMinutes != null">
+                · 시험 전 확보 가능 {{ duration(roadmap.availableMinutes) }}</template
+              >
+            </p>
+            <p
+              v-if="
+                roadmap.availableMinutes != null &&
+                roadmap.remainingMinutes > roadmap.availableMinutes
+              "
+            >
+              같은 시간표로는
+              {{ duration(roadmap.remainingMinutes - roadmap.availableMinutes) }} 부족해요.
+            </p>
+            <p v-if="roadmap.longestRequiredMinutes">
+              남은 과제 중 가장 긴 과제에는 연속
+              {{ Math.ceil(roadmap.longestRequiredMinutes / 60) }}시간이 필요해요. 이번 시간표에
+              맞지 않는 과제는 다음으로 남겨 둡니다.
+            </p>
+            <p v-if="roadmap.lighter">
+              최근 미완료나 목표 시간 단축이 반복돼 새 문제를 줄이고 복습을 늘렸어요.
+            </p>
+            <p v-if="roadmap.latestScore != null">최근 모의고사 {{ roadmap.latestScore }}점</p>
+            <p v-if="roadmap.weakSubjects.length">
+              우선 복습 · {{ roadmap.weakSubjects.join(', ') }}
+            </p>
+            <small
+              >{{
+                studyMode === '개념'
+                  ? '출제기준 항목당 1시간'
+                  : '과목별 1시간과 전 범위 모의고사 3시간'
+              }}
+              기준이에요. 확보 가능 시간은 이번 주 시간표가 반복된다고 가정해요.</small
+            >
+          </section>
           <ol class="agent-curriculum">
-            <li v-for="item in curriculum" :key="item.date + item.time">
+            <li v-for="(item, index) in curriculum" :key="item.date + item.time">
               <time :datetime="item.date">{{ dayText(item) }}</time>
               <span class="agent-tag">{{ item.tag }}</span>
               <strong>{{ item.title }}</strong>
               <small>{{ item.time }}~{{ item.end }} · {{ item.minutes }}분</small>
+              <p v-if="roadmap?.work[index]" class="agent-detail">
+                <template v-if="!item.title.includes(roadmap.work[index].unit.scope)">
+                  {{ roadmap.work[index].unit.scope }} ·
+                </template>
+                {{ roadmap.work[index].reason }}
+              </p>
               <p v-if="item.detail" class="agent-detail">{{ item.detail }}</p>
             </li>
           </ol>
@@ -751,6 +850,18 @@ function previous() {
       </div>
     </section>
 
+    <p v-if="step === 1 && missingAnswer" class="agent-target-note" role="status">
+      {{ missingAnswer }}
+    </p>
+    <p v-if="step === 2 && registering" class="agent-target-note" role="status">
+      시험을 등록하는 동안 시간표를 선택할 수 있어요.
+    </p>
+    <div v-if="step === 2 && notice" class="agent-note" role="alert">
+      {{ notice }}
+      <button class="side-text-button" type="button" @click="registerExam">
+        시험 등록 다시 시도
+      </button>
+    </div>
     <div class="schedule-actions agent-actions">
       <button
         v-if="step === 0"
@@ -764,7 +875,7 @@ function previous() {
         v-else
         class="quiet-button"
         type="button"
-        :disabled="applying || registering"
+        :disabled="applying || savingProgress"
         @click="previous"
       >
         이전 두루마리

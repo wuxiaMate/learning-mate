@@ -24,3 +24,12 @@ export async function createStudyCurriculum(body, signal) {
   const response = await client.post('/study-agent/curricula', body, { signal, timeout: 60000 })
   return response.data.data
 }
+
+export async function getStudyProgress(stage, signal) {
+  const response = await client.get('/study-agent/progress', { params: { stage }, signal })
+  return response.data.data
+}
+
+export async function saveStudyResult(id, feedback) {
+  await client.put('/study-agent/progress/' + id, feedback)
+}
