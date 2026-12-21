@@ -16,6 +16,12 @@
 		id, nickname, sect_code, role, status, withdrawn_at, created_at, updated_at
 	</sql>
 
+	<select id="findExpired" resultMap="user">
+		SELECT <include refid="columns"/> FROM users
+		WHERE status = 'WITHDRAWN' AND withdrawn_at &lt;= #{cutoff} AND id &gt; #{after}
+		ORDER BY id LIMIT 100
+	</select>
+
 	<select id="findById" resultMap="user">
 		SELECT <include refid="columns"/>
 		FROM users

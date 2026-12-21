@@ -1,6 +1,7 @@
 package com.wuxiamate.user.dao;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,6 +12,8 @@ import com.wuxiamate.user.dto.User;
 
 @Mapper
 public interface UserDao {
+
+	List<User> findExpired(@Param("cutoff") Instant cutoff, @Param("after") String after);
 
 	Optional<User> findById(@Param("userId") UUID userId);
 
