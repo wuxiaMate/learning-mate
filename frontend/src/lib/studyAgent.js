@@ -145,9 +145,7 @@ export function buildCurriculum({ field, target, slots, startDate, studyMode, st
     ].join('-')
     for (const range of blocks.get(weekday) ?? []) {
       const [tag, task] = topics[result.length % topics.length]
-      const hours = range.hours
-      const mock = studyMode === '모의고사'
-      const count = hours * (stage === 1 ? 10 : 2) * (mock ? 2 : 1)
+      // 서버와 연결되지 않은 경우 시험 규격이나 문항 수를 임의로 만들지 않는다.
       result.push({
         date: key,
         weekday,
@@ -155,13 +153,13 @@ export function buildCurriculum({ field, target, slots, startDate, studyMode, st
         end: `${String((range.start + range.hours) % 24).padStart(2, '0')}:00`,
         tag: studyMode || tag,
         title: studyMode
-          ? `${target} ${stage === 1 ? '필기' : '실기'} ${studyMode} ${result.length + 1}세트 · ${count}문항`
+          ? `${target} ${stage === 1 ? '필기' : '실기'} ${studyMode} ${result.length + 1}세트`
           : `${target} ${task}`,
         detail: !studyMode
           ? null
-          : mock
-            ? `${hours * 40}분 제한 풀이 → ${hours * 10}분 채점과 정답률 기록 → ${hours * 10}분 오답 재풀이`
-            : `${hours * 20}분 핵심 개념 정리 → ${hours * 30}분 예제 풀이 → ${hours * 10}분 자료 없이 개념 설명`,
+          : studyMode === '모의고사'
+            ? '보유한 모의고사로 풀이 후 정답률을 기록하고 오답을 다시 풀어 보세요.'
+            : '핵심 개념을 정리하고 예제를 푼 뒤 자료 없이 설명해 보세요.',
         minutes: range.hours * 60,
       })
     }
