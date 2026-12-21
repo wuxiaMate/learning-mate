@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     UNSUPPORTED_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 로그인 제공자예요."),
     INVALID_OAUTH_STATE(HttpStatus.BAD_REQUEST, "로그인을 처음부터 다시 시도해 주세요."),
+    WITHDRAWAL_ACCOUNT_MISMATCH(HttpStatus.CONFLICT, "탈퇴하려는 소셜 계정으로 인증해 주세요."),
+    UNLINK_FAILED(HttpStatus.BAD_GATEWAY, "소셜 연결을 해제하지 못했어요. 다시 시도해 주세요."),
     OAUTH_FAILED(HttpStatus.UNAUTHORIZED, "소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요."),
     OAUTH_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "소셜 로그인 제공자에 연결할 수 없어요."),
     OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "이 소셜 로그인을 아직 사용할 수 없어요."),

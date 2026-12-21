@@ -1,6 +1,7 @@
 package com.wuxiamate.auth.service;
 
 import java.util.List;
+import java.util.UUID;
 
 import com.wuxiamate.auth.dto.request.SignupTermsRequest;
 import com.wuxiamate.auth.dto.response.OAuthCallbackResponse;
@@ -13,6 +14,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 public interface AuthService {
+
+	String startWithdrawal(UUID userId, HttpSession session);
 
 	String authorizeUrl(OAuthProvider provider, HttpSession session);
 

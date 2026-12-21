@@ -15,7 +15,7 @@ public record OAuthCallbackResponse(
 		@JsonInclude(JsonInclude.Include.NON_NULL) String suggestedNickname) {
 
 	public enum Status {
-		LOGGED_IN, SIGNUP_REQUIRED, RECOVERY_AVAILABLE
+		LOGGED_IN, SIGNUP_REQUIRED, RECOVERY_AVAILABLE, WITHDRAWN
 	}
 
 	public static OAuthCallbackResponse loggedIn(UserResponse user) {

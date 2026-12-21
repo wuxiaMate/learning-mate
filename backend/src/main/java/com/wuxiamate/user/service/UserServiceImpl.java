@@ -84,6 +84,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public UserResponse getUserByNickname(String nickname) {
 		User user = userDao.findByNickname(nickname)
+				.filter(account -> account.getStatus() == User.Status.ACTIVE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		return toResponse(user);
 	}

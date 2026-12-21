@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.auth.oauth.OAuthProvider;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.global.exception.BusinessException;
+import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.growth.dto.UserGrowth;
 import com.wuxiamate.terms.TermsDecision;
@@ -71,7 +73,9 @@ public class AuthAccountServiceImpl implements AuthAccountService {
 	public UserResponse recordLogin(OAuthProvider provider, String providerUserId) {
 		SocialAccount account = socialAccountDao.findByProviderAndProviderUserId(provider, providerUserId)
 				.orElseThrow();
-		User user = userDao.findByIdForUpdate(account.getUserId()).orElseThrow();
+		User user = userDao.findByIdForUpdate(account.getUserId())
+				.filter(current -> current.getStatus() == User.Status.ACTIVE)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		return recordLogin(user, account, appTime.now());
 	}
 

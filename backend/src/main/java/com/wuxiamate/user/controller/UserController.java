@@ -1,6 +1,8 @@
 package com.wuxiamate.user.controller;
 
 import java.util.List;
+import java.util.Map;
+import com.wuxiamate.auth.service.AuthService;
 import java.util.UUID;
 
 import org.springframework.http.CacheControl;
@@ -47,17 +49,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class UserController {
 
+	private final AuthService authService;
 	private final UserService userService;
 	private final TrainingSetupService trainingSetupService;
 
 	@DeleteMapping
-	public ResponseEntity<Void> withdraw(@LoginUser UUID userId, HttpServletRequest request) {
-		userService.withdraw(userId);
-		var session = request.getSession(false);
-		if (session != null) {
-			session.invalidate();
-		}
-		return ResponseEntity.noContent().build();
+	public ResponseEntity<ApiResponse<Map<String, String>>> withdraw(@LoginUser UUID userId, HttpServletRequest request) {
+		String url = authService.startWithdrawal(userId, request.getSession(false));
+		if (url == null) return ResponseEntity.noContent().build();
+		return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(Map.of("url", url)));
 	}
 
 	@GetMapping("/training-setup/{kind}")
