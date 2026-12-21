@@ -22,6 +22,10 @@ const loginMessages = new Map([
   ['oauth-failed', '소셜 로그인에 실패했어요. 다시 시도해 주세요.'],
   ['login-required', '로그인이 필요해요.'],
   ['session-check-failed', '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.'],
+  [
+    'withdrawn',
+    '탈퇴 신청이 완료됐어요. 30일 이내 같은 소셜 계정으로 다시 연결하면 복구할 수 있어요.',
+  ],
   ['logged-out', '로그아웃했어요.'],
 ])
 
@@ -35,8 +39,9 @@ const route = useRoute()
 const reason = route.query.reason
 const loadingProvider = ref(null)
 const recentProvider = ref(null)
-const error = ref(reason === 'logged-out' ? '' : (loginMessages.get(reason) ?? ''))
-const notice = ref(reason === 'logged-out' ? loginMessages.get(reason) : '')
+const completed = reason === 'logged-out' || reason === 'withdrawn'
+const error = ref(completed ? '' : (loginMessages.get(reason) ?? ''))
+const notice = ref(completed ? loginMessages.get(reason) : '')
 const buttons = ref([])
 
 const feedback = computed(() => {

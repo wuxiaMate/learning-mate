@@ -11,7 +11,12 @@ export async function updateMyNickname(nickname) {
 }
 
 export async function withdrawAccount() {
-  await client.delete('/users/me')
+  const res = await client.delete('/users/me')
+  if (res.status === 204) return false
+  const url = res.data.data.url
+  if (!url) throw new Error('소셜 인증 주소를 받지 못했어요.')
+  window.location.assign(url)
+  return true
 }
 
 export async function getDailyGoals() {

@@ -8,6 +8,9 @@ export const RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.'
 const MESSAGES = {
   UNSUPPORTED_PROVIDER: '지원하지 않는 로그인 제공자예요.',
   INVALID_OAUTH_STATE: '로그인을 처음부터 다시 시도해 주세요.',
+  WITHDRAWAL_ACCOUNT_MISMATCH:
+    '탈퇴하려는 계정과 일치하지 않아요. 같은 소셜 계정으로 다시 시도해 주세요.',
+  UNLINK_FAILED: '소셜 연결을 해제하지 못해 탈퇴가 중단됐어요. 다시 시도해 주세요.',
   OAUTH_FAILED: '소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요.',
   OAUTH_PROVIDER_ERROR: '소셜 로그인 제공자에 연결할 수 없어요.',
   OAUTH_NOT_CONFIGURED: '이 소셜 로그인을 아직 사용할 수 없어요.',

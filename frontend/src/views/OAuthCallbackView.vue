@@ -41,6 +41,11 @@ onMounted(async () => {
     await router.replace({ name: 'auth-callback', params: { provider } })
     const result = await completeOAuth(provider, code, state)
 
+    if (result.status === 'WITHDRAWN') {
+      await router.replace({ name: 'login', query: { reason: 'withdrawn' } })
+      return
+    }
+
     // 미가입: 추천 무호를 2단계용으로 보관 후 약관 동의로 이동
     // - replace: 뒤로 가기로 이미 쓴 콜백 주소에 돌아오지 않게 함
     if (result.status === 'SIGNUP_REQUIRED') {

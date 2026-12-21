@@ -143,7 +143,7 @@ async function logout() {
   logoutError.value = ''
   try {
     if (accountAction.value === 'withdraw') {
-      await withdrawAccount()
+      if (await withdrawAccount()) return
       auth.user = null
     } else {
       const current = await findActiveEnd()
@@ -257,8 +257,8 @@ async function logout() {
       {{ accountAction === 'withdraw' ? '회원 탈퇴를 신청할까요?' : '로그아웃할까요?' }}
     </h3>
     <p v-if="accountAction === 'withdraw'">
-      진행 중인 수련은 출관 처리되고 모든 합동 수련방의 멤버십이 종료돼요. 30일 이내 같은 계정으로
-      로그인하면 계정을 복구할 수 있어요.
+      같은 소셜 계정으로 다시 인증하면 연결이 즉시 해제돼요. 진행 중인 수련은 출관 처리되고 모든
+      합동 수련방의 멤버십이 종료돼요. 30일 이내 같은 계정으로 로그인하면 계정을 복구할 수 있어요.
     </p>
     <p v-else-if="activeEnd">수련 중에는 출관한 뒤 로그아웃할 수 있어요.</p>
     <p v-if="logoutError" class="hint" role="alert">{{ logoutError }}</p>
@@ -282,7 +282,7 @@ async function logout() {
           signingOut
             ? '처리 중…'
             : accountAction === 'withdraw'
-              ? '탈퇴 신청'
+              ? '인증하고 탈퇴'
               : activeEnd
                 ? '출관하고 로그아웃'
                 : '로그아웃'
