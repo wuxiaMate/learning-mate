@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,6 +23,7 @@ import com.wuxiamate.studyagent.dto.StudyTargetResponse;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyProgress;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -35,6 +38,20 @@ public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
 	private final InformationExamSchedule schedule;
+	private final StudyProgress progress;
+
+	@GetMapping("/progress")
+	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
+			@RequestParam int stage) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(progress.history(userId, stage)));
+	}
+
+	@PutMapping("/progress/{planId}")
+	public ApiResponse<Void> report(@LoginUser UUID userId, @PathVariable UUID planId,
+			@Valid @RequestBody StudyProgress.Feedback feedback) {
+		progress.report(userId, planId, feedback);
+		return ApiResponse.ok(null);
+	}
 
 	@GetMapping("/information-exams")
 	public ApiResponse<InformationExamSchedule.Schedule> informationExams(@LoginUser UUID userId) {
