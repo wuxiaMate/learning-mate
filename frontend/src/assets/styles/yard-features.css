@@ -897,22 +897,31 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .ranking-podium strong { font: 700 17px/1.3 var(--serif); }
 .ranking-podium small { color: var(--soft); font-size: 12px; }
 .podium-score { color: #9e3c32; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ranking-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.ranking-table thead th { padding: 4px 8px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 12px; font-weight: 400; text-align: left; }
-.ranking-table :is(td, tbody th) { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+/* 열 폭을 colgroup으로 고정하고 칸을 flex로 바꾸지 않아 모든 행의 구분선이 한 줄로 이어진다. */
+.ranking-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ranking-col-rank { width: 42px; }
+.ranking-col-realm { width: 72px; }
+.ranking-col-score { width: 66px; }
+.ranking-col-week { width: 68px; }
+.ranking-table :is(td, th) { height: 40px; padding: 0 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ranking-table thead th { height: 30px; color: var(--soft); font-size: 12px; font-weight: 400; }
+.ranking-table .ranking-num { text-align: right; }
 .ranking-table tbody th { font-weight: 700; }
 .ranking-table tbody th small { color: #9e3c32; }
-.ranking-table td:first-child { width: 84px; white-space: nowrap; }
-.ranking-rank { display: inline-block; min-width: 26px; font-weight: 700; }
-.ranking-table td small { font-size: 11px; }
+/* 긴 무호는 이름만 말줄임하고 (나) 표시는 남긴다. */
+.ranking-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.ranking-me .ranking-name { max-width: calc(100% - 24px); }
+.ranking-table tbody td:is(:nth-child(3), :nth-child(5)) { font-size: 12px; }
+.ranking-rank { font-weight: 700; }
+.ranking-table td small { margin-inline-start: 3px; font-size: 10px; }
 .rank-up { color: #b3481f; }
 .rank-down { color: #4d6a86; }
 .rank-same { color: var(--soft); }
-.ranking-table td:nth-child(4) { display: flex; align-items: center; gap: 8px; }
-.ranking-table td:nth-child(4) b { min-width: 52px; text-align: right; }
-.ranking-bar { flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: rgb(117 78 49 / 12%); }
+/* 막대는 칸 아래쪽에 띄워 내공 숫자가 다른 칸 글자와 같은 높이에 오게 한다. */
+.ranking-table td:has(.ranking-bar) { position: relative; }
+.ranking-bar { position: absolute; inset: auto 4px 6px; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(117 78 49 / 12%); }
 .ranking-bar span { display: block; height: 100%; border-radius: inherit; background: #b07a4a; }
-.ranking-gap td { padding: 0; color: var(--soft); text-align: center; line-height: 1.2; }
+.ranking-gap td { height: auto; padding: 0; color: var(--soft); text-align: center; line-height: 1.2; }
 .ranking-me { background: rgb(158 60 50 / 10%); }
 .ranking-me th, .ranking-me td { color: #8b2f22; }
 .ranking-me .ranking-bar span { background: #9e3c32; }

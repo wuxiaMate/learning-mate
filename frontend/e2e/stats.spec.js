@@ -85,10 +85,11 @@ test('주간 통계: 요일별 막대와 하루 목표선, 날짜를 눌러 과�
   await expect(dialog.locator('[data-stats-period="week"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.locator('#stats-chart-title')).toHaveText('요일별 순공')
   await expect(dialog.locator('.stats-goal-note')).toHaveText('하루 목표 2시간')
+  // 막대 위 값은 좁은 칸에서도 한 줄이 되도록 '시:분'으로 줄여 보여요.
   await expect(dialog.locator('.stats-day-value')).toHaveText([
     '',
-    '1시간 28분',
-    '1시간 26분',
+    '1:28',
+    '1:26',
     '',
     '',
     '',

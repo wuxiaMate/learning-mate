@@ -1325,12 +1325,6 @@ dialog.panel:not(#yard-panel) .panel-content {
   left: 3px;
   font-size: 14px;
 }
-.ranking-table {
-  font-size: 13px;
-}
-.ranking-table :is(td, th) {
-  padding-inline: 3px;
-}
 .room-view .room-seats {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

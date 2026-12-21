@@ -45,7 +45,9 @@ test('랭킹은 서버 집계 시각과 공동 순위, 순위가 없는 상태�
   await expect(dialog.locator('.ranking-updated')).toContainText('12:00 기준')
   await expect(dialog.locator('.ranking-updated')).toHaveText('12.2 (수) 12:00 기준')
   await expect(dialog.locator('.podium-rank')).toHaveText(['1', '1'])
-  await expect(dialog.locator('.ranking-mine')).toContainText('NEW')
+  // 첫 진입(NEW)은 따로 표시하지 않고 순위 유지와 같이 대시로 보여요.
+  await expect(dialog.locator('.ranking-mine')).not.toContainText('NEW')
+  await expect(dialog.locator('.ranking-mine .rank-same')).toHaveText('–')
   await dialog.locator('#ranking-week-tab').click()
   await expect(dialog.getByText('이번 주에 내공을 얻으면 순위에 올라요')).toBeVisible()
 })

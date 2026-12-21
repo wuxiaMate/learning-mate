@@ -64,6 +64,8 @@ async function startWaterfall(page) {
   await page.locator('#yard-panel .prepare-start').click()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
   await page.clock.fastForward('17:24')
+  // 시계를 건너뛴 직후 바로 조작하면 가짜 카메라가 끊긴 상태로 찍혀서, 밀린 타이머가 끝나기를 기다려요.
+  await page.waitForTimeout(2000)
 }
 
 async function startBreathing(page) {
@@ -72,6 +74,8 @@ async function startBreathing(page) {
   await page.locator('#yard-panel .prepare-start').click()
   await expect(page.locator('main.yard')).toHaveClass(/focus-mode/)
   await page.clock.fastForward('12:40')
+  // 시계를 건너뛴 직후 바로 조작하면 가짜 카메라가 끊긴 상태로 찍혀서, 밀린 타이머가 끝나기를 기다려요.
+  await page.waitForTimeout(2000)
 }
 
 async function openQualification(page, keyword) {
@@ -85,6 +89,26 @@ async function openQualification(page, keyword) {
       .click()
     await expect(page.locator('.qualification-round').first()).toBeVisible()
   }
+}
+
+// 소백 답변은 서버가 안내 목록(backend/sobaek/catalog.json)으로 만들어요. 캡처에서는 같은 안내 문장으로 응답해요.
+const SOBAEK_GUIDES = [
+  [/절기/, null, '연무장 수련 현황판의 오늘 날짜와 절기 안내를 확인하세요.'],
+  [/순위|랭킹/, 'ranking', '화산파 랭킹을 열고 누적 또는 이번 주 탭을 고르세요. 내 순위와 집계 시각을 확인할 수 있어요.'],
+  [/경지|성장/, 'growth', '연무장 무인 초상에서 무인 성장을 열고 현재 경지·내공·익힌 동작과 다음 단계 정보를 확인하세요.'],
+  [/퀘스트/, 'quests', '퀘스트를 열고 일일·주간 목록에서 남은 조건과 보상을 확인하세요.'],
+  [/일정/, 'schedule', '수련 일정을 열고 원하는 주와 날짜를 선택하세요. 해당 날짜의 계획과 수련 상태를 확인할 수 있어요.'],
+]
+
+async function mockSobaek(page) {
+  await page.route('**/api/sobaek/guide', (route) => {
+    const { question } = route.request().postDataJSON()
+    const [, panel, text] = SOBAEK_GUIDES.find(([pattern]) => pattern.test(question)) ?? []
+    const data = text
+      ? { type: 'guide', text, navigation: panel ? { panel, tab: null, directory: false, roomId: null } : null }
+      : { type: 'unknown', text: '그 질문은 아직 안내할 수 없어요.', navigation: null }
+    return route.fulfill({ json: { success: true, data, error: null } })
+  })
 }
 
 async function askPet(page, question) {
@@ -638,6 +662,7 @@ async function open(page, { loggedIn = true, time = NOW } = {}) {
   await page.clock.install({ time: new Date(time.getTime() - 60_000) })
   await page.clock.pauseAt(time)
   await mockApi(page, { loggedIn, time, exams: EXAMS, subjects: SUBJECTS })
+  await mockSobaek(page)
   await page.goto(loggedIn ? '/' : '/login')
   if (loggedIn) await expect(page.locator('main.yard')).toBeVisible()
   await page.addStyleTag({

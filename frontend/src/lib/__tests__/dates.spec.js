@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dateRange,
   endMinutes,
+  formatClock,
   formatDuration,
   formatElapsed,
   formatTime,
@@ -22,6 +23,15 @@ describe('formatDuration', () => {
     expect(formatDuration(60_000)).toBe('1분')
     expect(formatDuration(86 * 60_000)).toBe('1시간 26분')
     expect(formatDuration(120 * 60_000)).toBe('2시간')
+  })
+})
+
+describe('formatClock', () => {
+  it('차트 칸에 맞게 시:분으로 줄이고, 1분이 안 되면 초로 보여 줘요', () => {
+    expect(formatClock(45_000)).toBe('45초')
+    expect(formatClock(16 * 60_000)).toBe('0:16')
+    expect(formatClock(204 * 60_000)).toBe('3:24')
+    expect(formatClock(300 * 60_000)).toBe('5:00')
   })
 })
 

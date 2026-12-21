@@ -122,12 +122,13 @@ function weekFocus(row) {
 }
 
 /**
- * 1. 신규 진입과 순위 유지 상태의 전용 표시 반환
+ * 1. 첫 진입(NEW)은 비교할 이전 순위가 없으므로 순위 유지와 같게 표시
  * 2. 상승·하락은 이동 폭과 접근성 레이블을 함께 구성
  */
 function change(row) {
-  if (row.changeType === 'NEW') return { mark: 'NEW', label: '첫 진입', kind: 'up' }
-  if (row.changeType === 'SAME') return { mark: '–', label: '변동 없음', kind: 'same' }
+  if (row.changeType !== 'UP' && row.changeType !== 'DOWN') {
+    return { mark: '–', label: '변동 없음', kind: 'same' }
+  }
   const up = row.changeType === 'UP'
   return {
     mark: (up ? '▲' : '▼') + Math.abs(row.rankDelta),
@@ -204,14 +205,22 @@ function change(row) {
       </li>
     </ol>
 
+    <!-- 고정 열 폭으로 모든 행의 칸 경계와 구분선을 한 줄에 맞춘다. -->
     <table v-if="rest.length" class="ranking-table">
+      <colgroup>
+        <col class="ranking-col-rank" />
+        <col />
+        <col class="ranking-col-realm" />
+        <col class="ranking-col-score" />
+        <col class="ranking-col-week" />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col">순위</th>
           <th scope="col">무호</th>
           <th scope="col">경지</th>
-          <th scope="col">{{ TABS[tab] }}</th>
-          <th scope="col">이번 주 순공</th>
+          <th scope="col" class="ranking-num">{{ TABS[tab] }}</th>
+          <th scope="col" class="ranking-num">이번 주 순공</th>
         </tr>
       </thead>
       <tbody>
@@ -229,15 +238,18 @@ function change(row) {
                 >{{ change(row).mark }}</small
               >
             </td>
-            <th scope="row">{{ row.nickname }}<small v-if="row.isMe"> (나)</small></th>
+            <th scope="row">
+              <span class="ranking-name">{{ row.nickname }}</span
+              ><small v-if="row.isMe"> (나)</small>
+            </th>
             <td>{{ realmNames[row.realmCode] }} {{ tierNames[row.realmTier] }}</td>
-            <td>
-              <span class="ranking-bar"
+            <td class="ranking-num">
+              <b>{{ row.score.toLocaleString() }}</b>
+              <span class="ranking-bar" aria-hidden="true"
                 ><span :style="{ width: (row.score / maxScore) * 100 + '%' }"></span
               ></span>
-              <b>{{ row.score.toLocaleString() }}</b>
             </td>
-            <td>{{ weekFocus(row) }}</td>
+            <td class="ranking-num">{{ weekFocus(row) }}</td>
           </tr>
         </template>
       </tbody>
