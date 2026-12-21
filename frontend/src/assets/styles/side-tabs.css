@@ -34,17 +34,19 @@
 .journal-editor-title { margin: 0; color: var(--gold); font-size: 16px; }
 .journal-editor :is(input, select) { width: 100%; min-width: 0; }
 .journal-editor .schedule-plan-identity { grid-template-columns: minmax(0, 1fr) 94px; }
+/* 위: 기간 탭과 이동 버튼 한 줄, 아래: 기간과 합계. 합계는 넓은 줄을 혼자 써서 줄바꿈하지 않는다. */
 .stats-overview {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 16px;
-  padding: 3px 0 15px;
+  display: grid;
+  grid-template-areas: "tools" "summary";
+  gap: 8px;
+  padding: 3px 0 13px;
 }
+.stats-summary { grid-area: summary; }
 .stats-summary p { margin: 0; }
 .stats-span, .stats-total span { color: var(--soft); }
-.stats-total strong { margin-inline-end: 6px; font: 700 42px/1.25 var(--serif); }
-.stats-tools { display: grid; justify-items: end; margin-inline-start: auto; }
+.stats-total strong { display: block; font: 700 clamp(30px, 9.5cqw, 40px)/1.2 var(--serif); white-space: nowrap; }
+.stats-tools { grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.stats-tools .stats-date-nav[hidden] { display: none; }
 .stats-date-nav { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); white-space: nowrap; }
 .stats-date-nav button { padding: 3px 8px; color: var(--gold); }
 .stats-date-nav button:disabled { opacity: .35; cursor: default; }
@@ -53,6 +55,7 @@
 .stats-trend, .stats-breakdown { border-top: 1px solid var(--line); padding-top: 11px; }
 .stats-chart-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .stats-goal-note { margin-inline-start: auto; color: var(--soft); font-size: 13px; }
+.stats-unit-note { color: var(--soft); font-size: 12px; }
 .stats-chart { margin: 8px 0 15px; }
 .stats-daily-chart {
   --stats-plot-height: clamp(80px, 14dvh, 124px);
@@ -70,34 +73,53 @@
   border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
-.stats-day-column {
+/*
+ * 요일 칸: 값(한 줄) · 막대 영역 · 요일 이름이 모든 칸에서 같은 높이다.
+ * 선택·초점·hover 표시는 칸 전체가 아니라 같은 크기의 막대 영역(트랙)과 요일 이름에만 그려
+ * 어느 칸을 골라도 크기가 같다.
+ */
+.side-data .stats-day-column,
+.side-data .stats-day-column:hover {
   position: relative;
   display: grid;
   grid-template-rows: var(--stats-values-height) var(--stats-plot-height) var(--stats-labels-height);
   justify-items: center;
   align-items: center;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
+  border-radius: 0;
+  background: none;
   color: var(--soft);
+  outline: none;
 }
-.stats-day-value { font-variant-numeric: tabular-nums; }
-.stats-day-name { font-weight: 700; }
+.stats-day-value { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats-day-name { display: grid; place-items: center; width: 30px; height: 24px; border-radius: 12px; font-weight: 700; }
 .stats-day-plot {
   position: relative;
   display: flex;
   align-items: flex-end;
-  width: min(45%, 33px);
+  justify-content: center;
+  width: calc(100% - 8px);
+  max-width: 44px;
   height: 100%;
+  border-radius: 6px 6px 0 0;
 }
-.stats-day-fill { width: 100%; height: var(--day-height); border-radius: 3px 3px 0 0; background: #6a7b61; }
+.stats-day-fill { width: min(64%, 26px); height: var(--day-height); border-radius: 3px 3px 0 0; background: #6a7b61; }
 .stats-day-goal {
   position: absolute;
-  inset: auto -4px var(--goal-height);
+  inset: auto 0 var(--goal-height);
   border-top: 1px dashed #9c7354;
 }
 .stats-day-column[aria-current="date"] { color: #873a2e; font-weight: 700; }
 .stats-day-column[aria-current="date"] .stats-day-fill { background: #943e33; }
-.stats-day-column[aria-pressed="true"] { background: var(--paper-highlight); }
-.stats-day-column[aria-pressed="true"] .stats-day-name { color: var(--gold); text-decoration: underline; }
+@media (hover: hover) {
+  .stats-day-column:hover .stats-day-plot { background: rgb(155 87 36 / 8%); }
+}
+.stats-day-column[aria-pressed="true"] .stats-day-value { color: var(--gold); font-weight: 700; }
+.stats-day-column[aria-pressed="true"] .stats-day-plot { background: var(--paper-highlight); }
+.stats-day-column[aria-pressed="true"] .stats-day-name { background: var(--gold); color: #fff6e4; }
+.stats-day-column:focus-visible .stats-day-plot { outline: 2px solid #83422c; outline-offset: 0; }
 .stats-calendar { max-width: 430px; margin-inline: auto; }
 .stats-heatmap {
   display: grid;

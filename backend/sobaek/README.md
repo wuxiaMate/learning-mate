@@ -18,9 +18,3 @@ python backend/sobaek/server.py
 ```
 
 `소백 검색 서비스 준비 완료` 메시지가 표시되면 Spring과 프론트를 기존 방식대로 실행한다. 내부 서비스 미설정, 연결 실패 또는 과부하는 Spring에서 503을 반환한다. GMS 또는 Luna의 응답을 재시도하지 않는다. Luna 단계만 실패하면 기존 검증 가이드 문구가 표시된다.
-
-## 검증
-
-```powershell
-python -m unittest discover -s backend/sobaek -v
-```

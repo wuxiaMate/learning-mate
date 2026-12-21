@@ -75,37 +75,6 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | `stores/yard.js` | 패널 열기와 이전 화면 복귀, 현황판, 일정·통계·수련록 보기 상태 |
 | `stores/rooms.js` | 문파 수련방, 초대 코드, 영상 공유 |
 
-## 테스트
-
-```sh
-npm run test:unit   # Vitest: 스토어·날짜 계산·로그인 화면
-npm run test:e2e    # Playwright: 설치된 Chrome과 가짜 카메라로 모든 흐름 확인 (/api는 테스트가 응답)
-npm test            # 둘 다
-```
-
-모바일 검사는 다음과 같이 실행합니다. PowerShell에서는 환경 변수를 먼저 설정한 뒤 Playwright를 실행하고 검사 후 해당 변수를 해제합니다. WebKit의 카메라 API가 없는 환경에서는 미지원 안내와 개발 서버의 카메라 없이 테스트 경로를 사용합니다.
-
-```sh
-E2E_MOBILE=1 npx playwright test
-npx playwright install webkit
-E2E_BROWSER=webkit npx playwright test auth.spec.js exams.spec.js mobile.spec.js quests.spec.js records.spec.js rooms.spec.js schedule.spec.js settings.spec.js stats.spec.js subjects.spec.js yard.spec.js
-WIREFRAME_DIR=test-results/mobile npx playwright test wireframe
-VUE_COMPARE_DIR=test-results/vue npx playwright test visual-compare
-```
-
-필요할 때만 켜는 확인도 있어요.
-
-```sh
-# 실제 Spring 백엔드(local 프로필)와 DB를 띄운 뒤 인증 흐름 확인
-BACKEND_E2E=1 npx playwright test backend-integration
-
-# 시안 폴더와 화면을 같은 시각·같은 기록으로 찍어 test-results/compare/에 나란히 저장
-PROTOTYPE_DIR=<PC-수련장-최종본-v3 폴더> npx playwright test visual-compare
-
-# 배포용 빌드로 확인하려면 npm run build && npx vite preview --port 4173 후
-E2E_BASE_URL=http://localhost:4173 npx playwright test
-```
-
 ## 폴더
 
 ```
@@ -120,5 +89,4 @@ src/
 ├─ router/       주소 ↔ 화면 연결, 로그인 확인 가드
 ├─ stores/       Pinia 스토어
 └─ views/        화면(페이지)
-e2e/             Playwright 테스트
 ```

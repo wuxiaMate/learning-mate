@@ -7,9 +7,58 @@
 | 과정 | SSAFY 16기 관통 프로젝트 — 프로젝트 기획 |
 | 팀 | wuxiaMate (김정호, 이상민) |
 | 문서 | 기획서 v0.1 초안 (2026-12-08) |
-| 산출물 | [WBS·간트차트](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) · [기능명세서 v1.2](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) · [ERD v0.7](docs/backend/00-erd.md) · [화면 설계 (Wireframe v0.5)](Wireframe/v0.5/index.html) · [추가 기능 제안서](<docs/project plan/WuxiaMate_추가기능_제안서.pptx>) |
+| 산출물 | [WBS·간트차트](docs/PLAN/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) · [유스케이스](docs/PLAN/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
+
+## 저장소 구성과 빠른 시작
+
+`develop_v2` 브랜치는 실행과 제출에 필요한 파일만 남긴 정리본입니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
+
+```
+.
+├─ backend/            Spring Boot 백엔드 (Java 21, MyBatis, Flyway)
+│  ├─ src/main/        API·도메인 코드, db/migration, MyBatis 매퍼
+│  └─ sobaek/          소백(영물 길잡이) Python 안내 서비스
+├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
+├─ tools/phone-use/    합동 수련방 카메라 AI 워커, LiveKit·Redis·Egress 설정
+├─ docs/
+│  ├─ PLAN/            기능명세서(v1.2), WBS·간트차트, 유스케이스
+│  ├─ ERD/             ERD 문서와 관계도 (html)
+│  └─ SQL/             개발 데이터 dev_seed_100.sql
+├─ Wireframe/          현재 화면 캡처 77장과 목차(index.html)
+├─ docker-compose.yml  로컬 MySQL 8.4
+└─ .env.example        로컬 실행 환경 변수 양식
+```
+
+| 준비물 | 버전 |
+| --- | --- |
+| JDK | 21 (`JAVA_HOME` 지정) |
+| Node.js | 22.18 이상 또는 24.12 이상 |
+| Docker | Docker Compose 포함 |
+| Python | 3.12 (AI 서비스를 쓸 때만) |
+
+```powershell
+# 1) 환경 변수: 양식을 복사한 뒤 비밀번호 등을 채운다
+Copy-Item .env.example .env
+Copy-Item backend/src/main/resources/application-local.example.yml backend/src/main/resources/application-local.yml
+
+# 2) MySQL (저장소 루트)
+docker compose up -d --wait mysql
+
+# 3) 백엔드 → http://localhost:8080
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+
+# 4) 프론트 (새 PowerShell 창) → http://localhost:5173
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
 
 ## 목차
+
+- [저장소 구성과 빠른 시작](#저장소-구성과-빠른-시작)
 
 1. [프로젝트 개요](#1-프로젝트-개요)
 2. [대상 사용자와 페르소나](#2-대상-사용자와-페르소나)
@@ -117,9 +166,9 @@ flowchart LR
 
 ## 4. 요구사항
 
-- 상세 명세: [기능명세서 v1.2](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) — 요구사항 46개, 화면 40개, 기능 159개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
+- 상세 명세: [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 159개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
 - 우선순위: 개발 단계 기준 — **필수** = 1단계(공통 기반·개인 수련), **추가** = 2단계(개인 학습), **심화** = 3단계(그룹·보상)
-- 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 [검증 결과](work-log/2026-12-13-퀘스트-구현-계획/README.md) 반영.
+- 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 검증 결과 반영.
 
 ### 4.1 기능 요구사항
 
@@ -257,7 +306,7 @@ flowchart LR
 
 ## 6. 화면 설계
 
-- 화면 설계 파일: [Wireframe/v0.5](Wireframe/v0.5/index.html) (실행 화면 75장, [추가] 묶음 08~16은 추가 기능) · 이전 시안 [v0.4](Wireframe/v0.4/index.html)
+- 화면 설계 파일: [Wireframe](Wireframe/index.html) (실행 화면 77장, [추가] 묶음 08~16은 추가 기능)
 
 | 묶음 | 화면 (화면 ID) | 와이어프레임 |
 | --- | --- | --- |
@@ -307,14 +356,13 @@ flowchart LR
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
 | 카메라 AI | 브라우저 얼굴 검출 모델 (MediaPipe 후보) | 프레임 서버 전송 없음 |
 | 실시간 | WebSocket, WebRTC | 합동 수련방 (3단계) |
-| 테스트 | Vitest, Playwright, JUnit | 백엔드 DB 통합 테스트는 MySQL 8.4, E2E는 Playwright |
-| 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 협업 | Git (main·develop_v2·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-- 설계 문서: [ERD](docs/backend/00-erd.md), [인증 명세](docs/backend/01-auth.md), [수련 세션 명세](docs/backend/02-focus-session.md)
+- 설계 문서: [ERD](docs/ERD/00-erd.html), [ERD 관계도](docs/ERD/00-erd-map.html)
 
 ### 백엔드 로컬 실행
 
-JDK 21과 Docker를 준비한 후 저장소 루트에서 MySQL을 띄우고 백엔드를 실행합니다.
+JDK 21과 Docker를 준비한 후 저장소 루트에서 MySQL을 띄우고 백엔드를 실행합니다. 루트의 [.env.example](.env.example)을 `.env`로 복사해 값을 채우면 Docker Compose, Spring, Python 서비스가 같은 값을 읽습니다.
 
 ```powershell
 $env:DB_PASSWORD = 'wuxiamate'
@@ -327,21 +375,23 @@ macOS·Linux에서는 저장소 루트에서 `export DB_PASSWORD=wuxiamate` 후 
 
 MySQL은 새 볼륨을 사용합니다. 이전 PostgreSQL 볼륨은 기존 데이터의 원본으로 보관하며, MySQL로 넘어갈 데이터는 별도로 이관해야 합니다.
 
-### 백엔드 테스트
+### 개발 데이터 넣기
 
-테스트 전용 MySQL을 포트 `3307`에서 실행한 뒤 `backend` 디렉터리에서 Maven 검증을 실행합니다. 테스트 DB는 개발 DB와 별도로 생성합니다.
+사용자 100명이 몇 주 동안 사용한 상태의 개발 데이터를 넣을 수 있습니다. 실행하면 Flyway 이력을 뺀 기존 데이터가 지워지므로 로컬 개발 DB에서만 실행합니다.
 
 ```powershell
-docker run -d --rm --name wuxiamate-mysql-test -p 127.0.0.1:3307:3306 -e MYSQL_DATABASE=wuxiamate_test -e MYSQL_USER=wuxiamate -e MYSQL_PASSWORD=wuxiamate -e MYSQL_ROOT_PASSWORD=wuxiamate-root mysql:8.4
-docker exec wuxiamate-mysql-test mysql --protocol=TCP -h 127.0.0.1 -uwuxiamate -pwuxiamate wuxiamate_test -e "SELECT 1"
-
-$env:TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3307/wuxiamate_test'
-$env:TEST_DB_USERNAME = 'wuxiamate'
-$env:TEST_DB_PASSWORD = 'wuxiamate'
-.\mvnw.cmd clean verify
+docker compose cp docs/SQL/dev_seed_100.sql mysql:/tmp/dev_seed_100.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/dev_seed_100.sql'
 ```
 
-위 `SELECT 1`이 성공하면 Maven을 실행합니다. macOS·Linux에서는 테스트 환경 변수를 `export`하고 `./mvnw clean verify`를 실행합니다. 반복 검증이 끝난 뒤 테스트 컨테이너는 `docker stop wuxiamate-mysql-test`로 정리할 수 있습니다.
+### AI 서비스 실행 (선택)
+
+카메라 AI와 영물 길잡이는 Python 3.12 서비스로 따로 실행합니다. 실행할 PowerShell 창에 `.env` 값을 불러온 뒤 실행합니다.
+
+| 서비스 | 하는 일 | 실행 |
+| --- | --- | --- |
+| 합동 수련방 AI 탐지 | LiveKit 영상을 받아 판정 결과를 Spring에 전달 | `docker compose --env-file .env -f tools/phone-use/compose.room.yml up -d`, `pip install -r tools/phone-use/room-requirements.txt` 후 `python tools/phone-use/room_worker.py` |
+| 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `pip install -r backend/sobaek/requirements.txt` 후 `python backend/sobaek/server.py` ([안내](backend/sobaek/README.md)) |
 
 ### 로컬 DB 백업·복원
 
@@ -370,7 +420,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql 
 
 ## 8. 개발 일정 (WBS·간트차트)
 
-- 파일: [LearningMate_WBS_간트차트.xlsx](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
+- 파일: [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
 - 목표: **12/10(목) 기획 산출물 제출**, **12/11(금) 기능명세서 남은 기능 95개 구현 완료**, **12/17(목) 추가 기능 구현 완료** (4단계, 일정 초안)
 - 현재: 기능 117개(삭제 3 제외) 중 22개 구현 완료 (공통·계정·설정 중심)
 
@@ -449,10 +499,10 @@ gantt
 | 번호 | 산출물 | 위치 | 상태 |
 | --- | --- | --- | --- |
 | 1 | README.md (기획서) | 이 문서 | 초안 |
-| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) — WBS 시트 | 작성 |
+| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
 | 3 | 간트 차트 | 같은 파일 — 간트차트 시트 | 작성 |
-| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) | 초안 |
-| 5 | 화면 설계 파일 | [Wireframe/v0.5](Wireframe/v0.5/index.html) | 실행 화면 75장 |
-| 참고 | 기능명세서 | [LearningMate_기능명세서_v1.2.xlsx](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) | v1.2 |
-| 참고 | DB 스키마 (ERD) | [00-erd.md](docs/backend/00-erd.md) · [V5 초안](docs/backend/sql/V5__additional_features.draft.sql) | v0.7 |
-| 참고 | 추가 기능 제안서 | [WuxiaMate_추가기능_제안서.pptx](<docs/project plan/WuxiaMate_추가기능_제안서.pptx>) | 10장 |
+| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/PLAN/LearningMate_유스케이스.html) | 초안 |
+| 5 | 화면 설계 파일 | [Wireframe](Wireframe/index.html) | 실행 화면 77장 |
+| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/PLAN/LearningMate_기능명세서.xlsx) | v1.2 |
+| 참고 | DB 스키마 (ERD) | [00-erd.html](docs/ERD/00-erd.html) · [00-erd-map.html](docs/ERD/00-erd-map.html) | |
+| 참고 | 개발 데이터 | [dev_seed_100.sql](docs/SQL/dev_seed_100.sql) | 사용자 100명 |

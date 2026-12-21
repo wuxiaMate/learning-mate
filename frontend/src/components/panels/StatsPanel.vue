@@ -9,6 +9,7 @@ import {
   WEEKDAYS,
   dateRange,
   daysBetween,
+  formatClock,
   formatDuration,
   intervalLabel,
   localDate,
@@ -178,7 +179,8 @@ const dailyChart = computed(() => {
     style: { '--day-columns': marks.length },
     columns: marks.map((mark, index) => ({
       ...mark,
-      value: mark.duration ? formatDuration(mark.duration) : '',
+      // 좁은 막대 칸에서도 한 줄로 보이도록 '시:분'으로 줄여 쓴다. 전체 표기는 aria-label·title에 있다.
+      value: mark.duration ? formatClock(mark.duration) : '',
       height: (100 * mark.duration) / peak + '%',
       goalHeight: mark.duration && mark.goal !== null ? (100 * mark.goal) / peak + '%' : null,
       name:
@@ -320,6 +322,7 @@ function submitRange() {
 
 <template>
   <section id="journal-stats" ref="root" class="side-data">
+    <!-- 기간 선택 줄을 위에 두고 아래 줄에 기간과 합계를 한 줄로 보여준다. -->
     <div class="stats-overview">
       <div class="stats-summary" aria-live="polite" aria-atomic="true">
         <p class="stats-span">{{ spanLabel }}</p>
@@ -408,6 +411,7 @@ function submitRange() {
     >
       <header class="stats-chart-heading">
         <h3 id="stats-chart-title">{{ chartTitle }}</h3>
+        <small v-if="!showCalendar" class="stats-unit-note">시:분</small>
         <div
           class="stats-date-nav stats-month-nav"
           role="group"

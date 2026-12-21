@@ -88,6 +88,13 @@ export function formatDuration(milliseconds) {
   return [hours && hours + '시간', minutes % 60 && (minutes % 60) + '분'].filter(Boolean).join(' ')
 }
 
+/** 밀리초 → '3:24'(시:분). 좁은 차트 칸용 짧은 표기, 1분 미만은 '45초' */
+export function formatClock(milliseconds) {
+  const minutes = Math.floor(milliseconds / 60000)
+  if (!minutes) return formatDuration(milliseconds)
+  return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
+}
+
 /** 밀리초 → 'MM:SS' (수련 중 경과 시간) */
 export function formatElapsed(milliseconds) {
   const total = Math.floor(milliseconds / 1000)
