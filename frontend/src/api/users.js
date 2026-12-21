@@ -10,6 +10,15 @@ export async function updateMyNickname(nickname) {
   return res.data.data
 }
 
+export async function pendingTerms() {
+  const res = await client.get('/users/me/terms')
+  return res.data.data
+}
+
+export async function acceptTerms(agreements) {
+  await client.post('/users/me/terms', { agreements })
+}
+
 export async function withdrawAccount() {
   const res = await client.delete('/users/me')
   if (res.status === 204) return false

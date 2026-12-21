@@ -22,6 +22,12 @@ const router = createRouter({
       name: 'signup-terms',
       component: () => import('@/views/SignupTermsView.vue'),
     },
+    {
+      path: '/account/terms',
+      name: 'account-terms',
+      component: () => import('@/views/SignupTermsView.vue'),
+      props: { renewal: true },
+    },
     // 가입 2단계: 무호 정하기
     {
       path: '/signup/profile',
@@ -70,6 +76,7 @@ router.beforeEach(async (to) => {
   try {
     await useAuthStore().refresh()
   } catch (error) {
+    if (error.response?.data?.error?.code === 'RECONSENT_REQUIRED') return { name: 'account-terms' }
     // 401은 로그인이 필요한 경우로 처리하고, 그 외 오류는 세션 확인 실패로 안내해요.
     const reason = error.response?.status === 401 ? 'login-required' : 'session-check-failed'
     return { name: 'login', query: { reason } }
