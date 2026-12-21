@@ -36,7 +36,7 @@ public class TermsCatalog {
 					"이메일로 새 기능·이벤트 소식을 받아요. 설정에서 언제든 끌 수 있어요."));
 
 	/** 동의 대상이 아닌 공개 문서 (누구나 볼 수 있게 게시) */
-	private final Policy privacyPolicy = new Policy("개인정보 처리방침", "2026-12-07", read("privacy-policy.md"));
+	private final Policy privacyPolicy = new Policy("개인정보 처리방침", "2026-12-22", read("privacy-policy.md"));
 
 	public List<Item> items() {
 		return items;
