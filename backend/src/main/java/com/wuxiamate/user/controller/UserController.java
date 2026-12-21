@@ -3,6 +3,9 @@ package com.wuxiamate.user.controller;
 import java.util.List;
 import java.util.Map;
 import com.wuxiamate.auth.service.AuthService;
+import com.wuxiamate.terms.RequiredTermsService;
+import com.wuxiamate.terms.dto.response.TermsItemResponse;
+import com.wuxiamate.auth.dto.request.SignupTermsRequest;
 import java.util.UUID;
 
 import org.springframework.http.CacheControl;
@@ -52,6 +55,20 @@ public class UserController {
 	private final AuthService authService;
 	private final UserService userService;
 	private final TrainingSetupService trainingSetupService;
+
+	private final RequiredTermsService terms;
+
+	@GetMapping("/terms")
+	public ResponseEntity<ApiResponse<List<TermsItemResponse>>> pendingTerms(@LoginUser UUID userId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(
+				terms.pending(userId).stream().map(TermsItemResponse::of).toList()));
+	}
+
+	@PostMapping("/terms")
+	public ResponseEntity<Void> acceptTerms(@LoginUser UUID userId, @Valid @RequestBody SignupTermsRequest request) {
+		terms.accept(userId, request);
+		return ResponseEntity.noContent().build();
+	}
 
 	@DeleteMapping
 	public ResponseEntity<ApiResponse<Map<String, String>>> withdraw(@LoginUser UUID userId, HttpServletRequest request) {

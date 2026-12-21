@@ -15,6 +15,7 @@ public enum ErrorCode {
     RECOVERY_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "복구할 수 있는 시간이 지났어요. 로그인부터 다시 해 주세요."),
     TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "약관 동의부터 해 주세요."),
     REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 항목에 모두 동의해 주세요."),
+    RECONSENT_REQUIRED(HttpStatus.FORBIDDEN, "개정된 필수 약관을 확인해 주세요."),
     TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "약관이 바뀌었어요. 바뀐 내용을 확인하고 다시 동의해 주세요."),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요."),
