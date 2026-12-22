@@ -34,7 +34,9 @@ import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
 import StudyPlanEditPanel from '@/components/panels/StudyPlanEditPanel.vue'
 import StudyNotePanel from '@/components/panels/StudyNotePanel.vue'
 import StudyMaterialsPanel from '@/components/panels/StudyMaterialsPanel.vue'
+import MaterialFilesPanel from '@/components/panels/MaterialFilesPanel.vue'
 import MaterialExamPanel from '@/components/panels/MaterialExamPanel.vue'
+import MaterialIndexPanel from '@/components/panels/MaterialIndexPanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
@@ -83,7 +85,9 @@ const PANELS = {
   'study-plan-edit': StudyPlanEditPanel,
   'study-note': StudyNotePanel,
   'study-materials': StudyMaterialsPanel,
+  'material-files': MaterialFilesPanel,
   'material-exam': MaterialExamPanel,
+  'material-index': MaterialIndexPanel,
 }
 
 const name = computed(() => yard.panel.name)

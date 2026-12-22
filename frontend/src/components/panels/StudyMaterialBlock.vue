@@ -33,7 +33,7 @@ const youtube = (query) =>
     <p><Rich :text="block.text" /></p>
   </div>
   <div v-else-if="block.type === 'flow'" class="material-flow">
-    <div v-for="row in block.rows" :key="row.label">
+    <div v-for="(row, rowIndex) in block.rows" :key="rowIndex">
       <b>{{ row.label }}</b>
       <template v-for="(item, index) in row.items" :key="index">
         <i v-if="row.arrow && index" aria-hidden="true">→</i>
@@ -90,7 +90,7 @@ const youtube = (query) =>
         </caption>
         <thead>
           <tr>
-            <th v-for="column in block.columns" :key="column" scope="col">{{ column }}</th>
+            <th v-for="(column, index) in block.columns" :key="index" scope="col">{{ column }}</th>
           </tr>
         </thead>
         <tbody>

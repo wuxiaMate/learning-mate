@@ -1,20 +1,15 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getStudyMaterials } from '@/api/studyAgent'
+import { computed, onMounted } from 'vue'
 import { daysBetween } from '@/lib/dates'
-import { examStage, unitState } from '@/lib/studyMaterial'
-import { useAuthStore } from '@/stores/auth'
+import { examStage } from '@/lib/studyMaterial'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 자료실의 시험 목록. 지난 시험도 남겨 두어 그때의 학습 자료를 다시 열 수 있다. */
-const auth = useAuthStore()
+/** 자료실의 시험 목록. 지난 시험도 남겨 두어 그때의 자료를 다시 받을 수 있다. */
 const exams = useExamStore()
 const journal = useJournalStore()
 const yard = useYardStore()
-const progress = ref({})
-const controller = new AbortController()
 
 const groups = computed(() => {
   const today = journal.focusToday()
@@ -27,36 +22,10 @@ const groups = computed(() => {
   ]
 })
 
-/** 1. 필기·실기의 단원 수와 이 기기에서 완료한 단원 수 계산, 실패하면 진행도만 숨김 */
-async function loadProgress(stage) {
-  try {
-    const subjects = await getStudyMaterials(stage, controller.signal)
-    const states = subjects
-      .flatMap(({ units }) => units)
-      .map((unit) => unitState(auth.user?.id, stage, unit))
-    progress.value[stage] = {
-      total: states.length,
-      done: states.filter((state) => state === 'done').length,
-    }
-  } catch {
-    // 진행도를 몰라도 시험은 열 수 있다.
-  }
-}
-
-function summary(stage) {
-  if (!stage) return '아직 준비한 학습 자료가 없어요'
-  const found = progress.value[stage]
-  if (!found) return '학습 자료 보기'
-  return `${found.total}단원 중 ${found.done}단원 완료`
-}
-
 onMounted(() => {
   journal.syncFocusDay()
   void exams.refresh()
-  void loadProgress(1)
-  void loadProgress(2)
 })
-onBeforeUnmount(() => controller.abort())
 </script>
 
 <template>
@@ -80,20 +49,14 @@ onBeforeUnmount(() => controller.abort())
           class="material-exam"
           type="button"
           :disabled="!stage"
-          @click="yard.openPanel('material-exam', { exam })"
+          @click="yard.openPanel('material-files', { exam })"
         >
           <span class="material-exam-name">
             <strong>{{ exam.name }}</strong>
             <span v-if="days >= 0" class="material-dday">{{ days ? `D-${days}` : 'D-Day' }}</span>
             <time v-else :datetime="exam.examDate">{{ exam.examDate }}</time>
           </span>
-          <progress
-            v-if="progress[stage]?.total"
-            :value="progress[stage].done"
-            :max="progress[stage].total"
-            aria-hidden="true"
-          ></progress>
-          <small>{{ summary(stage) }}</small>
+          <small v-if="!stage">아직 준비한 학습 자료가 없어요</small>
         </button>
       </section>
     </template>
@@ -149,25 +112,6 @@ onBeforeUnmount(() => controller.abort())
 .material-dday {
   color: var(--cinnabar);
   font-weight: 700;
-}
-progress {
-  display: block;
-  width: 100%;
-  height: 7px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 4px;
-  background: #dcc9a8;
-  appearance: none;
-}
-progress::-webkit-progress-bar {
-  background: #dcc9a8;
-}
-progress::-webkit-progress-value {
-  background: #9e3c32;
-}
-progress::-moz-progress-bar {
-  background: #9e3c32;
 }
 small {
   color: var(--soft);

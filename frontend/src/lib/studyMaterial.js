@@ -1,7 +1,7 @@
 /**
  * 단원별 학습 자료
  * - 자료는 서버가 준 단계(steps)와 블록(blocks) 그대로이고 여기서는 표시와 진도에 필요한 계산만 한다
- * - 읽은 단계와 틀린 단계, 완료한 단원은 서버에 저장하지 않고 이 기기에만 남긴다
+ * - 완료한 자료와 문제는 서버에 계정별로 저장하고, 읽은 단계와 틀린 단계는 이 기기에만 남긴다
  */
 
 // 공부 시간은 자료의 분량으로 계산한 예상값이다.
@@ -77,35 +77,69 @@ export function loadProgress(owner, stage, unitKey, count) {
   }
 }
 
-const completeKey = (owner, stage) => `study-complete:${owner}:${stage}`
-
-function completedUnits(owner, stage) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(completeKey(owner, stage)))
-    return Array.isArray(saved) ? saved : []
-  } catch {
-    return []
+/** 단원에서 완료할 수 있는 부분과 완료 여부 */
+function unitParts({ steps, questions, done }) {
+  return {
+    ...(steps ? { material: done.includes('material') } : {}),
+    ...(questions ? { questions: done.includes('questions') } : {}),
   }
 }
 
-/** 단원의 학습 완료 표시와 취소 */
-export function completeUnit(owner, stage, unitKey, done) {
-  const others = completedUnits(owner, stage).filter((key) => key !== unitKey)
-  try {
-    localStorage.setItem(
-      completeKey(owner, stage),
-      JSON.stringify(done ? [...others, unitKey] : others),
-    )
-  } catch {
-    // 저장하지 못해도 화면은 계속 쓴다.
-  }
-}
-
-/** 단원의 진행 상태: 완료를 누름(done), 자료 없음(none), 화면으로 읽는 중(now), 시작 전(ready) */
-export function unitState(owner, stage, { unitKey, steps }) {
-  if (completedUnits(owner, stage).includes(unitKey)) return 'done'
+/** 단원의 진행 상태: 자료 없음(none), 자료와 문제를 모두 완료(done), 일부만 했거나 읽는 중(now), 시작 전(ready) */
+function unitState(owner, stage, { unitKey, steps }, parts) {
   if (!steps) return 'none'
-  return loadProgress(owner, stage, unitKey, steps).done.length ? 'now' : 'ready'
+  const checks = Object.values(parts)
+  if (checks.every(Boolean)) return 'done'
+  const started = checks.some(Boolean) || loadProgress(owner, stage, unitKey, steps).done.length
+  return started ? 'now' : 'ready'
+}
+
+/**
+ * 시험의 과목과 단원 상태
+ * 1. 자료가 있는 과목을 앞에 두고 과목마다 단원 번호를 붙임
+ * 2. 자료가 있는 단원은 앞 단원을 모두 완료해야 열림(locked), 자료가 없는 단원은 순서에서 제외
+ */
+export function studySubjects(owner, stage, subjects) {
+  const count = ({ units }) => units.filter(({ steps }) => steps).length
+  let open = true
+  return [...subjects]
+    .sort((left, right) => Boolean(count(right)) - Boolean(count(left)))
+    .map((subject) => ({
+      ...subject,
+      units: subject.units.map((unit, index) => {
+        const parts = unitParts(unit)
+        const state = unitState(owner, stage, unit, parts)
+        const locked = !open && ['now', 'ready'].includes(state)
+        if (unit.steps && state !== 'done') open = false
+        return { ...unit, parts, number: index + 1, state: locked ? 'locked' : state }
+      }),
+    }))
+}
+
+/** 단원의 학습 자료(material)나 기출 문제(questions)를 저장할 파일 이름 */
+export function studyFileName(exam, unit, part) {
+  return `${exam.name} ${unit.name}${part === 'questions' ? ' 기출 유형 문제' : ''}.pdf`
+}
+
+const ORDINALS = ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
+
+/** 0부터 센 순서를 '첫 번째'처럼 표시 (열 번째 뒤로는 숫자) */
+export function courseLabel(index) {
+  return ORDINALS[index] ? `${ORDINALS[index]} 번째` : `${index + 1}번째`
+}
+
+/** 자료가 있는 단원 수와 완료한 단원 수 */
+export function studyCount(subjects) {
+  const states = subjects
+    .flatMap(({ units }) => units.map(({ state }) => state))
+    .filter((state) => state !== 'none')
+  return { total: states.length, done: states.filter((state) => state === 'done').length }
+}
+
+/** 시험의 전체 진행도(%): 모든 과정의 학습 자료와 기출 문제 중 완료한 비율, 자료가 없으면 null */
+export function studyPercent(subjects) {
+  const checks = subjects.flatMap(({ units }) => units.flatMap(({ parts }) => Object.values(parts)))
+  return checks.length ? Math.floor((checks.filter(Boolean).length / checks.length) * 100) : null
 }
 
 export function saveProgress(owner, stage, unitKey, progress) {
