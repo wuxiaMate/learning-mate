@@ -147,11 +147,21 @@ SET @user_b = '0194d000-0000-7000-8000-000000000002';
 -- ---------------------------------------------------------------------
 -- 3. 계정 · 약관 · 설정 · 하루 목표
 -- ---------------------------------------------------------------------
-INSERT INTO users (id, nickname, sect_code, role, status, created_at, updated_at)
-SELECT id, nickname, 'HWASAN', role, 'ACTIVE', created_at, created_at FROM seed_users;
+-- 직업: 테스트 계정 A 대학생, B 직장인, admin 기타, 나머지는 대학생·직장인·취준생이 많게 15개 값에 나눔
+INSERT INTO users (id, nickname, sect_code, occupation, role, status, created_at, updated_at)
+SELECT id, nickname, 'HWASAN',
+       CASE slot WHEN 0 THEN 'OTHER' WHEN 1 THEN 'UNIVERSITY_STUDENT' WHEN 2 THEN 'EMPLOYEE'
+            ELSE ELT(1 + CRC32(CONCAT('job:', slot)) % 24,
+                     'UNIVERSITY_STUDENT', 'UNIVERSITY_STUDENT', 'UNIVERSITY_STUDENT', 'UNIVERSITY_STUDENT',
+                     'EMPLOYEE', 'EMPLOYEE', 'EMPLOYEE', 'EMPLOYEE',
+                     'JOB_SEEKER', 'JOB_SEEKER', 'JOB_SEEKER', 'JOB_SEEKER',
+                     'SECONDARY_STUDENT', 'GRADUATE_STUDENT', 'EXAM_RETAKER', 'CIVIL_EXAM_PREP',
+                     'CAREER_CHANGER', 'PUBLIC_OFFICIAL', 'PROFESSIONAL', 'SELF_EMPLOYED',
+                     'FREELANCER', 'SOLDIER', 'HOMEMAKER', 'OTHER') END,
+       role, 'ACTIVE', created_at, created_at FROM seed_users;
 
 INSERT INTO user_terms_agreements (id, user_id, terms_type, terms_version, agreed, decided_at)
-SELECT UUID(), u.id, t.terms_type, '2026-12-07',
+SELECT UUID(), u.id, t.terms_type, IF(t.terms_type = 'PRIVACY', '2026-12-22', '2026-12-07'),
        IF(t.terms_type = 'MARKETING', CRC32(CONCAT('mk:', u.slot)) % 100 < 40, TRUE), u.created_at
 FROM seed_users u
 CROSS JOIN (SELECT 'SERVICE' AS terms_type UNION ALL SELECT 'PRIVACY' UNION ALL SELECT 'AGE_14'
