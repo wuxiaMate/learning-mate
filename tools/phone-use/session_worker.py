@@ -1,6 +1,6 @@
 """수련 카메라 화면을 받아 재실, 휴대폰 사용, 집중 상태를 판정하는 WebSocket 서버.
 
-브라우저가 JPEG 한 장을 보내면 {"presence": ..., "usingPhone": ..., "attention": ...}으로 답한다. 받은 화면은 저장하지 않는다.
+브라우저가 JPEG 한 장을 보내면 {"presence": ..., "reason": ..., "usingPhone": ..., "attention": ...}으로 답한다. 받은 화면은 저장하지 않는다.
 """
 
 import asyncio
@@ -37,6 +37,7 @@ class PresenceFilter:
 
     def __init__(self):
         self.state = 'UNKNOWN'
+        self.reason = None
         self.clear()
 
     def clear(self):
@@ -45,11 +46,12 @@ class PresenceFilter:
         self.dark_since = None
         self.last_sample = None
 
-    def update(self, visible, now):
-        """visible은 사람이 보이면 True, 없으면 False, 어두워 알 수 없으면 None이다."""
+    def update(self, visible, now, blocked=None):
+        """visible은 사람이 보이면 True, 없으면 False, 어둡거나 가려져 알 수 없으면 None이고 blocked가 그 이유다. 가려짐이 풀리면 이유도 바로 지운다."""
         if self.last_sample is not None and now - self.last_sample > FRAME_TIMEOUT:
             self.clear()  # 영상이 끊긴 시간은 자리 비움 시간으로 세지 않는다.
         self.last_sample = now
+        self.reason = blocked
         self.samples.append((now, visible is True))
         while len(self.samples) > 1 and now - self.samples[1][0] >= RETURN_SECONDS - 1e-6:
             self.samples.popleft()
@@ -86,13 +88,14 @@ def judge(analyzer, presence, data):
     encoded = np.frombuffer(data, dtype=np.uint8)
     frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR) if encoded.size else None
     if frame is None:
-        return {'presence': 'UNKNOWN', 'usingPhone': False, 'attention': 'UNKNOWN'}
+        return {'presence': 'UNKNOWN', 'reason': 'OTHER', 'usingPhone': False, 'attention': 'UNKNOWN'}
     now = monotonic()
     result = analyzer.analyze(frame, now)
-    seat = presence.update(result.visible, now)
+    seat = presence.update(result.visible, now, result.blocked)
     # 자리에 있는 것이 확인되지 않으면 집중 상태도 판정하지 않는다.
     attention = result.attention if seat == 'PRESENT' else 'UNKNOWN'
-    return {'presence': seat, 'usingPhone': result.using_phone, 'attention': attention}
+    reason = presence.reason if seat == 'UNKNOWN' else None
+    return {'presence': seat, 'reason': reason, 'usingPhone': result.using_phone, 'attention': attention}
 
 
 async def camera(request):

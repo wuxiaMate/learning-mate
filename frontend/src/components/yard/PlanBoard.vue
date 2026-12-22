@@ -47,12 +47,18 @@ watch(
   () => journal.focusToday(),
   () => growth.refresh(),
 )
-const solarTerm = computed(() => solarTermOn(journal.focusToday()))
+/** 1. 서버가 보상에 쓰는 오늘 절기 사용, 조회 전이거나 날짜가 다르면 계산값으로 표시 */
+const solarTerm = computed(() => {
+  const today = journal.focusToday()
+  return growth.summary?.date === today ? growth.summary.solarTerm : solarTermOn(today)
+})
 
 const previous = ref(null)
 const next = ref(null)
 
-const overview = computed(() => journal.overview(training.session, training.elapsed))
+const overview = computed(() =>
+  journal.overview(training.session, training.elapsed, growth.summary?.streakDays ?? null),
+)
 /** 1. 한국 날짜, 적용 목표 또는 수련 결과 변경 시 확정 순공 재조회 */
 const focusQuery = computed(() => [journal.focusToday(), journal.todayGoalMinutes, training.result])
 const {

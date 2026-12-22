@@ -397,6 +397,10 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-
 
 개인 수련에서 카메라를 켜면 AI 판정이 함께 동작합니다. 판정 서버가 꺼져 있으면 AI 판정 없이 시간만 잽니다. 자세한 내용은 [수련 카메라 기능과 검증 범위](tools/phone-use/README.md)를 참고합니다.
 
+### 자동 백업과 스테이징 분리
+
+매일 백업, 매달 복원 확인, 스테이징 DB·계정 만들기는 [운영 DB 백업과 스테이징 분리](tools/db/README.md)를 참고합니다. 잔액과 원장 등은 [정합성 점검 SQL](docs/SQL/integrity_checks.sql), 부정 의심 수련은 [확인 SQL](docs/SQL/suspicious_sessions.sql)로 확인합니다.
+
 ### 로컬 DB 백업·복원
 
 실행 중인 MySQL에서 InnoDB 데이터와 스키마를 한 덤프로 저장합니다. Flyway 마이그레이션과 백업은 서로 다른 시간에 실행합니다. 아래 명령은 저장소 루트에서 실행합니다.

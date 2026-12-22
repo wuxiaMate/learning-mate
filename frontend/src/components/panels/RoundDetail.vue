@@ -4,8 +4,8 @@ import { computed, nextTick, ref } from 'vue'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
 import { hasTimeline, recordEvents } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
+import { rewardReasons } from '@/lib/reward'
 import { useJournalStore } from '@/stores/journal'
-import { rewardNote } from '@/stores/training'
 import DeviceTimelapse from './DeviceTimelapse.vue'
 import RecordEditForm from './RecordEditForm.vue'
 import RecordTimelapse from './RecordTimelapse.vue'
@@ -57,7 +57,6 @@ const labels = computed(() => {
 const metrics = computed(() => {
   const record = props.record
   const goals = Number.isFinite(record.target) && record.target > 0
-  const reward = '+' + (record.reward ?? 0) + rewardNote(record)
   return [
     ...(goals ? [['계획 순공', formatDuration(record.target)]] : []),
     ['실제 순공', formatDuration(record.duration)],
@@ -66,7 +65,7 @@ const metrics = computed(() => {
     ...(goals && record.duration > record.target
       ? [['넘친 시간', formatDuration(record.duration - record.target)]]
       : []),
-    ['수련 내공', reward],
+    ['수련 내공', '+' + (record.reward ?? 0), rewardReasons(record).join(' · ')],
   ]
 })
 
@@ -176,9 +175,11 @@ async function onVideoDeleted() {
       <p class="record-note">{{ record.note }}</p>
     </section>
     <dl class="overview-totals record-detail-metrics">
-      <div v-for="[label, value] in metrics" :key="label">
+      <div v-for="[label, value, note] in metrics" :key="label">
         <dt>{{ label }}</dt>
-        <dd>{{ value }}</dd>
+        <dd>
+          {{ value }} <small v-if="note" class="record-metric-note">{{ note }}</small>
+        </dd>
       </div>
     </dl>
     <p v-if="endReason" class="hint" role="status">자동 종료 · {{ endReason }}</p>

@@ -31,7 +31,8 @@ public class SessionResultService {
 	private final SessionEventDao sessionEventDao;
 	private final AppTime appTime;
 
-	public int currentFocusSeconds(FocusSession session) {
+	/** 1. 진행 중 수련의 저장된 이벤트를 지금까지 계산, 2분 넘게 끊겼으면 마지막 연락 시각까지만 계산 */
+	public Result currentResult(FocusSession session) {
 		List<SessionEvent> events = sessionEventDao.findAllBySessionIdOrderBySeqAsc(session.getId());
 		Instant through = appTime.now();
 		if (SessionTimeCalculator.hasConnectionGap(session.getLastSeenAt(), through)) {
@@ -41,7 +42,7 @@ public class SessionResultService {
 				through = events.getLast().getOccurredAt();
 			}
 		}
-		return SessionTimeCalculator.calculate(events, through).focusSeconds();
+		return SessionTimeCalculator.calculate(events, through);
 	}
 
 	/** 호출자는 세션 행을 잠근 종료 또는 재계산 트랜잭션에서 이 메서드를 실행한다. */

@@ -13,7 +13,8 @@ function socketAddress() {
  * 수련 카메라 화면을 AI 판정 서버로 보내고 결과를 돌려줘요. (tools/phone-use/session_worker.py)
  * - isActive가 true인 동안만 초당 5장까지 보내고, 앞 장의 답을 받은 뒤 다음 장을 보내요.
  * - onStatus: checking(자리 확인 전) → on(판정 중), 연결이 안 되면 failed로 알리고 다시 연결해요.
- * - onJudgment: { presence, usingPhone, attention }. 연결 직후 자리 확인 전의 답은 넘기지 않아요.
+ *   자리 확인 전에 화면이 어둡거나 가려져 있으면 checking과 함께 이유(LOW_LIGHT, OCCLUDED, OTHER) 전달
+ * - onJudgment: { presence, reason, usingPhone, attention }. reason은 presence가 UNKNOWN일 때만 포함. 연결 직후 자리 확인 전의 답은 넘기지 않아요.
  * @returns {() => void} 전송을 끝내는 함수
  */
 export function createCameraJudge(stream, isActive, onStatus, onJudgment) {
@@ -38,7 +39,10 @@ export function createCameraJudge(stream, isActive, onStatus, onJudgment) {
       sentAt = null
       const judgment = JSON.parse(data)
       if (!confirmed) {
-        if (judgment.presence === 'UNKNOWN') return
+        if (judgment.presence === 'UNKNOWN') {
+          onStatus('checking', judgment.reason)
+          return
+        }
         confirmed = true
         onStatus('on')
       }

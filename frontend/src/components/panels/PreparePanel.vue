@@ -8,17 +8,18 @@ import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { usePlansForDate } from '@/composables/usePlansForDate'
 import { placeImages } from '@/lib/assets'
+import { createCameraJudge } from '@/lib/cameraAi'
 import { PANEL_PROPS } from '@/lib/panel'
 import { planTimeLabel, scheduleDate } from '@/lib/plans'
 import {
   PLACE_NAMES,
   PLACE_ORDER,
   PLACES_BY_MODE,
-  SKY_TIMES,
   SOUNDS,
   resolveEnvironment,
   validMinutes,
 } from '@/lib/setup'
+import { UNKNOWN_REASONS } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useExamStore } from '@/stores/exams'
 import { useAuthStore } from '@/stores/auth'
@@ -73,7 +74,6 @@ const form = reactive({
   place: initial.place,
   sound: initial.sound,
   volume: initial.volume,
-  skyTime: breathing && initial.skyTime === 'target' ? 'cycle' : initial.skyTime,
   incense: initial.incense,
   name: plan.value?.name ?? defaultName,
   subject: plan.value ? plan.value.subject || FREE_TRAINING : defaultSubject.value,
@@ -127,7 +127,6 @@ async function restoreServerSetup() {
       place: setup.place.toLowerCase(),
       sound: SOUNDS[tracks.indexOf(setup.track)] ?? initial.sound,
       volume: setup.volume,
-      skyTime: setup.skyTime.toLowerCase(),
       incense: setup.incense,
       ...(!plan.value && { subject: defaultSubject.value, minutes: defaultMinutes.value }),
     })
@@ -149,7 +148,7 @@ async function rememberServerSetup(owner, duration, linked, selected) {
       place: selected.place.toUpperCase(),
       track: tracks[SOUNDS.indexOf(selected.sound)],
       volume: selected.volume,
-      skyTime: selected.skyTime.toUpperCase(),
+      skyTime: 'CLOCK',
       incense: selected.incense,
     })
   } catch (cause) {
@@ -167,6 +166,65 @@ const connected = computed(() => {
 
 const cameraReady = computed(() => connected.value || cameraSkipped.value)
 
+/* ---------- 사람 확인 ---------- */
+
+// 연결 직후 이 시간 동안 사람을 찾지 못하면 카메라 위치 확인 안내
+const PERSON_CHECK_MS = 4000
+// 점검 결과: ''(점검 전) → checking → visible(사람 보임) / missing(안 보임) / failed(판정 서버 연결 실패)
+const personCheck = ref('')
+const blockedReason = ref('')
+let stopPersonCheck
+let personTimer
+
+const personMessage = computed(() => {
+  if (personCheck.value === 'visible') return '사람이 잘 보여요. 이대로 수련할 수 있어요.'
+  if (blockedReason.value)
+    return `${UNKNOWN_REASONS[blockedReason.value]}. 조명과 카메라를 확인해 주세요.`
+  return {
+    checking: '사람이 보이는지 확인하고 있어요.',
+    missing: '사람이 보이지 않아요. 얼굴과 상체가 보이게 카메라를 맞춰 주세요.',
+    failed: '사람 확인을 하지 못했어요. 카메라는 그대로 쓸 수 있어요.',
+  }[personCheck.value]
+})
+
+/**
+ * 연결한 카메라에 사람이 보이는지 확인
+ * 1. 수련 중과 같은 판정 서버로 미리보기 화면을 보내고 첫 확인을 기다림
+ * 2. 4초 안에 보이지 않으면 위치 안내, 이후에 보이면 바로 확인 완료로 변경
+ * 3. 어둡거나 가려져 있으면 이유를 함께 표시
+ * 4. 확인 결과로 입관을 막지 않음 (카메라 연결만 필수)
+ */
+function checkPerson(current) {
+  endPersonCheck()
+  personCheck.value = 'checking'
+  personTimer = window.setTimeout(() => {
+    if (personCheck.value === 'checking') personCheck.value = 'missing'
+  }, PERSON_CHECK_MS)
+  stopPersonCheck = createCameraJudge(
+    current,
+    () => !document.hidden && hasLiveCamera(),
+    (status, reason) => {
+      if (status === 'failed') personCheck.value = 'failed'
+      if (status === 'checking') {
+        blockedReason.value = reason in UNKNOWN_REASONS ? reason : ''
+        if (personCheck.value === 'failed') personCheck.value = 'checking'
+      }
+    },
+    ({ presence, reason }) => {
+      blockedReason.value = presence === 'UNKNOWN' && reason in UNKNOWN_REASONS ? reason : ''
+      personCheck.value = presence === 'PRESENT' ? 'visible' : 'missing'
+    },
+  )
+}
+
+function endPersonCheck() {
+  stopPersonCheck?.()
+  stopPersonCheck = undefined
+  window.clearTimeout(personTimer)
+  personCheck.value = ''
+  blockedReason.value = ''
+}
+
 function skipCameraForTest() {
   if (!devCameraBypass) return
   stopPreview()
@@ -181,6 +239,7 @@ function hasLiveCamera() {
 
 function stopPreview(release = true) {
   cameraRequest += 1
+  endPersonCheck()
   if (release) stream.value?.getTracks().forEach((track) => track.stop())
   stream.value = null
   if (preview.value) preview.value.srcObject = null
@@ -239,6 +298,7 @@ async function connectCamera() {
       )
     }
     cameraTick.value += 1
+    checkPerson(current)
     await listCameras(request, current)
   } catch (error) {
     if (!isCurrentCameraRequest(request)) return
@@ -323,7 +383,6 @@ async function submit() {
       place: form.place,
       sound: form.sound,
       volume: Number(form.volume),
-      skyTime: form.skyTime,
       incense: form.incense,
     }
     const name = form.name.trim() || defaultName
@@ -412,8 +471,9 @@ onBeforeUnmount(() => {
     <section class="prepare-step prepare-intro" data-setup-step="intro" :hidden="step !== 0">
       <h3 tabindex="-1" data-autofocus>수련 보상</h3>
       <p data-setup-seclusion :hidden="breathing">
-        집중 시간을 정하고 수련해요. 정한 시간 대비 순공이 <strong>70% 미만</strong>이면 내공을
-        <strong>0.5배</strong>만 받아요. 목표를 채우면 내공을 1.2배 받아요.
+        집중 시간을 정하고 수련해요. 목표를 채우면 내공을 1.2배 받아요. 자리를 비우거나 카메라로
+        확인할 수 없던 시간이 많아 집중률이 <strong>70% 미만</strong>이면 내공을
+        <strong>0.5배</strong>만 받아요.
       </p>
       <p data-setup-breathing :hidden="!breathing">
         시간 제한 없이 자유롭게 수련하고, 실제로 공부한 만큼 내공을 얻어요.
@@ -516,6 +576,16 @@ onBeforeUnmount(() => {
         ></video>
         <p v-if="cameraSkipped" class="hint" role="status">카메라 확인을 건너뛰었어요.</p>
         <p class="hint" role="status" :hidden="!cameraStatus">{{ cameraStatus }}</p>
+        <button
+          v-if="cameraStatus && !cameraBusy && !stream"
+          class="quiet-button"
+          type="button"
+          data-camera-retry
+          @click="connectCamera"
+        >
+          다시 시도
+        </button>
+        <p v-if="personMessage" class="hint" role="status" data-person-check>{{ personMessage }}</p>
       </fieldset>
 
       <fieldset class="field">
@@ -551,28 +621,13 @@ onBeforeUnmount(() => {
           />
         </label>
       </div>
-      <div class="prepare-environment-row">
-        <SubjectField
-          v-model="form.subject"
-          required
-          allow-free-training
-          :disabled="!configuring || starting"
-          @update:model-value="subjectError = ''"
-        />
-        <label class="schedule-field" :hidden="!breathing"
-          >풍경 시간
-          <select v-model="form.skyTime" name="skyTime" :disabled="form.place !== 'plum'">
-            <option
-              v-for="option in SKY_TIMES"
-              :key="option.value"
-              :value="option.value"
-              :hidden="option.value === 'target' && breathing"
-            >
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-      </div>
+      <SubjectField
+        v-model="form.subject"
+        required
+        allow-free-training
+        :disabled="!configuring || starting"
+        @update:model-value="subjectError = ''"
+      />
       <p v-if="subjectError" class="hint" role="alert">{{ subjectError }}</p>
       <label class="prepare-incense" :hidden="breathing"
         >일주향 표시<input v-model="form.incense" type="checkbox" name="incense"

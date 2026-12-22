@@ -513,21 +513,6 @@ button:active:not(:disabled) {
 .pet-name {
   display: none;
 }
-/* 대화는 장면 위에 표시해 소백과 조작 버튼의 위치가 답변 길이에 영향을 받지 않게 한다. */
-.pet-reply {
-  position: absolute;
-  /* 긴 말풍선의 이동 버튼을 누를 수 있게 입력창보다 위에 그린다. */
-  z-index: 6;
-  inset: calc(max(64px, 20cqw) + var(--safe-top)) 0
-    calc(var(--pet-foot) + 0.95 * var(--pet-width) + 8px);
-  display: flex;
-  flex-direction: column;
-  justify-content: safe flex-end;
-  pointer-events: none;
-}
-.yard:has(.pet-reply) {
-  overflow: visible;
-}
 .yard:is(.gate-near, .gate-moving) {
   overflow: hidden;
 }
@@ -1119,7 +1104,8 @@ dialog.panel:not(#yard-panel) .panel-content {
   inset-inline: 0;
   min-height: 3px;
   border-radius: 0;
-  background: var(--schedule-accent, #6f8f4e);
+  /* 종이 배경에서 튀지 않도록 계획 색을 크림색과 섞는다. */
+  background: color-mix(in srgb, var(--schedule-accent, #6f8f4e) 65%, #fff6e3);
   box-shadow: inset 0 0 0 1px rgb(40 20 10 / 14%);
 }
 .week-board-block.week-board-unplanned {
@@ -1436,11 +1422,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .ranking-podium li {
   padding-inline: 2px;
-}
-.ranking-podium img {
-  position: relative;
-  left: 50%;
-  translate: -50%;
 }
 .podium-rank {
   width: 24px;

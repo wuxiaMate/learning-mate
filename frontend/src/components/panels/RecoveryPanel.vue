@@ -5,8 +5,10 @@ import { errorMessage } from '@/api/errors'
 import { endFocusSession, endFocusSessionFromOtherDevice } from '@/api/sessions'
 import { formatDuration } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
+import { rewardNote } from '@/lib/reward'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import RealmPromotion from './RealmPromotion.vue'
 
 const props = defineProps(PANEL_PROPS)
 const training = useTrainingStore()
@@ -14,6 +16,12 @@ const yard = useYardStore()
 
 const session = computed(() => training.session)
 const outcome = computed(() => yard.autoEndedSession)
+const outcomeReward = computed(() => {
+  const reward = outcome.value?.reward
+  return reward
+    ? `+${reward.amount}${rewardNote({ ...reward, solarTerm: reward.event?.name })}`
+    : ''
+})
 const cameraError = ref('')
 const checkingCamera = ref(false)
 const devCameraBypass = import.meta.env.DEV
@@ -148,6 +156,7 @@ async function resume(skipCamera = false) {
     v-else-if="['recovery-auto-ended', 'recovery-other-ended'].includes(props.name) && outcome"
     class="side-data"
   >
+    <RealmPromotion v-if="outcome.reward?.promotion" :promotion="outcome.reward.promotion" />
     <h3>{{ outcome.title || '수련 결과' }}</h3>
     <p v-if="outcome.endReason !== 'USER'" class="side-note">
       {{ outcome.endReason === 'PAUSE_TIMEOUT' ? '일시정지 시간이 길어' : '연결이 오래 끊겨' }}
@@ -161,6 +170,10 @@ async function resume(skipCamera = false) {
       <div>
         <dt>실제 순공</dt>
         <dd>{{ formatDuration(outcome.focusSeconds * 1000) }}</dd>
+      </div>
+      <div v-if="outcomeReward">
+        <dt>수련 내공</dt>
+        <dd>{{ outcomeReward }}</dd>
       </div>
     </dl>
     <button class="quiet-button" type="button" @click="yard.closePanel()">연무장으로</button>

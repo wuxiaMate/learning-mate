@@ -42,6 +42,7 @@ PERSON_MIN_AREA = 0.05
 OWNER_GAP_SECONDS = 2
 OWNER_SWITCH_SECONDS = 2
 DARK_BRIGHTNESS = 30
+COVERED_DETAIL = 0.04
 EYES_CLOSED_OPENNESS = 0.1
 BOWED_EYES_CLOSED_OPENNESS = 0.06
 BOWED_FACE_RATIO = 0.45
@@ -511,13 +512,30 @@ class AttentionDetector:
         return self.state
 
 
+def blocked_reason(cv2, frame):
+    """사람을 찾을 수 없는 화면이면 이유를, 아니면 None을 반환한다.
+
+    1. 밝기가 낮으면 LOW_LIGHT
+    2. 줄이고 흐려서 카메라 잡음을 없앤 뒤 윤곽의 양 측정 (벽에 옅은 선만 있어도 기준의 두 배 이상)
+    3. 밝은데 윤곽이 거의 없으면 손이나 덮개로 가린 OCCLUDED
+    """
+    if frame.mean() < DARK_BRIGHTNESS:
+        return 'LOW_LIGHT'
+    small = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (160, 90), interpolation=cv2.INTER_AREA)
+    smooth = cv2.GaussianBlur(small.astype('float32'), (0, 0), 2)
+    if cv2.Laplacian(smooth, cv2.CV_32F).var() < COVERED_DETAIL:
+        return 'OCCLUDED'
+    return None
+
+
 class FrameAnalysis(NamedTuple):
-    visible: bool | None  # None이면 어두워서 확인할 수 없다.
+    visible: bool | None  # None이면 어둡거나 가려져서 확인할 수 없다.
     using_phone: bool
     attention: str
     hands: dict[str, Point]
     phones: dict[int, Box]
     owner: Box | None = None  # 판정 대상으로 고른 사람
+    blocked: str | None = None  # visible이 None인 이유 (LOW_LIGHT, OCCLUDED)
 
 
 class FrameAnalyzer:
@@ -609,8 +627,9 @@ class FrameAnalyzer:
             for track in self.phone_tracks.update(detected[candidates], frame)
         }
         visible = person_in_seat(people, landmarks, width, height)
-        if not visible and frame.mean() < DARK_BRIGHTNESS:
-            visible = None  # 어두운 화면에서는 자리 비움인지 구분할 수 없다.
+        blocked = None if visible else blocked_reason(self.cv2, frame)
+        if blocked:
+            visible = None  # 어둡거나 가려진 화면에서는 자리 비움인지 구분할 수 없다.
         observed = None
         if visible:
             face = owner_face(faces, landmarks, owner_box, width, height)
@@ -621,7 +640,7 @@ class FrameAnalyzer:
             )
         return FrameAnalysis(
             visible, self.tracker.update(hands, phones, now), self.attention.update(observed, now),
-            hands, phones, owner_box,
+            hands, phones, owner_box, blocked,
         )
 
     def close(self):

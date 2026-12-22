@@ -97,7 +97,7 @@ watch([() => connection.value.rosterRevision, () => connection.value.focusRevisi
 /**
  * 자리 목록
  * 1. 서버의 순공에 현재 집중 중인 자리만 경과 시간을 더하고 자정에 초기화
- * 2. 수련 중 → 자리 비움 → 오늘 아직 → 연결 끊김 → 앱만 접속 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
+ * 2. 수련 중 → 자리 비움 → 대기(접속 중·오늘 아직) → 연결 끊김 → 앱만 접속 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
  * 3. 정원까지 남은 자리는 빈 책상으로 채움
  */
 const seats = computed(() => {
@@ -215,6 +215,17 @@ async function rejoin() {
   }
 }
 
+/**
+ * 자리 상태 문구
+ * 1. 대기 중이면 오늘 순공이 있을 때 '접속 중', 없을 때 '오늘 아직'
+ * 2. 연결이 끊겼거나 방 밖이면 상태만 표시, 그 외에는 상태 메시지를 함께 표시
+ */
+function seatLabel(seat) {
+  const label = seat.state === 'idle' && seat.today > 0 ? '접속 중' : STATE_LABELS[seat.state]
+  const hidesMessage = ['disconnecting', 'online'].includes(seat.state)
+  return seat.status && !hidesMessage ? `${label} · ${seat.status}` : label
+}
+
 function clock(ms) {
   const total = Math.floor(ms / 1000)
   const pad = (value) => String(value).padStart(2, '0')
@@ -286,13 +297,7 @@ function clock(ms) {
             ><small v-else-if="seat.owner"> 방장</small></strong
           >
           <span class="room-seat-time">{{ clock(seat.today) }}</span>
-          <span class="room-seat-status">{{
-            ['disconnecting', 'online'].includes(seat.state)
-              ? STATE_LABELS[seat.state]
-              : seat.status
-                ? STATE_LABELS[seat.state] + ' · ' + seat.status
-                : STATE_LABELS[seat.state]
-          }}</span>
+          <span class="room-seat-status">{{ seatLabel(seat) }}</span>
           <span v-if="seat.today >= room.goalHours * HOUR" class="room-seat-goal">목표 달성</span>
         </template>
         <span v-else class="room-seat-empty">빈 자리</span>

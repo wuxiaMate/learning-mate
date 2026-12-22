@@ -41,6 +41,7 @@ public class FocusStatisticsService {
 	private static final int HOURS_PER_BUCKET = 6;
 	private static final int BUCKET_COUNT = 24 / HOURS_PER_BUCKET;
 	private static final int MAX_DAILY_ROWS = 366;
+	private static final int STREAK_WINDOW_DAYS = 60;
 
 	private final AppTime appTime;
 	private final DailyGoalService dailyGoalService;
@@ -57,6 +58,26 @@ public class FocusStatisticsService {
 	public Day today(UUID userId) {
 		LocalDate today = appTime.today();
 		return collect(userId, today, today, null, null, today).days().getFirst();
+	}
+
+	/**
+	 * 연속 수련일
+	 * 1. 기준일부터 60일씩 거슬러 올라가며 일별 순공과 그날 적용된 목표 비교
+	 * 2. 기준일은 아직 못 채웠어도 끊지 않고 그 전날부터 계산
+	 * 3. 목표를 못 채웠거나 목표 적용 전인 날에서 중단하고 그때까지의 일수 반환
+	 */
+	public int streakDays(UUID userId, LocalDate date) {
+		int streak = 0;
+		for (LocalDate to = date;; to = to.minusDays(STREAK_WINDOW_DAYS)) {
+			var days = collect(userId, to.minusDays(STREAK_WINDOW_DAYS - 1), to, null, null, date).days();
+			for (Day day : days.reversed()) {
+				if (Boolean.TRUE.equals(day.goalAchieved())) {
+					streak++;
+				} else if (!day.date().equals(date)) {
+					return streak;
+				}
+			}
+		}
 	}
 
 	/**

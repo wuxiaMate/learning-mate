@@ -382,78 +382,31 @@ progress { width: 100%; height: 9px; accent-color: var(--gold); }
   inset: 0;
   z-index: -2;
   overflow: hidden;
-  background: #33586d;
+  background: #10242e;
 }
 
-.static-landscape {
+.focus-landscape > * {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #141b24;
 }
 
-.focus-plane {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, 177.684dvh);
-  aspect-ratio: 1672 / 941;
-  transform: translate(-50%, -50%);
+/*
+ * 세로 영상(9:16)은 화면 폭에 맞춰 좌우를 자르지 않고, 남는 아래쪽은 조작부 색으로 이어지게 한다.
+ * 조작부 위까지 그림이 닿지 않을 만큼 긴 화면에서만 키우고, 짧은 화면에서는 방석과 평상이 보이게 올린다.
+ */
+.yard .focus-landscape:is([data-place='cave'], [data-place='plum']) > * {
+  --film-width: max(100cqw, (100cqh - 170px) * 9 / 16);
+  --film-height: calc(var(--film-width) * 16 / 9);
+  top: min(0px, 100cqh - 190px - var(--film-height) * 0.78);
+  left: calc((100cqw - var(--film-width)) * 0.6);
+  width: var(--film-width);
+  height: var(--film-height);
+  mask-image: linear-gradient(#000 86%, transparent);
 }
 
-.focus-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.focus-frame video { opacity: 0; object-fit: fill; }
-.focus-frame video.has-footage { opacity: 1; }
-
-.focus-daylight { overflow: hidden; isolation: isolate; }
-.focus-daylight-grade { filter: var(--daylight-grade, none); }
-.focus-frame[data-sky='noon'] { isolation: isolate; }
-.focus-afternoon { mix-blend-mode: hard-light; opacity: var(--afternoon-light, 0); }
-
-.focus-sunset.crossing {
-  mask-image: linear-gradient(108deg, black calc(var(--edge) - 7%), transparent calc(var(--edge) + 7%));
-}
-
-.focus-daylight::before,
-.focus-daylight::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--warmth, 0);
-  mask-image: linear-gradient(166deg, #000 45%, #000e 61%, #0007 74%, #0003 92%);
-  content: '';
-}
-
-.focus-daylight::before {
-  z-index: 1;
-  background: linear-gradient(155deg, #856497b0 2%, #d96372db 35%, #f95c47ed 61%, #ff934be3 78%, #cb627d7a);
-  mix-blend-mode: color;
-}
-
-.focus-daylight::after {
-  z-index: 2;
-  background: radial-gradient(ellipse at 94% 55%, #ffae5f 0%, #fd7852b0 29%, #c9465470 57%, transparent 84%);
-  mix-blend-mode: soft-light;
-}
-
-.focus-moon-veil { position: absolute; left: 55.21%; top: 10.31%; width: 26.56%; height: 45.06%; }
-
-.focus-glint {
-  background: radial-gradient(ellipse 20% 12% at var(--light-x, 54%) 61%, #ffc87675, transparent);
-  mix-blend-mode: soft-light;
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .focus-daylight video { transition: opacity .2s linear; }
-}
 /* 화산 정문(로그인): 시안의 @scope (.gate-login) 블록을 같은 범위의 선택자로 풀었어요. */
 .gate-login {
   --paper: #edf4f5;
@@ -860,6 +813,8 @@ button.plan-task:hover { background: var(--paper-highlight); }
   object-fit: cover;
   border: 1px solid transparent;
 }
+.prepare-places [data-setup-place='cave'] { object-position: 50% 58%; }
+.prepare-places [data-setup-place='plum'] { object-position: 50% 72%; }
 .prepare-places label:has(:checked) img { border-color: var(--gold); }
 .prepare-places input, .prepare-incense input, .prepare-environment input[type="range"] { accent-color: var(--gold); }
 .prepare-places input, .prepare-incense input { margin: 0; vertical-align: -2px; }

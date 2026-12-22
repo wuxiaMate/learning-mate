@@ -1,11 +1,11 @@
-// 폐관 수련·운기 조식의 수련 환경(장소, 배경음, 풍경 시간, 일주향) 기본값이에요. (시안 training-setup.js)
+// 폐관 수련·운기 조식의 수련 환경(장소, 배경음, 일주향) 기본값이에요. (시안 training-setup.js)
 export const PLACES_BY_MODE = {
   prepare: ['cave', 'chamber', 'waterfall'],
   breathing: ['plum', 'yard', 'pavilion'],
 }
 
 export const PLACE_NAMES = {
-  plum: '매화 처마',
+  plum: '매화나무 아래',
   yard: '화산 연무장',
   cave: '폐관 동굴',
   chamber: '은거 석실',
@@ -18,19 +18,12 @@ export const PLACE_ORDER = ['plum', 'yard', 'cave', 'chamber', 'waterfall', 'pav
 
 export const SOUNDS = ['없음', '빗소리', '바람 소리']
 
-export const SKY_TIMES = [
-  { value: 'cycle', label: '하루 풍경 순환' },
-  { value: 'clock', label: '실제 시각에 맞춤' },
-  { value: 'target', label: '집중 시간에 맞춤' },
-]
-
 /** kind: 'prepare'(폐관 수련) | 'breathing'(운기 조식) */
 export function resolveEnvironment(settings, kind, overrides) {
   const selected = {
     place: kind === 'breathing' ? 'plum' : 'cave',
     sound: '빗소리',
     volume: 35,
-    skyTime: 'cycle',
     incense: true,
     ...settings.environment,
     ...settings.trainingSetup?.[kind]?.environment,

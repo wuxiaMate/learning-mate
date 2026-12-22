@@ -44,6 +44,7 @@ public interface RankingDao {
 	/**
 	 * 1. 지정한 집계의 상위 10행과 내 표시 위치 앞뒤 2행을 같은 목록으로 조회
 	 * 2. 현재 랭킹 자격과 무호를 확인하고, 직전 집계가 있으면 비교 순위 연결
+	 * 3. 인물 외형은 집계 시점이 아닌 현재 값을 사용해 변경 즉시 반영
 	 */
 	List<Standing> findVisibleStandings(@Param("hourSlot") Instant hourSlot, @Param("previousSlot") Instant previousSlot,
 			@Param("period") RankingPeriod period, @Param("viewer") UUID viewer);
@@ -62,7 +63,7 @@ public interface RankingDao {
 	 * 1. 지정한 집계에서 방에 남아 있는 랭킹 자격 멤버의 행만 추출
 	 * 2. 방 멤버끼리 점수로 공동 순위와 표시 위치를 다시 계산
 	 * 3. 직전 집계도 같은 멤버 범위에서 순위를 다시 계산해 비교 순위 연결
-	 * 4. 무호 대신 방 닉네임 반환
+	 * 4. 무호 대신 방 닉네임 반환, 인물 외형은 현재 값 사용
 	 */
 	List<Standing> findRoomStandings(@Param("hourSlot") Instant hourSlot, @Param("previousSlot") Instant previousSlot,
 			@Param("period") RankingPeriod period, @Param("roomId") UUID roomId);
@@ -78,6 +79,6 @@ public interface RankingDao {
 
 	/** 화면 조회에 필요한 현재 순위, 직전 순위와 문하생 정보 */
 	record Standing(UUID userId, int position, int rank, Integer previousRank, String nickname,
-			long score, long totalInnerPower, Realm realm, long weekFocusSeconds) {
+			long score, long totalInnerPower, Realm realm, Realm appearance, long weekFocusSeconds) {
 	}
 }

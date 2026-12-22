@@ -11,7 +11,7 @@ public interface FocusSessionService {
 	record StartResult(FocusSession session, boolean created) {
 	}
 
-	record ActiveResult(FocusSession session, int focusSecondsSoFar) {
+	record ActiveResult(FocusSession session, int focusSecondsSoFar, int unfocusedSecondsSoFar) {
 	}
 
 	Optional<ActiveResult> active(UUID userId, UUID clientDeviceId);

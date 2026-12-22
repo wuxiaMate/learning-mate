@@ -24,5 +24,8 @@ public interface UserGrowthDao {
 	int updateProgress(@Param("userId") UUID userId, @Param("version") int version,
 			@Param("innerPower") long innerPower, @Param("realm") Realm realm, @Param("now") Instant now);
 
+	/** 1. 회원이 고른 외형만 저장하고 내공 지급과 충돌하지 않도록 버전은 유지, null이면 현재 경지 외형 사용 */
+	int updateAppearance(@Param("userId") UUID userId, @Param("appearance") Realm appearance, @Param("now") Instant now);
+
 	int deleteAllOfUser(@Param("userId") UUID userId);
 }

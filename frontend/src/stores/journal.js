@@ -574,8 +574,9 @@ export const useJournalStore = defineStore('journal', () => {
    * 오른쪽 위 두루마리의 수련 현황이에요. 진행 중인 수련의 순공은 오늘과 이번 주에 한 번씩 더해요.
    * @param {object|null} session 진행 중인 수련
    * @param {number} activeElapsed 진행 중인 수련의 순공(밀리초)
+   * @param {number|null} streakDays 서버가 계산한 연속 수련일, 조회 전이면 null
    */
-  function overview(session = null, activeElapsed = 0) {
+  function overview(session = null, activeElapsed = 0, streakDays = null) {
     const today = focusToday()
     const dailyDurations = new Map()
     for (const record of records) {
@@ -601,16 +602,6 @@ export const useJournalStore = defineStore('journal', () => {
     const weeklyDuration =
       totalDuration(weekRecords(today)) +
       (activeDate >= weekStart && activeDate <= weekEnd ? active : 0)
-    const reachedGoal = (day) => {
-      const minutes = goalForDate(day)
-      return minutes !== null && (dailyDurations.get(day) ?? 0) >= minutes * MINUTE
-    }
-    let streak = 0
-    let day = reachedGoal(today) ? today : shiftDate(today, -1)
-    while (reachedGoal(day)) {
-      streak++
-      day = shiftDate(day, -1)
-    }
     const plansToday = dayPlans(dateKey())
     const completed = plansToday.filter((plan) => plan.completed).length
     return {
@@ -620,7 +611,7 @@ export const useJournalStore = defineStore('journal', () => {
       goalLabel,
       totals: [
         ['이번 주 누적', formatDuration(weeklyDuration)],
-        ['연속 수련', streak + '일'],
+        ['연속 수련', streakDays === null ? '–' : streakDays + '일'],
         ['오늘 계획', completed + '/' + plansToday.length + ' 완료'],
       ],
     }

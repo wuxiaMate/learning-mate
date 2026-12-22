@@ -15,15 +15,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import com.wuxiamate.global.exception.BusinessException;
-import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.room.dao.RoomDao;
 import com.wuxiamate.room.dao.RoomDao.RoomRow;
 
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 사용자의 실제 방 권한과 앱의 이동 목록을 소백 내부 서비스 경계에서 검사한다. */
+@Slf4j
 @Component
 public class GuideClient {
 
@@ -62,12 +62,13 @@ public class GuideClient {
 	}
 
 	/**
+	 * 소백 서버가 꺼져 있거나 제때 올바른 답을 주지 못하면 낱말 안내로 대신 답변
 	 * 방 ID는 조회에만 사용한다. 가입과 방장 여부는 로그인 사용자 기준으로 다시 읽는다.
 	 * 본문은 JSON 바이트로 직렬화해 Content-Length와 함께 보낸다 (소백 서버가 chunked 본문을 받지 않음).
 	 */
 	public Answer ask(UUID userId, GuideController.Prompt prompt) {
 		if (!configured) {
-			throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+			return KeywordGuide.answer(prompt.question());
 		}
 		RoomRow room = verifiedRoom(userId, prompt.roomId());
 		var state = new HashMap<String, Object>();
@@ -88,12 +89,14 @@ public class GuideClient {
 					.contentLength(body.length).body(body).retrieve().body(WorkerReply.class);
 			if (result == null || result.type() == null || !REPLIES.contains(result.type())
 					|| result.text() == null || result.text().isBlank() || result.text().length() > 600) {
-				throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+				log.warn("소백 답변 형식 오류, 낱말 안내로 대체");
+				return KeywordGuide.answer(prompt.question());
 			}
 			var navigation = "guide".equals(result.type()) ? destination(result.destination(), room) : null;
 			return new Answer(result.type(), result.text(), navigation);
 		} catch (RestClientException | JacksonException exception) {
-			throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+			log.warn("소백 응답 실패, 낱말 안내로 대체 ({})", exception.getClass().getSimpleName());
+			return KeywordGuide.answer(prompt.question());
 		}
 	}
 

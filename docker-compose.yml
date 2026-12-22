@@ -73,6 +73,29 @@ services:
       start_period: 300s
       start_interval: 3s
 
+  # DB 백업과 매달 복원 확인. 켜기: docker compose --profile backup up -d db-backup (안내: tools/db/README.md)
+  db-backup:
+    profiles: ["backup"]
+    image: mysql:8.4
+    container_name: wuxiamate-db-backup
+    restart: unless-stopped
+    init: true
+    depends_on:
+      mysql:
+        condition: service_healthy
+    entrypoint: ["bash", "/scripts/backup-loop.sh"]
+    environment:
+      # 한국 시간 (POSIX 표기라 부호가 반대)
+      TZ: KST-9
+      MYSQL_HOST: mysql
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-wuxiamate-root}
+      BACKUP_DATABASES: ${BACKUP_DATABASES:-wuxiamate wuxiamate_staging}
+      BACKUP_TIME: "${BACKUP_TIME:-03:30}"
+      STAGING_DB_PASSWORD: ${STAGING_DB_PASSWORD:-}
+    volumes:
+      - ./tools/db:/scripts:ro
+      - ./backups:/backups
+
 volumes:
   wuxiamate-mysqldata:
   sobaek-models:
