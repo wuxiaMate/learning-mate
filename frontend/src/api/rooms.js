@@ -42,6 +42,12 @@ export async function listRoomActivities(id, beforeId, signal) {
   return response.data.data
 }
 
+/** 1. 방 멤버끼리 다시 매긴 누적·주간 내공 순위표를 요청하고 데이터 반환 */
+export async function getRoomRanking(id, period, signal) {
+  const response = await client.get(`/rooms/${id}/rankings`, { params: { period }, signal })
+  return response.data.data
+}
+
 export async function getRoomNotices(id, signal) {
   const response = await client.get(`/rooms/${id}/notices`, { signal })
   return response.data.data

@@ -66,6 +66,7 @@ const PANELS = {
   'together-join': TogetherJoinPanel,
   'together-room': TogetherRoomPanel,
   'together-notice': TogetherNoticePanel,
+  'together-ranking': RankingPanel,
   ranking: RankingPanel,
   settings: SettingsPanel,
   growth: GrowthPanel,

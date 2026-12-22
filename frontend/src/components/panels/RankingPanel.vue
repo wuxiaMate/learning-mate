@@ -1,6 +1,7 @@
 <script setup>
-// 화산파 누적·주간 순위, 상위 단상과 내 주변 순위 표시 패널
+// 화산파 또는 합동 수련방 멤버끼리의 누적·주간 순위, 상위 단상과 내 주변 순위 표시 패널
 import { computed, onUnmounted, ref } from 'vue'
+import { getRoomRanking } from '@/api/rooms'
 import { getHwasanRanking } from '@/api/statistics'
 import { useApiQuery } from '@/composables/useApiQuery'
 import { images } from '@/lib/assets'
@@ -14,7 +15,10 @@ import {
 import { REALMS, TIERS } from '@/lib/growth'
 import { PANEL_PROPS } from '@/lib/panel'
 
-defineProps(PANEL_PROPS)
+const props = defineProps(PANEL_PROPS)
+// 패널은 열 때마다 새로 만들어지므로 방 순위 여부는 처음 한 번만 판단
+const roomId = props.name === 'together-ranking' ? props.itemKey : null
+const nameLabel = roomId ? '닉네임' : '무호'
 const TABS = { total: '누적 내공', week: '이번 주 내공' }
 const PODIUM_ORDER = [2, 1, 3]
 const EMPTY_MESSAGES = {
@@ -47,8 +51,9 @@ const query = computed(() => ({
 }))
 const { data, loading, error, refresh } = useApiQuery(
   query,
-  ({ period }, signal) => getHwasanRanking(period, signal),
-  '화산파 랭킹을 불러오지 못했어요.',
+  ({ period }, signal) =>
+    roomId ? getRoomRanking(roomId, period, signal) : getHwasanRanking(period, signal),
+  roomId ? '방 순위를 불러오지 못했어요.' : '화산파 랭킹을 불러오지 못했어요.',
 )
 const refreshTimer = window.setInterval(refresh, 60_000)
 onUnmounted(() => {
@@ -169,7 +174,8 @@ function change(row) {
     <section v-if="mine" class="ranking-mine" aria-label="내 순위">
       <p>
         <strong data-ranking-mine>{{ mine.rank }}위</strong>
-        <span>상위 {{ mine.topPercent }}%</span>
+        <span v-if="roomId">{{ board.memberCount }}명 중</span>
+        <span v-else>상위 {{ mine.topPercent }}%</span>
       </p>
       <dl>
         <div>
@@ -217,7 +223,7 @@ function change(row) {
       <thead>
         <tr>
           <th scope="col">순위</th>
-          <th scope="col">무호</th>
+          <th scope="col">{{ nameLabel }}</th>
           <th scope="col">경지</th>
           <th scope="col" class="ranking-num">{{ TABS[tab] }}</th>
           <th scope="col" class="ranking-num">이번 주 순공</th>
@@ -255,7 +261,8 @@ function change(row) {
       </tbody>
     </table>
     <p class="hint ranking-hint">
-      내공은 폐관 수련·운기 조식·퀘스트 보상으로 쌓여요. 이번 주 순위는 월요일 0시에 새로 집계해요.
+      <template v-if="roomId">방 멤버끼리 화산파 랭킹 집계를 다시 비교해요. </template>내공은 폐관
+      수련·운기 조식·퀘스트 보상으로 쌓여요. 이번 주 순위는 월요일 0시에 새로 집계해요.
     </p>
   </div>
 </template>
