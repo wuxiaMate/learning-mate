@@ -4,6 +4,7 @@ import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { REALMS, TIERS, realmImage, realmMotion, realmVideo } from '@/lib/growth'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
+import InnerPowerHistory from './InnerPowerHistory.vue'
 import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
@@ -24,6 +25,7 @@ const lookError = ref('')
 const figure = ref(null)
 // 동작 이름 말풍선을 누를 때마다 처음부터 다시 띄우기 위한 회차
 const played = ref(0)
+const historyOpen = ref(false)
 const span = computed(
   () => (stage.value.next?.at ?? stage.value.power) - REALMS[stage.value.index].required,
 )
@@ -217,5 +219,32 @@ function tierReached(index, tier) {
         영웅담 보기
       </button>
     </section>
+
+    <section class="growth-history" aria-labelledby="growth-history-title">
+      <div class="growth-history-head">
+        <h3 id="growth-history-title">내공 획득 내역</h3>
+        <button
+          class="side-text-button"
+          type="button"
+          data-growth-history
+          :aria-expanded="historyOpen"
+          @click="historyOpen = !historyOpen"
+        >
+          {{ historyOpen ? '접기' : '펼치기' }}
+        </button>
+      </div>
+      <InnerPowerHistory v-if="historyOpen" />
+    </section>
   </div>
 </template>
+
+<style scoped>
+.growth-history {
+  grid-column: 1 / -1;
+}
+.growth-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+</style>
