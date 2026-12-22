@@ -21,7 +21,7 @@ const look = computed(() => {
     <img v-if="look === 'pet'" class="seat-pet" :src="whiteFox" alt="" />
     <img v-else-if="look === 'silhouette'" class="seat-pet" :src="foxSilhouette" alt="" />
     <img v-else class="seat-cushion" :src="emptySeat" alt="" />
-    <img v-if="state === 'idle'" class="seat-desk-badge" src="@/assets/icons/books.png" alt="" />
+    <span v-if="['studying', 'idle', 'online'].includes(state)" class="seat-light"></span>
     <img v-if="state === 'away'" class="seat-clock" src="@/assets/icons/alarm_clock.png" alt="" />
   </span>
 </template>
