@@ -51,6 +51,29 @@ services:
       start_period: 600s
       start_interval: 3s
 
+  # 수련 카메라 AI 판정 서버 (MediaPipe + YOLO). 켜기: docker compose up -d --build --wait camera-ai
+  # 카메라는 브라우저가 열고, 프론트 개발 서버가 /camera-ai 연결을 이 컨테이너로 넘긴다.
+  camera-ai:
+    profiles: ["camera-ai"]
+    build: ./tools/phone-use
+    image: wuxiamate-camera-ai
+    container_name: wuxiamate-camera-ai
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - camera-ai-models:/models
+    healthcheck:
+      # 모델 준비가 끝난 뒤에야 포트가 열리므로 접속되면 준비된 상태다.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
+
 volumes:
   wuxiamate-mysqldata:
   sobaek-models:
+  camera-ai-models:

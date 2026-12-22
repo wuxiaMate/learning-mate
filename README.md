@@ -19,13 +19,13 @@
 │  ├─ src/main/        API·도메인 코드, db/migration, MyBatis 매퍼
 │  └─ sobaek/          소백(영물 길잡이) Python 안내 서비스
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
-├─ tools/phone-use/    합동 수련방 카메라 AI 워커, LiveKit·Redis·Egress 설정
+├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
 ├─ docs/
 │  ├─ PLAN/            기능명세서(v1.2), WBS·간트차트, 유스케이스
 │  ├─ ERD/             ERD 문서와 관계도 (html)
 │  └─ SQL/             개발 데이터 dev_seed_100.sql
 ├─ Wireframe/          현재 화면 캡처 77장과 목차(index.html)
-├─ docker-compose.yml  로컬 MySQL 8.4
+├─ docker-compose.yml  로컬 MySQL 8.4, 소백, 카메라 AI 판정 서버
 └─ .env.example        로컬 실행 환경 변수 양식
 ```
 
@@ -386,11 +386,11 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-
 
 ### AI 서비스 실행 (선택)
 
-카메라 AI와 영물 길잡이는 Python 3.12 서비스로 따로 실행합니다. 실행할 PowerShell 창에 `.env` 값을 불러온 뒤 실행합니다.
+카메라 AI와 영물 길잡이는 저장소 루트에서 Docker로 실행합니다.
 
 | 서비스 | 하는 일 | 실행 |
 | --- | --- | --- |
-| 합동 수련방 AI 탐지 | LiveKit 영상을 받아 판정 결과를 Spring에 전달 | `docker compose --env-file .env -f tools/phone-use/compose.room.yml up -d`, `pip install -r tools/phone-use/room-requirements.txt` 후 `python tools/phone-use/room_worker.py` |
+| 수련 카메라 AI 판정 | 브라우저가 보낸 화면에서 상체와 휴대폰 사용을 판정 | `docker compose up -d --build --wait camera-ai` |
 | 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `docker compose up -d --build --wait sobaek` ([안내](backend/sobaek/README.md)) |
 
 ### 로컬 DB 백업·복원
