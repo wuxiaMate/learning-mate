@@ -3,12 +3,14 @@ package com.wuxiamate.studyagent.service;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,6 +36,7 @@ import com.wuxiamate.studyagent.catalog.StudyAgentCatalog.Stage;
 import com.wuxiamate.studyagent.catalog.StudyAgentCatalog.Subject;
 import com.wuxiamate.studyagent.client.AgentDraft;
 import com.wuxiamate.studyagent.client.StudyAgentClient;
+import com.wuxiamate.studyagent.client.StudyAgentClient.GuideDraft;
 import com.wuxiamate.studyagent.dto.CurriculumRequest;
 import com.wuxiamate.studyagent.dto.CurriculumResponse;
 import com.wuxiamate.studyagent.dto.CurriculumResponse.Diagnosis;
@@ -42,6 +45,9 @@ import com.wuxiamate.studyagent.dto.CurriculumResponse.Item;
 import com.wuxiamate.studyagent.dto.CurriculumResponse.Material;
 import com.wuxiamate.studyagent.dto.StudyTargetResponse;
 import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
+import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.user.dto.Occupation;
+import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -67,15 +73,20 @@ public class CurriculumService {
 			"ncs", List.of(new Link("NCS 국가직무능력표준", "https://www.ncs.go.kr")));
 	private static final List<String> STAGE_WORDS = List.of("필기", "실기", "1차", "2차");
 	private static final Pattern URL = Pattern.compile("(?i)https?://|www\\.|\\]\\(");
-	private static final Pattern MINUTES = Pattern.compile("(?<![0-9])([0-9]{1,4})\\s*분");
+	private static final Pattern URL_SCHEME = Pattern.compile("^https?://");
 	private static final Pattern CLOCK = Pattern.compile("\\d{1,2}\\s*:\\s*\\d{2}");
 	private static final String RULE_NOTICE = "에이전트가 지금 답하지 못해 기본 커리큘럼으로 짰어요.";
+	private static final String GUIDE_NOTICE = "안내 문구는 기본 문구로 채웠어요. 강의와 시간 배분은 그대로 쓸 수 있어요.";
 
 	private final StudyAgentCatalog studyAgentCatalog;
 	private final StudyAgentLimiter studyAgentLimiter;
 	private final StudyAgentClient studyAgentClient;
 	private final ExamDao examDao;
 	private final AppTime appTime;
+	private final UserDao userDao;
+	private final StudyProgress studyProgress;
+	private final LectureService lectureService;
+	private final StudyMethodService studyMethodService;
 
 	// ------------------------------------------------------------
 	// 1. 시험 종목 검색
@@ -94,25 +105,25 @@ public class CurriculumService {
 
 	/**
 	 * 1주일 커리큘럼 생성
-	 * 1. 입력 검증과 재료 고르기 (오류 400 VALIDATION_FAILED)
+	 * 1. 입력 검증과 재료 고르기 (오류 400 VALIDATION_FAILED, 남은 시간이 없으면 400 STUDY_SLOTS_PASSED)
 	 * 2. 하루 요청 한도 차감 (초과 429 STUDY_AGENT_LIMIT)
-	 * 3. 에이전트 서버에 초안 요청 후 Spring에서 다시 검증
-	 * 4. 초안이 통과하면 구간 시각 + 초안 내용으로 source=LLM 응답
-	 * 5. 서버 꺼짐·시간 초과·검증 실패면 학습 방식 대체 주제로 source=RULE 응답
+	 * 3. 정보처리기사는 서버가 확정한 계획에 출력 전용 프롬프트의 안내 문구만 붙임
+	 * 4. 그 밖의 시험은 에이전트 초안을 검증해 사용
+	 * 5. 서버 꺼짐·시간 초과·검증 실패면 기본 문구 또는 대체 주제로 source=RULE 응답
 	 */
 	public CurriculumResponse generate(UUID userId, CurriculumRequest request) {
 		CurriculumContext context = prepare(userId, request);
 		int remaining = studyAgentLimiter.consume(userId);
-		Optional<AgentDraft> draft = studyAgentClient.plan(payload(context))
-				.filter(found -> accept(context, found));
+		if (context.roadmap() != null) {
+			return guided(context, remaining);
+		}
+		Optional<AgentDraft> draft = studyAgentClient.plan(payload(context)).filter(found -> accept(context, found));
 		if (draft.isPresent()) {
 			return fromDraft(context, draft.get(), remaining);
 		}
 		return new CurriculumResponse("RULE", context.grounded(), context.basis(), context.phase(), context.daysLeft(),
-				context.exam(), context.studyMode() == null ? null : "개념".equals(context.studyMode())
-						? "배운 개념을 자료 없이 설명하고 틀린 예제를 다시 풀기" : "회차별 정답률을 기록하고 반복해서 틀린 유형 정리하기",
-				null, RuleBasedCurriculum.build(context), materials(context, List.of()),
-				RULE_NOTICE, remaining);
+				context.exam(), null, null, RuleBasedCurriculum.build(context), materials(context, List.of()),
+				RULE_NOTICE, remaining, null, null);
 	}
 
 	/**
@@ -155,12 +166,13 @@ public class CurriculumService {
 						.map(e -> new ExamRef(e.getId(), e.getName(), e.getExamDate())).findFirst()
 						.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_FAILED));
 		}
-		var slots = CurriculumSlots.build(request.startDate(), request.slots());
+		var slots = CurriculumSlots.build(request.startDate(), request.slots(),
+				today.atTime(appTime.timeOfDay()));
 		if (information && exam != null && request.studyMode() != null) {
 			var deadline = exam.date();
 			slots = slots.stream().filter(slot -> slot.date().isBefore(deadline)).toList();
-			if (slots.isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
+		if (slots.isEmpty()) throw new BusinessException(ErrorCode.STUDY_SLOTS_PASSED);
 		Integer daysLeft = exam == null ? null : (int) ChronoUnit.DAYS.between(request.startDate(), exam.date());
 		Edition edition = qualification == null || stage == null ? null
 				: studyAgentCatalog.edition(qualification.code(), exam == null ? null : exam.date()).orElse(null);
@@ -172,11 +184,33 @@ public class CurriculumService {
 		List<Link> links = grounded || information
 				? studyAgentCatalog.knowledge(qualification.code()).orElseThrow().officialLinks()
 				: FIELD_LINKS.getOrDefault(request.field(), List.of());
+		String preference = Objects.toString(request.request(), "").strip();
+		Occupation occupation = userDao.findById(userId).map(User::getOccupation).orElse(null);
+		StudyRoadmap roadmap = null;
+		List<Item> items = null;
+		StudyMethod method = null;
+		if (request.studyMode() != null && grounded) {
+			var history = studyProgress.history(userId, stage.seq());
+			slots = CurriculumSlots.learningBlocks(slots, request.studyMode(), history.entries());
+			method = studyMethodService.find(stage.seq(), request.studyMode()).orElse(null);
+			roadmap = StudyRoadmap.build(knowledgeStage.subjects(), request.studyMode(), preference, method,
+					history.entries(), slots, request.startDate(), daysLeft);
+			slots = roadmap.work().stream().map(StudyRoadmap.Work::slot).toList();
+			items = new CurriculumPlanner(knowledgeStage.subjects(), request.studyMode(), stage.seq() == 1,
+					lectureService.shelves(userId, knowledgeStage.subjects(), history.entries()))
+					.plan(roadmap.work().stream().map(CurriculumService::task).toList());
+		}
 		return new CurriculumContext(request.field(), FIELD_LABELS.get(request.field()), targetName, stageLabel, request.studyMode(),
 				grounded, grounded ? edition.label() : null, knowledgeStage,
 				grounded || stage == null ? List.of() : stage.subjects(), profile,
-				phase(daysLeft), daysLeft, exam, request.job(), Objects.toString(request.request(), "").strip(),
-				slots, links);
+				phase(daysLeft), daysLeft, exam, occupation == null ? null : occupation.getLabel(), preference, slots, links,
+				roadmap, items, method, method == null ? List.of() : method.rules(occupation));
+	}
+
+	private static CurriculumPlanner.Task task(StudyRoadmap.Work work) {
+		var slot = work.slot();
+		return new CurriculumPlanner.Task(slot.slotId(), slot.date(), LocalTime.of(slot.startHour(), 0), slot.minutes(),
+				work.unit(), work.activity(), work.reason(), work.resumeMinutes(), work.previousTitle(), true);
 	}
 
 	/** 1. 단계 없는 종목·직접 입력은 null, 단계 하나는 자동, 둘 이상은 요청 단계 필수 (없으면 400) */
@@ -253,18 +287,6 @@ public class CurriculumService {
 		profile.put("requiredTags", context.profile().requiredTags());
 		profile.put("rules", context.profile().rules());
 		profile.put("phaseRule", context.profile().phaseRules().getOrDefault(context.phase(), ""));
-		if (context.studyMode() != null) {
-			boolean mock = "모의고사".equals(context.studyMode());
-			String tag = mock ? "모의" : "개념";
-			profile.put("tags", List.of(tag));
-			profile.put("requiredTags", List.of(tag));
-			profile.put("rules", List.of(mock
-					? "매 구간 제한 시간 모의고사 → 채점 → 오답 재풀이. 짧으면 부분 모의고사로 문항 수를 줄인다."
-					: "매 구간 핵심 개념 학습 → 예제 적용 → 백지 설명. 모의고사는 배정하지 않는다.",
-					"제목에 범위와 분량을 적고 설명은 20분 정리 → 30분 풀이 → 10분 복습 형식으로, 각 단계의 분 합이 구간 길이와 같게 쓴다. 총 시간은 반복하지 않는다. 정답 수 등 완료 기준을 넣는다.",
-					"약점부터 시작하되 다른 영역으로 확장하고 이전 오답을 다음 구간에 재확인한다."));
-			profile.put("phaseRule", "시험에 가까울수록 새 범위를 줄이고 복습 비중을 높인다.");
-		}
 		var phase = new HashMap<String, Object>();
 		phase.put("code", context.phase());
 		phase.put("daysLeft", context.daysLeft());
@@ -276,7 +298,7 @@ public class CurriculumService {
 		payload.put("target", target);
 		payload.put("profile", profile);
 		payload.put("phase", phase);
-		payload.put("job", context.job());
+		if (context.job() != null) payload.put("job", context.job());
 		payload.put("learnerRequest", context.request());
 		payload.put("slots", slots);
 		payload.put("titleMax", InputLimits.PLAN_TITLE_MAX);
@@ -284,7 +306,83 @@ public class CurriculumService {
 	}
 
 	// ------------------------------------------------------------
-	// 4. 에이전트 초안 검증과 조립
+	// 4. 확정된 계획의 안내 문구
+	// ------------------------------------------------------------
+
+	/**
+	 * 서버가 확정한 계획에 안내 문구를 붙여 응답 조립
+	 * 1. 항목 수·ID가 다르거나 답이 없으면 모두 기본 문구 (source=RULE)
+	 * 2. 규칙을 어긴 항목만 기본 문구로 대체하고 나머지는 사용
+	 */
+	private CurriculumResponse guided(CurriculumContext context, int remaining) {
+		var items = context.items();
+		var ids = items.stream().map(Item::slotId).collect(Collectors.toSet());
+		var draft = studyAgentClient.guides(guidePayload(context))
+				.filter(found -> found.items() != null && found.items().size() == ids.size()
+						&& found.items().stream().map(GuideDraft.Item::slotId).collect(Collectors.toSet()).equals(ids))
+				.orElse(null);
+		String goal = null;
+		if (draft != null) {
+			var texts = draft.items().stream().collect(Collectors.toMap(GuideDraft.Item::slotId, item -> item));
+			items = items.stream().map(item -> {
+				var text = texts.get(item.slotId());
+				String reason = StudyGuide.rejection(text, item.blocks());
+				if (reason == null) return item.withGuide(new StudyGuide(text.focus(), text.todo(), text.check()));
+				log.info("안내 문구를 기본 문구로 대체 ({}, {})", item.activity(), reason);
+				return item;
+			}).toList();
+			goal = StudyGuide.goal(draft.weekGoal());
+		}
+		return new CurriculumResponse(draft == null ? "RULE" : "LLM", context.grounded(), context.basis(), context.phase(),
+				context.daysLeft(), context.exam(), goal == null ? "개념".equals(context.studyMode())
+						? "배운 개념을 자료 없이 설명할 수 있어요" : "반복해서 틀리는 유형을 말할 수 있어요" : goal,
+				null, items, materials(context, List.of()), draft == null ? GUIDE_NOTICE : null, remaining,
+				context.roadmap(), context.subjects());
+	}
+
+	/**
+	 * 출력 전용 프롬프트에 보낼 재료
+	 * 1. 확정된 과목·항목·시간 배분의 종류만 담고 날짜·시각·링크·사용자 ID는 제외
+	 * 2. 이전에 사용자가 고친 제목은 보내지 않음
+	 */
+	private Map<String, Object> guidePayload(CurriculumContext context) {
+		var learner = new LinkedHashMap<String, Object>();
+		learner.put("job", context.job());
+		learner.put("stage", context.stageLabel());
+		learner.put("mode", context.studyMode());
+		learner.put("phase", context.phase());
+		learner.put("note", context.request());
+		var planner = new CurriculumPlanner(context.subjects(), context.studyMode(), true, Map.of());
+		var units = context.roadmap().work().stream()
+				.collect(Collectors.toMap(work -> work.slot().slotId(), StudyRoadmap.Work::unit));
+		var learned = new LinkedHashSet<String>();
+		var items = new ArrayList<Map<String, Object>>();
+		for (Item item : context.items()) {
+			var unit = units.get(item.slotId());
+			boolean week = "review".equals(unit.key()) || "general".equals(unit.key());
+			var fixed = new LinkedHashMap<String, Object>();
+			fixed.put("slotId", item.slotId());
+			fixed.put("activity", item.activity());
+			fixed.put("subject", context.subjects().stream().filter(s -> s.code().equals(unit.subject()))
+					.map(Subject::name).findFirst().orElse(week ? "이번 주에 공부한 내용" : "전 범위"));
+			fixed.put("topic", CurriculumPlanner.topic(unit));
+			fixed.put("concepts", week ? List.copyOf(learned) : planner.concepts(unit));
+			var part = item.lecture();
+			fixed.put("lecture", part == null ? null : Map.of("title", part.title(), "part",
+					part.startSeconds() == 0 ? "first" : part.endSeconds() == part.durationSeconds() ? "last" : "continue"));
+			fixed.put("blocks", item.blocks().stream().map(StudyBlocks.Block::kind).toList());
+			items.add(fixed);
+			if (!week) learned.add(CurriculumPlanner.topic(unit));
+		}
+		var payload = new LinkedHashMap<String, Object>();
+		payload.put("learner", learner);
+		payload.put("method", context.guideRules());
+		payload.put("items", items);
+		return payload;
+	}
+
+	// ------------------------------------------------------------
+	// 5. 에이전트 초안 검증과 조립
 	// ------------------------------------------------------------
 
 	/**
@@ -307,16 +405,12 @@ public class CurriculumService {
 		if (draft.items() == null || draft.items().size() != context.slots().size()) {
 			return "항목 수";
 		}
-		var expected = context.slots().stream().collect(Collectors.toMap(Slot::slotId, Slot::minutes));
+		var expected = context.slots().stream().map(Slot::slotId).collect(Collectors.toSet());
 		var seen = new HashSet<String>();
 		var subjectCodes = context.subjects().stream().map(Subject::code).collect(Collectors.toSet());
 		for (var item : draft.items()) {
-			if (item == null || !expected.containsKey(item.slotId()) || !seen.add(item.slotId())) {
+			if (item == null || !expected.contains(item.slotId()) || !seen.add(item.slotId())) {
 				return "구간 ID";
-			}
-			if (context.studyMode() != null && (!("개념".equals(context.studyMode()) ? "개념" : "모의").equals(item.tag())
-					|| !matchesDuration(item.detail(), expected.get(item.slotId())))) {
-				return "학습 방식 또는 시간 배분";
 			}
 			if (!context.profile().tags().contains(item.tag())) {
 				return "태그";
@@ -336,12 +430,6 @@ public class CurriculumService {
 			return "주간 목표";
 		}
 		return null;
-	}
-
-	private static boolean matchesDuration(String detail, int minutes) {
-		if (detail == null || detail.length() > DETAIL_MAX * 2) return false;
-		var durations = MINUTES.matcher(detail).results().mapToInt(m -> Integer.parseInt(m.group(1))).summaryStatistics();
-		return durations.getCount() >= 2 && durations.getMin() > 0 && durations.getSum() == minutes;
 	}
 
 	/** 1. 길이(코드 포인트) 범위 안이고 URL·마크다운 링크가 없는지 */
@@ -366,12 +454,11 @@ public class CurriculumService {
 		for (Slot slot : context.slots()) {
 			var item = byId.get(slot.slotId());
 			String detail = item.detail() == null || item.detail().isBlank() ? null : item.detail().strip();
-			items.add(new Item(slot.date(), slot.weekday(), slot.time(), slot.end(), slot.minutes(), item.tag(),
-					item.title().strip(), detail));
+			items.add(Item.simple(slot, item.tag(), item.title().strip(), detail));
 		}
 		return new CurriculumResponse("LLM", context.grounded(), context.basis(), context.phase(), context.daysLeft(), context.exam(),
 				blankToNull(draft.weekGoal()), diagnosis(context, draft.diagnosis()), items,
-				materials(context, Objects.requireNonNullElse(draft.searchKeywords(), List.of())), null, remaining);
+				materials(context, Objects.requireNonNullElse(draft.searchKeywords(), List.of())), null, remaining, null, null);
 	}
 
 	/** 1. 진단이 비었으면 null, 응시 횟수 0~20, 메모는 60자·URL 없음일 때만 */
@@ -394,12 +481,20 @@ public class CurriculumService {
 	/**
 	 * 학습자료 목록
 	 * 1. 공식 링크 (시험 지식 또는 분야 기본)
-	 * 2. 검색어(최대 3개, 40자, URL 없음)로 유튜브 검색 주소, 없으면 시험 이름 강의·기출 해설
-	 * 3. 수련록 회고 안내
+	 * 2. 정보처리기사는 공부법을 정할 때 참고한 글의 출처만 더함 (강의는 계획마다 붙어 있음)
+	 * 3. 검색어(최대 3개, 40자, URL 없음)로 유튜브 검색 주소, 없으면 시험 이름 강의·기출 해설
+	 * 4. 수련록 회고 안내
 	 */
 	private List<Material> materials(CurriculumContext context, List<String> keywords) {
 		var result = new ArrayList<Material>();
 		context.officialLinks().forEach(link -> result.add(new Material("공식", link.title(), link.url())));
+		if (context.roadmap() != null) {
+			if (context.method() != null) {
+				context.method().sources().stream().filter(source -> URL_SCHEME.matcher(source.url()).find())
+						.forEach(source -> result.add(new Material("참고", source.title(), source.url())));
+			}
+			return result;
+		}
 		var queries = keywords.stream()
 				.filter(keyword -> keyword != null && validText(keyword, 2, KEYWORD_MAX))
 				.map(String::strip).distinct().limit(KEYWORD_COUNT).toList();

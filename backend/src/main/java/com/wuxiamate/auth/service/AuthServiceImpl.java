@@ -20,10 +20,13 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.session.LoginSessions;
+import com.wuxiamate.global.constant.SessionConst;
+import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dto.response.UserResponse;
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.service.AccountPurgeService;
 import com.wuxiamate.user.service.UserService;
@@ -51,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
 	private static final String PENDING_RECOVERY = "PENDING_RECOVERY";
 
 	private final OAuthClient oauthClient;
+	private final SocialAccountDao socialAccountDao;
 	private final UserService userService;
 	private final AuthAccountService authAccountService;
 	private final AccountPurgeService accountPurgeService;
@@ -71,13 +75,31 @@ public class AuthServiceImpl implements AuthService {
 	 */
 	@Override
 	public String authorizeUrl(OAuthProvider provider, HttpSession session) {
+		return startOAuth(provider, session, null);
+	}
+
+	@Override
+	public String startWithdrawal(UUID userId, HttpSession session) {
+		var links = socialAccountDao.findAllByUserId(userId);
+		if (links.isEmpty()) {
+			// 소셜 연결이 없는 개발용 계정
+			userService.withdraw(userId);
+			session.invalidate();
+			return null;
+		}
+		if (links.size() != 1) throw new BusinessException(ErrorCode.WITHDRAWAL_ACCOUNT_MISMATCH);
+		return startOAuth(links.getFirst().getProvider(), session, userId);
+	}
+
+	private String startOAuth(OAuthProvider provider, HttpSession session, UUID withdrawalId) {
 		String state = UUID.randomUUID().toString();
-		String url = oauthClient.authorizeUrl(provider, state);
+		String url = withdrawalId == null ? oauthClient.authorizeUrl(provider, state)
+				: oauthClient.withdrawalUrl(provider, state);
 
 		synchronized (WebUtils.getSessionMutex(session)) {
 			session.removeAttribute(PENDING_SIGNUP);
 			session.removeAttribute(PENDING_RECOVERY);
-			session.setAttribute(OAUTH_STATE, new OAuthState(provider, state));
+			session.setAttribute(OAUTH_STATE, new OAuthState(provider, state, withdrawalId, appTime.now().plusSeconds(600)));
 		}
 		return url;
 	}
@@ -100,7 +122,20 @@ public class AuthServiceImpl implements AuthService {
 	public OAuthCallbackResponse callback(OAuthProvider provider, String code, String state,
 			HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
-		consumeState(session, provider, state);
+		var flow = consumeState(session, provider, state);
+		if (flow.withdrawalId() != null) {
+			UUID id = flow.withdrawalId();
+			if (!id.equals(session.getAttribute(SessionConst.LOGIN_USER_ID))
+					|| !appTime.now().isBefore(flow.expiresAt())) {
+				throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
+			}
+			var link = socialAccountDao.findAllByUserId(id).stream().filter(a -> a.getProvider() == provider)
+					.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.WITHDRAWAL_ACCOUNT_MISMATCH));
+			oauthClient.verifyAndUnlink(provider, code, state, link.getProviderUserId());
+			userService.withdraw(id);
+			session.invalidate();
+			return new OAuthCallbackResponse(OAuthCallbackResponse.Status.WITHDRAWN, null, null);
+		}
 
 		OAuthProfile profile = oauthClient.fetchProfile(provider, code, state);
 		Optional<User> registered = authAccountService.findUser(provider, profile.providerUserId());
@@ -135,7 +170,7 @@ public class AuthServiceImpl implements AuthService {
 	 * 2. 세션 잠금 안에서 저장된 제공자·state와 요청 값 비교, 하나라도 다르면 400
 	 * 3. 일치하면 state 삭제 → 같은 콜백을 다시 보내도 재사용 불가
 	 */
-	private void consumeState(HttpSession session, OAuthProvider provider, String state) {
+	private OAuthState consumeState(HttpSession session, OAuthProvider provider, String state) {
 		if (session == null) {
 			throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
 		}
@@ -146,6 +181,7 @@ public class AuthServiceImpl implements AuthService {
 				throw new BusinessException(ErrorCode.INVALID_OAUTH_STATE);
 			}
 			session.removeAttribute(OAUTH_STATE);
+			return saved;
 		}
 	}
 
@@ -201,7 +237,7 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	/**
-	 * 가입 3단계: 무호·문파로 계정 생성 후 로그인
+	 * 가입 4단계: 무호·직업·문파로 계정 생성 후 로그인
 	 * - nickname: 컨트롤러 @Valid에서 공백 제거·2~12자 검사 완료된 값
 	 * 1. 가입 대기 정보 확인, 없으면 400 SIGNUP_SESSION_EXPIRED
 	 * 2. 약관 동의 없으면 400 TERMS_AGREEMENT_REQUIRED
@@ -214,7 +250,7 @@ public class AuthServiceImpl implements AuthService {
 	 * 6. 기존 회원과 같은 방식으로 로그인 세션 설정
 	 */
 	@Override
-	public UserResponse signup(String nickname, User.Sect sect, HttpServletRequest request) {
+	public UserResponse signup(String nickname, Occupation occupation, User.Sect sect, HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
 		PendingSignup pending = pendingSignup(session);
 
@@ -226,7 +262,8 @@ public class AuthServiceImpl implements AuthService {
 		UserResponse user;
 		try {
 			user = authAccountService.register(
-					pending.provider(), pending.providerUserId(), pending.email(), nickname, sect, pending.terms());
+					pending.provider(), pending.providerUserId(), pending.email(), nickname, occupation, sect,
+					pending.terms());
 		}
 		catch (DataIntegrityViolationException ex) {
 			switch (ConstraintViolations.nameOf(ex)) {
@@ -354,7 +391,7 @@ public class AuthServiceImpl implements AuthService {
 	 * 인가 URL 발급 시 저장하는 로그인 시도 정보
 	 * - 세션은 DB(Spring Session JDBC)에 직렬화 저장 → Serializable 필수
 	 */
-	private record OAuthState(OAuthProvider provider, String state) implements Serializable {
+	private record OAuthState(OAuthProvider provider, String state, UUID withdrawalId, Instant expiresAt) implements Serializable {
 	}
 
 	/**

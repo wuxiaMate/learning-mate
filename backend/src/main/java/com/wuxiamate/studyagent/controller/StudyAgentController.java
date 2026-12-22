@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,12 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.studyagent.dto.CurriculumDraft;
 import com.wuxiamate.studyagent.dto.CurriculumRequest;
 import com.wuxiamate.studyagent.dto.CurriculumResponse;
 import com.wuxiamate.studyagent.dto.StudyTargetResponse;
+import com.wuxiamate.studyagent.service.CurriculumDraftService;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyProgress;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -35,6 +40,28 @@ public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
 	private final InformationExamSchedule schedule;
+	private final StudyProgress studyProgress;
+	private final CurriculumDraftService curriculumDraftService;
+
+	@GetMapping("/progress")
+	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
+			@RequestParam int stage) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(studyProgress.history(userId, stage)));
+	}
+
+	@PutMapping("/progress/{planId}")
+	public ApiResponse<Void> report(@LoginUser UUID userId, @PathVariable UUID planId,
+			@Valid @RequestBody StudyProgress.Feedback feedback) {
+		studyProgress.report(userId, planId, feedback);
+		return ApiResponse.ok(null);
+	}
+
+	/** 1. 담은 계획의 할 일·시간 배분·강의 반환, 에이전트로 담지 않은 계획은 data=null */
+	@GetMapping("/plans/{planId}")
+	public ResponseEntity<ApiResponse<StudyProgress.Detail>> plan(@LoginUser UUID userId, @PathVariable UUID planId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyProgress.detail(userId, planId).orElse(null)));
+	}
 
 	@GetMapping("/information-exams")
 	public ApiResponse<InformationExamSchedule.Schedule> informationExams(@LoginUser UUID userId) {
@@ -65,7 +92,7 @@ public class StudyAgentController {
 	/**
 	 * 1주일 커리큘럼 생성
 	 * 1. 로그인 세션 확인 (미로그인 401 UNAUTHENTICATED)
-	 * 2. 분야·시험·단계·직업·요청문·시작일·칸 검증 (오류 400 VALIDATION_FAILED)
+	 * 2. 분야·시험·단계·요청문·시작일·칸 검증 (오류 400 VALIDATION_FAILED)
 	 * 3. 하루 요청 한도 초과면 429 STUDY_AGENT_LIMIT
 	 * 4. 에이전트 결과 또는 규칙 기반 결과를 200으로 반환 (저장하지 않음)
 	 */
@@ -74,5 +101,28 @@ public class StudyAgentController {
 			@Valid @RequestBody CurriculumRequest request) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
 				.body(ApiResponse.ok(curriculumService.generate(userId, request)));
+	}
+
+	// ------------------------------------------------------------
+	// 3. 커리큘럼 수정과 완료
+	// ------------------------------------------------------------
+
+	/** 1. 고친 계획의 시간 배분과 이어 볼 강의 구간을 다시 계산 (AI와 하루 요청 한도를 쓰지 않음, 저장하지 않음) */
+	@PostMapping("/curricula/recalculate")
+	public ResponseEntity<ApiResponse<List<CurriculumResponse.Item>>> recalculate(@LoginUser UUID userId,
+			@Valid @RequestBody CurriculumDraft draft) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(curriculumDraftService.recalculate(userId, draft)));
+	}
+
+	/**
+	 * 커리큘럼 완료
+	 * 1. 모든 계획을 한 번에 저장하고 담은 개수 반환
+	 * 2. 하나라도 겹치면 저장하지 않고 409 PLAN_OVERLAP과 겹친 계획 목록 반환
+	 * 3. 같은 requestId를 다시 받으면 저장하지 않고 처음 결과 반환
+	 */
+	@PostMapping("/curricula/save")
+	public ApiResponse<CurriculumDraftService.Saved> save(@LoginUser UUID userId, @Valid @RequestBody CurriculumDraft draft) {
+		return ApiResponse.ok(curriculumDraftService.save(userId, draft));
 	}
 }

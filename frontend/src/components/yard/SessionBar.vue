@@ -2,10 +2,12 @@
 // 수련 중 오른쪽 아래: 경과 시간, 폐관 수련의 목표 시간과 가는 진척선, 상태에 맞는 조작
 import { computed, ref, watch } from 'vue'
 import { formatElapsed } from '@/lib/dates'
+import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 
 const emit = defineEmits(['visit-yard'])
+const rooms = useRoomsStore()
 const training = useTrainingStore()
 const yard = useYardStore()
 
@@ -27,6 +29,13 @@ const previewStream = computed(() =>
 watch(previewStream, () => {
   previewOpen.value = false
 })
+
+// 수련 화면 위에 방을 띄운다. 일시정지하지 않으므로 타이머는 계속 진행된다.
+function openRoom() {
+  const { currentRoom } = rooms
+  if (currentRoom) yard.openPanel('together-room', { key: currentRoom })
+  else yard.openPanel('together')
+}
 
 async function reconnect() {
   reconnecting.value = true
@@ -115,6 +124,9 @@ defineExpose({
       </button>
       <button ref="focusToggle" type="button" @click="training.focusView = !training.focusView">
         {{ training.focusView ? '몰입 보기 닫기' : '몰입 보기' }}
+      </button>
+      <button type="button" data-action="open-room" :hidden="training.focusView" @click="openRoom">
+        수련방
       </button>
       <button
         ref="visitButton"

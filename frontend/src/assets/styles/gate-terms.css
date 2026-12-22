@@ -98,6 +98,36 @@
 }
 .gate-login .sect-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
 
+/* 직업 정하기: 한 줄 3개 선택지 */
+.gate-login .occupation-form { display: grid; gap: 12px; margin-top: 20px; }
+.gate-login .occupation-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gate-login .occupation-options label { position: relative; cursor: pointer; }
+.gate-login .occupation-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.gate-login .occupation-options span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 88%);
+  font: 700 13px/1.35 var(--sans);
+  text-align: center;
+  word-break: keep-all;
+}
+.gate-login .occupation-options input:checked + span { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); color: var(--cinnabar); }
+.gate-login .occupation-options input:focus-visible + span { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.gate-login .occupation-form .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .occupation-form .submit {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+  text-align: center;
+}
+.gate-login .occupation-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+
 /* 계정 복구: 복구 / 새로 시작, 새로 시작 확인 */
 .gate-login .recovery-actions { display: grid; gap: 9px; margin-top: 20px; }
 .gate-login .recovery-actions .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }

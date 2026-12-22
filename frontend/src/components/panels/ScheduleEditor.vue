@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
 import { getPlanSeries, savePlan, savePlanSeries } from '@/api/plans'
+import { getStudyPlanGuide } from '@/api/studyAgent'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { WEEKDAYS, formatTime, shiftDate, timeMinutes } from '@/lib/dates'
 import { PLAN_TITLE_MAX } from '@/lib/inputLimits'
@@ -19,6 +20,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 import ScheduleTimeField from './ScheduleTimeField.vue'
+import StudyPlanGuide from './StudyPlanGuide.vue'
 
 const props = defineProps({
   plan: { type: Object, default: null },
@@ -79,7 +81,22 @@ const deleteButton = ref(null)
 const saving = ref(false)
 let active = true
 
-onMounted(() => nameInput.value?.focus())
+const study = ref(null)
+
+onMounted(() => {
+  nameInput.value?.focus()
+  if (item?.id && !item.seriesId) void loadStudy()
+})
+
+// 학습 에이전트로 담은 계획이면 강의와 할 일을 함께 보여 줍니다. 실패해도 일정 수정은 할 수 있습니다.
+async function loadStudy() {
+  try {
+    const found = await getStudyPlanGuide(item.id)
+    if (active) study.value = found
+  } catch {
+    // 안내만 생략합니다.
+  }
+}
 onBeforeUnmount(() => (active = false))
 
 // 반복 규칙의 버전과 원래 기간을 받아 이후 모두 수정 폼을 준비합니다.
@@ -260,6 +277,18 @@ async function remove() {
     @input="onInput"
   >
     <h4 class="journal-editor-title">{{ item ? '계획 수정' : '계획 추가' }}</h4>
+    <details v-if="study" class="schedule-study" open>
+      <summary>
+        공부할 내용<template v-if="study.guide.focus"> · {{ study.guide.focus }}</template>
+      </summary>
+      <StudyPlanGuide
+        :blocks="study.guide.blocks"
+        :todo="study.guide.todo"
+        :check="study.guide.check"
+        :lecture="study.lecture"
+        :references="study.guide.references"
+      />
+    </details>
     <fieldset
       v-if="item?.seriesId && !item.seriesStopped"
       class="schedule-options"
@@ -472,6 +501,17 @@ async function remove() {
   padding: 0;
   margin: 0;
   border: 0;
+}
+
+.schedule-study {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+}
+
+.schedule-study summary {
+  margin-block-end: 6px;
+  cursor: pointer;
 }
 
 .schedule-options {

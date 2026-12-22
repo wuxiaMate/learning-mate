@@ -18,6 +18,7 @@ export default defineConfig({
     // 백엔드(Spring)와 같은 출처로 보이게 해서 CORS·쿠키 설정을 없앤다 (docs/backend/01-auth.md)
     proxy: {
       '/api/room-socket': { target: backend.replace(/^http/, 'ws'), ws: true },
+      '/api/app-socket': { target: backend.replace(/^http/, 'ws'), ws: true },
       '/api': {
         target: backend,
         changeOrigin: true,

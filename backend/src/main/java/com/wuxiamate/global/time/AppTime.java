@@ -37,6 +37,11 @@ public class AppTime {
         return dateAt(clock.instant());
     }
     
+    /** 1. 서비스 시간대 기준 현재 시각 (날짜 제외) */
+    public LocalTime timeOfDay() {
+        return LocalTime.ofInstant(clock.instant(), zone);
+    }
+
     /**
      * 시간 축 위의 한 시점을 서비스 시간대(Asia/Seoul) 기준 달력 날짜로 변환
      * */ 

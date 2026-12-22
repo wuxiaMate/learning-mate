@@ -50,17 +50,21 @@ export function useInformationExam(answers, today) {
     manual.value = false
   })
 
-  async function register() {
+  async function register(signal) {
     saved.value = null
     if (!active.value || !date.value) return
     const owner = auth.user?.id
     const examDate = date.value
-    const existing = (await getExams()).find(
+    const options = { signal, timeout: 10000 }
+    const existing = (await getExams(options)).find(
       (item) => item.name === name.value && item.examDate === examDate,
     )
-    if (auth.user?.id !== owner) throw new Error()
-    saved.value = existing ?? (await createExam({ name: name.value, examDate, subjectIds: [] }))
-    exams.updateCached(owner, saved.value.id, saved.value)
+    if (signal.aborted || auth.user?.id !== owner) throw new Error()
+    const exam =
+      existing ?? (await createExam({ name: name.value, examDate, subjectIds: [] }, options))
+    if (signal.aborted || auth.user?.id !== owner || !exam?.id) throw new Error()
+    exams.updateCached(owner, exam.id, exam)
+    saved.value = exam
   }
 
   return { active, options, mode, date, saved, loading, unavailable, manual, register }

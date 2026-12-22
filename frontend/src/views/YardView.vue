@@ -12,6 +12,7 @@ import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
+import { useRoomsStore } from '@/stores/rooms'
 import { useSubjectStore } from '@/stores/subjects'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -28,6 +29,7 @@ const auth = useAuthStore()
 const growth = useGrowthStore()
 const exams = useExamStore()
 const journal = useJournalStore()
+const rooms = useRoomsStore()
 const subjects = useSubjectStore()
 const training = useTrainingStore()
 const yard = useYardStore()
@@ -200,6 +202,8 @@ onMounted(() => {
   if (owner) void subjects.refresh()
   if (owner) void exams.refresh()
   if (owner) void journal.refreshDailyGoals()
+  // 새로고침해도 입장해 있던 방의 자리가 끊기지 않게 한다. 실패하면 방을 열 때 다시 입장한다.
+  if (owner) rooms.restoreEntries().catch(() => {})
   if (owner && sessionStorage.getItem('room-invite')) yard.openPanel('together')
   else if (owner && !training.sceneActive) void yard.checkTraining()
   focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)

@@ -20,6 +20,7 @@ import jakarta.validation.constraints.Size;
  * - field: cert·language·growth·ncs
  * - targetCode: 종목 목록에서 고른 코드 (직접 입력이면 null)
  * - stage: 고른 종목의 시험 단계 순서 (필기 1, 실기 2)
+ * - 직업은 받지 않고 회원 정보의 값을 사용
  * - slots: 주간 시간표 칸 "요일(0=월)-시"
  */
 public record CurriculumRequest(
@@ -29,7 +30,6 @@ public record CurriculumRequest(
 		@Min(1) @Max(9) Integer stage,
 		@Pattern(regexp = "개념|모의고사") String studyMode,
 		UUID examId,
-		@NotBlank @Pattern(regexp = "대학생|직장인|취준생") String job,
 		@TextLength(max = CurriculumRequest.REQUEST_MAX) String request,
 		@NotNull LocalDate startDate,
 		@NotNull @Size(min = 1, max = 168) List<@NotNull @Pattern(regexp = "[0-6]-(1?[0-9]|2[0-3])") String> slots) {

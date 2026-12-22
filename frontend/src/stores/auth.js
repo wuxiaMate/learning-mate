@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { getMe, logout } from '@/api/auth'
-import { updateMyNickname } from '@/api/users'
+import { updateMyNickname, updateMyOccupation } from '@/api/users'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({ user: null }),
@@ -18,6 +18,10 @@ export const useAuthStore = defineStore('auth', {
     async changeNickname(nickname) {
       const updatedUser = await updateMyNickname(nickname)
       if (this.user?.id === updatedUser.id) this.user = updatedUser
+    },
+    async changeOccupation(occupation) {
+      const updatedUser = await updateMyOccupation(occupation)
+      if (!this.user || this.user.id === updatedUser.id) this.user = updatedUser
     },
     // 백엔드 로그아웃이 성공하면 Pinia의 사용자 정보도 비워요.
     async signOut() {

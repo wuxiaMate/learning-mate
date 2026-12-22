@@ -8,6 +8,9 @@ export const RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.'
 const MESSAGES = {
   UNSUPPORTED_PROVIDER: '지원하지 않는 로그인 제공자예요.',
   INVALID_OAUTH_STATE: '로그인을 처음부터 다시 시도해 주세요.',
+  WITHDRAWAL_ACCOUNT_MISMATCH:
+    '탈퇴하려는 계정과 일치하지 않아요. 같은 소셜 계정으로 다시 시도해 주세요.',
+  UNLINK_FAILED: '소셜 연결을 해제하지 못해 탈퇴가 중단됐어요. 다시 시도해 주세요.',
   OAUTH_FAILED: '소셜 로그인에 실패했어요. 처음부터 다시 시도해 주세요.',
   OAUTH_PROVIDER_ERROR: '소셜 로그인 제공자에 연결할 수 없어요.',
   OAUTH_NOT_CONFIGURED: '이 소셜 로그인을 아직 사용할 수 없어요.',
@@ -29,7 +32,7 @@ const MESSAGES = {
   ROOM_CLOSED: '이미 닫힌 수련방이에요.',
   ROOM_CAPACITY_BELOW_MEMBERS: '현재 멤버 수보다 정원을 줄일 수 없어요.',
   ROOM_FULL: '방 정원이 모두 찼어요.',
-  ROOM_ALREADY_PRESENT: '다른 방에서 먼저 나가 주세요.',
+  ROOM_ALREADY_PRESENT: '입장 상태를 확인하지 못했어요. 방을 다시 열어 주세요.',
   ROOM_NICKNAME_INVALID: '닉네임은 2~12자로 방 규칙에 맞게 적어 주세요.',
   ROOM_NICKNAME_TAKEN: '이 방에 같은 닉네임이 있어요.',
   ROOM_PASSWORD_MISMATCH: '비밀번호가 맞지 않아요.',
@@ -49,6 +52,7 @@ const MESSAGES = {
   PLAN_SERIES_NOT_FOUND: '반복 계획을 찾을 수 없어요.',
   PLAN_OVERLAP: '이 시간에 다른 계획이 있어요.',
   PLAN_OCCURRENCE_PROTECTED: '지난 반복 계획이나 이미 수련한 계획은 삭제할 수 없어요.',
+  STUDY_SLOTS_PASSED: '고른 시간이 모두 지났거나 시험일 이후예요. 다른 시간을 골라 주세요.',
   STUDY_AGENT_LIMIT: '오늘 학습 에이전트 요청을 모두 썼어요. 내일 다시 짜 주세요.',
   NOT_FOUND: '찾을 수 없는 주소예요.',
   METHOD_NOT_ALLOWED: '지원하지 않는 요청이에요.',

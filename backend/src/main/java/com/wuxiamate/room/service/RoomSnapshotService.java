@@ -16,6 +16,7 @@ import com.wuxiamate.focus.enums.SessionState;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.presence.AppPresence;
 import com.wuxiamate.room.dao.RoomDao;
 import com.wuxiamate.room.dto.response.RoomSnapshot;
 import com.wuxiamate.room.dto.response.RoomSummary;
@@ -30,6 +31,7 @@ public class RoomSnapshotService {
 	private final RoomDao roomDao;
 	private final AppTime appTime;
 	private final RoomPresence roomPresence;
+	private final AppPresence appPresence;
 
 	// ------------------------------------------------------------
 	// 1. 좌석 현황 조회
@@ -38,19 +40,20 @@ public class RoomSnapshotService {
 	/**
 	 * 1. 방과 열람 자격 확인, 접근 불가 시 NOT_FOUND
 	 * 2. 좌석과 진행 수련·이벤트를 일괄 조회해 접속 상태와 수련 경과 합성
-	 * 3. 방 정보와 고정 공지 및 좌석 현황 반환
+	 * 3. 방에 없는 멤버는 앱 접속 여부로 ONLINE과 OFFLINE 구분
+	 * 4. 방 정보와 고정 공지 및 좌석 현황 반환
 	 */
 	@Transactional(readOnly = true)
 	public RoomSnapshot snapshot(UUID roomId, UUID userId) {
-		var presence = roomDao.findActiveParticipation(userId)
-				.filter(current -> roomId.equals(current.roomId()))
-				.orElseThrow(RoomSnapshotService::notFound);
-		var summary = roomDao.findSummary(presence.roomId(), userId)
+		if (roomDao.findActiveParticipation(roomId, userId).isEmpty()) throw notFound();
+		var summary = roomDao.findSummary(roomId, userId)
 				.filter(RoomSummary::member)
 				.orElseThrow(RoomSnapshotService::notFound);
 		var room = roomDao.findRoom(roomId).orElseThrow(RoomSnapshotService::notFound);
 		var today = appTime.dayRange(appTime.today());
 		var disconnecting = roomPresence.disconnecting(roomId);
+		var online = roomDao.listMemberUsers(roomId).stream().filter(member -> appPresence.isOnline(member.userId()))
+				.map(RoomDao.MemberUser::memberId).collect(Collectors.toSet());
 		var now = appTime.now();
 		var active = roomDao.listLiveSessions(roomId).stream()
 				.collect(Collectors.toMap(RoomDao.LiveSession::memberId, session -> session));
@@ -60,6 +63,7 @@ public class RoomSnapshotService {
 				.map(seat -> liveSeat(seat, active.get(seat.id()), events, today.from(), now))
 				.map(seat -> seat.state() != RoomSnapshot.State.OFFLINE && disconnecting.contains(seat.id())
 						? seat.disconnecting() : seat)
+				.map(seat -> seat.state() == RoomSnapshot.State.OFFLINE && online.contains(seat.id()) ? seat.online() : seat)
 				.sorted(Comparator.comparing(RoomSnapshot.Seat::state)
 						.thenComparing(Comparator.comparingLong(RoomSnapshot.Seat::todaySeconds).reversed()))
 				.toList();

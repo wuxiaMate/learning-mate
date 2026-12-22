@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
@@ -24,6 +25,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import com.wuxiamate.focus.service.FocusStateChanged;
 import com.wuxiamate.global.constant.SessionConst;
 import com.wuxiamate.global.time.AppTime;
+import com.wuxiamate.presence.AppPresenceChanged;
 import com.wuxiamate.room.dao.RoomDao;
 import com.wuxiamate.room.event.MembershipsWithdrawn;
 import com.wuxiamate.room.service.RoomLiveKit;
@@ -278,6 +280,12 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 				.map(peer -> peer.identity.roomId()).distinct().forEach(room ->
 						peers.values().stream().filter(peer -> room.equals(peer.identity.roomId()))
 								.forEach(peer -> send(peer, Map.of("type", "focus"))));
+	}
+
+	/** 1. 회원의 앱 접속 여부가 바뀌면 참여한 방에 현황 갱신 요청 */
+	@EventListener
+	void appPresenceChanged(AppPresenceChanged change) {
+		roomDao.findActiveRoomIds(change.userId()).forEach(this::broadcast);
 	}
 
 	/** 1. 변경된 방의 연결에 현황 갱신 요청 */

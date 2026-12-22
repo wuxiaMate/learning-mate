@@ -1,12 +1,12 @@
 import client from './client'
 
-export async function getExams() {
-  const response = await client.get('/exams')
+export async function getExams(options) {
+  const response = await client.get('/exams', options)
   return response.data.data
 }
 
-export async function createExam(exam) {
-  const response = await client.post('/exams', exam)
+export async function createExam(exam, options) {
+  const response = await client.post('/exams', exam, options)
   return response.data.data
 }
 

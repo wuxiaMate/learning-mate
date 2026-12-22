@@ -58,7 +58,7 @@ async function ask() {
         previousQuestion,
         panel: yard.panel.open ? yard.panel.name : null,
         previousPanel: yard.panel.open ? null : yard.panel.name || null,
-        roomId: rooms.joinedRoom || null,
+        roomId: rooms.currentRoom || null,
       },
       activeRequest.signal,
     )

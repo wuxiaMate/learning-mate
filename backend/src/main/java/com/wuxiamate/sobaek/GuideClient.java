@@ -101,11 +101,10 @@ public class GuideClient {
 	private RoomRow verifiedRoom(UUID userId, UUID requestedRoom) {
 		UUID roomId = requestedRoom;
 		if (roomId == null) {
-			roomId = rooms.findActiveParticipation(userId).map(RoomDao.ActiveParticipation::roomId).orElse(null);
-			if (roomId == null) {
-				var ids = rooms.findActiveRoomIds(userId);
-				if (ids.size() == 1) roomId = ids.getFirst();
-			}
+			// 여러 방에 들어가 있으면 특정할 수 없으므로 한 곳일 때만 사용한다.
+			var ids = rooms.findPresentRoomIds(userId);
+			if (ids.isEmpty()) ids = rooms.findActiveRoomIds(userId);
+			if (ids.size() == 1) roomId = ids.getFirst();
 		}
 		if (roomId == null || rooms.findMember(roomId, userId).isEmpty()) return null;
 		return rooms.findRoom(roomId).filter(room -> "OPEN".equals(room.status())).orElse(null);

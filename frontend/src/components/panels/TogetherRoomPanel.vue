@@ -1,12 +1,14 @@
 <script setup>
-// 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(카메라·영물·빈 책상)와 오늘 순공
+// 합동 수련방: 공지 바, 수련 중 인원, 정원만큼의 자리(백여우·여우 실루엣·방석)와 오늘 순공
+// 수련 중에도 일시정지 없이 열어 볼 수 있어요.
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
 import { getRoomSnapshot, joinRoom, leaveRoom, quitRoom, transferRoomHost } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
-import { useRoomMediaStore } from '@/stores/roomMedia'
+import { useRoomConnectionsStore } from '@/stores/roomConnections'
 import { useRoomsStore } from '@/stores/rooms'
+import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import RoomInvitePanel from './RoomInvitePanel.vue'
 import RoomActivityPanel from './RoomActivityPanel.vue'
@@ -16,20 +18,23 @@ import RoomSettingsForm from './RoomSettingsForm.vue'
 const props = defineProps(PANEL_PROPS)
 const journal = useJournalStore()
 const rooms = useRoomsStore()
-const media = useRoomMediaStore()
+const connections = useRoomConnectionsStore()
+const training = useTrainingStore()
 const yard = useYardStore()
 
 const HOUR = 3_600_000
-const STATE_ORDER = { studying: 0, away: 1, idle: 2, disconnecting: 3, offline: 4 }
+const STATE_ORDER = { studying: 0, away: 1, idle: 2, disconnecting: 3, online: 4, offline: 5 }
 const STATE_LABELS = {
   studying: '수련 중',
   away: '자리 비움',
   idle: '오늘 아직',
   disconnecting: '연결 끊김',
+  online: '접속 중 · 방 밖',
   offline: '오프라인',
 }
 
 const room = computed(() => rooms.getRoom(props.itemKey))
+const connection = computed(() => connections.statusOf(props.itemKey))
 const notice = computed(() => {
   if (!room.value) return ''
   if (room.value.directoryOnly)
@@ -71,6 +76,7 @@ let tick
 let resync
 onMounted(() => {
   if (!room.value?.directoryOnly) return
+  rooms.currentRoom = room.value.id
   loadSnapshot()
   tick = setInterval(() => {
     now.value = Date.now()
@@ -84,14 +90,14 @@ onScopeDispose(() => {
   clearInterval(resync)
 })
 
-watch([() => media.rosterRevision, () => media.focusRevision], () => {
-  if (room.value?.id === media.roomId) loadSnapshot(true)
+watch([() => connection.value.rosterRevision, () => connection.value.focusRevision], () => {
+  if (room.value?.directoryOnly) loadSnapshot(true)
 })
 
 /**
  * 자리 목록
  * 1. 서버의 순공에 현재 집중 중인 자리만 경과 시간을 더하고 자정에 초기화
- * 2. 수련 중 → 자리 비움 → 오늘 아직 → 연결 끊김 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
+ * 2. 수련 중 → 자리 비움 → 오늘 아직 → 연결 끊김 → 앱만 접속 → 오프라인 순, 같은 상태면 오늘 순공 많은 순
  * 3. 정원까지 남은 자리는 빈 책상으로 채움
  */
 const seats = computed(() => {
@@ -134,6 +140,24 @@ const confirmingQuit = ref(false)
 const exiting = ref(false)
 const exitError = ref('')
 const rejoining = ref(false)
+
+/**
+ * 수련 버튼
+ * 1. 수련 화면 위에서 방을 연 경우 창을 닫고 수련 화면으로 복귀 (타이머는 계속 진행)
+ * 2. 멈춰 둔 수련이 있으면 이어하기, 없으면 폐관 수련·운기 조식 선택으로 이동
+ */
+const trainingAction = computed(() => {
+  if (!training.session) return { label: '수련 시작', panel: 'training' }
+  return training.sceneActive
+    ? { label: '수련 화면으로' }
+    : { label: '수련 이어하기', panel: 'prepare' }
+})
+
+function openTraining() {
+  const { panel } = trainingAction.value
+  if (panel) yard.openPanel(panel)
+  else yard.closePanel()
+}
 
 async function transferHost() {
   if (!nextHost.value || transferring.value) return
@@ -203,13 +227,7 @@ function clock(ms) {
   <div v-else-if="loadError" class="hint" role="alert">
     {{ loadError }}
     <button type="button" class="quiet-button" @click="loadSnapshot()">다시 시도</button>
-    <button
-      type="button"
-      class="quiet-button"
-      @click="yard.openPanel('together', { directory: true })"
-    >
-      문파로
-    </button>
+    <button type="button" class="quiet-button" @click="yard.openPanel('together')">방 목록</button>
   </div>
   <div v-else-if="room" class="room-view">
     <button
@@ -243,7 +261,7 @@ function clock(ms) {
       </p>
     </div>
 
-    <RoomInvitePanel v-if="room.directoryOnly" :room="room" :revision="media.rosterRevision" />
+    <RoomInvitePanel v-if="room.directoryOnly" :room="room" :revision="connection.rosterRevision" />
     <ul class="room-seats" aria-label="수련방 자리">
       <li
         v-for="(seat, index) in seats"
@@ -252,13 +270,7 @@ function clock(ms) {
         :class="[seat ? `state-${seat.state}` : 'state-empty', { 'is-me': seat?.me }]"
         :data-seat="seat?.me ? 'me' : seat ? 'member' : 'empty'"
       >
-        <RoomSeatAvatar
-          :display="seat && seat.state !== 'offline' ? seat.display : 'empty'"
-          :preview="!room.directoryOnly"
-          :look="seat?.look"
-          :stream="seat && media.roomId === room.id ? media.streamFor(seat.id, seat.me) : null"
-          :state="seat?.state ?? 'offline'"
-        />
+        <RoomSeatAvatar :state="seat?.state ?? 'empty'" />
         <template v-if="seat">
           <strong class="room-seat-name"
             >{{ seat.nickname }}<small v-if="seat.me"> (나)</small
@@ -266,8 +278,8 @@ function clock(ms) {
           >
           <span class="room-seat-time">{{ clock(seat.today) }}</span>
           <span class="room-seat-status">{{
-            seat.state === 'disconnecting'
-              ? STATE_LABELS.disconnecting
+            ['disconnecting', 'online'].includes(seat.state)
+              ? STATE_LABELS[seat.state]
               : seat.status
                 ? STATE_LABELS[seat.state] + ' · ' + seat.status
                 : STATE_LABELS[seat.state]
@@ -281,7 +293,7 @@ function clock(ms) {
     <RoomActivityPanel
       v-if="room.directoryOnly"
       :room-id="room.id"
-      :revision="media.rosterRevision"
+      :revision="connection.rosterRevision"
     />
     <RoomSettingsForm
       v-if="room.directoryOnly && room.owned"
@@ -308,20 +320,13 @@ function clock(ms) {
       </button>
       <p v-if="transferError" class="hint" role="alert">{{ transferError }}</p>
     </form>
-    <p
-      v-if="media.roomId === room.id && media.connectionState === 'reconnecting'"
-      class="hint"
-      role="status"
-    >
+    <p v-if="connection.state === 'reconnecting'" class="hint" role="status">
       연결이 끊겼어요. 수련방에 다시 연결하는 중이에요.
     </p>
-    <div
-      v-if="media.roomId === room.id && ['expired', 'replaced'].includes(media.connectionState)"
-      class="schedule-actions"
-    >
+    <div v-if="['expired', 'replaced'].includes(connection.state)" class="schedule-actions">
       <p class="hint" role="status">
         {{
-          media.connectionState === 'replaced'
+          connection.state === 'replaced'
             ? '다른 탭에서 수련방에 연결했어요.'
             : '연결이 종료됐어요. 멤버 자리는 남아 있어요.'
         }}
@@ -330,20 +335,6 @@ function clock(ms) {
         다시 입장
       </button>
     </div>
-    <p v-if="media.roomId === room.id && media.error" class="hint" role="status">
-      {{ media.error }}
-    </p>
-    <!-- 본인 카메라의 분석 상태를 수련방 안내에 표시한다. -->
-    <p
-      v-if="media.roomId === room.id && media.analysis && media.analysis.presence !== 'PRESENT'"
-      class="hint"
-      role="status"
-    >
-      {{ media.analysis.presence === 'UNKNOWN' ? '카메라 분석이 잠시 중단됐어요.' : '카메라에서 상체가 보이지 않아요.' }}
-    </p>
-    <p v-if="media.roomId === room.id && media.analysis?.usingPhone" class="hint" role="status">
-      휴대폰을 사용하는 동작이 감지됐어요.
-    </p>
     <p v-if="exitError" class="hint" role="alert">{{ exitError }}</p>
     <div v-if="confirmingQuit" class="schedule-actions">
       <p class="hint">방을 그만두면 멤버 자리가 비고, 다시 들어오려면 입장 준비부터 해야 해요.</p>
@@ -360,31 +351,23 @@ function clock(ms) {
       </button>
     </div>
     <p v-if="room.directoryOnly" class="hint">
-      창을 닫아도 자리는 유지돼요. 문파로 나가면 접속만 종료되고, 방을 그만두면 멤버에서 빠져요.
+      창을 닫거나 다른 방에 들어가도 이 방에 남아 있어요. 방에서 나가면 접속만 끝나고, 방을 그만두면
+      멤버에서 빠져요.
     </p>
     <footer class="room-footer">
       <p v-if="mine">
         내 자리 <strong>{{ mine.nickname }}</strong>
-        <span>{{
-          media.roomId === room.id && media.localStream ? '카메라 공유 중' : '영물로 앉음'
-        }}</span>
       </p>
       <button
         class="side-text-button"
         type="button"
         data-open="together"
-        :disabled="exiting"
-        @click="exitRoom()"
+        @click="yard.openPanel('together')"
       >
-        ‹ 문파로 나가기
+        ‹ 방 목록
       </button>
-      <button
-        v-if="media.roomId === room.id && media.localStream"
-        class="quiet-button"
-        type="button"
-        @click="rooms.stopSharing"
-      >
-        영상 끄기
+      <button class="quiet-button" type="button" :disabled="exiting" @click="exitRoom()">
+        방에서 나가기
       </button>
       <button
         v-if="room.directoryOnly"
@@ -403,8 +386,8 @@ function clock(ms) {
       >
         내 자리 설정
       </button>
-      <button class="primary" type="button" data-open="prepare" @click="yard.openPanel('prepare')">
-        폐관 수련 시작
+      <button class="primary" type="button" :data-open="trainingAction.panel" @click="openTraining">
+        {{ trainingAction.label }}
       </button>
     </footer>
   </div>

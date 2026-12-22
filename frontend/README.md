@@ -39,7 +39,8 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | --- | --- | --- |
 | 화산 정문 (소셜 로그인) | `/login` | `src/views/LoginView.vue` |
 | 소셜 로그인 콜백 | `/auth/callback/:provider` | `src/views/OAuthCallbackView.vue` |
-| 약관 동의 · 무호 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 약관 동의 · 무호 · 직업 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/occupation` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 기존 회원 직업 입력 | `/account/occupation` | `src/views/SignupOccupationView.vue` |
 | 계정 복구 | `/account/recovery` | `src/views/AccountRecoveryView.vue` |
 | 약관 · 개인정보 | `/policies/terms` · `/policies/privacy` | `src/views/PolicyView.vue` |
 | 화산문파 수련장 (연무장) | `/` | `src/views/YardView.vue` |
@@ -58,7 +59,7 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | 수련록 · 기록 찾기 | `components/panels/RecordsPanel.vue`, `RecordSession.vue` |
 | 수련 상세 (기록 수정, 구간, 이벤트, 타임랩스) | `components/panels/RecordDetailPanel.vue`, `RoundDetail.vue` |
 | 순공 통계 (주간 막대, 월간 잔디, 기간 선택) | `components/panels/StatsPanel.vue` |
-| 문파 (방 목록, 방 만들기, 초대, 영상 공유, 수련방) | `components/panels/Together*.vue` |
+| 문파 (방 목록, 방 만들기, 초대, 참여한 방, 수련방) | `components/panels/Together*.vue` |
 | 설정 (순공 기준, 자리 이탈, 화면, 내 계정·로그아웃) | `components/panels/SettingsPanel.vue` |
 | 출관 확인, 진행 중인 수련 복구 | `components/panels/EndPanel.vue`, `RecoveryPanel.vue` |
 | v0.4 화면 예시 (카메라 판정, 기록 저장, 수련방 연결) | `components/panels/ReferencePanel.vue`, `lib/references.js` |
@@ -73,7 +74,8 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | `stores/journal.js` | 계획, 수련 기록, 시험, 과목·태그, 설정, 수련 현황 계산 |
 | `stores/training.js` | 진행 중인 폐관 수련·운기 조식 (타이머, 일시정지, 목표 달성, 복구, 내공 보상) |
 | `stores/yard.js` | 패널 열기와 이전 화면 복귀, 현황판, 일정·통계·수련록 보기 상태 |
-| `stores/rooms.js` | 문파 수련방, 초대 코드, 영상 공유 |
+| `stores/rooms.js` | 문파 수련방, 초대 코드, 입장한 방 |
+| `stores/roomConnections.js` | 입장한 방마다 유지하는 실시간 연결과 재접속 |
 
 ## 폴더
 

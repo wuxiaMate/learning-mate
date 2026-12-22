@@ -24,7 +24,6 @@ public final class RuleBasedCurriculum {
 	 * 3. 제목은 "시험 이름 (과목:) 할 일", 계획 제목 최대 길이로 자름
 	 */
 	public static List<Item> build(CurriculumContext context) {
-		if (context.studyMode() != null) return informationPlan(context);
 		var topics = context.profile().fallback();
 		List<Subject> subjects = context.subjects();
 		var items = new ArrayList<Item>();
@@ -40,46 +39,7 @@ public final class RuleBasedCurriculum {
 				title = context.display() + " " + subject.name() + ": " + topic.get(1);
 				detail = String.join(", ", subject.topics());
 			}
-			items.add(new Item(slot.date(), slot.weekday(), slot.time(), slot.end(), slot.minutes(), tag,
-					truncate(title, InputLimits.PLAN_TITLE_MAX), detail));
-		}
-		return items;
-	}
-
-	private static List<Item> informationPlan(CurriculumContext context) {
-		var items = new ArrayList<Item>();
-		boolean mock = "모의고사".equals(context.studyMode());
-		boolean written = "필기".equals(context.stageLabel());
-		var subjects = new ArrayList<>(context.subjects());
-		subjects.sort(java.util.Comparator.comparing(subject -> !context.request().contains(subject.name().split(" ")[0])));
-		for (Slot slot : context.slots()) {
-			int index = items.size();
-			int minutes = slot.minutes();
-			String scope = context.display();
-			if (!subjects.isEmpty()) {
-				Subject subject = subjects.get(index % subjects.size());
-				var topics = subject.topics();
-				scope = subject.name();
-				if (!topics.isEmpty()) scope += " · " + topics.get(index / subjects.size() % topics.size());
-			}
-			String title;
-			String detail;
-			if (mock) {
-				int solve = Math.min(written ? 120 : 150, minutes * 3 / 4);
-				int count = written ? solve * 2 / 3 : solve / 10;
-				int grade = (minutes - solve) / 3;
-				title = (solve == (written ? 120 : 150) ? context.display() + " 전 범위" : scope)
-						+ " 모의고사 " + count + "문항";
-				detail = "%d분 제한 풀이 → %d분 채점 및 정답률 기록 → %d분 틀리거나 헷갈린 문제를 다시 풀고 근거를 한 줄씩 쓰기."
-						.formatted(solve, grade, minutes - solve - grade);
-			} else {
-				int count = slot.hours() * (written ? 5 : 2);
-				title = scope + " 개념 정리와 " + (written ? "객관식 " : "필답형 ") + count + "문항";
-				detail = "%d분 핵심 개념 %d개 정리 → %d분 예제 풀이 → %d분 교재를 덮고 개념을 설명한 뒤 오답을 다시 풀기."
-						.formatted(minutes / 3, slot.hours() * 2, minutes / 2, minutes / 6);
-			}
-			items.add(new Item(slot.date(), slot.weekday(), slot.time(), slot.end(), minutes, mock ? "모의" : "개념",
-					truncate(title, InputLimits.PLAN_TITLE_MAX), detail));
+			items.add(Item.simple(slot, tag, truncate(title, InputLimits.PLAN_TITLE_MAX), detail));
 		}
 		return items;
 	}

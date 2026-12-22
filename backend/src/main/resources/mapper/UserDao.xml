@@ -5,6 +5,7 @@
 		<id column="id" property="id"/>
 		<result column="nickname" property="nickname"/>
 		<result column="sect_code" property="sect"/>
+		<result column="occupation" property="occupation"/>
 		<result column="role" property="role"/>
 		<result column="status" property="status"/>
 		<result column="withdrawn_at" property="withdrawnAt"/>
@@ -13,8 +14,14 @@
 	</resultMap>
 
 	<sql id="columns">
-		id, nickname, sect_code, role, status, withdrawn_at, created_at, updated_at
+		id, nickname, sect_code, occupation, role, status, withdrawn_at, created_at, updated_at
 	</sql>
+
+	<select id="findExpired" resultMap="user">
+		SELECT <include refid="columns"/> FROM users
+		WHERE status = 'WITHDRAWN' AND withdrawn_at &lt;= #{cutoff} AND id &gt; #{after}
+		ORDER BY id LIMIT 100
+	</select>
 
 	<select id="findById" resultMap="user">
 		SELECT <include refid="columns"/>
@@ -61,6 +68,12 @@
 		WHERE id = #{user.id}
 	</update>
 
+	<update id="updateOccupation">
+		UPDATE users
+		SET occupation = #{user.occupation}, updated_at = #{now}
+		WHERE id = #{user.id}
+	</update>
+
 	<update id="updateStatus">
 		UPDATE users
 		SET status = #{user.status}, withdrawn_at = #{user.withdrawnAt,jdbcType=TIMESTAMP}, updated_at = #{now}
@@ -78,7 +91,7 @@
 	<insert id="insert" parameterType="com.wuxiamate.user.dto.User">
 		INSERT INTO users (<include refid="columns"/>)
 		VALUES (
-			#{id}, #{nickname}, #{sect}, #{role}, #{status}, #{withdrawnAt,jdbcType=TIMESTAMP},
+			#{id}, #{nickname}, #{sect}, #{occupation}, #{role}, #{status}, #{withdrawnAt,jdbcType=TIMESTAMP},
 			#{createdAt}, #{updatedAt}
 		)
 	</insert>

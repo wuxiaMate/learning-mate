@@ -45,6 +45,8 @@ import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.subject.service.SubjectService;
 import com.wuxiamate.user.dao.UserDao;
 
+import com.wuxiamate.studyagent.service.StudyProgress;
+
 import lombok.RequiredArgsConstructor;
 
 /** 사용자 단위 잠금으로 일정 겹침과 반복 계획의 일관성 보장 */
@@ -58,6 +60,7 @@ public class PlanServiceImpl implements PlanService {
 	private static final Instant MYSQL_MIN = Instant.parse("1000-01-01T00:00:00Z");
 	private static final Instant MYSQL_END = Instant.parse("+10000-01-01T00:00:00Z");
 	private final PlanDao planDao;
+	private final StudyProgress studyProgress;
 	private final PlanScheduleDao scheduleDao;
 	private final PlanSeriesDao seriesDao;
 	private final UserDao userDao;
@@ -143,6 +146,7 @@ public class PlanServiceImpl implements PlanService {
 		var plan = schedule(UuidV7.next(), null, body.date(), template);
 		checkOverlap(userId, plan);
 		planDao.insertAll(userId, List.of(plan), appTime.now());
+		if (body.study() != null) studyProgress.attach(plan.id(), body.study());
 		return get(userId, plan.id());
 	}
 
@@ -161,6 +165,12 @@ public class PlanServiceImpl implements PlanService {
 		var plan = schedule(id, current.seriesId(), body.date(), template);
 		checkOverlap(userId, plan);
 		requireChanged(planDao.update(userId, plan, current.version(), current.seriesId() != null, appTime.now()));
+		if (!current.title().equals(template.title()) || !current.startsAt().equals(plan.startsAt())
+				|| !current.endsAt().equals(plan.endsAt()) || current.targetMinutes() != template.targetMinutes()
+				|| !Objects.equals(current.subjectId(), template.subjectId()) || !Objects.equals(current.examId(), template.examId())
+				|| current.colorKey() != template.colorKey()) {
+			studyProgress.snapshot(id, "EDIT");
+		}
 		return get(userId, id);
 	}
 

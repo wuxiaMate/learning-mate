@@ -1,12 +1,13 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { useRoomMediaStore } from '@/stores/roomMedia'
-import { ROOM_CATEGORY_LABELS } from '@/api/rooms'
+import { ROOM_CATEGORY_LABELS, joinRoom, listRooms } from '@/api/rooms'
+import { useRoomConnectionsStore } from '@/stores/roomConnections'
 
 /**
  * 문파 합동 수련방 (그룹 스터디)
  * - 방 이름·비밀번호(선택)·카테고리·하루 목표·최대 30명·소개·공지·닉네임 규칙
- * - 입장 시 방 안 닉네임·상태 메시지·자리 모습(카메라 또는 영물) 설정
+ * - 입장 시 방 안 닉네임·상태 메시지 설정, 자리에는 백여우 표시
+ * - 여러 방에 동시에 입장할 수 있고 입장한 방마다 실시간 연결을 유지
  * - 서버 수련방과 기존 화면 예시를 구분하고 멤버별 순공 조회 시각을 보관
  */
 export const ROOM_CAPACITY_MAX = 30
@@ -20,18 +21,11 @@ export const COMMON_NICKNAME_RULES = [
   '같은 방 멤버와 겹치는 이름은 쓸 수 없음',
 ]
 
-// 영물 모습 (자리에서 카메라 대신 보이는 모습)
-export const PET_LOOKS = [
-  { id: 'white', name: '백호' },
-  { id: 'gold', name: '금호' },
-  { id: 'ink', name: '묵호' },
-]
-
 const HOUR = 3_600_000
 const MINUTE = 60_000
 
-function member(nickname, status, display, state, today, extra = {}) {
-  return { nickname, status, display, state, today, look: 'white', ...extra }
+function member(nickname, status, state, today, extra = {}) {
+  return { nickname, status, state, today, ...extra }
 }
 
 /**
@@ -49,37 +43,22 @@ function starterRooms() {
       capacity: 18,
       password: '',
       owner: '매화검수',
-      description:
-        '12월 13일 정보처리기사 실기 전까지 하루 6시간 순공을 함께 채우는 방이에요. 카메라가 부담되면 영물로 앉아도 괜찮아요.',
+      description: '12월 13일 정보처리기사 실기 전까지 하루 6시간 순공을 함께 채우는 방이에요.',
       nicknameRule: '닉네임 뒤에 목표 과목을 붙여 주세요. 예) 청연_SQL',
       members: [
-        member(
-          '매화검수',
-          '기출 2020~2023 회독 중',
-          'camera',
-          'studying',
-          6 * HOUR + 12 * MINUTE + 39_000,
-          { owner: true },
-        ),
-        member(
-          '검은고양이_SQL',
-          'SQL 활용 끝내기',
-          'pet',
-          'studying',
-          4 * HOUR + 50 * MINUTE + 39_000,
-          { look: 'ink' },
-        ),
-        member('합격햄찌_보안', '보안 파트 암기', 'camera', 'away', HOUR + 54 * MINUTE + 9_000),
-        member('운해_알고', '점심 먹고 올게요', 'pet', 'away', HOUR + 53 * MINUTE + 22_000, {
-          look: 'gold',
+        member('매화검수', '기출 2020~2023 회독 중', 'studying', 6 * HOUR + 12 * MINUTE + 39_000, {
+          owner: true,
         }),
-        member('탈주닌자_네트', '', 'camera', 'away', HOUR + 16 * MINUTE + 3_000),
-        member('라떼1호_SW', '오늘은 5시간만', 'pet', 'studying', HOUR + 14 * MINUTE + 33_000),
-        member('모랑_DB', '정규화 다시 보기', 'camera', 'studying', 55 * MINUTE + 37_000),
-        member('개미는오늘도_OS', '', 'camera', 'studying', 6 * MINUTE + 9_000),
-        member('우아라이언_C', '', 'camera', 'offline', 0),
-        member('좋은하루_자바', '', 'pet', 'offline', 0, { look: 'gold' }),
-        member('돌격원숭이_파이썬', '', 'camera', 'offline', 0),
+        member('검은고양이_SQL', 'SQL 활용 끝내기', 'studying', 4 * HOUR + 50 * MINUTE + 39_000),
+        member('합격햄찌_보안', '보안 파트 암기', 'away', HOUR + 54 * MINUTE + 9_000),
+        member('운해_알고', '점심 먹고 올게요', 'away', HOUR + 53 * MINUTE + 22_000),
+        member('탈주닌자_네트', '', 'away', HOUR + 16 * MINUTE + 3_000),
+        member('라떼1호_SW', '오늘은 5시간만', 'studying', HOUR + 14 * MINUTE + 33_000),
+        member('모랑_DB', '정규화 다시 보기', 'studying', 55 * MINUTE + 37_000),
+        member('개미는오늘도_OS', '', 'studying', 6 * MINUTE + 9_000),
+        member('우아라이언_C', '', 'offline', 0),
+        member('좋은하루_자바', '', 'offline', 0),
+        member('돌격원숭이_파이썬', '', 'offline', 0),
       ],
       notices: [
         {
@@ -192,10 +171,9 @@ function fillMembers(room) {
     return member(
       FILLER_NAMES[index % FILLER_NAMES.length] + (index >= FILLER_NAMES.length ? index : ''),
       '',
-      index % 2 ? 'pet' : 'camera',
       state,
       Math.round(today / 1000) * 1000,
-      { look: PET_LOOKS[index % PET_LOOKS.length].id, owner: index === 0 },
+      { owner: index === 0 },
     )
   })
   room.notices ??= []
@@ -203,9 +181,12 @@ function fillMembers(room) {
 
 export const useRoomsStore = defineStore('rooms', () => {
   const rooms = reactive(starterRooms())
-  const media = useRoomMediaStore()
-  const joinedRoom = ref(null)
-  const me = reactive({ nickname: '', status: '', display: 'pet', look: 'white' })
+  const connections = useRoomConnectionsStore()
+  // 마지막으로 본 방 (소백 안내와 수련 중 방 보기에서 사용)
+  const currentRoom = ref(null)
+  // 문파 목록에서 마지막으로 고른 탭: 'find'(방 찾기) | 'joined'(참여한 방)
+  const directoryTab = ref('find')
+  const me = reactive({ nickname: '', status: '' })
 
   function getRoom(id) {
     const room = rooms.find((item) => item.id === id)
@@ -249,10 +230,7 @@ export const useRoomsStore = defineStore('rooms', () => {
       id: participant.id,
       nickname: participant.nickname,
       status: participant.statusMessage ?? '',
-      display: result.displayMode.toLowerCase(),
-      look: participant.petLook.toLowerCase(),
       owner: room.owned,
-      cameraAgreed: result.displayMode === 'CAMERA',
       version: participant.version,
       me: true,
       today: 0,
@@ -260,18 +238,29 @@ export const useRoomsStore = defineStore('rooms', () => {
     }
     room.members = [...room.members.filter((item) => !item.me), seat]
     room.participationId = result.participationId
-    joinedRoom.value = room.id
-    media.connect({
-      roomId: room.id,
-      participationId: result.participationId,
-      videoAgreed: seat.cameraAgreed,
-    })
+    connections.connect({ roomId: room.id, participationId: result.participationId })
     return room
+  }
+
+  /**
+   * 입장해 있던 방 연결 복구
+   * 1. 서버에 입장 상태로 남은 방 조회 (새로고침, 다른 탭에서 돌아온 경우)
+   * 2. 연결이 없는 방만 이어서 연결, 실패한 방은 방을 열 때 다시 입장
+   */
+  async function restoreEntries() {
+    const { rooms: joined, activeRoomIds } = await listRooms({ joined: true })
+    const waiting = joined.filter(
+      ({ id }) =>
+        activeRoomIds.includes(id) && ['idle', 'replaced'].includes(connections.statusOf(id).state),
+    )
+    await Promise.allSettled(
+      waiting.map(async ({ id }) => acceptParticipation(await joinRoom(id, {}))),
+    )
+    currentRoom.value ??= waiting[0]?.id ?? null
   }
 
   function applySnapshot(snapshot) {
     const room = rememberDirectoryRoom(snapshot.room)
-    const myConsent = myProfile(room)?.cameraAgreed === true
     Object.assign(room, {
       name: snapshot.room.name,
       category: ROOM_CATEGORY_LABELS[snapshot.room.category],
@@ -295,49 +284,34 @@ export const useRoomsStore = defineStore('rooms', () => {
         status: seat.statusMessage ?? '',
         owner: seat.host,
         me: seat.me,
-        display: seat.me && !myConsent ? 'pet' : seat.displayMode.toLowerCase(),
-        look: seat.petLook.toLowerCase(),
         today: seat.todaySeconds * 1000,
         state: seat.state.toLowerCase(),
         version: seat.version,
-        cameraAgreed: seat.me && myConsent,
       })),
     })
   }
 
-  /**
-   * 방 나가기
-   * 1. 들어가 있던 방의 내 자리를 오프라인으로 변경 (멤버 자격은 유지)
-   * 2. 입장 상태 비움
-   */
-  function stopSharing() {
-    const seat = myProfile(getRoom(joinedRoom.value))
-    if (seat) {
-      seat.cameraAgreed = false
-      seat.display = 'pet'
+  /** 입장한 모든 방의 연결을 끊고 내 자리를 오프라인으로 바꿔요. (멤버 자격은 유지) */
+  function leaveAll() {
+    connections.disconnectAll()
+    for (const room of rooms) {
+      const seat = myProfile(room)
+      if (seat) seat.state = 'offline'
     }
-    media.stopCamera()
-  }
-
-  function leave() {
-    media.disconnect()
-    const seat = myProfile(rooms.find((item) => item.id === joinedRoom.value))
-    if (seat) {
-      seat.state = 'offline'
-      seat.cameraAgreed = false
-    }
-    joinedRoom.value = null
+    currentRoom.value = null
+    directoryTab.value = 'find'
   }
 
   function clearWithdrawnAccount() {
-    leave()
+    leaveAll()
     rooms.splice(0, rooms.length, ...starterRooms())
-    Object.assign(me, { nickname: '', status: '', display: 'pet', look: 'white' })
+    Object.assign(me, { nickname: '', status: '' })
   }
 
   function finishExit(roomId, quit) {
     const room = getRoom(roomId)
-    if (joinedRoom.value === roomId) leave()
+    connections.disconnect(roomId)
+    if (currentRoom.value === roomId) currentRoom.value = null
     if (!room) return
     room.participationId = null
     if (quit) {
@@ -379,7 +353,7 @@ export const useRoomsStore = defineStore('rooms', () => {
 
   /**
    * 입장 (또는 내 자리 설정 저장)
-   * 1. 내 닉네임·상태 메시지·자리 모습 저장
+   * 1. 내 닉네임·상태 메시지 저장
    * 2. 방에 내 자리가 없으면 맨 앞에 추가, 있으면 갱신
    */
   function enter(room, profile) {
@@ -388,9 +362,6 @@ export const useRoomsStore = defineStore('rooms', () => {
     const values = {
       nickname: profile.nickname,
       status: profile.status,
-      display: profile.display,
-      look: profile.look,
-      cameraAgreed: profile.display === 'camera' && profile.cameraAgreed === true,
     }
     if (seat) Object.assign(seat, values, { state: 'studying' })
     else {
@@ -402,7 +373,6 @@ export const useRoomsStore = defineStore('rooms', () => {
         today: 0,
       })
     }
-    joinedRoom.value = room.id
   }
 
   function myProfile(room) {
@@ -419,17 +389,18 @@ export const useRoomsStore = defineStore('rooms', () => {
 
   return {
     rooms,
-    joinedRoom,
+    currentRoom,
+    directoryTab,
     me,
     getRoom,
     rememberDirectoryRoom,
     rememberEntry,
     acceptParticipation,
+    restoreEntries,
     applySnapshot,
-    leave,
+    leaveAll,
     clearWithdrawnAccount,
     finishExit,
-    stopSharing,
     memberCount,
     studyingCount,
     joinError,

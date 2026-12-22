@@ -2,6 +2,8 @@ package com.wuxiamate.plan.dto.request;
 
 import java.time.LocalDate;
 
+import com.wuxiamate.studyagent.service.StudyProgress.Origin;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -10,5 +12,5 @@ import jakarta.validation.constraints.PositiveOrZero;
 public record PlanSaveRequest(
 		@NotNull LocalDate date,
 		@NotNull @Valid PlanDetailsRequest details,
-		@PositiveOrZero Integer version) {
+		@PositiveOrZero Integer version, @Valid Origin study) {
 }

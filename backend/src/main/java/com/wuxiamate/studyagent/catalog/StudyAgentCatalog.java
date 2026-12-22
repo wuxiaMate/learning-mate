@@ -64,9 +64,20 @@ public class StudyAgentCatalog {
 			List<Subject> subjects) {
 	}
 
-	/** 과목(또는 실기 영역) code와 주요 항목 */
+	/**
+	 * 과목(또는 실기 영역) code와 주요 항목
+	 * - shortName: 일정표에 쓰는 짧은 이름
+	 * - lectureName: 강의 검색에 쓸 이름 (과목 이름과 다를 때만, 없으면 null)
+	 * - concepts: 항목마다 대표 개념 (안내 문구 작성용)
+	 */
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Subject(String code, String name, List<String> topics) {
+	public record Subject(String code, String name, String shortName, String lectureName, List<String> topics,
+			Map<String, List<String>> concepts) {
+
+		/** 1. 강의 검색과 제목 확인에 쓰는 이름 */
+		public String searchName() {
+			return lectureName == null ? name : lectureName;
+		}
 	}
 
 	/** 공식 안내 링크 */
@@ -91,7 +102,7 @@ public class StudyAgentCatalog {
 
 	/**
 	 * 1. 종목 목록·시험 지식·학습 방식 JSON을 읽음
-	 * 2. 코드 중복, 지식이 가리키는 학습 방식 누락, 출제기준 판 없음·기간 겹침, 대체 주제 태그 오류면
+	 * 2. 코드 중복, 지식이 가리키는 학습 방식 누락, 출제기준 판 없음·기간 겹침, 대체 주제 태그·항목별 개념 오류면
 	 *    IllegalArgumentException으로 초기화 중단
 	 */
 	@Autowired
@@ -120,8 +131,12 @@ public class StudyAgentCatalog {
 				Assert.isTrue(!edition.effectiveTo().isBefore(edition.effectiveFrom()), "적용 기간 오류: " + edition.label());
 				Assert.isTrue(index == 0 || editions.get(index - 1).effectiveTo().isBefore(edition.effectiveFrom()),
 						"적용 기간 겹침: " + edition.label());
-				edition.stages().forEach(stage -> Assert.isTrue(profiles.containsKey(stage.profile()),
-						"학습 방식 누락: " + stage.profile()));
+				for (var stage : edition.stages()) {
+					Assert.isTrue(profiles.containsKey(stage.profile()), "학습 방식 누락: " + stage.profile());
+					stage.subjects().forEach(subject -> Assert.isTrue(subject.shortName() != null
+							&& subject.concepts() != null && subject.concepts().keySet().containsAll(subject.topics()),
+							"과목 짧은 이름 또는 항목별 개념 누락: " + subject.code()));
+				}
 			}
 			knowledgeByCode.put(knowledge.code(), knowledge);
 		}

@@ -1,28 +1,30 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from 'vue'
+import { loadDraft, useCurriculumDraft } from '@/composables/useCurriculumDraft'
 import { useInformationExam } from '@/composables/useInformationExam'
+import CurriculumPreview from './CurriculumPreview.vue'
+import StudyProgress from './StudyProgress.vue'
 import { errorCode, errorMessage } from '@/api/errors'
-import { savePlan } from '@/api/plans'
 import { createStudyCurriculum, searchStudyTargets } from '@/api/studyAgent'
-import { WEEKDAYS, dayFormatter, localDate, shiftDate } from '@/lib/dates'
+import { WEEKDAYS, localDate, shiftDate } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
 import {
   AGENT_FIELDS,
   AGENT_HOURS,
-  AGENT_JOBS,
-  AGENT_PLAN_COLOR,
   AGENT_PROGRESS,
   AGENT_REQUEST_MAX,
   agentMaterials,
   buildCurriculum,
   slotKey,
 } from '@/lib/studyAgent'
+import { useAuthStore } from '@/stores/auth'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
 defineProps(PANEL_PROPS)
+const auth = useAuthStore()
 const journal = useJournalStore()
 const yard = useYardStore()
 const exams = useExamStore()
@@ -35,15 +37,25 @@ const STEP_TITLES = [
   '이번 주 수련 커리큘럼',
 ]
 const today = journal.focusToday()
+const panel = ref(null)
+let registration = null
 const registering = ref(false)
+const savingProgress = ref(false)
 const step = ref(0)
 const notice = ref('')
+watch(
+  step,
+  () => {
+    const content = panel.value?.closest('.panel-content')
+    if (content) content.scrollTop = 0
+  },
+  { flush: 'post' },
+)
 const answers = reactive({
   field: '',
   target: '',
   targetCode: null,
   stage: null,
-  job: '',
   request: '',
   startDate: shiftDate(journal.focusToday(), 1),
 })
@@ -71,28 +83,30 @@ const targetLabel = computed(() =>
       : '시험 종류',
 )
 const eligibleSlots = computed(() => {
-  if (!savedExam.value || !answers.startDate) return slots.value
+  if (!information.value || !examDate.value || !answers.startDate) return slots.value
   const first = (localDate(answers.startDate).getDay() + 6) % 7
   return new Set(
     [...slots.value].filter(
       (key) =>
-        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) <
-        savedExam.value.examDate,
+        shiftDate(answers.startDate, (Number(key.split('-')[0]) - first + 7) % 7) < examDate.value,
     ),
   )
 })
+const missingAnswer = computed(() => {
+  if (!answers.target.trim()) return targetLabel.value + '을 입력해 주세요.'
+  if (stages.value.length > 1 && !answers.stage) return '시험 단계를 선택해 주세요.'
+  if (information.value && !studyMode.value) return '개념 또는 모의고사를 선택해 주세요.'
+  if (information.value && manual.value && !examDate.value)
+    return '응시일을 입력하거나 날짜 미정을 선택해 주세요.'
+  if (information.value && examDate.value && examDate.value <= today)
+    return '오늘 이후의 응시일을 선택해 주세요.'
+  return ''
+})
 const canNext = computed(() => {
-  if (registering.value) return false
+  if (registering.value || savingProgress.value) return false
   if (step.value === 0) return Boolean(answers.field)
-  if (step.value === 1) {
-    return Boolean(
-      answers.target.trim() &&
-      answers.job &&
-      (stages.value.length < 2 || answers.stage) &&
-      (!information.value ||
-        (studyMode.value && (examDate.value ? examDate.value > today : !manual.value))),
-    )
-  }
+  if (step.value === 1) return !missingAnswer.value
+  if (information.value && examDate.value && !savedExam.value) return false
   return (
     eligibleSlots.value.size > 0 &&
     answers.startDate >= today &&
@@ -104,6 +118,7 @@ const slotDays = computed(() => new Set([...slots.value].map((key) => key.split(
 onMounted(() => {
   void exams.refresh()
   void subjects.refresh()
+  void restoreDraft()
 })
 
 function chooseDate(date, direct = false) {
@@ -253,13 +268,23 @@ onBeforeUnmount(stopPaint)
 
 const generating = ref(false)
 const progress = ref(0)
+const progressLabels = computed(() =>
+  information.value ? ['시간표 확인', '강의 찾기', '할 일 정리하기'] : AGENT_PROGRESS,
+)
 const result = ref(null)
-const applying = ref(false)
-const applied = ref(false)
+const draft = useCurriculumDraft()
+const preview = ref(null)
+const confirming = ref('')
+const savedCount = ref(0)
+// 계획을 고치면 이전 안내는 더 이상 맞지 않는다.
+watch(
+  () => draft.state.requestId,
+  () => (notice.value = ''),
+)
 let progressTimer = null
 let generateController = null
 
-const curriculum = computed(() => result.value?.items ?? [])
+const roadmap = computed(() => result.value?.roadmap)
 const materials = computed(() => result.value?.materials ?? [])
 const stageLabel = computed(
   () => stages.value.find((item) => item.seq === answers.stage)?.label ?? '',
@@ -292,23 +317,41 @@ const insightText = computed(() =>
   [examText.value, diagnosisText.value].filter(Boolean).join(' · '),
 )
 
-async function nextStep() {
+function nextStep() {
   if (!canNext.value) return
   notice.value = ''
-  if (step.value === 1 && information.value) {
-    registering.value = true
-    try {
-      await register()
-    } catch (cause) {
+  step.value += 1
+  if (step.value === 2 && information.value) void registerExam()
+  if (step.value === 3) void generate()
+}
+
+// 시간표는 바로 열고, 시험 연결이 끝날 때까지 생성만 보류한다.
+async function registerExam() {
+  if (registering.value) return
+  const controller = new AbortController()
+  registration = controller
+  registering.value = true
+  notice.value = ''
+  try {
+    await register(controller.signal)
+  } catch (cause) {
+    if (!controller.signal.aborted) {
       notice.value = errorMessage(cause, '시험을 등록하지 못했어요. 다시 시도해 주세요.')
-      return
-    } finally {
+    }
+  } finally {
+    if (registration === controller) {
+      registration = null
       registering.value = false
     }
   }
-  step.value += 1
-  if (step.value === 3) void generate()
 }
+
+function cancelRegistration() {
+  registration?.abort()
+  registration = null
+  registering.value = false
+}
+onBeforeUnmount(cancelRegistration)
 
 /**
  * 커리큘럼 생성 요청
@@ -322,12 +365,14 @@ async function generate() {
   generateController = controller
   result.value = null
   notice.value = ''
-  applied.value = false
+  confirming.value = ''
+  savedCount.value = 0
+  draft.close()
   generating.value = true
   progress.value = 0
   window.clearInterval(progressTimer)
   progressTimer = window.setInterval(() => {
-    progress.value = Math.min(progress.value + 1, AGENT_PROGRESS.length - 1)
+    progress.value = Math.min(progress.value + 1, progressLabels.value.length - 1)
   }, 3000)
   const target = answers.target.trim()
   try {
@@ -339,16 +384,19 @@ async function generate() {
         stage: answers.stage,
         studyMode: studyMode.value || null,
         examId: savedExam.value?.id ?? null,
-        job: answers.job,
         request: answers.request.trim(),
         startDate: answers.startDate,
         slots: [...eligibleSlots.value],
       },
       controller.signal,
     )
-    if (generateController === controller) result.value = found
+    if (generateController === controller) showResult(found)
   } catch (cause) {
     if (controller.signal.aborted) return
+    if (errorCode(cause) === 'STUDY_SLOTS_PASSED') {
+      notice.value = errorMessage(cause)
+      return
+    }
     if (information.value && errorCode(cause) === 'VALIDATION_FAILED') {
       notice.value = '시험일과 시작일을 다시 확인해 주세요.'
       return
@@ -359,7 +407,11 @@ async function generate() {
       slots: eligibleSlots.value,
       studyMode: studyMode.value,
     })
-    result.value = {
+    if (!items.length) {
+      notice.value = '고른 시간에 넣을 계획이 없어요. 이전 두루마리에서 시간을 다시 골라 주세요.'
+      return
+    }
+    showResult({
       source: 'RULE',
       grounded: false,
       exam: savedExam.value && { ...savedExam.value, date: savedExam.value.examDate },
@@ -369,7 +421,7 @@ async function generate() {
         errorCode(cause) === 'STUDY_AGENT_LIMIT'
           ? errorMessage(cause)
           : '에이전트에 연결하지 못해 기본 커리큘럼으로 짰어요.',
-    }
+    })
   } finally {
     if (generateController === controller) {
       generating.value = false
@@ -383,8 +435,54 @@ onBeforeUnmount(() => {
   window.clearInterval(progressTimer)
 })
 
-function dayText(item) {
-  return `${dayFormatter.format(localDate(item.date))} (${WEEKDAYS[item.weekday]})`
+/**
+ * 생성 결과를 고칠 수 있는 미리보기로 열기
+ * 1. 서버가 진도를 계산한 정보처리기사만 강의·시간 배분을 다시 계산할 수 있음
+ * 2. 시험은 단계 계산에 쓴 내 시험, 과목은 시험과 이름이 같은 과목이 있을 때만 연결
+ * 3. 창을 닫았다 열어도 이어지도록 입력값과 함께 임시 보관
+ */
+function showResult(found) {
+  result.value = found
+  const name = answers.target.trim()
+  const examDay = found.exam?.date
+  draft.open(found, {
+    startDate: answers.startDate,
+    lastDate: information.value && examDay ? shiftDate(examDay, -1) : '',
+    stage: found.roadmap ? answers.stage : null,
+    studyMode: found.roadmap ? studyMode.value : null,
+    examId: found.exam?.id ?? null,
+    subjectName: subjects.items.some((item) => item.name === name) ? name : null,
+  })
+  draft.keep(auth.user?.id, {
+    answers: { ...answers },
+    chosen: toRaw(chosen.value),
+    slots: [...slots.value],
+    studyMode: studyMode.value,
+    examDate: examDate.value,
+    manual: manual.value,
+    savedExam: toRaw(savedExam.value),
+    result: found,
+  })
+}
+
+/** 1. 같은 탭에 보관한 커리큘럼이 있으면 입력값과 고친 내용까지 이어서 열기 */
+async function restoreDraft() {
+  const saved = loadDraft(auth.user?.id, today)
+  if (!saved) return
+  const { page } = saved
+  chosen.value = page.chosen
+  Object.assign(answers, page.answers)
+  // 시험이 바뀌면 시험일과 공부방법을 비우는 감시가 끝난 뒤에 되돌린다.
+  await nextTick()
+  slots.value = new Set(page.slots)
+  studyMode.value = page.studyMode
+  examDate.value = page.examDate
+  manual.value = page.manual
+  savedExam.value = page.savedExam
+  result.value = page.result
+  draft.restore(saved.state)
+  draft.keep(saved.owner, page)
+  step.value = 3
 }
 
 // ------------------------------------------------------------
@@ -392,67 +490,57 @@ function dayText(item) {
 // ------------------------------------------------------------
 
 /**
- * 담을 계획에 연결할 시험과 과목 찾기
- * 1. 서버가 단계 계산에 쓴 내 시험이 있으면 그 시험
- * 2. 시험 이름과 같은 이름의 과목이 있을 때만 과목 연결 (새 과목은 만들지 않음)
+ * 완료 누르기
+ * 1. 고치는 중이면 먼저 적용하거나 취소하도록 안내
+ * 2. 겹치는 계획이 남아 있으면 담지 않고 첫 번째 겹친 계획을 열어 안내
+ * 3. 없으면 담을지 확인
  */
-function planLinks() {
-  const examId = result.value?.exam?.id
-  const name = answers.target.trim()
-  const subject = subjects.items.find((item) => item.name === name)
-  return { ...(examId ? { examId } : {}), ...(subject ? { subjectId: subject.id } : {}) }
+function askSave() {
+  notice.value = ''
+  if (preview.value?.editing) {
+    notice.value = '고치던 계획을 먼저 적용하거나 취소해 주세요.'
+    return
+  }
+  if (draft.conflicted.length) {
+    showConflict()
+    return
+  }
+  confirming.value = 'save'
 }
 
-/**
- * 커리큘럼을 수련 일정에 담기
- * 1. 항목마다 기존 계획 등록 API를 차례로 호출
- * 2. 다른 계획과 겹치면(409 PLAN_OVERLAP) 건너뛴 칸으로 모으고 계속 진행
- * 3. 그 밖의 오류면 중단하고 그때까지 담은 수와 오류 안내
- * 4. 수련 일정을 시작일이 있는 주로 맞추고 결과 안내
- */
-async function apply() {
-  if (applying.value || applied.value || !curriculum.value.length) return
-  applying.value = true
+function showConflict() {
+  notice.value = `${draft.conflicted.length}개 계획이 다른 일정과 겹쳐 아직 담지 않았어요. 시간을 바꾸거나 빼 주세요.`
+  void preview.value?.selectPlan(draft.conflicted[0])
+}
+
+/** 1. 모든 계획을 한 번에 저장, 실패하면 하나도 담지 않고 이유 안내 */
+async function complete() {
+  if (draft.busy) return
   notice.value = ''
-  const links = planLinks()
-  let created = 0
-  const skipped = []
-  let failure = ''
-  for (const item of curriculum.value) {
-    try {
-      await savePlan(null, {
-        date: item.date,
-        details: {
-          title: item.title,
-          colorKey: AGENT_PLAN_COLOR,
-          startTime: item.time,
-          endTime: item.end,
-          targetMinutes: item.minutes,
-          ...links,
-        },
-      })
-      created += 1
-    } catch (cause) {
-      if (errorCode(cause) === 'PLAN_OVERLAP') {
-        skipped.push(item)
-        continue
-      }
-      failure = errorMessage(cause, '계획을 담지 못했어요.')
-      break
-    }
+  const firstDate = draft.plans[0].date
+  try {
+    savedCount.value = await draft.save()
+    yard.schedule.selectedDate = firstDate
+    notice.value = `${savedCount.value}개 계획을 수련 일정에 담았어요.`
+  } catch (cause) {
+    if (errorCode(cause) === 'PLAN_OVERLAP' && draft.conflicted.length) showConflict()
+    else notice.value = errorMessage(cause, '계획을 담지 못했어요. 다시 완료를 눌러 주세요.')
+  } finally {
+    confirming.value = ''
   }
-  applying.value = false
-  applied.value = !failure
-  yard.schedule.selectedDate = answers.startDate
-  const skippedText = skipped.length
-    ? ` ${skipped.length}개는 다른 계획과 겹쳐 건너뛰었어요 (${skipped.map(dayText).join(', ')}).`
-    : ''
-  notice.value = failure
-    ? `${created}개를 담은 뒤 멈췄어요. ${failure}`
-    : `${created}개 계획을 수련 일정에 담았어요.${skippedText}`
+}
+
+/** 1. 고친 내용이 있으면 사라진다고 확인한 뒤 이전 단계로 이동 */
+function goBack() {
+  if (step.value === 3 && draft.edited && !savedCount.value && confirming.value !== 'back') {
+    confirming.value = 'back'
+    return
+  }
+  previous()
 }
 
 function previous() {
+  cancelRegistration()
   generateController?.abort()
   generateController = null
   window.clearInterval(progressTimer)
@@ -460,12 +548,14 @@ function previous() {
   step.value -= 1
   notice.value = ''
   result.value = null
-  applied.value = false
+  confirming.value = ''
+  savedCount.value = 0
+  draft.close()
 }
 </script>
 
 <template>
-  <div class="agent-layout side-data">
+  <div ref="panel" class="agent-layout side-data">
     <ol class="agent-steps" aria-label="질문 순서">
       <li
         v-for="(label, position) in SCROLLS"
@@ -498,7 +588,7 @@ function previous() {
         </button>
       </div>
 
-      <div v-else-if="step === 1" class="agent-form" :inert="registering">
+      <div v-else-if="step === 1" class="agent-form" :inert="savingProgress">
         <div class="agent-target">
           <label class="schedule-field">
             {{ targetLabel }}
@@ -557,6 +647,7 @@ function previous() {
               <input v-model="studyMode" type="radio" name="studyMode" :value="mode" />{{ mode }}
             </label>
           </fieldset>
+          <StudyProgress :stage="answers.stage" @saving="savingProgress = $event" />
           <fieldset class="agent-choice agent-exams">
             <legend>{{ stageLabel }} 시험일</legend>
             <small v-if="loadingDates" role="status">큐넷 일정을 확인하고 있어요.</small>
@@ -613,13 +704,6 @@ function previous() {
             </small>
           </fieldset>
         </template>
-        <p v-if="notice" class="hint" role="alert">{{ notice }}</p>
-        <fieldset class="agent-choice">
-          <legend>직업 (본인 정보)</legend>
-          <label v-for="item in AGENT_JOBS" :key="item">
-            <input v-model="answers.job" type="radio" name="job" :value="item" />{{ item }}
-          </label>
-        </fieldset>
         <label class="schedule-field agent-request">
           <span>에이전트에게 요청하기 <small>(선택)</small></span>
           <textarea
@@ -703,22 +787,23 @@ function previous() {
         <div v-if="generating" class="agent-progress" role="status" aria-live="polite">
           <ol>
             <li
-              v-for="(label, index) in AGENT_PROGRESS"
+              v-for="(label, index) in progressLabels"
               :key="label"
               :class="{ current: index === progress, passed: index < progress }"
             >
               {{ label }}
             </li>
           </ol>
-          <p>에이전트가 {{ answers.target.trim() }} 커리큘럼을 짜고 있어요. 30초 정도 걸려요.</p>
+          <p>
+            에이전트가 {{ answers.target.trim() }} 커리큘럼을 짜고 있어요. 조금만 기다려 주세요.
+          </p>
         </div>
         <template v-else-if="result">
           <p class="agent-summary">
             <strong>{{
               [answers.target.trim(), stageLabel, studyMode].filter(Boolean).join(' ')
             }}</strong>
-            · {{ field?.label }} · {{ answers.job }} · 주 {{ slots.size }}시간 ·
-            {{ curriculum.length }}회
+            · {{ field?.label }}
           </p>
           <p v-for="note in resultNotes" :key="note" class="agent-note" role="status">
             {{ note }}
@@ -727,31 +812,67 @@ function previous() {
             <span class="agent-tag">이번 주 목표</span> {{ result.weekGoal }}
           </p>
           <p v-if="insightText" class="agent-insight">{{ insightText }}</p>
-          <ol class="agent-curriculum">
-            <li v-for="item in curriculum" :key="item.date + item.time">
-              <time :datetime="item.date">{{ dayText(item) }}</time>
-              <span class="agent-tag">{{ item.tag }}</span>
-              <strong>{{ item.title }}</strong>
-              <small>{{ item.time }}~{{ item.end }} · {{ item.minutes }}분</small>
-              <p v-if="item.detail" class="agent-detail">{{ item.detail }}</p>
-            </li>
-          </ol>
-          <h4>추천 학습자료</h4>
-          <ul class="agent-materials">
-            <li v-for="item in materials" :key="item.title">
-              <span class="agent-tag">{{ item.kind }}</span>
-              <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">{{
-                item.title
-              }}</a>
-              <span v-else>{{ item.title }}</span>
-            </li>
-          </ul>
+          <CurriculumPreview v-if="!savedCount" ref="preview" :draft="draft" />
+          <details v-if="materials.length" class="agent-sources" :open="!roadmap">
+            <summary>{{ roadmap ? '공식 자료와 참고한 글' : '추천 학습자료' }}</summary>
+            <ul class="agent-materials">
+              <li v-for="item in materials" :key="item.title">
+                <span class="agent-tag">{{ item.kind }}</span>
+                <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">{{
+                  item.title
+                }}</a>
+                <span v-else>{{ item.title }}</span>
+              </li>
+            </ul>
+          </details>
         </template>
-        <p v-if="notice" class="hint" role="status">{{ notice }}</p>
+        <p v-if="notice && !result" class="hint" role="status">{{ notice }}</p>
       </div>
     </section>
 
-    <div class="schedule-actions agent-actions">
+    <p v-if="step === 1 && missingAnswer" class="agent-target-note" role="status">
+      {{ missingAnswer }}
+    </p>
+    <p v-if="step === 2 && registering" class="agent-target-note" role="status">
+      시험을 등록하는 동안 시간표를 선택할 수 있어요.
+    </p>
+    <div v-if="step === 2 && notice" class="agent-note" role="alert">
+      {{ notice }}
+      <button class="side-text-button" type="button" @click="registerExam">
+        시험 등록 다시 시도
+      </button>
+    </div>
+    <div
+      v-if="confirming"
+      class="schedule-actions agent-actions agent-confirm"
+      role="group"
+      aria-label="확인"
+    >
+      <template v-if="confirming === 'save'">
+        <p role="status">계획 {{ draft.plans.length }}개를 수련 일정에 담을까요?</p>
+        <button class="quiet-button" type="button" :disabled="draft.busy" @click="confirming = ''">
+          더 고치기
+        </button>
+        <button
+          class="primary"
+          type="button"
+          data-agent-save
+          :disabled="draft.busy"
+          @click="complete"
+        >
+          {{ draft.busy ? '담는 중…' : '담기' }}
+        </button>
+      </template>
+      <template v-else>
+        <p role="alert">이전 단계로 가면 수정한 내용이 사라져요.</p>
+        <button class="quiet-button" type="button" @click="confirming = ''">계속 고치기</button>
+        <button class="primary" type="button" @click="goBack">이전 단계로</button>
+      </template>
+    </div>
+    <div v-else class="schedule-actions agent-actions" :class="{ 'agent-complete': step === 3 }">
+      <p v-if="step === 3 && result && notice" class="agent-complete-note" role="status">
+        {{ notice }}
+      </p>
       <button
         v-if="step === 0"
         class="quiet-button"
@@ -764,8 +885,8 @@ function previous() {
         v-else
         class="quiet-button"
         type="button"
-        :disabled="applying || registering"
-        @click="previous"
+        :disabled="draft.busy || savingProgress"
+        @click="goBack"
       >
         이전 두루마리
       </button>
@@ -779,18 +900,61 @@ function previous() {
       >
         {{ step === 2 ? '커리큘럼 짜기' : '다음 두루마리' }}
       </button>
-      <button v-else-if="applied" class="primary" type="button" @click="yard.openPanel('schedule')">
+      <button
+        v-else-if="savedCount"
+        class="primary"
+        type="button"
+        @click="yard.openPanel('schedule')"
+      >
         수련 일정에서 보기
       </button>
       <button
         v-else
         class="primary"
         type="button"
-        :disabled="generating || applying || !curriculum.length"
-        @click="apply"
+        data-agent-complete
+        :disabled="generating || draft.busy || !draft.plans.length"
+        @click="askSave"
       >
-        {{ applying ? '담는 중…' : '수련 일정에 담기' }}
+        완료
       </button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.agent-result {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.agent-sources {
+  min-width: 0;
+  margin: 0;
+}
+.agent-sources summary {
+  padding-block: 4px;
+  cursor: pointer;
+}
+.agent-sources a {
+  overflow-wrap: anywhere;
+}
+.agent-complete,
+.agent-confirm {
+  position: sticky;
+  bottom: calc(-24px - var(--safe-bottom));
+  z-index: 2;
+  padding-block: 8px calc(12px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  background: #f4e8d2;
+}
+.agent-complete .agent-complete-note {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #872f25;
+}
+.agent-confirm p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+</style>

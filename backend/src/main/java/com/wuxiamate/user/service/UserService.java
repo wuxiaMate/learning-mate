@@ -2,6 +2,7 @@ package com.wuxiamate.user.service;
 
 import java.util.UUID;
 
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.response.UserResponse;
 
 public interface UserService {
@@ -17,4 +18,6 @@ public interface UserService {
 	boolean isNicknameAvailableForUser(UUID userId, String nickname);
 
 	UserResponse changeNickname(UUID userId, String nickname);
+
+	UserResponse changeOccupation(UUID userId, Occupation occupation);
 }

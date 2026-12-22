@@ -17,6 +17,10 @@
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.status = 'OPEN'
+        <if test="joined">
+            AND EXISTS (SELECT 1 FROM room_members mine
+                        WHERE mine.active_room_id = r.id AND mine.user_id = #{viewerId})
+        </if>
         <if test="category != null">
             AND r.category = #{category}
         </if>
@@ -118,6 +122,10 @@
         ) history ON history.user_id = m.user_id
         WHERE m.active_room_id = #{roomId}
         ORDER BY FIELD(state, 'STUDYING', 'AWAY', 'IDLE', 'OFFLINE'), today_seconds DESC, m.id
+    </select>
+
+    <select id="listMemberUsers" resultType="com.wuxiamate.room.dao.RoomDao$MemberUser">
+        SELECT id AS member_id, user_id FROM room_members WHERE active_room_id = #{roomId}
     </select>
 
     <select id="findLatestNotice" resultType="string">
@@ -246,7 +254,11 @@
 
     <select id="findActiveParticipation" resultType="com.wuxiamate.room.dao.RoomDao$ActiveParticipation">
         SELECT id, room_id, video_consented_at
-        FROM room_participations WHERE present_user_id = #{userId}
+        FROM room_participations WHERE present_user_id = #{userId} AND room_id = #{roomId}
+    </select>
+
+    <select id="findPresentRoomIds" resultType="java.util.UUID">
+        SELECT room_id FROM room_participations WHERE present_user_id = #{userId} ORDER BY joined_at, id
     </select>
 
     <select id="countMembers" resultType="int">

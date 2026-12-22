@@ -1,14 +1,13 @@
 <script setup>
-// 입장 준비: 비밀번호(잠긴 방), 닉네임 규칙 안내, 방 안 닉네임·상태 메시지, 자리 모습(카메라·영물) 선택
+// 입장 준비: 비밀번호(잠긴 방), 닉네임 규칙 안내, 방 안 닉네임·상태 메시지
 import { computed, onMounted, onScopeDispose, reactive, ref } from 'vue'
 import { getRoomEntry, joinRoom, updateRoomSeat } from '@/api/rooms'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
 import { validNickname } from '@/lib/inputLimits'
 import { useAuthStore } from '@/stores/auth'
-import { COMMON_NICKNAME_RULES, PET_LOOKS, ROOM_STATUS_MAX, useRoomsStore } from '@/stores/rooms'
+import { COMMON_NICKNAME_RULES, ROOM_STATUS_MAX, useRoomsStore } from '@/stores/rooms'
 import { useYardStore } from '@/stores/yard'
-import RoomSeatAvatar from './RoomSeatAvatar.vue'
 
 const props = defineProps(PANEL_PROPS)
 const auth = useAuthStore()
@@ -23,9 +22,6 @@ const form = reactive({
   password: '',
   nickname: seat?.nickname ?? rooms.me.nickname ?? '',
   status: seat?.status ?? rooms.me.status ?? '',
-  display: seat?.cameraAgreed ? seat.display : 'pet',
-  look: seat?.look ?? rooms.me.look ?? 'white',
-  cameraAgreed: seat?.cameraAgreed === true,
 })
 if (!form.nickname) form.nickname = auth.user?.nickname || '청연'
 const error = ref('')
@@ -46,7 +42,6 @@ async function loadEntry() {
       seatVersion.value = entry.member.version ?? seatVersion.value
       form.nickname = entry.member.nickname
       form.status = entry.member.statusMessage ?? ''
-      form.look = entry.member.petLook?.toLowerCase() ?? 'white'
     }
   } catch (cause) {
     if (!controller.signal.aborted)
@@ -73,7 +68,6 @@ const rules = computed(() =>
     ? [room.value.nicknameRule, ...COMMON_NICKNAME_RULES]
     : COMMON_NICKNAME_RULES,
 )
-const ready = computed(() => form.display === 'pet' || form.cameraAgreed)
 
 /**
  * 입장하기
@@ -82,7 +76,7 @@ const ready = computed(() => form.display === 'pet' || form.cameraAgreed)
  * 3. 통과하면 내 자리 저장 후 수련방으로 이동
  */
 async function enter() {
-  if (!room.value || !ready.value || loading.value || loadError.value || saving.value) return
+  if (!room.value || loading.value || loadError.value || saving.value) return
   const nickname = validNickname(form.nickname)
   if (!nickname) {
     error.value = '닉네임은 2~12자로 적어 주세요.'
@@ -99,11 +93,7 @@ async function enter() {
       const choice = {
         nickname,
         statusMessage: form.status.trim(),
-        displayMode: form.display.toUpperCase(),
-        petLook: form.look.toUpperCase(),
-        videoAgreed: form.display === 'camera' && form.cameraAgreed,
       }
-      if (editing && !choice.videoAgreed) rooms.stopSharing()
       const result = editing
         ? await updateRoomSeat(
             room.value.id,
@@ -138,13 +128,7 @@ async function enter() {
   }
   error.value = rooms.joinError(room.value, { password: form.password, nickname })
   if (error.value) return
-  rooms.enter(room.value, {
-    nickname,
-    status: form.status.trim(),
-    display: form.display,
-    look: form.look,
-    cameraAgreed: form.display === 'camera' && form.cameraAgreed,
-  })
+  rooms.enter(room.value, { nickname, status: form.status.trim() })
   yard.openPanel('together-room', { key: room.value.id })
 }
 
@@ -198,6 +182,8 @@ function back() {
             </li>
           </ol>
         </section>
+      </div>
+      <div class="room-join-column">
         <label class="schedule-field"
           >방 안 닉네임
           <input
@@ -221,53 +207,14 @@ function back() {
           />
         </label>
       </div>
-
-      <fieldset class="room-join-column room-display">
-        <legend>내 자리에 보일 모습</legend>
-        <label class="room-display-option" :class="{ selected: form.display === 'camera' }">
-          <input v-model="form.display" type="radio" name="display" value="camera" />
-          <RoomSeatAvatar display="camera" />
-          <span><strong>카메라 영상</strong><small>책상과 손만 보이게 두면 충분해요</small></span>
-        </label>
-        <label class="room-display-option" :class="{ selected: form.display === 'pet' }">
-          <input v-model="form.display" type="radio" name="display" value="pet" />
-          <RoomSeatAvatar display="pet" :look="form.look" />
-          <span
-            ><strong>영물로 대신</strong><small>카메라 없이 내 영물이 자리를 지켜요</small></span
-          >
-        </label>
-        <div v-if="form.display === 'pet'" class="room-looks" role="group" aria-label="영물 모습">
-          <button
-            v-for="item in PET_LOOKS"
-            :key="item.id"
-            type="button"
-            :aria-pressed="form.look === item.id"
-            :data-look="item.id"
-            @click="form.look = item.id"
-          >
-            {{ item.name }}
-          </button>
-        </div>
-        <template v-else>
-          <label class="room-consent-check">
-            <input v-model="form.cameraAgreed" name="cameraAgreed" type="checkbox" />
-            이 방 멤버에게 카메라 영상 공유에 동의해요
-          </label>
-          <p class="hint">영상 서버를 사용하는 방에서는 공유 영상을 AI로 분석하고 녹화할 수 있어요.</p>
-        </template>
-      </fieldset>
     </div>
 
     <p class="room-join-error" role="alert" :hidden="!error">{{ error }}</p>
     <div class="schedule-actions">
       <button class="quiet-button" type="button" @click="back">
-        {{ editing ? '수련방으로' : '문파로' }}
+        {{ editing ? '수련방으로' : '방 목록' }}
       </button>
-      <button
-        class="primary"
-        type="submit"
-        :disabled="!ready || loading || Boolean(loadError) || saving"
-      >
+      <button class="primary" type="submit" :disabled="loading || Boolean(loadError) || saving">
         {{ editing ? '내 자리 저장' : '입장하기' }}
       </button>
     </div>
