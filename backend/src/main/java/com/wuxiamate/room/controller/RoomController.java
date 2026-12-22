@@ -103,14 +103,14 @@ public class RoomController {
 	// 2. 방 탐색과 생성
 	// ------------------------------------------------------------
 
-	/** 1. 로그인 회원의 검색 조건으로 공개 방 목록 조회 후 캐시 없이 반환 */
+	/** 1. 로그인 회원의 검색 조건으로 방 목록 조회 후 캐시 없이 반환, joined면 참여한 방만 */
 	@GetMapping
 	public ResponseEntity<ApiResponse<RoomDirectory>> list(@LoginUser UUID userId,
-			@RequestParam(required = false) RoomCategory category, @RequestParam(defaultValue = "") String q) {
-		List<RoomSummary> rooms = roomDao.list(userId, category, q.strip());
+			@RequestParam(required = false) RoomCategory category, @RequestParam(defaultValue = "") String q,
+			@RequestParam(defaultValue = "false") boolean joined) {
+		List<RoomSummary> rooms = roomDao.list(userId, category, q.strip(), joined);
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-				.body(ApiResponse.ok(new RoomDirectory(rooms, rooms.size(),
-						roomDao.findActiveParticipation(userId).map(RoomDao.ActiveParticipation::roomId).orElse(null))));
+				.body(ApiResponse.ok(new RoomDirectory(rooms, rooms.size(), roomDao.findPresentRoomIds(userId))));
 	}
 
 	/**
@@ -140,7 +140,7 @@ public class RoomController {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(roomAdmission.entry(roomId, userId)));
 	}
 
-	/** 1. 현재 입장 상태와 암호·좌석 설정 확인 후 참여 정보 반환, 다른 방 입장 중이면 ROOM_ALREADY_PRESENT */
+	/** 1. 현재 입장 상태와 암호·좌석 설정 확인 후 참여 정보 반환, 다른 방에 입장 중이어도 허용 */
 	@PostMapping("/{roomId}/participations")
 	public ApiResponse<RoomEntry.Participation> join(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@Valid @RequestBody RoomJoinRequest request) {
@@ -182,8 +182,8 @@ public class RoomController {
 	}
 
 	/**
-	 * 1. 좌석 갱신 후 영상 표시 허용 여부를 소켓에 전달
-	 * 2. 변경된 입장 정보 반환, 동의 누락 시 ROOM_VIDEO_CONSENT_REQUIRED
+	 * 1. 좌석 갱신 후 같은 방에 변경 알림
+	 * 2. 변경된 입장 정보 반환
 	 */
 	@PatchMapping("/{roomId}/members/me")
 	public ApiResponse<RoomEntry.Participation> updateSeat(@LoginUser UUID userId, @PathVariable UUID roomId,

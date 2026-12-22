@@ -38,7 +38,7 @@ public enum ErrorCode {
     ROOM_CLOSED(HttpStatus.CONFLICT, "이미 닫힌 수련방이에요."),
     ROOM_CAPACITY_BELOW_MEMBERS(HttpStatus.CONFLICT, "현재 멤버 수보다 정원을 줄일 수 없어요."),
     ROOM_FULL(HttpStatus.CONFLICT, "방 정원이 모두 찼어요."),
-    ROOM_ALREADY_PRESENT(HttpStatus.CONFLICT, "다른 방에서 먼저 나가 주세요."),
+    ROOM_ALREADY_PRESENT(HttpStatus.CONFLICT, "입장 상태를 확인하지 못했어요. 방을 다시 열어 주세요."),
     ROOM_NICKNAME_INVALID(HttpStatus.BAD_REQUEST, "닉네임은 2~12자로 방 규칙에 맞게 적어 주세요."),
     ROOM_NICKNAME_TAKEN(HttpStatus.CONFLICT, "이 방에 같은 닉네임이 있어요."),
     ROOM_PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "비밀번호가 맞지 않아요."),

@@ -42,10 +42,8 @@ public class RoomSnapshotService {
 	 */
 	@Transactional(readOnly = true)
 	public RoomSnapshot snapshot(UUID roomId, UUID userId) {
-		var presence = roomDao.findActiveParticipation(userId)
-				.filter(current -> roomId.equals(current.roomId()))
-				.orElseThrow(RoomSnapshotService::notFound);
-		var summary = roomDao.findSummary(presence.roomId(), userId)
+		if (roomDao.findActiveParticipation(roomId, userId).isEmpty()) throw notFound();
+		var summary = roomDao.findSummary(roomId, userId)
 				.filter(RoomSummary::member)
 				.orElseThrow(RoomSnapshotService::notFound);
 		var room = roomDao.findRoom(roomId).orElseThrow(RoomSnapshotService::notFound);

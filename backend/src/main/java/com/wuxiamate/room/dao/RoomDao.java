@@ -27,7 +27,7 @@ public interface RoomDao {
 
 	/** 1. 검색어와 분류 등 조회 조건에 맞는 공개 방 요약 목록 반환 */
 	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category,
-			@Param("query") String query);
+			@Param("query") String query, @Param("joined") boolean joined);
 
 	/** 1. 방의 기존 초대 코드를 새 코드와 만료 시각으로 교체 */
 	void saveInvite(@Param("roomId") UUID roomId, @Param("code") String code, @Param("expiresAt") Instant expiresAt);
@@ -163,8 +163,11 @@ public interface RoomDao {
 	/** 1. 해당 방에서 유효한 회원 멤버십 조회 */
 	Optional<RoomEntry.Member> findMember(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
 
-	/** 1. 회원의 미종료 참여 여부와 방 식별자 조회 */
-	Optional<ActiveParticipation> findActiveParticipation(UUID userId);
+	/** 1. 해당 방에서 끝나지 않은 회원의 참여 조회 */
+	Optional<ActiveParticipation> findActiveParticipation(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
+
+	/** 1. 회원이 지금 입장해 있는 방 식별자를 입장 순으로 조회 */
+	List<UUID> findPresentRoomIds(UUID userId);
 
 	/** 1. 방의 현재 멤버 수 집계 */
 	int countMembers(UUID roomId);
