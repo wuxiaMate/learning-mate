@@ -60,8 +60,13 @@ public class StudyMaterialService implements ApplicationRunner {
 	public record SubjectUnits(String code, String name, List<UnitSummary> units) {
 	}
 
-	/** 단원과 자료의 단계 수 (아직 만들지 않은 단원은 0), 내려받을 자료 PDF와 기출 유형 문제가 있는지 */
-	public record UnitSummary(String unitKey, String name, int steps, boolean pdf, boolean questions) {
+	/** 단원과 자료의 단계 수 (아직 만들지 않은 단원은 0), 내려받을 자료 PDF와 기출 유형 문제가 있는지, 내가 완료한 부분 */
+	public record UnitSummary(String unitKey, String name, int steps, boolean pdf, boolean questions,
+			List<StudyCompletionService.Part> done) {
+
+		UnitSummary withDone(List<StudyCompletionService.Part> parts) {
+			return new UnitSummary(unitKey, name, steps, pdf, questions, parts);
+		}
 	}
 
 	/** 내려받을 PDF와 저장할 파일 이름 */
@@ -117,7 +122,7 @@ public class StudyMaterialService implements ApplicationRunner {
 	/**
 	 * 자료실에 보여 줄 과목과 단원 전체
 	 * 1. 단계가 필기(1)·실기(2)가 아니면 VALIDATION_FAILED
-	 * 2. 최신 출제기준 판의 단원 순서대로, 자료의 단계 수를 함께 반환
+	 * 2. 최신 출제기준 판의 단원 순서대로, 자료의 단계 수를 함께 반환 (내가 완료한 부분은 StudyCompletionService가 채움)
 	 */
 	@Transactional(readOnly = true)
 	public List<SubjectUnits> overview(int stage) {
@@ -135,7 +140,7 @@ public class StudyMaterialService implements ApplicationRunner {
 						IntStream.range(0, subject.topics().size()).mapToObj(index -> {
 							String key = subject.code() + "-" + index;
 							return new UnitSummary(key, subject.topics().get(index), steps.getOrDefault(key, 0),
-									pdfFile(stage, key).exists(), studyQuestionService.exists(stage, key));
+									pdfFile(stage, key).exists(), studyQuestionService.exists(stage, key), List.of());
 						}).toList()))
 				.toList();
 	}

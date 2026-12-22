@@ -32,6 +32,7 @@ import com.wuxiamate.studyagent.service.CurriculumDraftService;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyCompletionService;
 import com.wuxiamate.studyagent.service.StudyExtraService;
 import com.wuxiamate.studyagent.service.StudyMaterialService;
 import com.wuxiamate.studyagent.service.StudyOrderService;
@@ -55,6 +56,7 @@ public class StudyAgentController {
 	private final StudyMaterialService studyMaterialService;
 	private final StudyOrderService studyOrderService;
 	private final StudyExtraService studyExtraService;
+	private final StudyCompletionService studyCompletionService;
 
 	@GetMapping("/progress")
 	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
@@ -76,11 +78,20 @@ public class StudyAgentController {
 				.body(ApiResponse.ok(studyProgress.detail(userId, planId).orElse(null)));
 	}
 
-	/** 1. 자료실에 보여 줄 과목·단원과 자료가 있는 단원의 단계 수 반환 */
+	/** 1. 자료실에 보여 줄 과목·단원과 자료가 있는 단원의 단계 수, 내가 완료한 부분 반환 */
 	@GetMapping("/materials")
-	public ApiResponse<List<StudyMaterialService.SubjectUnits>> materials(@LoginUser UUID userId,
+	public ResponseEntity<ApiResponse<List<StudyMaterialService.SubjectUnits>>> materials(@LoginUser UUID userId,
 			@RequestParam int stage) {
-		return ApiResponse.ok(studyMaterialService.overview(stage));
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyCompletionService.overview(userId, stage)));
+	}
+
+	/** 1. 단원의 학습 자료나 기출 유형 문제를 완료로 표시하거나 취소, 없는 단원이면 400 VALIDATION_FAILED */
+	@PutMapping("/materials/{unitKey}/completion")
+	public ApiResponse<Void> complete(@LoginUser UUID userId, @PathVariable String unitKey,
+			@Valid @RequestBody StudyCompletionService.Request request) {
+		studyCompletionService.check(userId, unitKey, request);
+		return ApiResponse.ok(null);
 	}
 
 	/** 1. 계획의 단원 번호로 학습 자료 반환, 아직 만들지 않은 단원은 data=null */
