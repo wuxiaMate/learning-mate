@@ -68,7 +68,8 @@ if (Test-Url $backendUrl) {
 } elseif ($java = Find-Java) {
     Write-Host '  백엔드를 새 창에서 실행합니다.'
     $env:JAVA_HOME = $java
-    Start-Process cmd.exe -ArgumentList '/k title LearningMate Backend & .\mvnw.cmd spring-boot:run' -WorkingDirectory $backend
+    # 테스트 컴파일을 건너뛴다. 로컬 테스트 코드가 깨져 있어도 백엔드는 실행되게 한다.
+    Start-Process cmd.exe -ArgumentList '/k title LearningMate Backend & .\mvnw.cmd spring-boot:run -Dmaven.test.skip=true' -WorkingDirectory $backend
 } else {
     Write-Host '  Java 21 이상을 찾지 못했습니다. STS에서 BackendApplication을 실행해 주세요. 켜질 때까지 기다립니다.' -ForegroundColor Yellow
 }
