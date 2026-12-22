@@ -6,14 +6,14 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 자료실의 시험 목록. 지난 시험도 남겨 두어 그때의 자료를 다시 받을 수 있다. */
+/** 학습 에이전트에서 추가한 시험의 자료 목록. 지난 시험도 남겨 두어 그때의 자료를 다시 받을 수 있다. */
 const exams = useExamStore()
 const journal = useJournalStore()
 const yard = useYardStore()
 
 const groups = computed(() => {
   const today = journal.focusToday()
-  const rows = exams.items
+  const rows = exams.studyItems
     .map((exam) => ({ exam, stage: examStage(exam.name), days: daysBetween(today, exam.examDate) }))
     .sort((left, right) => left.days - right.days || left.exam.id.localeCompare(right.exam.id))
   return [
@@ -30,7 +30,7 @@ onMounted(() => {
 
 <template>
   <div class="side-data">
-    <p v-if="exams.loading && !exams.items.length" class="journal-empty" role="status">
+    <p v-if="exams.loading && !exams.studyItems.length" class="journal-empty" role="status">
       시험을 불러오는 중이에요.
     </p>
     <div v-else-if="exams.error">
@@ -41,7 +41,9 @@ onMounted(() => {
       <section v-for="group in groups" :key="group.title" class="material-exams">
         <h3>{{ group.title }}</h3>
         <p v-if="!group.items.length" class="journal-empty">
-          {{ group.title }}이 없어요.{{ group.upcoming ? ' 계획에서 시험을 추가해 주세요.' : '' }}
+          {{ group.title }}이 없어요.{{
+            group.upcoming ? ' 학습 에이전트에서 시험을 추가해 주세요.' : ''
+          }}
         </p>
         <button
           v-for="{ exam, stage, days } in group.items"

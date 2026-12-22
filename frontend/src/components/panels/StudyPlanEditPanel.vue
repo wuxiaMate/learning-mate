@@ -11,7 +11,7 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 자격증 → 시험 단계(필기·실기) → 시험 일정을 차례로 골라 내 시험에 등록한다. */
+/** 자격증 → 시험 단계(필기·실기) → 시험 일정을 차례로 골라 학습 에이전트의 시험으로 등록한다. */
 defineProps(PANEL_PROPS)
 
 const auth = useAuthStore()
@@ -59,7 +59,7 @@ const options = computed(() =>
       name: examName.value,
       key: `${item.stage}-${item.round}-${item.start}`,
       days: daysBetween(today, item.start),
-      saved: findSaved(exams.items, { ...item, name: examName.value }),
+      saved: findSaved(exams.studyItems, { ...item, name: examName.value }),
     }))
     .sort((left, right) => left.days - right.days),
 )
@@ -68,7 +68,7 @@ const selected = computed(() => {
   if (options.value.length) return options.value.find(({ key }) => key === chosen.value)
   if (state.value !== 'ready' || !directDate.value || directDate.value <= today) return null
   const direct = { name: examName.value, start: directDate.value, end: directDate.value }
-  return { ...direct, saved: findSaved(exams.items, direct) }
+  return { ...direct, saved: findSaved(exams.studyItems, direct) }
 })
 const action = computed(() => {
   if (making.value) return '추가하고 있어요…'
@@ -76,9 +76,12 @@ const action = computed(() => {
   return supported.value ? '비법 노트 보기' : '이미 추가한 시험이에요'
 })
 
-/** 1. 이름이 같고 시험일이 그 회차의 시험 기간 안인 내 시험 */
+/** 1. 학습 에이전트에서 추가한 시험 중 이름이 같고 시험일이 그 회차의 시험 기간 안인 시험 */
 function findSaved(items, { name, start, end }) {
-  return items.find((exam) => exam.name === name && exam.examDate >= start && exam.examDate <= end)
+  return items.find(
+    (exam) =>
+      exam.studyAgent && exam.name === name && exam.examDate >= start && exam.examDate <= end,
+  )
 }
 
 function period(from, to) {
@@ -207,7 +210,10 @@ async function submit() {
   try {
     const exam =
       findSaved(await getExams(request), found) ??
-      (await createExam({ name: found.name, examDate: found.start, subjectIds: [] }, request))
+      (await createExam(
+        { name: found.name, examDate: found.start, subjectIds: [], studyAgent: true },
+        request,
+      ))
     if (signal.aborted || auth.user?.id !== owner) return
     exams.updateCached(owner, exam.id, exam)
     if (supported.value) yard.openPanel('study-note', { exam })

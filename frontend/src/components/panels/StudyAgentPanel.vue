@@ -9,7 +9,7 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 준비 중인 시험의 계획 목록. 학습 자료가 없는 시험은 날짜만 보여 준다. */
+/** 학습 에이전트에서 추가한 시험의 계획 목록. 학습 자료가 없는 시험은 날짜만 보여 준다. */
 const auth = useAuthStore()
 const exams = useExamStore()
 const journal = useJournalStore()
@@ -17,7 +17,7 @@ const yard = useYardStore()
 
 const plans = computed(() => {
   const today = journal.focusToday()
-  return exams.items
+  return exams.studyItems
     .filter((exam) => exam.examDate >= today)
     .map((exam) => ({
       exam,
@@ -67,7 +67,7 @@ onMounted(() => {
 
 <template>
   <div class="agent-layout side-data">
-    <p v-if="exams.loading && !exams.items.length" class="journal-empty" role="status">
+    <p v-if="exams.loading && !exams.studyItems.length" class="journal-empty" role="status">
       계획을 불러오는 중이에요.
     </p>
     <div v-else-if="exams.error">
