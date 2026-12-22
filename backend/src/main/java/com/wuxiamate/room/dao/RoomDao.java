@@ -78,6 +78,13 @@ public interface RoomDao {
 	/** 1. 수련별 경과 계산에 필요한 상태 이벤트 조회 */
 	List<SessionEvent> listLiveEvents(UUID roomId);
 
+	/** 1. 앱 접속 여부를 대조할 멤버별 회원 식별자 조회 */
+	List<MemberUser> listMemberUsers(UUID roomId);
+
+	/** 방 멤버와 회원 계정의 연결 */
+	record MemberUser(UUID memberId, UUID userId) {
+	}
+
 	/** 입장자의 진행 중인 수련 정보 */
 	record LiveSession(UUID memberId, UUID sessionId, Instant lastSeenAt) {
 	}
