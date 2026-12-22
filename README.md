@@ -393,6 +393,8 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-
 | 합동 수련방 AI 탐지 | LiveKit 영상을 받아 판정 결과를 Spring에 전달 | `docker compose --env-file .env -f tools/phone-use/compose.room.yml up -d`, `pip install -r tools/phone-use/room-requirements.txt` 후 `python tools/phone-use/room_worker.py` |
 | 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `pip install -r backend/sobaek/requirements.txt` 후 `python backend/sobaek/server.py` ([안내](backend/sobaek/README.md)) |
 
+개인 수련에서는 카메라 미리보기를 사용할 수 있습니다. 합동 수련방 개편 이후 영상 공유와 AI 안내를 화면에 다시 연결해야 합니다. 자세한 내용은 [수련 카메라 기능과 검증 범위](tools/phone-use/README.md)를 참고합니다.
+
 ### 로컬 DB 백업·복원
 
 실행 중인 MySQL에서 InnoDB 데이터와 스키마를 한 덤프로 저장합니다. Flyway 마이그레이션과 백업은 서로 다른 시간에 실행합니다. 아래 명령은 저장소 루트에서 실행합니다.
