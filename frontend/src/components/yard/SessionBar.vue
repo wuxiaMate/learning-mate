@@ -2,6 +2,7 @@
 // 수련 중 오른쪽 아래: 경과 시간, 폐관 수련의 목표 시간과 가는 진척선, 상태에 맞는 조작
 import { computed, ref, watch } from 'vue'
 import { formatElapsed } from '@/lib/dates'
+import { PAUSE_REASONS } from '@/lib/records'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -24,6 +25,39 @@ const taskHidden = computed(() => breathing.value || session.value?.name === '�
 const previewStream = computed(() =>
   training.sceneActive && !training.cameraLost ? training.cameraStream : null,
 )
+
+// AI가 멈춘 이유와, 다시 이어지는 조건
+const HOLD_REASONS = { ...PAUSE_REASONS, AWAY: '자리 이탈', UNKNOWN: '판정 불가' }
+const HOLD_MESSAGES = {
+  AWAY: '자리를 비운 시간을 빼고 멈췄어요. 돌아오면 이어져요.',
+  UNKNOWN: '화면이 어두워 시간을 멈췄어요. 밝아지면 이어져요.',
+  PHONE_USE: '휴대폰을 쓰고 있어 시간을 멈췄어요. 내려놓으면 이어져요.',
+  HEAD_DOWN: '엎드려 있어 시간을 멈췄어요. 일어나면 이어져요.',
+  EYES_CLOSED: '눈을 감고 있어 시간을 멈췄어요. 눈을 뜨면 이어져요.',
+}
+
+const stateLabel = computed(() => {
+  if (training.cameraLost) return '판정 불가'
+  if (training.hold) return '일시정지 · ' + HOLD_REASONS[training.hold]
+  return training.paused ? '일시정지' : '집중'
+})
+
+// 카메라 AI 안내. 멈춘 수련을 직접 이은 뒤에도 같은 판정이 계속되면 알려 줘요.
+const aiMessage = computed(() => {
+  const { status, usingPhone, attention } = training.cameraAi
+  if (training.cameraLost) return ''
+  if (training.hold) {
+    if (status === 'failed') return 'AI 판정 연결이 끊겼어요. 이어서 수련을 눌러 주세요.'
+    return HOLD_MESSAGES[training.hold]
+  }
+  if (training.paused) return ''
+  if (status === 'failed') return 'AI 판정에 연결하지 못했어요. 시간은 계속 재고 있어요.'
+  if (status === 'checking') return 'AI가 자리를 확인하고 있어요.'
+  if (usingPhone) return '휴대폰을 쓰고 있는 것 같아요.'
+  if (attention === 'HEAD_DOWN') return '엎드려 있는 것 같아요.'
+  if (attention === 'EYES_CLOSED') return '눈을 감고 있는 것 같아요.'
+  return ''
+})
 
 // 연결이 끊기거나 수련을 떠나면 미리보기를 접고, 다시 열 때까지 영상을 표시하지 않아요.
 watch(previewStream, () => {
@@ -99,13 +133,15 @@ defineExpose({
     <div class="session-actions">
       <div v-if="!training.focusView">
         <span class="session-status" role="status">{{ training.achieved ? '목표 달성' : '' }}</span>
-        <span>{{ training.cameraLost ? '판정 불가' : training.paused ? '일시정지' : '집중' }}</span>
+        <span>{{ stateLabel }}</span>
+        <span v-if="training.cameraAi.status === 'on' && !training.paused">AI 판정 중</span>
         <span v-if="!breathing">
           {{ training.achieved ? '초과' : '남은 순공' }}
           {{ formatElapsed(Math.abs(training.elapsed - session.target)) }}
         </span>
       </div>
       <p v-if="training.cameraLost" role="status">카메라 연결이 끊겼어요.</p>
+      <p v-if="aiMessage" role="status">{{ aiMessage }}</p>
       <p v-if="training.timelapseMessage && !training.focusView" role="status">
         {{ training.timelapseMessage }}
       </p>

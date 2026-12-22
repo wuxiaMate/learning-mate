@@ -44,9 +44,10 @@ export function createSessionEventOutbox() {
     }
   }
 
-  function add(key, type, source, reason) {
+  /** 이벤트를 보낼 목록에 넣고, 실제로 저장한 발생 시각을 돌려줘요. */
+  function add(key, type, source, reason, time = Date.now()) {
     const pending = read(key)
-    const occurredAt = Math.max(Date.now(), Date.parse(pending.at(-1)?.occurredAt) || 0)
+    const occurredAt = Math.max(time, Date.parse(pending.at(-1)?.occurredAt) || 0)
     save(key, [
       ...pending,
       {
@@ -57,6 +58,7 @@ export function createSessionEventOutbox() {
         occurredAt: new Date(occurredAt).toISOString(),
       },
     ])
+    return occurredAt
   }
 
   async function deliver(key, sessionId, events, keepalive) {

@@ -3,7 +3,9 @@ import { defineStore } from 'pinia'
 import { errorCode, errorMessage, NETWORK_ERROR } from '@/api/errors'
 import { createSessionEventOutbox } from '@/api/sessionEvents'
 import { endFocusSession } from '@/api/sessions'
+import { createCameraJudge } from '@/lib/cameraAi'
 import { SERVICE_TIME_ZONE, zonedDateKey } from '@/lib/dates'
+import { eventLabel, PAUSE_REASONS } from '@/lib/records'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
 import {
   createTimelapseCapture,
@@ -22,6 +24,16 @@ export const SESSION_STORAGE_KEY = 'learning-mate-pc-active-session'
 const TICK_MS = 250
 const CHECKPOINT_MS = 5000
 const RECOVERY_GAP_MS = 120_000
+// 판정 서버는 30초 동안 보이지 않아야 자리 이탈로 알려요. (session_worker.py의 AWAY_SECONDS)
+const AWAY_CONFIRM_MS = 30_000
+
+/** 카메라 AI 판정에서 시간을 멈출 이유를 골라요. 없으면 null이에요. */
+function holdReason({ presence, usingPhone, attention }) {
+  if (presence === 'NOT_VISIBLE') return 'AWAY'
+  if (presence === 'UNKNOWN') return 'UNKNOWN'
+  if (usingPhone) return 'PHONE_USE'
+  return attention in PAUSE_REASONS ? attention : null
+}
 
 /** 폐관 수련은 목표의 70% 미만이면 내공 0.5배, 목표를 채우면 1.2배(보너스 +20%)를 받아요. */
 export function trainingReward(duration, target) {
@@ -55,6 +67,10 @@ export const useTrainingStore = defineStore('training', () => {
   // 화면에서도 같은 스트림을 사용하도록 브라우저 객체를 그대로 보관해요.
   const cameraStream = shallowRef(null)
   let stopTimelapse
+  // 카메라 AI: off(카메라 없음) → checking → on, 연결하지 못하면 failed
+  const cameraAi = ref({ status: 'off', usingPhone: false, attention: 'UNKNOWN' })
+  let stopCameraJudge
+  let judgedHold = null
   let resumeAfterCamera = false
   const outbox = createSessionEventOutbox()
   let timer = null
@@ -73,8 +89,15 @@ export const useTrainingStore = defineStore('training', () => {
     () => Boolean(session.value) && !breathing.value && elapsed.value >= session.value.target,
   )
 
-  /** 수련을 떠나거나 카메라를 바꿀 때 촬영을 끝내고 스트림을 비워요. */
+  // AI가 시간을 멈춘 이유: AWAY(자리 이탈), UNKNOWN(어두워 판정 불가), PHONE_USE, HEAD_DOWN, EYES_CLOSED.
+  // 직접 멈췄으면 null이에요.
+  const hold = computed(() => session.value?.hold ?? null)
+
+  /** 수련을 떠나거나 카메라를 바꿀 때 촬영과 AI 판정을 끝내고 스트림을 비워요. */
   function releaseCamera() {
+    stopCameraJudge?.()
+    stopCameraJudge = undefined
+    setCameraAiStatus('off')
     stopTimelapse?.()
     stopTimelapse = undefined
     timelapseMessage.value = ''
@@ -83,7 +106,56 @@ export const useTrainingStore = defineStore('training', () => {
     cameraLost.value = false
   }
 
-  /** 준비 단계의 카메라를 수련과 타임랩스에서 함께 사용해요. */
+  function setCameraAiStatus(status) {
+    cameraAi.value = { status, usingPhone: false, attention: 'UNKNOWN' }
+  }
+
+  /**
+   * 카메라 AI 판정을 수련에 반영해요.
+   * 1. 자리 이탈, 어두운 화면, 휴대폰 사용, 엎드림, 눈 감음이면 시간을 멈추고, 그 상태가 끝나면 이어요.
+   * 2. 자리 이탈은 확인에 걸린 30초를 빼고 자리를 뜬 시점에 멈춘 것으로 기록해요.
+   * 3. 직접 멈춘 수련은 건드리지 않아요. AI가 멈춘 수련을 직접 이으면 판정이 바뀔 때까지 그대로 둬요.
+   */
+  function applyJudgment(judgment) {
+    const current = session.value
+    if (!current || current.pendingEndAt || cameraLost.value) return
+    if (current.started === null && !current.hold) return
+    const { usingPhone, attention } = judgment
+    cameraAi.value = { status: 'on', usingPhone, attention }
+    const next = holdReason(judgment)
+    if (next === judgedHold) return
+    judgedHold = next
+    if (next === null) {
+      if (!current.hold) return
+      current.hold = null
+      current.started = performance.now()
+      current.events.push({ label: '수련 재개', time: Date.now() })
+      recordEvent(current, 'FOCUS', 'AI')
+    } else {
+      const now = Date.now()
+      // 이벤트는 시간 순서대로만 저장되므로 마지막 이벤트보다 앞으로는 되돌리지 않아요.
+      const since =
+        next === 'AWAY'
+          ? Math.min(
+              now,
+              Math.max(now - AWAY_CONFIRM_MS, current.lastEventAt ?? current.startedAt + 1),
+            )
+          : now
+      const running = current.started === null ? 0 : performance.now() - current.started
+      current.accumulated = currentElapsed() - Math.min(now - since, running)
+      current.started = null
+      current.hold = next
+      const type = next in PAUSE_REASONS ? 'PAUSE' : next
+      const reason = { AWAY: null, UNKNOWN: 'LOW_LIGHT', PAUSE: next }[type]
+      current.events.push({ label: eventLabel(type, reason), time: since })
+      recordEvent(current, type, 'AI', reason, since)
+    }
+    tick.value = performance.now()
+    save()
+    void syncSessionEvents()
+  }
+
+  /** 준비 단계의 카메라를 수련, 타임랩스, AI 판정에서 함께 사용해요. */
   function attachCamera(stream) {
     releaseCamera()
     cameraStream.value = stream ?? null
@@ -112,6 +184,22 @@ export const useTrainingStore = defineStore('training', () => {
             timelapseMessage.value = '타임랩스 촬영 준비됨'
           }
         },
+      )
+    }
+    if (stream && session.value) {
+      judgedHold = hold.value
+      setCameraAiStatus('checking')
+      stopCameraJudge = createCameraJudge(
+        stream,
+        () =>
+          Boolean(session.value) &&
+          !session.value.pendingEndAt &&
+          (!paused.value || hold.value !== null) &&
+          !cameraLost.value &&
+          !document.hidden &&
+          stream.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
+        setCameraAiStatus,
+        applyJudgment,
       )
     }
     stream?.getVideoTracks().forEach((track) => {
@@ -163,7 +251,13 @@ export const useTrainingStore = defineStore('training', () => {
       session.value.savedAt = savedAt
       localStorage.setItem(
         storageKey.value,
-        JSON.stringify({ ...session.value, started: null, accumulated: currentElapsed(), savedAt }),
+        JSON.stringify({
+          ...session.value,
+          started: null,
+          hold: null,
+          accumulated: currentElapsed(),
+          savedAt,
+        }),
       )
     } catch {
       // 저장소가 막혀 있어도 메모리에서 이어서 수련할 수 있어요.
@@ -174,8 +268,10 @@ export const useTrainingStore = defineStore('training', () => {
     return storageKey.value + ':events:' + sessionId
   }
 
-  function recordEvent(current, type, source = 'USER', reason = null) {
-    if (current.sessionId) outbox.add(eventKey(current.sessionId), type, source, reason)
+  function recordEvent(current, type, source = 'USER', reason = null, time = Date.now()) {
+    current.lastEventAt = current.sessionId
+      ? outbox.add(eventKey(current.sessionId), type, source, reason, time)
+      : time
   }
 
   async function syncSessionEvents(options = {}) {
@@ -212,10 +308,11 @@ export const useTrainingStore = defineStore('training', () => {
 
   function pauseServerSession(reason, send = true) {
     const current = session.value
-    if (!current?.sessionId || current.started === null) return
+    if (!current?.sessionId || (current.started === null && !current.hold)) return
     const now = Date.now()
     current.accumulated = currentElapsed()
     current.started = null
+    current.hold = null
     current.events.push({
       label: reason === 'HIDDEN' ? '화면을 떠나 일시정지' : '연결이 끊겨 일시정지',
       time: now,
@@ -300,15 +397,16 @@ export const useTrainingStore = defineStore('training', () => {
     save()
   }
 
-  function togglePause() {
+  function togglePause(resume = session.value?.started === null) {
     const current = session.value
     if (!current || current.pendingEndAt || cameraLost.value) return
-    if (current.started === null) {
+    if (resume) {
       if (current.sessionId && navigator.onLine === false) {
         eventSyncMessage.value = '인터넷에 연결한 뒤 수련을 이어가 주세요.'
         return
       }
       current.started = performance.now()
+      current.hold = null
       eventSyncMessage.value = ''
       current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
@@ -317,6 +415,7 @@ export const useTrainingStore = defineStore('training', () => {
     } else {
       current.accumulated = currentElapsed()
       current.started = null
+      current.hold = null
       current.events.push({ label: '수동 일시정지', time: Date.now() })
       recordEvent(current, 'PAUSE')
     }
@@ -327,7 +426,7 @@ export const useTrainingStore = defineStore('training', () => {
 
   /** 수련을 멈추고 연무장으로 나가요. 수련은 일시정지 상태로 남아요. */
   function visitYard() {
-    if (session.value && session.value.started !== null) togglePause()
+    if (session.value && (session.value.started !== null || hold.value)) togglePause(false)
     sceneActive.value = false
     releaseCamera()
   }
@@ -556,7 +655,7 @@ export const useTrainingStore = defineStore('training', () => {
   /** 로그아웃할 때 진행 중인 수련을 멈춰 저장하고 화면 상태를 비워요. */
   function suspend() {
     releaseCamera()
-    if (session.value && session.value.started !== null) togglePause()
+    if (session.value && (session.value.started !== null || hold.value)) togglePause(false)
     save()
     stopTimer()
     sceneActive.value = false
@@ -580,6 +679,8 @@ export const useTrainingStore = defineStore('training', () => {
     focusView,
     cameraLost,
     cameraStream,
+    cameraAi,
+    hold,
     timelapseMessage,
     attachCamera,
     reconnectCamera,
