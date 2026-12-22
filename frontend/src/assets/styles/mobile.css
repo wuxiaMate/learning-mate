@@ -82,12 +82,21 @@ button:active:not(:disabled) {
   /* 정사각형 전신 그림의 발을 바닥 그림자 중앙에 맞춘다. */
   position: absolute;
   height: calc(min(34cqh, 78cqw) * var(--realm-size));
+  aspect-ratio: 1;
   bottom: calc(19% + var(--yard-stage-lift));
   left: 47%;
   /* 발끝 아래 투명 여백을 제외해 체격이 바뀌어도 바닥에 붙인다. */
   translate: 0 calc(3% + var(--foot-gap));
   transform: translateX(-50%);
   filter: drop-shadow(1px 3px 1px #402e291f);
+}
+.hero-touch {
+  position: absolute;
+  inset: 4% 32% 3% 24%;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
 }
 .shadow {
   position: absolute;

@@ -4,46 +4,29 @@ export function realmImage(realm) {
     .href
 }
 
+// 경지별 기본 자세(idle)와 동작(attack) 영상
+export function realmVideo(realm, kind) {
+  return new URL(
+    `../assets/images/characters/motion/${realm.code.toLowerCase()}/${kind}.webm`,
+    import.meta.url,
+  ).href
+}
+
 /**
  * 무인 성장 단계
  * - 경지 8개, 경지마다 구간을 3등분한 하수 · 중수 · 고수 세 단계
- * - 다음 경지에 오르면 외관 변화, 세부 단계마다 새 동작 습득
+ * - 다음 경지에 오르면 외관 변화, 경지마다 중수가 되면 그 경지의 동작 습득
  * - 경지별 필요 내공과 세부 단계 경계는 백엔드 Realm·RealmTier 값과 동일
  */
 export const REALMS = [
-  { code: 'SAMRYU', name: '삼류', required: 0, motions: ['포권례', '마보 서기', '검결지'] },
-  { code: 'IRYU', name: '이류', required: 1_000, motions: ['기수식', '칠성보', '운기 호흡'] },
-  { code: 'ILRYU', name: '일류', required: 3_000, motions: ['검화 그리기', '회선각', '낙엽 베기'] },
-  {
-    code: 'JEOLJEONG',
-    name: '절정',
-    required: 8_000,
-    motions: ['검기 일섬', '허공 답보', '매화 낙화'],
-  },
-  {
-    code: 'CHOJEOLJEONG',
-    name: '초절정',
-    required: 15_000,
-    motions: ['검강 세우기', '이형환위', '분광검'],
-  },
-  {
-    code: 'HWAGYEONG',
-    name: '화경',
-    required: 30_000,
-    motions: ['반박귀진', '무형검', '운해 좌선'],
-  },
-  {
-    code: 'HYEONGYEONG',
-    name: '현경',
-    required: 50_000,
-    motions: ['천검합일', '허실 전환', '만화귀종'],
-  },
-  {
-    code: 'SAENGSAGYEONG',
-    name: '생사경',
-    required: 80_000,
-    motions: ['심검', '등선 좌선', '매화 만개'],
-  },
+  { code: 'SAMRYU', name: '삼류', required: 0, motion: '검결지' },
+  { code: 'IRYU', name: '이류', required: 1_000, motion: '기수식' },
+  { code: 'ILRYU', name: '일류', required: 3_000, motion: '검화 그리기' },
+  { code: 'JEOLJEONG', name: '절정', required: 8_000, motion: '검기 일섬' },
+  { code: 'CHOJEOLJEONG', name: '초절정', required: 15_000, motion: '분광검' },
+  { code: 'HWAGYEONG', name: '화경', required: 30_000, motion: '무형검' },
+  { code: 'HYEONGYEONG', name: '현경', required: 50_000, motion: '천검합일' },
+  { code: 'SAENGSAGYEONG', name: '생사경', required: 80_000, motion: '심검' },
 ]
 
 // 경지 안 세부 단계 (백엔드 RealmTier와 같은 코드)
@@ -53,8 +36,8 @@ export const TIERS = [
   { code: 'GOSU', name: '고수' },
 ]
 
-// 동작별 움직임 종류 (CSS 애니메이션 이름)
-export const MOTION_KINDS = ['bow', 'stance', 'sway']
+// 동작을 익히는 세부 단계 (중수)
+const MOTION_TIER = 1
 
 // 마지막 경지의 구간 길이
 const LAST_SPAN = 40_000
@@ -104,16 +87,16 @@ export function growthStage(power) {
 }
 
 /**
- * 경지별 익힌 동작 목록
- * 1. 하수·중수·고수마다 동작 하나씩, 단계 이름과 필요 내공, 움직임 종류 구성
- * 2. 이전 경지이거나 같은 경지의 현재 세부 단계 이하면 습득 처리
+ * 현재 경지의 동작
+ * 1. 동작 이름과 익히는 단계, 필요 내공, 영상 구성
+ * 2. 현재 경지에서 중수 이상이면 습득 처리, 다음 경지에 오르면 그 경지의 중수까지 다시 잠금
  */
-export function realmMotions(stage, index = stage.index) {
-  return REALMS[index].motions.map((name, tier) => ({
-    name,
-    label: tierName(tier),
-    at: tierPower(index, tier),
-    kind: MOTION_KINDS[tier],
-    learned: index < stage.index || (index === stage.index && stage.tier >= tier),
-  }))
+export function realmMotion(stage) {
+  return {
+    name: stage.realm.motion,
+    label: tierName(MOTION_TIER),
+    at: tierPower(stage.index, MOTION_TIER),
+    learned: stage.tier >= MOTION_TIER,
+    video: realmVideo(stage.realm, 'attack'),
+  }
 }

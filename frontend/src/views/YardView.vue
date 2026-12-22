@@ -5,7 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
 import { useYardBack } from '@/lib/yardBack'
 import { staticPlaces } from '@/lib/assets'
-import { realmImage } from '@/lib/growth'
+import { realmImage, realmMotion, realmVideo } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
@@ -18,6 +18,7 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
+import MotionFigure from '@/components/yard/MotionFigure.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
@@ -27,6 +28,8 @@ import YardNavigation from '@/components/yard/YardNavigation.vue'
 const auth = useAuthStore()
 // 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
 const growth = useGrowthStore()
+const heroMotion = computed(() => realmMotion(growth.stage))
+const hero = ref(null)
 const exams = useExamStore()
 const journal = useJournalStore()
 const rooms = useRoomsStore()
@@ -290,13 +293,23 @@ onBeforeUnmount(() => {
     <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
     <SpiritPet v-if="!training.sceneActive">
       <div class="shadow" aria-hidden="true"></div>
-      <img
-        v-if="growth.summary"
-        class="hero"
-        :data-realm="growth.stage.realm.code"
-        :src="realmImage(growth.stage.realm)"
-        alt=""
-      />
+      <div v-if="growth.summary" class="hero" :data-realm="growth.stage.realm.code">
+        <MotionFigure
+          ref="hero"
+          :key="growth.stage.realm.code"
+          :still="realmImage(growth.stage.realm)"
+          :idle="realmVideo(growth.stage.realm, 'idle')"
+          :action="heroMotion.learned ? heroMotion.video : null"
+        />
+        <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->
+        <button
+          v-if="heroMotion.learned"
+          class="hero-touch"
+          type="button"
+          :aria-label="`${heroMotion.name} 동작 보기`"
+          @click="hero?.play()"
+        ></button>
+      </div>
       <button type="button" class="room-sign" @click="yard.openPanel('together')">
         합동 수련방
       </button>
