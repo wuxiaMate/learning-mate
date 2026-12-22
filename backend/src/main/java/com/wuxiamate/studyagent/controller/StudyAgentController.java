@@ -37,7 +37,6 @@ import com.wuxiamate.studyagent.service.StudyCompletionService;
 import com.wuxiamate.studyagent.service.StudyExtraService;
 import com.wuxiamate.studyagent.service.StudyMaterialService;
 import com.wuxiamate.studyagent.service.StudyNoteService;
-import com.wuxiamate.studyagent.service.StudyOrderService;
 import com.wuxiamate.studyagent.service.StudyProgress;
 
 import jakarta.validation.Valid;
@@ -57,7 +56,6 @@ public class StudyAgentController {
 	private final StudyProgress studyProgress;
 	private final CurriculumDraftService curriculumDraftService;
 	private final StudyMaterialService studyMaterialService;
-	private final StudyOrderService studyOrderService;
 	private final StudyNoteService studyNoteService;
 	private final StudyExtraService studyExtraService;
 	private final StudyCompletionService studyCompletionService;
@@ -160,13 +158,6 @@ public class StudyAgentController {
 	public ApiResponse<StudyExtraService.Extra> createExtra(@LoginUser UUID userId,
 			@Valid @RequestBody StudyExtraService.Request request) {
 		return ApiResponse.ok(studyExtraService.create(userId, request));
-	}
-
-	/** 1. 공부할 단원 순서 반환 (저장하지 않음), 바람을 적었을 때만 하루 요청 한도 사용 (초과 429 STUDY_AGENT_LIMIT) */
-	@PostMapping("/orders")
-	public ApiResponse<StudyOrderService.Order> order(@LoginUser UUID userId,
-			@Valid @RequestBody StudyOrderService.Request request) {
-		return ApiResponse.ok(studyOrderService.order(userId, request));
 	}
 
 	/** 1. 시험 정보와 합격 후기로 정리한 비법 노트 반환, 필기(1)·실기(2)가 아니면 400 VALIDATION_FAILED */

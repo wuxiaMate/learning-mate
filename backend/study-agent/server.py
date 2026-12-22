@@ -1,6 +1,5 @@
 """Spring에서만 호출하는 학습 에이전트 서버.
 - POST /lectures: 과목별 유튜브 강의 검색 (AI 사용 안 함)
-- POST /orders: 학습자의 바람대로 단원 순서 정하기
 - POST /guides: 확정된 계획의 안내 문구 작성 (출력 전용 프롬프트)
 - POST /research: 공부법 조사와 판단 (주 1회 미리 실행)
 - POST /curricula: 시험 지식이 없는 시험의 1주일 커리큘럼
@@ -21,7 +20,6 @@ import lectures
 import paper
 import prompt
 from prompts import extra as extra_prompt
-from prompts import order as order_prompt
 from prompts import output as guide_prompt
 import research
 import validate
@@ -71,23 +69,6 @@ class CurriculumService:
             raise RuntimeError(f'출력 검증 실패: {error}') from None
         log('안내 문구 완료', items=len(material['items']), seconds=round(time.monotonic() - started, 1), **usage)
         return {**result, 'model': self.client.model, 'promptVersion': guide_prompt.VERSION, 'usage': usage}
-
-    def order(self, material):
-        """1. 요청과 단원 목록 검사 (ValueError → 400)
-        2. 단원 순서 프롬프트를 한 번 호출하고 빠진 단원 보충 (실패 → 502)
-        """
-        order_prompt.check(material)
-        started = time.monotonic()
-        output, usage = self.client.structured(
-            order_prompt.SYSTEM, order_prompt.user_content(material), 'study_order',
-            order_prompt.schema(material), order_prompt.max_output_tokens(material),
-        )
-        try:
-            result = order_prompt.result(material, output)
-        except ValueError as error:
-            raise RuntimeError(f'출력 검증 실패: {error}') from None
-        log('단원 순서 완료', units=len(material['units']), seconds=round(time.monotonic() - started, 1), **usage)
-        return {**result, 'model': self.client.model, 'promptVersion': order_prompt.VERSION, 'usage': usage}
 
 
 class ExtraService:
@@ -190,7 +171,6 @@ def routes(client):
     return {
         '/curricula': (curriculum.plan, writing),
         '/guides': (curriculum.guide, writing),
-        '/orders': (curriculum.order, writing),
         '/extras': (ExtraService(client).write, BoundedSemaphore(4)),
         '/pdf': (paper.answer, BoundedSemaphore(12)),
         '/lectures': (lectures_or_refresh(lecture) if lecture else None, BoundedSemaphore(8)),
