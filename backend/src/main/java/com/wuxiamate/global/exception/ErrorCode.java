@@ -24,6 +24,7 @@ public enum ErrorCode {
     SUBJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없어요."),
     SUBJECT_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 과목이 있어요."),
     SUBJECT_LIMIT(HttpStatus.UNPROCESSABLE_CONTENT, "과목이 너무 많아요."),
+    PUBLIC_DATA_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "시험 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."),
     EXAM_NOT_FOUND(HttpStatus.NOT_FOUND, "시험을 찾을 수 없어요."),
     PLAN_NOT_FOUND(HttpStatus.NOT_FOUND, "계획을 찾을 수 없어요."),
     PLAN_SERIES_NOT_FOUND(HttpStatus.NOT_FOUND, "반복 계획을 찾을 수 없어요."),
