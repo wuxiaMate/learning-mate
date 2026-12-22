@@ -50,7 +50,7 @@ const feedback = computed(() => {
     const provider = PROVIDERS.find((item) => item.id === loadingProvider.value)
     return provider.label.replace('로 계속하기', '') + ' 로그인 화면으로 이동하고 있어요.'
   }
-  return notice.value || '처음 로그인하면 약관에 동의하고 무호를 정한 뒤 수련을 시작해요.'
+  return notice.value || '처음 로그인하면 약관에 동의하고 무호와 직업을 정한 뒤 수련을 시작해요.'
 })
 
 function onPageShow(event) {

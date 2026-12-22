@@ -17,6 +17,7 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import MarketingConsentSetting from './MarketingConsentSetting.vue'
 import NicknameChangeForm from './NicknameChangeForm.vue'
+import OccupationSetting from './OccupationSetting.vue'
 import TimelapseSetting from './TimelapseSetting.vue'
 
 defineProps(PANEL_PROPS)
@@ -235,6 +236,7 @@ async function logout() {
       </button>
     </div>
     <NicknameChangeForm />
+    <OccupationSetting />
     <MarketingConsentSetting />
     <button
       ref="withdrawalTrigger"

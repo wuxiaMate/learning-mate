@@ -34,7 +34,21 @@ const router = createRouter({
       name: 'signup-profile',
       component: () => import('@/views/SignupProfileView.vue'),
     },
-    // 가입 3단계: 문파 정하기 후 계정 생성
+    // 가입 3단계: 직업 정하기
+    {
+      path: '/signup/occupation',
+      name: 'signup-occupation',
+      component: () => import('@/views/SignupOccupationView.vue'),
+    },
+    // 직업 입력 이전에 가입한 회원: 연무장에 들어가기 전 한 번 입력
+    {
+      path: '/account/occupation',
+      name: 'account-occupation',
+      component: () => import('@/views/SignupOccupationView.vue'),
+      props: { existing: true },
+      meta: { requiresAuth: true },
+    },
+    // 가입 4단계: 문파 정하기 후 계정 생성
     {
       path: '/signup/sect',
       name: 'signup-sect',
@@ -74,7 +88,12 @@ router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
 
   try {
-    await useAuthStore().refresh()
+    const auth = useAuthStore()
+    await auth.refresh()
+    // 직업이 없는 회원은 입력 화면으로, 이미 있으면 입력 화면을 건너뛰어요.
+    const missing = auth.user.occupation === null
+    if (missing && to.name !== 'account-occupation') return { name: 'account-occupation' }
+    if (!missing && to.name === 'account-occupation') return { name: 'yard' }
   } catch (error) {
     if (error.response?.data?.error?.code === 'RECONSENT_REQUIRED') return { name: 'account-terms' }
     // 401은 로그인이 필요한 경우로 처리하고, 그 외 오류는 세션 확인 실패로 안내해요.

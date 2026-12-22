@@ -131,7 +131,7 @@ async function leave(withdraw) {
 
 <template>
   <GateLayout :title="renewal ? '필수 약관 재동의' : '입문 서약'">
-    <p v-if="!renewal" class="signup-step">가입 1 / 3 · 약관 동의</p>
+    <p v-if="!renewal" class="signup-step">가입 1 / 4 · 약관 동의</p>
     <p v-if="renewal" class="intro">계속 이용하려면 아래 필수 약관을 확인하고 동의해 주세요.</p>
     <p v-else class="intro">화산에 들기 전에 아래 내용을 확인하고 동의해 주세요.</p>
 

@@ -10,6 +10,12 @@ export async function updateMyNickname(nickname) {
   return res.data.data
 }
 
+// 직업 입력·변경, occupation은 lib/occupations.js의 code
+export async function updateMyOccupation(occupation) {
+  const res = await client.patch('/users/me/occupation', { occupation })
+  return res.data.data
+}
+
 export async function pendingTerms() {
   const res = await client.get('/users/me/terms')
   return res.data.data

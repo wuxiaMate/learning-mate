@@ -30,11 +30,12 @@ export async function checkNickname(nickname) {
   return res.data.data
 }
 
-// 가입 3단계: 무호·문파로 계정 생성 (성공 시 로그인 세션 발급, 201)
+// 가입 4단계: 무호·직업·문파로 계정 생성 (성공 시 로그인 세션 발급, 201)
+// - occupation: lib/occupations.js의 code
 // - sect: 지금은 'HWASAN'만 가능
 // - 반환: 로그인한 사용자 정보
-export async function signup(nickname, sect) {
-  const res = await client.post('/auth/signup', { nickname, sect })
+export async function signup(nickname, occupation, sect) {
+  const res = await client.post('/auth/signup', { nickname, occupation, sect })
   return res.data.data
 }
 

@@ -2,8 +2,8 @@
 /**
  * 무호 정하기 — 가입 2단계 /signup/profile
  * - 입력을 멈추면(0.4초) 서버에 무호 사용 가능 여부를 물어 '쓸 수 있어요' / '이미 쓰는 무호예요' 표시
- * - [다음]: 쓸 수 있는 무호면 기억해 두고 3단계(문파)로, 계정은 3단계에서 생성
- * - 3단계에서 무호가 겹쳐 돌아오면(reason=nickname-taken) 안내
+ * - [다음]: 쓸 수 있는 무호면 기억해 두고 3단계(직업)로, 계정은 4단계(문파)에서 생성
+ * - 4단계에서 무호가 겹쳐 돌아오면(reason=nickname-taken) 안내
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -73,11 +73,11 @@ onMounted(() => nicknameInput.value?.focus())
 onBeforeUnmount(() => clearTimeout(checkTimer))
 
 /**
- * [다음]: 3단계(문파)로 이동
+ * [다음]: 3단계(직업)로 이동
  * 1. 길이가 맞지 않으면 요청 없이 안내
  * 2. 아직 확인 결과가 없으면(입력 직후 등) 바로 확인 요청
  * 3. 이미 쓰는 무호면 안내하고 멈춤
- * 4. 쓸 수 있으면 무호를 기억해 두고 문파 정하기로 이동
+ * 4. 쓸 수 있으면 무호를 기억해 두고 직업 정하기로 이동
  */
 async function next() {
   if (busy.value) return
@@ -101,7 +101,7 @@ async function next() {
       return
     }
     signupStore.nickname = value
-    await router.push({ name: 'signup-sect' })
+    await router.push({ name: 'signup-occupation' })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -112,7 +112,7 @@ async function next() {
 
 <template>
   <GateLayout title="무호를 정하다">
-    <p class="signup-step">가입 2 / 3 · 무호 정하기</p>
+    <p class="signup-step">가입 2 / 4 · 무호 정하기</p>
     <p class="intro">강호에서 불릴 이름을 정해 주세요.</p>
     <form class="signup" @submit.prevent="next">
       <label for="nickname">무호</label>
