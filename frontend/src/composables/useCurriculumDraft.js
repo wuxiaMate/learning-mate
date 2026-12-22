@@ -2,11 +2,12 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { errorCode } from '@/api/errors'
 import { getSchedule } from '@/api/plans'
 import { recalculateCurriculum, saveCurriculum } from '@/api/studyAgent'
-import { dateRange, shiftDate } from '@/lib/dates'
+import { restOfWeek, shiftDate, weekBounds } from '@/lib/dates'
 import { planFromResponse, planMinutes, slotOnDate } from '@/lib/plans'
 import { AGENT_PLAN_COLOR } from '@/lib/studyAgent'
 
-const STORAGE_KEY = 'study-agent-draft'
+// 기간을 시작일부터 7일로 짠 이전 보관 값(study-agent-draft)은 이어 열지 않는다.
+const STORAGE_KEY = 'study-agent-draft-week'
 const SUBJECT_COLORS = ['NAVY', 'GREEN', 'ORANGE', 'PURPLE', 'BLUE']
 const EXTRA_UNITS = {
   full: { short: '전범위', name: '전 범위', color: 'RED' },
@@ -51,7 +52,7 @@ export function overlaps(left, right) {
 export function loadDraft(owner, today) {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY))
-    if (saved?.owner === owner && shiftDate(saved.startDate, 6) >= today) return saved
+    if (saved?.owner === owner && weekBounds(saved.startDate).to >= today) return saved
   } catch {
     // 읽을 수 없는 값은 아래에서 지운다.
   }
@@ -91,7 +92,7 @@ export function useCurriculumDraft() {
   let request = null
 
   const tracked = computed(() => Boolean(state.stage))
-  const dates = computed(() => (state.startDate ? dateRange(state.startDate, 7) : []))
+  const dates = computed(() => (state.startDate ? restOfWeek(state.startDate) : []))
 
   // ------------------------------------------------------------
   // 1. 화면에 보일 계획
@@ -220,7 +221,7 @@ export function useCurriculumDraft() {
     Object.assign(state, { original: [], entries: [], items: [], removed: null })
   }
 
-  /** 1. 7일과 자정을 넘긴 다음 날까지 기존 일정 조회 (실패하면 완료할 때 서버가 확인) */
+  /** 1. 그 주 일요일과 자정을 넘긴 다음 날까지 기존 일정 조회 (실패하면 완료할 때 서버가 확인) */
   async function refreshExisting() {
     request?.abort()
     const controller = new AbortController()
@@ -228,7 +229,7 @@ export function useCurriculumDraft() {
     try {
       const data = await getSchedule(
         state.startDate,
-        shiftDate(state.startDate, 7),
+        shiftDate(weekBounds(state.startDate).to, 1),
         controller.signal,
       )
       if (controller.signal.aborted) return

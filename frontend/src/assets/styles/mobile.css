@@ -699,7 +699,7 @@ body dialog:not(#yard-panel) {
   max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training']) {
+#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'], [data-panel='library'], [data-panel='planner']) {
   width: min(405px, 90%);
   height: fit-content;
   max-height: calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom));
@@ -711,46 +711,46 @@ body dialog:not(#yard-panel) {
     0 12px 30px #08132180,
     0 0 0 1px #ffeac0;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'])
+#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'], [data-panel='library'], [data-panel='planner'])
   .panel-heading {
   padding: 9px 6px 2px;
   background: none;
   color: #402820;
   border: none;
 }
-#yard-panel[data-panel='training'] {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) {
   margin-bottom: calc(var(--safe-bottom) + min(17dvh, 154px));
   background:
     linear-gradient(#fffcf266, #ffe5b254),
     url('../yard/scroll-fabric.png') center/cover;
 }
-#yard-panel[data-panel='training']::backdrop {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner'])::backdrop {
   background: linear-gradient(#0b1c282b, #0b162454 45%, #08142087);
 }
-#yard-panel[data-panel='training'] .close-button {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .close-button {
   grid-column: 1;
 }
 /* 수련방에서 열면 왼쪽에 뒤로 가기가 있으므로 X는 오른쪽에 둔다. */
-#yard-panel[data-panel='training'] .panel-back ~ .close-button {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-back ~ .close-button {
   grid-column: 3;
 }
-#yard-panel[data-panel='training'] .panel-heading h2 {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2 {
   display: flex;
   gap: 3cqw;
   justify-content: center;
   font-size: 6.8cqw;
 }
-#yard-panel[data-panel='training'] .panel-heading h2::before,
-#yard-panel[data-panel='training'] .panel-heading h2::after {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::before,
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::after {
   content: '';
   height: 1px;
   flex: 1;
   background: linear-gradient(90deg, transparent, #ad7434);
 }
-#yard-panel[data-panel='training'] .panel-heading h2::after {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::after {
   transform: scaleX(-1);
 }
-#yard-panel[data-panel='training'] .panel-content {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-content {
   padding: 2.5cqw 5cqw 6cqw;
 }
 .training-actions {
@@ -1011,7 +1011,7 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .planner-tools {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.25fr;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 .planner-tools button {
@@ -1368,14 +1368,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 .story-nav .quiet-button,
 .story-nav .primary {
   padding-inline: 8px;
-}
-.panel .schedule-agent-button {
-  position: static;
-  margin: 0;
-  float: none;
-}
-.planner-tools .schedule-agent-button {
-  width: 100%;
 }
 #yard-panel:is([data-panel='prepare'], [data-panel='breathing']) .prepare-intro::before {
   content: '';

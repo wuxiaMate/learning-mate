@@ -12,8 +12,8 @@ import story from '@/assets/icons/hwasan/story.webp'
 const yard = useYardStore()
 const nav = ref(null)
 const menu = [
-  ['schedule', '일정', schedule],
-  ['records', '기록', record],
+  ['planner', '계획', schedule],
+  ['library', '자료실', record],
   ['stats', '통계', stats],
   ['training', '수련', training],
   ['quests', '퀘스트', quest],
@@ -24,8 +24,8 @@ function isCurrent(id) {
   if (!yard.panel.open) return false
   const name = yard.panel.name
   if (['training', 'prepare', 'breathing'].includes(name)) return id === 'training'
-  if (['taxonomy', 'schedule'].includes(yard.navCurrent)) return id === 'schedule'
-  if (yard.navCurrent === 'record-search') return id === 'records'
+  if (['taxonomy', 'schedule'].includes(yard.navCurrent)) return id === 'planner'
+  if (['records', 'record-search'].includes(yard.navCurrent)) return id === 'library'
   return id === yard.navCurrent
 }
 function move(event) {

@@ -142,14 +142,6 @@ onBeforeUnmount(() => clearInterval(timer))
     >
       시험 일정
     </button>
-    <button
-      class="primary schedule-agent-button"
-      type="button"
-      data-open="study-agent"
-      @click="yard.openPanel('study-agent')"
-    >
-      <span aria-hidden="true">✦</span> 학습 에이전트
-    </button>
   </div>
   <section id="journal-schedule" class="side-data">
     <div class="journal-date-nav">

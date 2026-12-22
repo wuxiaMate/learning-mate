@@ -1,20 +1,18 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { createExam, getExams } from '@/api/exams'
 import { getInformationExams } from '@/api/studyAgent'
 import { useAuthStore } from '@/stores/auth'
 import { useExamStore } from '@/stores/exams'
 
-export function useInformationExam(answers, today) {
+/** 정보처리기사 필기(1)·실기(2)의 시험일 후보와 내 시험 등록 */
+export function useInformationExam(stage, today) {
   const auth = useAuthStore()
   const exams = useExamStore()
-  const active = computed(() => answers.targetCode === '1320')
-  const name = computed(() => '정보처리기사 ' + (answers.stage === 1 ? '필기' : '실기'))
+  const name = computed(() => '정보처리기사 ' + (stage.value === 1 ? '필기' : '실기'))
   const periods = ref([])
   const loading = ref(false)
   const unavailable = ref(false)
-  const mode = ref('')
   const date = ref('')
-  const saved = ref(null)
   const manual = ref(false)
 
   const options = computed(() => {
@@ -23,15 +21,20 @@ export function useInformationExam(answers, today) {
       if (exam.name === name.value && exam.examDate > today) dates.set(exam.examDate, '내 시험')
     }
     for (const period of periods.value) {
-      if (period.stage !== answers.stage || period.start <= today) continue
+      if (period.stage !== stage.value || period.start <= today || dates.has(period.start)) continue
       const end = period.end !== period.start ? ' ~ ' + period.end : ''
       dates.set(period.start, end + ' · ' + period.round)
     }
     return [...dates].sort(([a], [b]) => a.localeCompare(b))
   })
 
-  watch(active, async (enabled) => {
-    if (!enabled || loading.value) return
+  const saved = computed(() =>
+    exams.items.find((exam) => exam.name === name.value && exam.examDate === date.value),
+  )
+
+  onMounted(async () => {
+    void exams.refresh()
+
     loading.value = true
     try {
       const result = await getInformationExams()
@@ -43,16 +46,13 @@ export function useInformationExam(answers, today) {
       loading.value = false
     }
   })
-  watch([active, () => answers.stage], () => {
-    mode.value = ''
+  watch(stage, () => {
     date.value = ''
-    saved.value = null
     manual.value = false
   })
 
+  /** 1. 같은 이름과 날짜의 내 시험이 있으면 그대로 쓰고 없으면 등록 */
   async function register(signal) {
-    saved.value = null
-    if (!active.value || !date.value) return
     const owner = auth.user?.id
     const examDate = date.value
     const options = { signal, timeout: 10000 }
@@ -64,8 +64,8 @@ export function useInformationExam(answers, today) {
       existing ?? (await createExam({ name: name.value, examDate, subjectIds: [] }, options))
     if (signal.aborted || auth.user?.id !== owner || !exam?.id) throw new Error()
     exams.updateCached(owner, exam.id, exam)
-    saved.value = exam
+    return exam
   }
 
-  return { active, options, mode, date, saved, loading, unavailable, manual, register }
+  return { options, date, loading, unavailable, manual, saved, register }
 }

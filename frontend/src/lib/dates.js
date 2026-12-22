@@ -76,6 +76,11 @@ export function weekBounds(day) {
   return { from, to: shiftDate(from, 6) }
 }
 
+// 그날부터 그 주 일요일까지예요.
+export function restOfWeek(day) {
+  return dateRange(startOfWeek(day), 7).filter((date) => date >= day)
+}
+
 export function daysBetween(from, to) {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86400000)
 }

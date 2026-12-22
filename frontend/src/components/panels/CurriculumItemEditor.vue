@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { draftPeriod, overlaps } from '@/composables/useCurriculumDraft'
-import { formatTime, shiftDate, timeMinutes } from '@/lib/dates'
+import { formatTime, timeMinutes, weekBounds } from '@/lib/dates'
 import { PLAN_TITLE_MAX } from '@/lib/inputLimits'
 import {
   nextFreeMinute,
@@ -38,7 +38,7 @@ const problem = ref(null)
 const startTime = computed(() => scheduleTimeValue(form.time))
 const endTime = computed(() => scheduleTimeValue(form.end))
 const lastDate = computed(() => {
-  const last = shiftDate(draft.state.startDate, 6)
+  const last = weekBounds(draft.state.startDate).to
   return draft.state.lastDate && draft.state.lastDate < last ? draft.state.lastDate : last
 })
 const mock = computed(() => draft.state.studyMode === '모의고사')
