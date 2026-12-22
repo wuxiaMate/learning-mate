@@ -129,13 +129,9 @@ public interface RoomDao {
 	// 5. 연결 상태와 활동 이력
 	// ------------------------------------------------------------
 
-	/** 1. 방과 참여·회원 식별자가 일치하는 연결 좌석 조회 */
-	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
+	/** 1. 방과 참여·회원 식별자가 일치하는 연결 좌석의 멤버 식별자 조회 */
+	Optional<UUID> findSocketMemberId(@Param("roomId") UUID roomId,
 			@Param("userId") UUID userId, @Param("participationId") UUID participationId);
-
-	/** 소켓 연결 자격과 영상 허용 상태 */
-	record SocketSeat(UUID memberId, boolean cameraAllowed) {
-	}
 
 	/** 1. 기준 시각보다 오래된 미종료 입장 조회 */
 	List<EntryRef> findEntriesOlderThan(@Param("cutoff") Instant cutoff);

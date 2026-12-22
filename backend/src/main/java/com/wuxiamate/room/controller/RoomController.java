@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.room.dao.RoomDao;
-import com.wuxiamate.room.dto.RoomSeatChoice;
 import com.wuxiamate.room.dto.request.RoomCreateRequest;
 import com.wuxiamate.room.dto.request.RoomHostTransferRequest;
 import com.wuxiamate.room.dto.request.RoomJoinRequest;
@@ -189,7 +188,7 @@ public class RoomController {
 	public ApiResponse<RoomEntry.Participation> updateSeat(@LoginUser UUID userId, @PathVariable UUID roomId,
 			@Valid @RequestBody RoomSeatUpdateRequest request) {
 		RoomEntry.Participation updated = roomAdmission.updateSeat(roomId, userId, request);
-		signals.notifySeatChanged(roomId, updated.entry().member().id(), updated.displayMode() == RoomSeatChoice.Mode.CAMERA);
+		signals.notifyChanged(roomId);
 		return ApiResponse.ok(updated);
 	}
 
