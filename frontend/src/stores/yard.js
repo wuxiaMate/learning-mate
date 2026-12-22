@@ -48,6 +48,7 @@ export const PANEL_TITLES = {
   story: '영웅담',
   'study-agent': '학습 에이전트',
   'study-plan-edit': '새 계획 만들기',
+  'study-note': '비법 노트',
   'study-materials': '학습 자료',
   'material-exam': '학습 자료',
 }
@@ -77,6 +78,7 @@ const OWNERS = {
   'together-reference': 'together',
   'study-agent': 'schedule',
   'study-plan-edit': 'schedule',
+  'study-note': 'schedule',
   'schedule-day': 'schedule',
   'study-materials': 'library',
   'material-exam': 'library',
@@ -235,6 +237,7 @@ export const useYardStore = defineStore('yard', () => {
     taxonomy: ['taxonomy-edit', 'exam-edit'],
     library: ['records', 'study-materials'],
     'study-agent': ['material-exam', 'study-plan-edit'],
+    'study-note': ['material-exam'],
     'material-exam': ['study-plan-edit'],
     'study-materials': ['material-exam'],
     records: ['record-search', 'record-detail', 'record-edit'],
@@ -268,7 +271,7 @@ export const useYardStore = defineStore('yard', () => {
       name !== panel.name &&
       !(name === 'together-join' && panel.name === 'together-create') &&
       // 새 계획을 만든 뒤에는 입력 화면이 아니라 계획 목록으로 돌아간다.
-      !(name === 'material-exam' && panel.name === 'study-plan-edit')
+      !(name === 'study-note' && panel.name === 'study-plan-edit')
     ) {
       trail.value = []
     }

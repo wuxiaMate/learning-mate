@@ -1,0 +1,282 @@
+{
+  "written": {
+    "checkedAt": "2026-12-23",
+    "reviews": 10,
+    "summary": "개념을 먼저 익히고, 기출은 넓게 풀고, 틀린 것만 다시 본다.",
+    "secrets": [
+      {
+        "title": "개념 먼저, 기출은 그다음",
+        "text": "단원의 개념을 익힌 뒤 바로 문제를 풀어 확인했어요.",
+        "count": 8
+      },
+      {
+        "title": "틀린 문제만 다시 보기",
+        "text": "맞은 문제는 넘기고, 틀린 문제는 왜 틀렸는지 개념으로 돌아가 확인했어요.",
+        "count": 8
+      },
+      {
+        "title": "두꺼운 책을 다 읽지 않기",
+        "text": "합격이 목표라면 핵심 요약과 기출로 충분했다는 의견이에요.",
+        "count": 3
+      },
+      {
+        "title": "정보시스템 구축관리는 시험 가까이에",
+        "text": "낯선 용어가 많아 가장 어려웠다는 과목이에요. 외울 것이 많으니 시험이 가까울 때 집중하세요.",
+        "count": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "개념 익히기",
+        "text": "자료실의 단원을 차례대로 열고, 자료를 덮은 뒤 핵심을 직접 써 보세요."
+      },
+      {
+        "title": "단원 문제 풀기",
+        "text": "자료에 있는 문제를 풀고 틀린 것만 표시하세요."
+      },
+      {
+        "title": "강의로 한 번 더",
+        "text": "헷갈리는 과목만 짧은 강의로 복습하세요."
+      },
+      {
+        "title": "기출 여러 회차 풀기",
+        "text": "시험처럼 시간을 재고 풀고, 틀린 개념은 단원으로 돌아가 다시 보세요."
+      },
+      {
+        "title": "마지막 정리",
+        "text": "새 내용보다 틀린 문제와 외울 용어를 다시 보세요."
+      }
+    ],
+    "cautions": [
+      {
+        "title": "2027년부터 시험이 바뀌어요",
+        "text": "5과목 100문항에서 4과목 80문항으로 줄어요. 후기, 옛 기출, 아래 강의는 대부분 예전 5과목 기준이니 과목 번호가 달라도 놀라지 마세요."
+      },
+      {
+        "title": "최근 기출만 풀면 위험해요",
+        "text": "예전 기출을 충분히 풀지 않아 58점으로 떨어졌다가, 범위를 넓혀 평균 81점으로 붙은 후기가 있어요."
+      },
+      {
+        "title": "한 과목이라도 40점 아래면 불합격",
+        "text": "평균이 60점을 넘어도 떨어져요. 약한 과목을 버리지 마세요."
+      }
+    ],
+    "books": [
+      {
+        "title": "2027 시나공 정보처리기사 필기 기본서",
+        "note": "길벗 · 37,000원 · 후기 10개 중 8개가 시나공 책이나 자료를 썼어요",
+        "url": "https://www.gilbut.co.kr/book/view?bookcode=BN005014"
+      },
+      {
+        "title": "2027 수제비 정보처리기사 필기 기본서",
+        "note": "수제비 교재로 공부한 합격 후기도 있어요",
+        "url": "https://product.kyobobook.co.kr/detail/S000221756609"
+      }
+    ],
+    "lectures": [
+      {
+        "title": "필기 전 범위 빠른 요약",
+        "note": "해커스자격증 · 59분 · 처음 훑어볼 때",
+        "url": "https://www.youtube.com/watch?v=mAngwbea1Sw"
+      },
+      {
+        "title": "데이터베이스 구축 핵심 이론",
+        "note": "이기적 영진닷컴 · 1시간 54분 · 자세히 볼 때",
+        "url": "https://www.youtube.com/watch?v=KLj1U03HCNI"
+      },
+      {
+        "title": "데이터베이스 구축 특강",
+        "note": "해커스자격증 · 30분 · 복습할 때",
+        "url": "https://www.youtube.com/watch?v=JxuLMGJONfE"
+      },
+      {
+        "title": "프로그래밍 언어 활용 특강",
+        "note": "해커스자격증 · 38분 · 복습할 때",
+        "url": "https://www.youtube.com/watch?v=W5UyQK1UoiE"
+      },
+      {
+        "title": "정보시스템 구축 관리 특강",
+        "note": "해커스자격증 · 31분 · 시험 전 암기할 때",
+        "url": "https://www.youtube.com/watch?v=CZaHIHj1uTs"
+      }
+    ],
+    "sites": [
+      {
+        "title": "전자문제집 CBT",
+        "note": "필기 기출을 무료로 풀고 틀린 문제를 모아 볼 수 있어요",
+        "url": "https://www.comcbt.com/"
+      }
+    ],
+    "sources": [
+      {
+        "title": "2주 합격 (2026년 1회)",
+        "url": "https://velog.io/@f_vlkoklv/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-2026%EB%85%84-1%ED%9A%8C-%EC%A0%95%EC%B2%98%EA%B8%B0-%ED%95%84%EA%B8%B0-2%EC%A3%BC-%EA%B3%B5%EB%B6%80-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "58점에서 81점으로",
+        "url": "https://velog.io/@lyju777/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%84%EA%B8%B0%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "12일 합격 (2025년 2회)",
+        "url": "https://velog.io/@kyz46180/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%84%EA%B8%B0-%EC%A4%80%EB%B9%84%EB%B0%A9%EB%B2%95-%EA%B3%B5%EC%9C%A0"
+      },
+      {
+        "title": "2일 벼락치기 (2026년)",
+        "url": "https://velog.io/@jka4538/2026-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%84%EA%B8%B0-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0-feat.-%EB%B2%BC%EB%9D%BD%EC%B9%98%EA%B8%B0-2%EC%9D%BC"
+      },
+      {
+        "title": "9시간 공부 (2026년 1회)",
+        "url": "https://velog.io/@angel5893/2026%EB%85%84-1%ED%9A%8C-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-9%EC%8B%9C%EA%B0%84-%EA%B3%B5%EB%B6%80-%ED%95%84%EA%B8%B0-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "7일 합격 (2026년 2회)",
+        "url": "https://velog.io/@seungbinyang/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-2026%EB%85%84-2%ED%9A%8C-%ED%95%84%EA%B8%B0-%ED%9B%84%EA%B8%B0-%ED%95%A9%EA%B2%A9"
+      },
+      {
+        "title": "전공자 벼락치기",
+        "url": "https://velog.io/@nahyun9/%EC%A0%95%EC%B2%98%EA%B8%B0-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%EC%A0%84%EA%B3%B5%EC%9E%90%EC%9D%98-%EB%B2%BC%EB%9D%BD%EC%B9%98%EA%B8%B0-%ED%95%84%EA%B8%B0-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "필기 합격 (2025년 1회)",
+        "url": "https://velog.io/@rosencrantz96/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%84%EA%B8%B0-%ED%95%A9%EA%B2%A9"
+      },
+      {
+        "title": "일주일 합격법 (2026년)",
+        "url": "https://velog.io/@geunho_0916/2026-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%84%EA%B8%B0-%EC%9D%BC%EC%A3%BC%EC%9D%BC-%ED%95%A9%EA%B2%A9%EB%B2%95"
+      },
+      {
+        "title": "직장인 2개월 (앱 홍보 글)",
+        "url": "https://www.machuda.kr/blog/article/94"
+      }
+    ]
+  },
+  "practical": {
+    "checkedAt": "2026-12-23",
+    "reviews": 6,
+    "summary": "코드는 매일 손으로 따라가고, 용어는 철자까지 정확히 외운다.",
+    "secrets": [
+      {
+        "title": "코드 문제를 꾸준히 풀기",
+        "text": "C, Java, Python 코드의 실행 순서를 한 줄씩 따라가며 결과를 써 봤어요.",
+        "count": 4
+      },
+      {
+        "title": "기출은 틀린 것만 여러 번",
+        "text": "처음에는 모두 풀고, 두 번째부터는 틀린 문제만 다시 풀었어요.",
+        "count": 2
+      },
+      {
+        "title": "용어는 철자까지 정확히",
+        "text": "답을 직접 쓰는 시험이라 철자나 대소문자가 다르면 점수를 받지 못할 수 있어요.",
+        "count": 1
+      },
+      {
+        "title": "SQL은 직접 써 보기",
+        "text": "표를 보고 SQL을 쓰거나, 조인한 결과 표를 그려 보며 연습했어요.",
+        "count": 1
+      }
+    ],
+    "steps": [
+      {
+        "title": "코드 읽는 법 익히기",
+        "text": "C 포인터, Java 상속, Python 문자열처럼 자주 막히는 문법부터 시작하세요."
+      },
+      {
+        "title": "SQL 직접 쓰기",
+        "text": "표를 만들고, 바꾸고, 찾는 SQL을 보지 않고 써 보세요."
+      },
+      {
+        "title": "용어 외우기",
+        "text": "뜻을 보고 용어를 손으로 쓰세요. 영어 약자는 철자까지 확인하세요."
+      },
+      {
+        "title": "기출 풀기",
+        "text": "답을 실제로 적으면서 풀고, 틀린 문제는 며칠 뒤 다시 푸세요."
+      },
+      {
+        "title": "마지막 정리",
+        "text": "자주 틀리는 코드와 외울 용어만 모아 보세요."
+      }
+    ],
+    "cautions": [
+      {
+        "title": "출력 모양까지 답이에요",
+        "text": "줄바꿈, 대소문자, 따옴표를 확인하세요. Java는 true, Python은 True로 출력해요."
+      },
+      {
+        "title": "회차마다 난이도가 달라요",
+        "text": "2025년 1회는 특히 어려웠다는 후기가 있어요. 쉬운 회차만 보고 준비량을 줄이지 마세요."
+      },
+      {
+        "title": "2027년에 출제기준이 바뀌어요",
+        "text": "후기와 아래 강의는 모두 2026년까지의 시험 기준이에요."
+      }
+    ],
+    "books": [
+      {
+        "title": "2027 시나공 정보처리기사 실기 기출문제집",
+        "note": "아직 나오지 않았어요. 출판사가 2027년 2월 중순에 나올 예정이라고 답했어요",
+        "url": "https://www.sinagong.co.kr/community/001001002/book-qnas/287189"
+      }
+    ],
+    "lectures": [
+      {
+        "title": "정보처리기사 실기 7주 합격 전략",
+        "note": "흥달쌤 · 19분 · 후기 6개 중 3개가 말한 선생님",
+        "url": "https://www.youtube.com/watch?v=CxD8B3Vd_7I"
+      },
+      {
+        "title": "실기 프로그래밍 언어 특강",
+        "note": "해커스자격증 · 46분 · 코드 문제를 훑을 때",
+        "url": "https://www.youtube.com/watch?v=R6SxDiKw3Yw"
+      },
+      {
+        "title": "Python 일주일 전 복습",
+        "note": "주말코딩 · 23분 · 후기에 나온 채널",
+        "url": "https://www.youtube.com/watch?v=BD2i085mqws"
+      },
+      {
+        "title": "Java 일주일 전 복습",
+        "note": "주말코딩 · 9분 · 후기에 나온 채널",
+        "url": "https://www.youtube.com/watch?v=pkv0PO_a9-Q"
+      },
+      {
+        "title": "SQL 기본 문법",
+        "note": "흥달쌤 · 14분 · SQL이 처음일 때",
+        "url": "https://www.youtube.com/watch?v=10LzVUUqiDY"
+      },
+      {
+        "title": "정보시스템 특강",
+        "note": "해커스자격증 · 57분 · 용어를 외울 때",
+        "url": "https://www.youtube.com/watch?v=x4m4bqQKNXU"
+      }
+    ],
+    "sites": [],
+    "sources": [
+      {
+        "title": "3주 합격 (2025년 1회)",
+        "url": "https://velog.io/@hyan/%EC%9E%90%EA%B2%A9%EC%A6%9D-2025-1%ED%9A%8C-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%EC%8B%A4%EA%B8%B0-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "한 달 합격 (2025년 3회)",
+        "url": "https://velog.io/@gguha0826/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-1%ED%8A%B8%EC%9B%90%ED%8A%B8-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "일주일 벼락치기 (2024년 2회)",
+        "url": "https://velog.io/@mouse0429/%EC%9E%90%EA%B2%A9%EC%A6%9D24%EB%85%84-2%ED%9A%8C-%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%EC%8B%A4%EA%B8%B0-%ED%95%A9%EA%B2%A9-%ED%9B%84%EA%B8%B0%EB%B2%BC%EB%9D%BD%EC%B9%98%EA%B8%B0"
+      },
+      {
+        "title": "한 번에 합격",
+        "url": "https://velog.io/@aut7410/%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EA%B8%B0%EC%82%AC-%ED%95%A9%EA%B2%A9%ED%9B%84%EA%B8%B0"
+      },
+      {
+        "title": "2주 합격 (2025년 1회)",
+        "url": "https://brunch.co.kr/@138562e99ce74fa/14"
+      },
+      {
+        "title": "세 번째에 합격",
+        "url": "https://brunch.co.kr/@ddururiiiiiii/40"
+      }
+    ]
+  }
+}

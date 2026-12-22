@@ -26,6 +26,12 @@ export async function createStudyCurriculum(body, signal) {
   return response.data.data
 }
 
+/** 필기(1)·실기(2)의 시험 형식과 합격 기준, 후기로 정리한 공부법·책·강의 */
+export async function getStudyNote(stage, signal) {
+  const response = await client.get('/study-agent/notes', { params: { stage }, signal })
+  return response.data.data
+}
+
 export async function getStudyProgress(stage, signal) {
   const response = await client.get('/study-agent/progress', { params: { stage }, signal })
   return response.data.data

@@ -73,7 +73,7 @@ const selected = computed(() => {
 const action = computed(() => {
   if (making.value) return '추가하고 있어요…'
   if (!selected.value?.saved) return '이 시험 추가하기'
-  return supported.value ? '학습 자료 보기' : '이미 추가한 시험이에요'
+  return supported.value ? '비법 노트 보기' : '이미 추가한 시험이에요'
 })
 
 /** 1. 이름이 같고 시험일이 그 회차의 시험 기간 안인 내 시험 */
@@ -193,7 +193,7 @@ async function loadSchedules() {
 /**
  * 시험 추가
  * 1. 같은 회차의 내 시험이 있으면 그대로 쓰고 없으면 시험 기간 첫날로 등록
- * 2. 정보처리기사는 학습 자료로, 학습 자료가 없는 시험은 계획 목록으로 이동
+ * 2. 정보처리기사는 비법 노트로, 학습 자료가 없는 시험은 계획 목록으로 이동
  * 3. 실패하면 고른 시험을 그대로 두고 이유 안내
  */
 async function submit() {
@@ -210,7 +210,7 @@ async function submit() {
       (await createExam({ name: found.name, examDate: found.start, subjectIds: [] }, request))
     if (signal.aborted || auth.user?.id !== owner) return
     exams.updateCached(owner, exam.id, exam)
-    if (supported.value) yard.openPanel('material-exam', { exam })
+    if (supported.value) yard.openPanel('study-note', { exam })
     else yard.openPanel('study-agent')
   } catch (cause) {
     if (signal.aborted) return

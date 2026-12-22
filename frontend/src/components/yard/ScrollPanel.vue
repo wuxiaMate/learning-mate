@@ -32,6 +32,7 @@ import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
 import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
 import StudyPlanEditPanel from '@/components/panels/StudyPlanEditPanel.vue'
+import StudyNotePanel from '@/components/panels/StudyNotePanel.vue'
 import StudyMaterialsPanel from '@/components/panels/StudyMaterialsPanel.vue'
 import MaterialExamPanel from '@/components/panels/MaterialExamPanel.vue'
 
@@ -80,6 +81,7 @@ const PANELS = {
   story: HeroStoryPanel,
   'study-agent': StudyAgentPanel,
   'study-plan-edit': StudyPlanEditPanel,
+  'study-note': StudyNotePanel,
   'study-materials': StudyMaterialsPanel,
   'material-exam': MaterialExamPanel,
 }

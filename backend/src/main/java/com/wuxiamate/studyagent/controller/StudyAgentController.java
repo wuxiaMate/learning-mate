@@ -36,6 +36,7 @@ import com.wuxiamate.studyagent.service.InformationExamSchedule;
 import com.wuxiamate.studyagent.service.StudyCompletionService;
 import com.wuxiamate.studyagent.service.StudyExtraService;
 import com.wuxiamate.studyagent.service.StudyMaterialService;
+import com.wuxiamate.studyagent.service.StudyNoteService;
 import com.wuxiamate.studyagent.service.StudyOrderService;
 import com.wuxiamate.studyagent.service.StudyProgress;
 
@@ -57,6 +58,7 @@ public class StudyAgentController {
 	private final CurriculumDraftService curriculumDraftService;
 	private final StudyMaterialService studyMaterialService;
 	private final StudyOrderService studyOrderService;
+	private final StudyNoteService studyNoteService;
 	private final StudyExtraService studyExtraService;
 	private final StudyCompletionService studyCompletionService;
 
@@ -165,6 +167,12 @@ public class StudyAgentController {
 	public ApiResponse<StudyOrderService.Order> order(@LoginUser UUID userId,
 			@Valid @RequestBody StudyOrderService.Request request) {
 		return ApiResponse.ok(studyOrderService.order(userId, request));
+	}
+
+	/** 1. 시험 정보와 합격 후기로 정리한 비법 노트 반환, 필기(1)·실기(2)가 아니면 400 VALIDATION_FAILED */
+	@GetMapping("/notes")
+	public ApiResponse<StudyNoteService.Note> note(@LoginUser UUID userId, @RequestParam int stage) {
+		return ApiResponse.ok(studyNoteService.find(stage));
 	}
 
 	/** 1. 종목 코드의 회차별 시험 일정 반환, 목록에 없는 종목이면 400 VALIDATION_FAILED */
