@@ -13,7 +13,7 @@ const props = defineProps({
 function stateAfter(label) {
   if (label.includes('일시정지')) return 'PAUSED'
   if (label === '자리 이탈') return 'AWAY'
-  return ['판정 불가', '카메라 연결 끊김'].includes(label) ? 'UNKNOWN' : 'FOCUS'
+  return label.startsWith('판정 불가') || label === '카메라 연결 끊김' ? 'UNKNOWN' : 'FOCUS'
 }
 
 const segments = computed(() => {

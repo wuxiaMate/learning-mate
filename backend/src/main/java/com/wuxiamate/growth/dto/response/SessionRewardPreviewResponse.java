@@ -13,6 +13,7 @@ public record SessionRewardPreviewResponse(
 		BigDecimal multiplier,
 		boolean goalReached,
 		boolean penalized,
+		SessionRewardResponse.Event event,
 		Reason reasonCode,
 		long projectedInnerPower,
 		Realm projectedRealm,

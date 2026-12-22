@@ -5,10 +5,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
 import { useRoomGate } from '@/lib/roomGate'
 import { useYardBack } from '@/lib/yardBack'
-import { staticPlaces } from '@/lib/assets'
+import { homeScenes } from '@/lib/assets'
 import { realmImage, realmMotion, realmVideo } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
-import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
 import { useExamStore } from '@/stores/exams'
@@ -19,19 +18,19 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
-import HomeLandscape from '@/components/yard/HomeLandscape.vue'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
 import RoomGate from '@/components/yard/RoomGate.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
 import SpiritPet from '@/components/yard/SpiritPet.vue'
+import TimedScene from '@/components/yard/TimedScene.vue'
 import YardNavigation from '@/components/yard/YardNavigation.vue'
 
 const auth = useAuthStore()
 // 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
 const growth = useGrowthStore()
-const heroMotion = computed(() => realmMotion(growth.stage))
+const heroMotion = computed(() => realmMotion(growth.look))
 const hero = ref(null)
 const exams = useExamStore()
 const journal = useJournalStore()
@@ -71,18 +70,6 @@ const environment = computed(() => {
     session.environment,
   )
 })
-const staticPlace = computed(() =>
-  training.sceneActive && environment.value && staticPlaces[environment.value.place]
-    ? environment.value.place
-    : null,
-)
-const landscapeActive = computed(
-  () => training.sceneActive && Boolean(environment.value) && !staticPlace.value,
-)
-const skyTime = computed(() => {
-  const value = environment.value?.skyTime ?? 'cycle'
-  return training.breathing && value === 'target' ? 'cycle' : value
-})
 const hideIncense = computed(
   () => training.sceneActive && Boolean(environment.value) && !environment.value.incense,
 )
@@ -115,11 +102,6 @@ function toggleBoard() {
   } catch {
     return
   }
-}
-
-function goalProgress() {
-  const session = training.session
-  return session?.target ? training.currentElapsed() / session.target : 0
 }
 
 // 수련 풍경을 띄우는 동안만 배경음을 들려줘요.
@@ -230,9 +212,11 @@ onMounted(() => {
   yardElement.value?.focus({ preventScroll: true })
 })
 
+// 로그인 만료나 약관 재동의로 떠나도 열린 창 상태가 남지 않게 초기화한다.
 onBeforeUnmount(() => {
   yardTopObserver.disconnect()
   yard.cancelTrainingLookup()
+  yard.reset()
   window.clearInterval(focusDayTimer)
   window.clearInterval(sessionHeartbeat)
   document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -262,23 +246,10 @@ onBeforeUnmount(() => {
     :aria-label="yardLabel"
     tabindex="-1"
   >
-    <HomeLandscape v-if="!training.sceneActive" />
-    <img
-      v-for="(src, place) in staticPlaces"
-      :key="place"
-      class="focus-landscape static-landscape"
-      :data-static-place="place"
-      :src="src"
-      alt=""
-      :hidden="staticPlace !== place"
-    />
-    <FocusLandscape
-      :active="landscapeActive"
-      :place="environment?.place ?? 'plum'"
-      :sky-time="skyTime"
-      :timezone="SERVICE_TIME_ZONE"
-      :progress="goalProgress"
-    />
+    <div v-if="!training.sceneActive" class="world" aria-hidden="true">
+      <TimedScene class="home-scene" :scenes="homeScenes" />
+    </div>
+    <FocusLandscape v-else-if="environment" :place="environment.place" />
 
     <header ref="yardTop" class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
@@ -302,16 +273,16 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
-    <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
+    <!-- 무인과 소백이 같은 장면을 쓰고, 대화창은 두 캐릭터의 발아래에 놓인다. -->
     <SpiritPet v-if="!training.sceneActive">
       <RoomGate @enter="enter" />
       <div class="shadow" aria-hidden="true"></div>
-      <div v-if="growth.summary" class="hero" :data-realm="growth.stage.realm.code">
+      <div v-if="growth.summary" class="hero" :data-realm="growth.look.realm.code">
         <MotionFigure
           ref="hero"
-          :key="growth.stage.realm.code"
-          :still="realmImage(growth.stage.realm)"
-          :idle="realmVideo(growth.stage.realm, 'idle')"
+          :key="growth.look.realm.code"
+          :still="realmImage(growth.look.realm)"
+          :idle="realmVideo(growth.look.realm, 'idle')"
           :action="heroMotion.learned ? heroMotion.video : null"
         />
         <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->

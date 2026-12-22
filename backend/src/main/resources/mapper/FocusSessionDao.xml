@@ -63,6 +63,24 @@
 		LIMIT #{limit}
 	</select>
 
+	<resultMap id="recalculationTarget" type="com.wuxiamate.focus.dao.FocusSessionDao$RecalculationTarget">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="user_id" javaType="java.util.UUID"/>
+		</constructor>
+	</resultMap>
+
+	<select id="findOutdatedCalculations" resultMap="recalculationTarget">
+		SELECT id, user_id
+		FROM focus_sessions
+		WHERE status = 'ENDED' AND calc_version &lt;&gt; #{calcVersion}
+		<if test="afterId != null">
+			AND id &gt; #{afterId}
+		</if>
+		ORDER BY id
+		LIMIT #{limit}
+	</select>
+
 	<select id="findOwnedForUpdate" resultMap="focusSession">
 		SELECT <include refid="columns"/>, <include refid="outcomeColumns"/>
 		FROM focus_sessions

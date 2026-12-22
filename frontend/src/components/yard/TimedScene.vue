@@ -1,17 +1,19 @@
 <script setup>
 /**
- * 연무장 홈 배경
- * - 한국 시각에 맞는 새벽·낮·저녁·밤 영상 반복, 현재 시간대 파일만 불러옴
- * - 영상 준비 전, 재생 불가 브라우저, 동작 줄이기 설정에서는 같은 장면의 정지 그림 표시
+ * 한국 시각에 맞춰 바뀌는 배경
+ * - 연무장 홈과 운기 조식이 같은 시간대(새벽·낮·저녁·밤) 기준 사용
+ * - 현재 시간대의 그림과 영상만 불러오고, 시간대가 바뀌면 서서히 교체
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { homeScenes } from '@/lib/assets'
+import SceneFilm from '@/components/yard/SceneFilm.vue'
 import { dayPeriod, MINUTE } from '@/lib/dates'
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const props = defineProps({
+  // { dawn, day, evening, night } 시간대별 { still, film }
+  scenes: { type: Object, required: true },
+})
 
 const period = ref(dayPeriod())
-const playing = ref(null)
 let timer
 let mounted = true
 
@@ -27,7 +29,7 @@ async function syncPeriod() {
   const next = dayPeriod()
   if (next === period.value) return
   const still = new Image()
-  still.src = homeScenes[next].still
+  still.src = props.scenes[next].still
   try {
     await still.decode()
   } catch {
@@ -54,56 +56,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="world" aria-hidden="true">
-    <Transition name="home-scene">
-      <div :key="period" class="home-scene" :data-period="period">
-        <img :src="homeScenes[period].still" alt="" decoding="sync" />
-        <video
-          v-if="!reducedMotion"
-          :class="{ shown: playing === period }"
-          :src="homeScenes[period].film"
-          autoplay
-          loop
-          muted
-          playsinline
-          disablepictureinpicture
-          tabindex="-1"
-          @playing="playing = $event.target.parentElement.dataset.period"
-        ></video>
-      </div>
+  <div>
+    <Transition name="timed-scene">
+      <SceneFilm :key="period" :data-period="period" v-bind="scenes[period]" />
     </Transition>
   </div>
 </template>
 
 <style scoped>
-.home-scene > * {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.home-scene > video {
-  opacity: 0;
-}
-.home-scene > video.shown {
-  opacity: 1;
-}
 /* 이전 장면을 그대로 둔 채 새 장면을 위에서 서서히 드러내 바탕색이 비치지 않게 한다. */
-.home-scene-enter-active {
+.timed-scene-enter-active {
   z-index: 1;
   transition: opacity 2.4s ease-in-out;
 }
-.home-scene-leave-active {
+.timed-scene-leave-active {
   transition: opacity 2.4s step-end;
 }
-.home-scene-enter-from,
-.home-scene-leave-to {
+.timed-scene-enter-from,
+.timed-scene-leave-to {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-scene-enter-active,
-  .home-scene-leave-active {
+  .timed-scene-enter-active,
+  .timed-scene-leave-active {
     transition: none;
   }
 }

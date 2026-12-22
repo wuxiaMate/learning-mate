@@ -5,11 +5,21 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.wuxiamate.growth.enums.SolarTerm;
+
 /** 수련록에 표시할 종료 회차와 내공·메모 정보 */
 public record TrainingRecord(UUID id, int roundNo, String title, String kind, UUID subjectId,
 		String subjectName, UUID examId, String examName, Instant startedAt, Instant endedAt,
 		Integer targetSeconds, int focusSeconds, Integer focusRate, int awaySeconds, int unknownSeconds,
-		int pausedSeconds, String endReason, Integer reward, Boolean penalized, String note) {
+		int pausedSeconds, String endReason, Integer reward, Boolean penalized, Boolean goalReached,
+		SolarTerm eventCode, String note) {
+
+	/** 1. 절기 배율이 붙은 수련이면 절기 이름, 아니면 null */
+	@JsonProperty
+	public String solarTerm() {
+		return eventCode == null ? null : eventCode.displayName();
+	}
 
 	/** 수련 상태별 시작·종료 시각과 경과 시간 */
 	public record Segment(String state, Instant startedAt, Instant endedAt, int seconds) {

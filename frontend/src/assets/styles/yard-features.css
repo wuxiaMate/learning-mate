@@ -63,54 +63,88 @@
   color: var(--paper);
   font: 700 12px/1.55 var(--serif);
 }
-.pet-bubble {
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-  width: 80%;
-  margin-inline: auto;
-  padding: 23px clamp(29px, 9cqw, 42px) 37px;
-  text-align: center;
-  color: #39291c;
-  color-scheme: light;
-  overflow-wrap: anywhere;
-}
-.pet-bubble::before {
+/* 소백이 먼저 말을 거는 작은 말풍선. 오른쪽 화면 끝에 맞추고 꼬리만 소백 머리를 가리킨다. */
+.pet-call {
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  /* 꼬리와 먹선 모서리를 보존하고 답변 길이에 맞춰 가운데 영역을 늘린다. */
-  border-image: url('../images/characters/sobaek/ink-speech-bubble.png') 27% 26% 28% fill / 30px 26% 43px;
-  transform: scaleX(-1);
+  bottom: calc(100% - 2px);
+  right: calc(var(--mat-center) + 0.585 * var(--pet-width) - 100cqw + 6px);
+  padding: 5px 11px 6px;
+  border: 2px solid #2b1d14;
+  border-radius: 16px;
+  background: #fffaf0;
+  color: #39291c;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: pre;
+}
+.pet-call::after {
+  position: absolute;
+  top: calc(100% - 5px);
+  right: calc(100cqw - var(--mat-center) + 0.045 * var(--pet-width) - 13px);
+  width: 9px;
+  height: 9px;
+  border: solid #2b1d14;
+  border-width: 0 2px 2px 0;
+  background: inherit;
+  rotate: 45deg;
   content: '';
 }
-.pet-bubble p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
-.pet-bubble-link {
-  pointer-events: auto;
-  margin-top: 6px;
-  padding: 3px 9px;
+.pet-call-enter-active, .pet-call-leave-active { transition: opacity 0.25s, translate 0.25s; }
+.pet-call-enter-from, .pet-call-leave-to { opacity: 0; translate: 0 5px; }
+.pet-chat {
+  --face: 42px;
+  position: absolute;
+  z-index: 5;
+  inset-inline: 8px;
+  bottom: calc(var(--yard-nav-height) + 10px);
+  /* 무인의 발끝과 하단 메뉴 사이를 채워 두 캐릭터를 가리지 않는다. */
+  height: max(121px, var(--hero-foot) - var(--yard-nav-height) - 17px);
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  padding: 6px 8px;
+  border: 1.5px solid #c7a46b;
+  border-radius: 14px;
+  background: rgb(255 248 233 / 95%);
+  box-shadow: 0 5px 14px rgb(15 22 20 / 40%);
+  color: #39291c;
+  color-scheme: light;
+}
+.pet-chat .yard-portrait { width: var(--face); align-self: end; }
+.pet-chat .pet-chat-fox { align-self: start; }
+/* 꼬리와 몸을 빼고 귀 끝부터 목걸이까지 원 안에 맞춘다. */
+.pet-chat .pet-chat-fox img { height: 147%; top: 4%; transform: translateX(-35.7%); }
+.pet-chat-reply {
+  grid-column: 2 / -1;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pet-chat-link {
+  margin-left: 5px;
+  padding: 1px 9px;
   border: 1px solid #9e3c32;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fff;
   color: #9e3c32;
   font-size: 12px;
   font-weight: 700;
 }
-.pet-bubble-link:hover { background: #9e3c32; color: #fff; }
+.pet-chat-link:hover { background: #9e3c32; color: #fff; }
 .pet-ask {
-  position: absolute;
-  z-index: 5;
-  inset-inline: 0;
-  bottom: calc(var(--yard-nav-height) + 10px);
+  grid-column: 1 / 3;
+  align-self: end;
   display: flex;
-  width: 90%;
-  margin-inline: auto;
-  min-height: 44px;
+  height: 40px;
   border: 1.5px solid #c7a46b;
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgb(19 35 31 / 92%);
-  box-shadow: 0 5px 14px rgb(15 22 20 / 40%);
   overflow: hidden;
 }
 .pet-ask input {
@@ -122,6 +156,8 @@
   color: var(--paper);
 }
 .pet-ask input::placeholder { color: rgb(255 243 218 / 60%); }
+.pet-ask.asked input::placeholder { color: var(--paper); opacity: 1; }
+.pet-ask input:placeholder-shown { text-overflow: ellipsis; }
 .pet-ask input:focus-visible { outline: none; }
 .pet-ask:focus-within { border-color: #ffe19c; }
 .pet-ask button { width: 42px; border: 0; background: #9e3c32; color: #fff7e9; font-size: 16px; }
@@ -167,7 +203,7 @@
 /* ---------- 무인 성장 ---------- */
 .growth-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px 22px; }
 .growth-layout h3 { margin: 0 0 6px; font: 700 18px/1.3 var(--serif); }
-.growth-hero { display: grid; grid-row: span 3; align-content: start; gap: 12px; }
+.growth-hero { display: grid; grid-row: span 4; align-content: start; gap: 12px; }
 .side-data .growth-figure {
   position: relative;
   display: grid;
@@ -245,6 +281,23 @@
 .growth-current h3 span { color: var(--cinnabar); font-size: 18px; }
 .growth-next { margin: 4px 0 0; color: var(--soft); font-size: 13px; }
 .growth-next strong { color: var(--paper); }
+.growth-looks ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.side-data .growth-looks button {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 4px 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: linear-gradient(#fff8ea, #eedcbc);
+  color: inherit;
+}
+.side-data .growth-looks button[aria-pressed='true'] { border-color: #9e3c32; background: #fff3e1; box-shadow: 0 0 0 2px rgb(158 60 50 / 25%); }
+.growth-looks img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.growth-looks strong { font-size: 13px; }
+.growth-looks small { color: #9e3c32; font-size: 11px; }
 .growth-realms { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .growth-realms li {
   display: grid;
@@ -659,7 +712,7 @@
 .seat-avatar > .seat-pet { width: 100%; height: 100%; object-fit: contain; }
 .seat-cushion { width: 62%; object-fit: contain; }
 .seat-avatar > .seat-pet { position: absolute; inset: 0; display: block; }
-.seat-clock, .seat-desk-badge {
+.seat-clock {
   position: absolute;
   top: 6px;
   left: 6px;
@@ -672,6 +725,18 @@
   stroke: #7c6f63;
   stroke-width: 1.8;
   stroke-linecap: round;
+}
+/* 접속 중인 멤버의 초록불 */
+.seat-light {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fffaf0;
+  border-radius: 50%;
+  background: #35b552;
+  box-shadow: 0 0 6px rgb(53 181 82 / 75%);
 }
 
 .seat-pet:only-child, .seat-avatar.seat-pet { background: transparent; }
@@ -736,8 +801,9 @@
 }
 .room-seat { position: relative; display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; }
 .room-seat .seat-avatar { margin-bottom: 4px; border: 1px solid transparent; }
-.room-seat.state-studying .seat-avatar { border-color: #c96a3e; box-shadow: 0 0 0 2px rgb(201 106 62 / 18%); }
 .room-seat.is-me .seat-avatar { border: 2px solid #9e3c32; }
+/* 수련 중이면 내 자리도 초록 테두리로 표시한다. 초록불과 함께 접속해 공부 중임을 나타낸다. */
+.room-seat.state-studying .seat-avatar { border: 2px solid #3f9a52; box-shadow: 0 0 0 3px rgb(63 154 82 / 22%); }
 .room-seat-name { max-width: 100%; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .room-seat-name small { color: #9e3c32; font-size: 11px; }
 .room-seat-time { font: 700 17px/1.2 var(--sans, sans-serif); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
@@ -820,6 +886,7 @@
 .ranking-podium li {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 1px;
   padding: 0 8px 10px;
@@ -829,8 +896,9 @@
   text-align: center;
 }
 .ranking-podium .podium-1 { border-color: #c39a4a; background: linear-gradient(#fff4d6, #e9cf96); }
-.podium-figure { display: block; width: 100%; height: 108px; overflow: hidden; }
-.podium-figure img { display: block; height: 200px; margin: -2px auto 0; object-fit: cover; object-position: top; }
+.podium-figure { position: relative; display: block; width: 100%; height: 108px; overflow: hidden; }
+/* 카드보다 넓은 정사각형 전신 그림을 가운데에 두고 상반신만 보여 준다. */
+.podium-figure img { position: absolute; top: -2px; left: 50%; width: auto; max-width: none; height: 200px; translate: -50%; }
 .podium-1 .podium-figure { height: 128px; }
 .podium-1 .podium-figure img { height: 236px; }
 .podium-rank {
@@ -848,7 +916,11 @@
 }
 .podium-1 .podium-rank { background: #b8862b; }
 .podium-3 .podium-rank { background: #9a5b3c; }
-.ranking-podium strong { font: 700 17px/1.3 var(--serif); }
+/* 이름은 한 줄, 순공은 두 줄로 고정해 글자 길이와 상관없이 카드 높이를 맞춘다. */
+.podium-name { display: flex; justify-content: center; align-items: baseline; gap: 3px; width: 100%; font: 700 15px/1.4 var(--serif); white-space: nowrap; }
+.podium-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.podium-name small { flex: none; }
+.podium-focus span { display: block; white-space: nowrap; }
 .ranking-podium small { color: var(--soft); font-size: 12px; }
 .podium-score { color: #9e3c32; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* 열 폭을 colgroup으로 고정하고 칸을 flex로 바꾸지 않아 모든 행의 구분선이 한 줄로 이어진다. */

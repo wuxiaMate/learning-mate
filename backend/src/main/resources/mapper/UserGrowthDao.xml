@@ -5,12 +5,13 @@
 		<id column="user_id" property="userId"/>
 		<result column="inner_power" property="innerPower"/>
 		<result column="realm_code" property="realm"/>
+		<result column="appearance_code" property="appearance"/>
 		<result column="version" property="version"/>
 		<result column="updated_at" property="updatedAt"/>
 	</resultMap>
 
 	<sql id="columns">
-		user_id, inner_power, realm_code, version, updated_at
+		user_id, inner_power, realm_code, appearance_code, version, updated_at
 	</sql>
 
 	<select id="findById" resultMap="userGrowth">
@@ -27,7 +28,7 @@
 	<insert id="insert" parameterType="com.wuxiamate.growth.dto.UserGrowth">
 		INSERT INTO user_growth (<include refid="columns"/>)
 		VALUES (
-			#{userId}, #{innerPower}, #{realm}, #{version}, #{updatedAt}
+			#{userId}, #{innerPower}, #{realm}, #{appearance,jdbcType=VARCHAR}, #{version}, #{updatedAt}
 		)
 	</insert>
 
@@ -35,6 +36,12 @@
 		UPDATE user_growth
 		SET inner_power = #{innerPower}, realm_code = #{realm}, version = version + 1, updated_at = #{now}
 		WHERE user_id = #{userId} AND version = #{version}
+	</update>
+
+	<update id="updateAppearance">
+		UPDATE user_growth
+		SET appearance_code = #{appearance,jdbcType=VARCHAR}, updated_at = #{now}
+		WHERE user_id = #{userId}
 	</update>
 
 	<delete id="deleteAllOfUser">

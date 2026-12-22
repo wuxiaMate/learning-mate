@@ -11,6 +11,7 @@ import { PANEL_PROPS } from '@/lib/panel'
 import { useJournalStore } from '@/stores/journal'
 import { useTrainingStore } from '@/stores/training'
 import { RECORD_PANELS, useYardStore } from '@/stores/yard'
+import RealmPromotion from './RealmPromotion.vue'
 import RoundDetail from './RoundDetail.vue'
 
 const props = defineProps(PANEL_PROPS)
@@ -42,6 +43,8 @@ const entry = computed(() => {
     return trainingRecordDetail(detail.data.value, localEntry.value)
   return finished || !recordId.value ? localEntry.value : null
 })
+// 방금 마친 수련으로 경지가 오른 경우에만 연출
+const promotion = computed(() => (finished && entry.value?.rewardDecision?.promotion) || null)
 const index = computed(() => journal.records.indexOf(localEntry.value))
 
 const nextServerPlan = ref(undefined)
@@ -124,6 +127,7 @@ function retry() {
   >
     {{ backLabel }}
   </button>
+  <RealmPromotion v-if="promotion" :promotion="promotion" />
   <p v-if="entry?.status === 'DISCARDED'" class="hint">1초 미만 수련은 수련록에 남기지 않아요.</p>
   <div v-else class="record-detail-body">
     <p v-if="!entry && detail.loading.value" class="hint" role="status">
