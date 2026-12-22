@@ -119,13 +119,15 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <div class="spirit-pet" :class="{ talking: open }" @keydown.esc="open && close()">
+  <div class="spirit-pet" @keydown.esc="open && close()">
     <!-- 질문 원문은 확인 질문에 넘길 수 있도록 상태에 두고, 말풍선에는 소백의 답만 보여준다. -->
-    <div v-if="reply" class="pet-bubble">
-      <p role="status" aria-live="polite">{{ reply.text }}</p>
-      <button v-if="reply.navigation" class="pet-bubble-link" type="button" @click="openGuide">
-        {{ reply.navigation.label }} 열기 ›
-      </button>
+    <div v-if="reply" class="pet-reply">
+      <div class="pet-bubble">
+        <p role="status" aria-live="polite">{{ reply.text }}</p>
+        <button v-if="reply.navigation" class="pet-bubble-link" type="button" @click="openGuide">
+          {{ reply.navigation.label }} 열기 ›
+        </button>
+      </div>
     </div>
     <div class="pet-stage">
       <slot />

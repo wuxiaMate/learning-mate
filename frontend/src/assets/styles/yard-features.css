@@ -75,37 +75,30 @@
   100% { scale: 1 1; }
 }
 .pet-bubble {
-  --bubble: #fff8ea;
   position: relative;
-  z-index: 4;
+  isolation: isolate;
   min-width: 0;
-  width: 90%;
-  margin: auto auto 16px;
-  padding: 11px 15px 12px;
-  border: 1.5px solid #8e6a43;
-  border-radius: 14px;
-  background: var(--bubble);
-  box-shadow: 0 6px 16px rgb(36 28 20 / 30%);
+  width: 80%;
+  margin-inline: auto;
+  padding: 23px clamp(29px, 9cqw, 42px) 37px;
+  text-align: center;
   color: #39291c;
   color-scheme: light;
   overflow-wrap: anywhere;
 }
-.pet-bubble::after {
+.pet-bubble::before {
   position: absolute;
-  top: 100%;
-  /* 말풍선의 78% 지점은 연무장 너비의 75%에 있는 소백 가운데와 맞는다. */
-  left: 78%;
-  width: 14px;
-  height: 14px;
-  translate: -50% -7px;
-  rotate: 45deg;
-  border-right: 1.5px solid #8e6a43;
-  border-bottom: 1.5px solid #8e6a43;
-  background: var(--bubble);
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  /* 꼬리와 먹선 모서리를 보존하고 답변 길이에 맞춰 가운데 영역을 늘린다. */
+  border-image: url('../images/characters/sobaek/ink-speech-bubble.png') 27% 26% 28% fill / 30px 26% 43px;
+  transform: scaleX(-1);
   content: '';
 }
 .pet-bubble p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .pet-bubble-link {
+  pointer-events: auto;
   margin-top: 6px;
   padding: 3px 9px;
   border: 1px solid #9e3c32;
@@ -117,9 +110,13 @@
 }
 .pet-bubble-link:hover { background: #9e3c32; color: #fff; }
 .pet-ask {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: calc(var(--pet-nav-height) + 10px);
   display: flex;
   width: 90%;
-  margin: 0 auto 10px;
+  margin-inline: auto;
   min-height: 44px;
   border: 1.5px solid #c7a46b;
   border-radius: 22px;

@@ -354,60 +354,33 @@ button:active:not(:disabled) {
 .training-actions img {
   display: block;
 }
+.spirit-pet {
+  --pet-foot: calc(18% + var(--yard-stage-lift));
+  --pet-width: min(26cqw, 12.6cqh);
+  --pet-nav-height: calc(22.6cqw + var(--safe-bottom) + 1px);
+}
 .yard .pet-body {
   left: calc(45% + min(10cqw, 5cqh));
-  width: min(26cqw, 12.6cqh);
-  bottom: calc(18% + var(--yard-stage-lift));
+  width: var(--pet-width);
+  bottom: var(--pet-foot);
 }
 .pet-name {
   display: none;
 }
-/* 대화가 길어지면 페이지가 확장되고, 무인과 입력창은 말풍선 아래에서 각각 공간을 확보한다. */
-.yard:has(.spirit-pet.talking) {
+/* 대화는 장면 위에 표시해 소백과 조작 버튼의 위치가 답변 길이에 영향을 받지 않게 한다. */
+.pet-reply {
+  position: absolute;
+  /* 긴 말풍선의 이동 버튼을 누를 수 있게 입력창보다 위에 그린다. */
+  z-index: 6;
+  inset: calc(max(64px, 20cqw) + var(--safe-top)) 0
+    calc(var(--pet-foot) + 0.63 * var(--pet-width) + 8px);
   display: flex;
   flex-direction: column;
-  height: auto;
-  min-height: max(280px, 100dvh);
-  container-type: inline-size;
+  justify-content: safe flex-end;
+  pointer-events: none;
 }
-.yard:has(.spirit-pet.talking) > :is(.yard-top, .yard-navigation) {
-  position: relative;
-  flex: none;
-}
-.spirit-pet.talking {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  padding-top: 12px;
-}
-.spirit-pet.talking .pet-stage {
-  position: relative;
-  inset: auto;
-  min-height: 72px;
-  margin-bottom: clamp(24px, 8dvh, 84px);
-}
-.spirit-pet.talking .hero {
-  position: relative;
-  display: block;
-  left: 43%;
-  bottom: auto;
-}
-.spirit-pet.talking .shadow {
-  bottom: -2px;
-  left: 18%;
-}
-/* 소백을 말풍선 꼬리 바로 아래에 두고 무인은 옆에 배치한다. */
-.spirit-pet.talking .pet-body {
-  top: 4px;
-  left: 75%;
-  bottom: auto;
-  translate: -50% 0;
-}
-.yard .spirit-pet.talking .room-sign {
-  /* 말풍선과 함께 열려 있어도 수련방 표지판을 누를 수 있도록 장면 안쪽에 둔다. */
-  top: auto;
-  bottom: 8px;
-  right: 7%;
+.yard:has(.pet-reply) {
+  overflow: visible;
 }
 .pet-ask input {
   font-size: 16px;
@@ -438,7 +411,10 @@ button:active:not(:disabled) {
   }
 }
 @container (aspect-ratio > 3/4) {
-  .yard .pet-body,
+  .spirit-pet {
+    --pet-foot: calc(29% + var(--yard-stage-lift));
+    --pet-nav-height: 67px;
+  }
   .pet-stage .hero {
     bottom: calc(29% + var(--yard-stage-lift));
   }
