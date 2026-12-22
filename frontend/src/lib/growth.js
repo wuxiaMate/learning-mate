@@ -87,6 +87,17 @@ export function growthStage(power) {
 }
 
 /**
+ * 화면에 보여 줄 인물 외형 단계
+ * 1. 고른 외형이 없거나 현재 경지보다 높으면 현재 단계 그대로 사용
+ * 2. 이전 경지의 외형이면 그 경지의 고수로 취급해 동작까지 모두 익힌 상태로 반환
+ */
+export function appearanceStage(stage, code) {
+  const index = REALMS.findIndex((realm) => realm.code === code)
+  if (index < 0 || index >= stage.index) return stage
+  return { index, tier: TIERS.length - 1, realm: REALMS[index] }
+}
+
+/**
  * 현재 경지의 동작
  * 1. 동작 이름과 익히는 단계, 필요 내공, 영상 구성
  * 2. 현재 경지에서 중수 이상이면 습득 처리, 다음 경지에 오르면 그 경지의 중수까지 다시 잠금

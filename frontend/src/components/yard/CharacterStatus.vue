@@ -46,8 +46,8 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
     @click="yard.openPanel('growth')"
   >
     <!-- 조회 전 기본 경지가 잠깐 노출되지 않도록 초상 자리는 유지하고 그림만 늦게 표시한다. -->
-    <span class="yard-portrait" :data-realm="stage.realm.code" aria-hidden="true">
-      <img v-if="growth.summary" :src="realmImage(stage.realm)" alt="" />
+    <span class="yard-portrait" :data-realm="growth.look.realm.code" aria-hidden="true">
+      <img v-if="growth.summary" :src="realmImage(growth.look.realm)" alt="" />
     </span>
     <span class="yard-character-info">
       <span class="yard-character-identity">

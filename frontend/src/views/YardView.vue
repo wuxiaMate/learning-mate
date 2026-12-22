@@ -31,7 +31,7 @@ import YardNavigation from '@/components/yard/YardNavigation.vue'
 const auth = useAuthStore()
 // 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
 const growth = useGrowthStore()
-const heroMotion = computed(() => realmMotion(growth.stage))
+const heroMotion = computed(() => realmMotion(growth.look))
 const hero = ref(null)
 const exams = useExamStore()
 const journal = useJournalStore()
@@ -306,12 +306,12 @@ onBeforeUnmount(() => {
     <SpiritPet v-if="!training.sceneActive">
       <RoomGate @enter="enter" />
       <div class="shadow" aria-hidden="true"></div>
-      <div v-if="growth.summary" class="hero" :data-realm="growth.stage.realm.code">
+      <div v-if="growth.summary" class="hero" :data-realm="growth.look.realm.code">
         <MotionFigure
           ref="hero"
-          :key="growth.stage.realm.code"
-          :still="realmImage(growth.stage.realm)"
-          :idle="realmVideo(growth.stage.realm, 'idle')"
+          :key="growth.look.realm.code"
+          :still="realmImage(growth.look.realm)"
+          :idle="realmVideo(growth.look.realm, 'idle')"
           :action="heroMotion.learned ? heroMotion.video : null"
         />
         <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->

@@ -41,6 +41,7 @@ const MESSAGES = {
   SESSION_ALREADY_ACTIVE: '이미 진행 중인 수련이 있어요.',
   SESSION_ALREADY_ENDED: '이미 끝난 수련이에요.',
   INVALID_EVENT_TIME: '수련 이벤트 시각을 확인해 주세요.',
+  APPEARANCE_LOCKED: '아직 오르지 못한 경지의 외형이에요.',
   QUEST_NOT_COMPLETED: '아직 퀘스트를 다 채우지 못했어요',
   QUEST_EXPIRED: '퀘스트 기간이나 목록이 바뀌었어요. 다시 확인해 주세요.',
   QUEST_NOT_SELECTED: '선정된 퀘스트가 아니에요.',
