@@ -38,6 +38,7 @@ const MESSAGES = {
   ROOM_PASSWORD_MISMATCH: '비밀번호가 맞지 않아요.',
   ROOM_PASSWORD_LIMIT: '1분 뒤에 비밀번호를 다시 입력해 주세요.',
   ROOM_VIDEO_CONSENT_REQUIRED: '이 방에서 카메라 영상 공유에 동의해 주세요.',
+  TOO_MANY_REQUESTS: '잠시 뒤에 다시 물어봐 주세요.',
   SESSION_ALREADY_ACTIVE: '이미 진행 중인 수련이 있어요.',
   SESSION_ALREADY_ENDED: '이미 끝난 수련이에요.',
   INVALID_EVENT_TIME: '수련 이벤트 시각을 확인해 주세요.',

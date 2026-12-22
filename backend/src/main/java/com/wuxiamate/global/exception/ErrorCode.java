@@ -51,6 +51,7 @@ public enum ErrorCode {
     QUEST_NOT_SELECTED(HttpStatus.NOT_FOUND, "선정된 퀘스트가 아니에요."),
     SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "수련을 찾을 수 없어요."),
     SESSION_ON_OTHER_DEVICE(HttpStatus.CONFLICT, "다른 기기에서 수련 중이에요."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "잠시 뒤에 다시 물어봐 주세요."),
     SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "이미 진행 중인 수련이 있어요."),
     SESSION_REWARD_NOT_FOUND(HttpStatus.NOT_FOUND, "저장된 수련 보상을 찾을 수 없어요."),
     SESSION_REWARD_NOT_READY(HttpStatus.CONFLICT, "수련 결과가 아직 확정되지 않았어요."),
