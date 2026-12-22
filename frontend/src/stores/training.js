@@ -6,6 +6,7 @@ import { endFocusSession } from '@/api/sessions'
 import { createCameraJudge } from '@/lib/cameraAi'
 import { SERVICE_TIME_ZONE, zonedDateKey } from '@/lib/dates'
 import { eventLabel, PAUSE_REASONS, UNKNOWN_REASONS } from '@/lib/records'
+import { trainingReward } from '@/lib/reward'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
 import {
   createTimelapseCapture,
@@ -13,6 +14,7 @@ import {
   finalizeTimelapse,
   timelapseEnabled,
 } from '@/lib/timelapse'
+import { useGrowthStore } from './growth'
 import { useJournalStore } from './journal'
 
 /**
@@ -36,20 +38,6 @@ function holdReason({ presence, reason, usingPhone, attention }, current) {
   }
   if (usingPhone) return 'PHONE_USE'
   return attention in PAUSE_REASONS ? attention : null
-}
-
-/** 폐관 수련은 목표의 70% 미만이면 내공 0.5배, 목표를 채우면 1.2배(보너스 +20%)를 받아요. */
-export function trainingReward(duration, target) {
-  const baseReward = Math.floor(duration / 60000)
-  const penalized = target !== null && duration * 10 < target * 7
-  const bonus = target !== null && duration >= target ? Math.round(baseReward * 0.2) : 0
-  const reward = penalized ? Math.floor(baseReward / 2) : baseReward + bonus
-  return { reward, bonus, penalized }
-}
-
-export function rewardNote(record) {
-  if (record.penalized) return ' (패널티 0.5배)'
-  return record.bonus ? ' (폐관 보너스 +' + record.bonus + ')' : ''
 }
 
 export const useTrainingStore = defineStore('training', () => {
@@ -86,6 +74,30 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   const elapsed = computed(() => elapsedOf(session.value, tick.value))
+  /** 1. 자리 비움과 판정 불가로 집중률에서 빠진 시간(밀리초), 지금 빠지는 중이면 현재까지 포함 */
+  function lostOf(current, now = performance.now()) {
+    if (!current) return 0
+    return (current.lost ?? 0) + (current.lostStarted == null ? 0 : now - current.lostStarted)
+  }
+
+  /**
+   * 집중률에서 빠지는 구간 전환
+   * 1. 진행 중이던 구간이 있으면 지금까지의 시간을 더하고 닫음
+   * 2. since가 있으면 그 시점부터 새 구간 시작
+   */
+  function markLost(current, since = null) {
+    current.lost = lostOf(current)
+    current.lostStarted = since
+  }
+
+  // 지금 마치면 받을 내공. 목표 달성·집중률에 따라 배율도 함께 변경
+  const expectedReward = computed(() => {
+    const current = session.value
+    if (!current) return null
+    const now = tick.value
+    const solarTerm = useGrowthStore().summary?.solarTerm ?? null
+    return trainingReward(elapsedOf(current, now), current.target, lostOf(current, now), solarTerm)
+  })
   const breathing = computed(() => session.value?.target === null)
   const paused = computed(() => session.value?.started === null)
   const achieved = computed(
@@ -132,6 +144,7 @@ export const useTrainingStore = defineStore('training', () => {
       if (!current.hold) return
       current.hold = null
       current.started = performance.now()
+      markLost(current)
       current.events.push({ label: '수련 재개', time: Date.now() })
       recordEvent(current, 'FOCUS', 'AI')
     } else {
@@ -150,6 +163,10 @@ export const useTrainingStore = defineStore('training', () => {
       current.hold = next
       const type = next in PAUSE_REASONS ? 'PAUSE' : next in UNKNOWN_REASONS ? 'UNKNOWN' : next
       const reason = type === 'AWAY' ? null : next
+      markLost(
+        current,
+        type === 'PAUSE' ? null : performance.now() - Math.min(now - since, running),
+      )
       current.events.push({ label: eventLabel(type, reason), time: since })
       recordEvent(current, type, 'AI', reason, since)
     }
@@ -216,6 +233,7 @@ export const useTrainingStore = defineStore('training', () => {
           if (!resumeAfterCamera) return
           current.accumulated = currentElapsed()
           current.started = null
+          markLost(current, performance.now())
           current.events.push({ label: '카메라 연결 끊김', time: Date.now() })
           recordEvent(current, 'UNKNOWN', 'SYSTEM', 'CAMERA_LOST')
           tick.value = performance.now()
@@ -259,6 +277,8 @@ export const useTrainingStore = defineStore('training', () => {
           started: null,
           hold: null,
           accumulated: currentElapsed(),
+          lost: lostOf(session.value),
+          lostStarted: null,
           savedAt,
         }),
       )
@@ -316,6 +336,7 @@ export const useTrainingStore = defineStore('training', () => {
     current.accumulated = currentElapsed()
     current.started = null
     current.hold = null
+    markLost(current)
     current.events.push({
       label: reason === 'HIDDEN' ? '화면을 떠나 일시정지' : '연결이 끊겨 일시정지',
       time: now,
@@ -410,6 +431,7 @@ export const useTrainingStore = defineStore('training', () => {
       }
       current.started = performance.now()
       current.hold = null
+      markLost(current)
       eventSyncMessage.value = ''
       current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
@@ -419,6 +441,7 @@ export const useTrainingStore = defineStore('training', () => {
       current.accumulated = currentElapsed()
       current.started = null
       current.hold = null
+      markLost(current)
       current.events.push({ label: '수동 일시정지', time: Date.now() })
       recordEvent(current, 'PAUSE')
     }
@@ -443,6 +466,7 @@ export const useTrainingStore = defineStore('training', () => {
     if (!current.pendingEndAt) {
       current.accumulated = currentElapsed()
       current.started = null
+      markLost(current)
       current.pendingEndAt = new Date().toISOString()
       tick.value = performance.now()
       save()
@@ -504,15 +528,17 @@ export const useTrainingStore = defineStore('training', () => {
       void localVideo.catch(() => {})
     }
     session.value = null
-    const estimate = trainingReward(duration, target)
+    const estimate = trainingReward(
+      duration,
+      target,
+      lostOf(current),
+      useGrowthStore().summary?.solarTerm ?? null,
+    )
     const decision = outcome?.reward
     const reward = decision?.amount ?? estimate.reward
     const penalized = decision?.penalized ?? estimate.penalized
-    const bonus = decision
-      ? decision.goalReached && !penalized
-        ? reward - decision.baseMinutes
-        : 0
-      : estimate.bonus
+    const goalReached = decision?.goalReached ?? estimate.goalReached
+    const solarTerm = decision ? (decision.event?.name ?? null) : estimate.solarTerm
     const measuredSeconds = outcome
       ? outcome.focusSeconds + outcome.awaySeconds + outcome.unknownSeconds
       : 0
@@ -545,8 +571,9 @@ export const useTrainingStore = defineStore('training', () => {
       mode,
       planId,
       reward,
-      bonus,
       penalized,
+      goalReached,
+      solarTerm,
       events: [
         ...events,
         {
@@ -615,6 +642,7 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function restoreActive(remote) {
+    const lost = (remote.unfocusedSecondsSoFar ?? 0) * 1000
     const matching = session.value?.sessionId === remote.id ? session.value : null
     const lastSeen = Date.parse(remote.lastSeenAt) || matching?.savedAt || Date.now()
     const gapExcluded = Date.now() - lastSeen > RECOVERY_GAP_MS
@@ -642,6 +670,8 @@ export const useTrainingStore = defineStore('training', () => {
       // 오래 끊긴 동안 저장된 로컬 시간이 서버에서 제외한 공백을 되살리지 않게 해요.
       matching.accumulated = serverElapsed
     }
+    session.value.lost = lost
+    session.value.lostStarted = null
     session.value.gapExcluded ||= gapExcluded
     sceneActive.value = false
     stopTimer()
@@ -691,6 +721,7 @@ export const useTrainingStore = defineStore('training', () => {
     sceneActive,
     result,
     elapsed,
+    expectedReward,
     breathing,
     paused,
     achieved,

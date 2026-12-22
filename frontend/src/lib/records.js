@@ -16,7 +16,14 @@ export function trainingRecord(row) {
     duration: row.focusSeconds * 1000,
     target: row.targetSeconds == null ? null : row.targetSeconds * 1000,
     focusRate: row.focusRate,
-    ...(row.reward == null ? {} : { reward: row.reward, penalized: row.penalized }),
+    ...(row.reward == null
+      ? {}
+      : {
+          reward: row.reward,
+          penalized: row.penalized,
+          goalReached: row.goalReached,
+          solarTerm: row.solarTerm,
+        }),
     awaySeconds: row.awaySeconds,
     unknownSeconds: row.unknownSeconds,
     pausedSeconds: row.pausedSeconds,

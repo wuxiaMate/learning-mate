@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { formatElapsed } from '@/lib/dates'
 import { PAUSE_REASONS, UNKNOWN_REASONS } from '@/lib/records'
+import { rewardReasons } from '@/lib/reward'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -44,6 +45,9 @@ const stateLabel = computed(() => {
   if (training.hold) return '일시정지 · ' + HOLD_REASONS[training.hold]
   return training.paused ? '일시정지' : '집중'
 })
+
+const expected = computed(() => training.expectedReward)
+const expectedReasons = computed(() => rewardReasons(expected.value ?? {}).join(' · '))
 
 // 카메라 AI 안내. 멈춘 수련을 직접 이은 뒤에도 같은 판정이 계속되면 알려 줘요.
 const aiMessage = computed(() => {
@@ -141,6 +145,10 @@ defineExpose({
         <span v-if="!breathing">
           {{ training.achieved ? '초과' : '남은 순공' }}
           {{ formatElapsed(Math.abs(training.elapsed - session.target)) }}
+        </span>
+        <span v-if="expected" class="session-reward" :title="expectedReasons || null">
+          예상 내공 +{{ expected.reward }}
+          <small v-if="expectedReasons">{{ expectedReasons }}</small>
         </span>
       </div>
       <p v-if="training.cameraLost" role="status">카메라 연결이 끊겼어요.</p>
