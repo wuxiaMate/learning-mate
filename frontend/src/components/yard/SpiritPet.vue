@@ -1,8 +1,8 @@
 <script setup>
-// 연무장 무인 옆의 영물(소백). 누르면 질문 입력창만 열리고, 답은 영물 위 말풍선으로 보여요.
+// 연무장 무인 옆의 영물(소백). 질문과 답변은 캐릭터 위의 대화 영역에서 보여요.
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { askSobaek } from '@/api/sobaek'
-import spiritFox from '@/assets/yard/spirit-fox.png'
+import spiritFox from '@/assets/images/characters/sobaek/백여우/백여우 이미지.png'
 import { useRoomsStore } from '@/stores/rooms'
 import { PANEL_TITLES, useYardStore } from '@/stores/yard'
 
@@ -33,7 +33,7 @@ async function toggle() {
   open.value = true
   reply.value = { text: PET_GREETING }
   await nextTick()
-  input.value?.focus()
+  input.value?.focus({ preventScroll: true })
 }
 
 /**
@@ -119,26 +119,31 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <div class="spirit-pet" :class="{ talking: open }">
-    <div v-if="reply" class="pet-bubble" role="status" aria-live="polite">
-      <small v-if="reply.question">“{{ reply.question }}”</small>
-      <p>{{ reply.text }}</p>
-      <button v-if="reply.navigation" class="pet-bubble-link" type="button" @click="openGuide">
-        {{ reply.navigation.label }} 열기 ›
+  <div class="spirit-pet" @keydown.esc="open && close()">
+    <!-- 질문 원문은 확인 질문에 넘길 수 있도록 상태에 두고, 말풍선에는 소백의 답만 보여준다. -->
+    <div v-if="reply" class="pet-reply">
+      <div class="pet-bubble">
+        <p role="status" aria-live="polite">{{ reply.text }}</p>
+        <button v-if="reply.navigation" class="pet-bubble-link" type="button" @click="openGuide">
+          {{ reply.navigation.label }} 열기 ›
+        </button>
+      </div>
+    </div>
+    <div class="pet-stage">
+      <slot />
+      <button
+        class="pet-body"
+        type="button"
+        data-spirit-pet
+        :aria-expanded="String(open)"
+        :aria-label="`${PET_NAME}에게 묻기`"
+        @click="toggle"
+      >
+        <img :key="hopping" :src="spiritFox" alt="" />
+        <span class="pet-name">{{ PET_NAME }}</span>
       </button>
     </div>
-    <button
-      class="pet-body"
-      type="button"
-      data-spirit-pet
-      :aria-expanded="String(open)"
-      :aria-label="`${PET_NAME}에게 묻기`"
-      @click="toggle"
-    >
-      <img :key="hopping" :src="spiritFox" alt="" />
-      <span class="pet-name">{{ PET_NAME }}</span>
-    </button>
-    <form v-if="open" class="pet-ask" @submit.prevent="ask" @keydown.esc.prevent="close">
+    <form v-if="open" class="pet-ask" @submit.prevent="ask">
       <input
         ref="input"
         v-model="question"

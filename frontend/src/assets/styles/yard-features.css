@@ -36,25 +36,21 @@
 }
 
 /* ---------- 영물 길잡이 ---------- */
-.spirit-pet {
+.pet-body {
   position: absolute;
   z-index: 1;
   bottom: 10.6%;
   left: calc(37% + clamp(54px, 5vw, 92px));
-  display: grid;
-  justify-items: center;
   width: clamp(84px, 6.4vw, 118px);
-}
-.pet-body {
-  position: relative;
   display: grid;
   justify-items: center;
-  width: 100%;
   padding: 0;
   border: 0;
   background: transparent;
+  pointer-events: auto;
 }
-.pet-body img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
+/* 버튼의 클릭 영역을 유지하면서 소백 그림만 줄인다. */
+.pet-body img { display: block; width: 54%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
 .pet-body:hover img { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
 .pet-name {
   margin-top: -6px;
@@ -79,36 +75,30 @@
   100% { scale: 1 1; }
 }
 .pet-bubble {
-  --bubble: #fff8ea;
-  position: absolute;
-  bottom: calc(100% + 14px);
-  left: 18%;
-  width: max-content;
-  max-width: 290px;
-  padding: 11px 15px 12px;
-  border: 1.5px solid #8e6a43;
-  border-radius: 14px;
-  background: var(--bubble);
-  box-shadow: 0 6px 16px rgb(36 28 20 / 30%);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  width: 80%;
+  margin-inline: auto;
+  padding: 23px clamp(29px, 9cqw, 42px) 37px;
+  text-align: center;
   color: #39291c;
   color-scheme: light;
+  overflow-wrap: anywhere;
 }
-.pet-bubble::after {
+.pet-bubble::before {
   position: absolute;
-  top: 100%;
-  left: 26px;
-  width: 14px;
-  height: 14px;
-  translate: 0 -7px;
-  rotate: 45deg;
-  border-right: 1.5px solid #8e6a43;
-  border-bottom: 1.5px solid #8e6a43;
-  background: var(--bubble);
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  /* 꼬리와 먹선 모서리를 보존하고 답변 길이에 맞춰 가운데 영역을 늘린다. */
+  border-image: url('../images/characters/sobaek/ink-speech-bubble.png') 27% 26% 28% fill / 30px 26% 43px;
+  transform: scaleX(-1);
   content: '';
 }
-.pet-bubble small { display: block; color: #7d5b3f; font-size: 12px; }
-.pet-bubble p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; }
+.pet-bubble p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .pet-bubble-link {
+  pointer-events: auto;
   margin-top: 6px;
   padding: 3px 9px;
   border: 1px solid #9e3c32;
@@ -121,11 +111,13 @@
 .pet-bubble-link:hover { background: #9e3c32; color: #fff; }
 .pet-ask {
   position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: calc(var(--pet-nav-height) + 10px);
   display: flex;
-  width: 270px;
-  translate: -50% 0;
+  width: 90%;
+  margin-inline: auto;
+  min-height: 44px;
   border: 1.5px solid #c7a46b;
   border-radius: 22px;
   background: rgb(19 35 31 / 92%);

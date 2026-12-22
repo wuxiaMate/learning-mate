@@ -52,7 +52,8 @@ export const useTrainingStore = defineStore('training', () => {
   const focusView = ref(false)
   const cameraLost = ref(false)
   const timelapseMessage = ref('')
-  let cameraStream
+  // 화면에서도 같은 스트림을 사용하도록 브라우저 객체를 그대로 보관해요.
+  const cameraStream = shallowRef(null)
   let stopTimelapse
   let resumeAfterCamera = false
   const outbox = createSessionEventOutbox()
@@ -72,18 +73,20 @@ export const useTrainingStore = defineStore('training', () => {
     () => Boolean(session.value) && !breathing.value && elapsed.value >= session.value.target,
   )
 
+  /** 수련을 떠나거나 카메라를 바꿀 때 촬영을 끝내고 스트림을 비워요. */
   function releaseCamera() {
     stopTimelapse?.()
     stopTimelapse = undefined
     timelapseMessage.value = ''
-    cameraStream?.getTracks().forEach((track) => track.stop())
-    cameraStream = undefined
+    cameraStream.value?.getTracks().forEach((track) => track.stop())
+    cameraStream.value = null
     cameraLost.value = false
   }
 
+  /** 준비 단계의 카메라를 수련과 타임랩스에서 함께 사용해요. */
   function attachCamera(stream) {
     releaseCamera()
-    cameraStream = stream
+    cameraStream.value = stream ?? null
     if (stream && session.value?.sessionId && timelapseEnabled()) {
       timelapseMessage.value = '타임랩스 촬영 준비됨'
       stopTimelapse = createTimelapseCapture(
@@ -116,7 +119,7 @@ export const useTrainingStore = defineStore('training', () => {
         'ended',
         () => {
           const current = session.value
-          if (cameraStream !== stream || !current || cameraLost.value) return
+          if (cameraStream.value !== stream || !current || cameraLost.value) return
           resumeAfterCamera = current.started !== null
           cameraLost.value = true
           if (!resumeAfterCamera) return
@@ -576,6 +579,7 @@ export const useTrainingStore = defineStore('training', () => {
     session,
     focusView,
     cameraLost,
+    cameraStream,
     timelapseMessage,
     attachCamera,
     reconnectCamera,
