@@ -56,6 +56,8 @@ npm run dev
 
 자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
 
+Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [새 Windows PC에서 통합 테스트 실행하기](docs/windows-local-test.md)를 참고합니다.
+
 ## 목차
 
 - [저장소 구성과 빠른 시작](#저장소-구성과-빠른-시작)
