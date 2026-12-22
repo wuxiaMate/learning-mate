@@ -1,5 +1,5 @@
 <script setup>
-// 한 회차에서 실제 이벤트가 저장된 구간을 집중·일시정지 띠로 그려요.
+// 한 회차에서 실제 이벤트가 저장된 구간을 집중·자리 비움·판정 불가·일시정지 띠로 그려요.
 import { computed } from 'vue'
 import { formatDuration } from '@/lib/dates'
 import { STATE_LABELS } from '@/lib/records'
@@ -8,6 +8,13 @@ const props = defineProps({
   events: { type: Array, required: true },
   serverSegments: { type: Array, default: undefined },
 })
+
+// 서버 구간이 없으면 이벤트 이름으로 그 뒤 구간의 상태를 정해요.
+function stateAfter(label) {
+  if (label.includes('일시정지')) return 'PAUSED'
+  if (label === '자리 이탈') return 'AWAY'
+  return ['판정 불가', '카메라 연결 끊김'].includes(label) ? 'UNKNOWN' : 'FOCUS'
+}
 
 const segments = computed(() => {
   if (props.serverSegments) {
@@ -25,11 +32,11 @@ const segments = computed(() => {
     if (event.label === '목표 달성') continue
     const duration = props.events[index + 1].time - event.time
     if (duration <= 0) continue
-    const paused = event.label.includes('일시정지')
-    const name = paused ? '일시정지' : '집중'
+    const state = stateAfter(event.label)
+    const name = STATE_LABELS[state]
     list.push({
       duration,
-      state: paused ? 'PAUSED' : 'FOCUS',
+      state,
       name,
       label: name + ' ' + (duration < 1000 ? '1초 미만' : formatDuration(duration)),
     })
@@ -61,18 +68,27 @@ const legend = computed(() => [...new Set(segments.value.map(({ name }) => name)
       ></span>
     </div>
     <div class="record-legend">
-      <span v-for="key in legend" :key="key" :class="{ paused: key === '일시정지' }">{{
-        key
-      }}</span>
+      <span
+        v-for="key in legend"
+        :key="key"
+        :class="{
+          paused: key === STATE_LABELS.PAUSED,
+          away: key === STATE_LABELS.AWAY,
+          unknown: key === STATE_LABELS.UNKNOWN,
+        }"
+        >{{ key }}</span
+      >
     </div>
   </div>
 </template>
 
 <style scoped>
-.record-segment-away {
+.record-segment-away,
+.record-legend .away::before {
   background: #ba6457;
 }
-.record-segment-unknown {
+.record-segment-unknown,
+.record-legend .unknown::before {
   background: #88817b;
 }
 </style>

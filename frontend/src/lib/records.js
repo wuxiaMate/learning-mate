@@ -32,6 +32,13 @@ export const STATE_LABELS = {
   PAUSED: '일시정지',
 }
 
+// 카메라 AI가 일시정지한 이유
+export const PAUSE_REASONS = {
+  PHONE_USE: '휴대폰 사용',
+  HEAD_DOWN: '엎드림',
+  EYES_CLOSED: '눈 감음',
+}
+
 const EVENT_LABELS = {
   START: '수련 시작',
   FOCUS: '수련 재개',
@@ -40,6 +47,11 @@ const EVENT_LABELS = {
   PAUSE: '일시정지',
   GOAL_REACHED: '목표 달성',
   END: '수련 종료',
+}
+
+export function eventLabel(type, reason) {
+  const cause = type === 'PAUSE' ? PAUSE_REASONS[reason] : undefined
+  return cause ? cause + '으로 일시정지' : (EVENT_LABELS[type] ?? type)
 }
 
 export function trainingRecordDetail(data, local) {
@@ -54,7 +66,7 @@ export function trainingRecordDetail(data, local) {
     const state = segments.find(({ from, to }) => from <= time && time < to)?.state
     return {
       time,
-      label: EVENT_LABELS[event.type] ?? event.type,
+      label: eventLabel(event.type, event.reason),
       state: STATE_LABELS[state] ?? '—',
       duration: event.type === 'GOAL_REACHED' || !Number.isFinite(after) ? 0 : after - time,
     }
