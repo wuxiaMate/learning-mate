@@ -32,7 +32,6 @@ button:active:not(:disabled) {
   filter: brightness(0.91);
 }
 .yard {
-  --yard-stage-lift: clamp(20px, 5dvh, 52px);
   position: relative;
   isolation: isolate;
   height: 100dvh;
@@ -51,31 +50,50 @@ button:active:not(:disabled) {
   z-index: -1;
   pointer-events: none;
 }
-.world,
-.land,
-.floor,
-.plum {
+.world {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
-.land,
-.floor {
-  background: url(../yard/training-yard.png) no-repeat calc(50% + 7.5cqh) top/142.15cqh 80cqh;
-  transform: scaleX(-1);
+/*
+ * 배경 그림(9:16)과 그 위의 무인·소백이 함께 쓰는 자리.
+ * 상단 바와 하단 메뉴 사이를 채우고, 세로로 긴 화면에서는 오른쪽 방석이 남도록 왼쪽을 더 자른다.
+ */
+.world,
+.spirit-pet {
+  --yard-nav-height: calc(22.6cqw + var(--safe-bottom) + 1px);
+  --scene-width: max(
+    100cqw,
+    (100cqh - 19.8cqw - var(--safe-top) - var(--yard-nav-height)) * 9 / 16
+  );
+  --scene-left: calc((100cqw - var(--scene-width)) * 0.85);
+  --pet-width: min(26cqw, 12.6cqh);
+  /* 세로가 짧으면 소백과 간판이 상단 바에 가리지 않을 만큼 그림을 메뉴 뒤로 내린다. */
+  --scene-bottom: calc(
+    var(--yard-nav-height) -
+      clamp(
+        0px,
+        var(--yard-nav-height) + var(--scene-width) * 0.459 + var(--pet-width) + 140px - 100cqh,
+        var(--scene-width) * 0.3
+      )
+  );
+  /* 원형 돌판의 무인 발 자리와 방석 윗면의 소백 발 자리 */
+  --hero-foot: calc(var(--scene-bottom) + var(--scene-width) * 0.347);
+  --pet-foot: calc(var(--scene-bottom) + var(--scene-width) * 0.459);
+  --mat-center: calc(var(--scene-left) + var(--scene-width) * 0.8556);
 }
-.floor {
-  background-size: 142.15cqh 155cqh;
-  background-position-y: -55cqh;
-  mask-image: linear-gradient(transparent 58%, black 61%);
-}
-.plum {
-  background: url(../yard/training-yard.png) no-repeat -10.1cqh 5.7cqh/108cqh auto;
-  mask-image: radial-gradient(ellipse 48% 19% at 0 6%, black 65%, transparent 96%);
+.home-scene {
+  position: absolute;
+  bottom: var(--scene-bottom);
+  left: var(--scene-left);
+  width: var(--scene-width);
+  aspect-ratio: 9 / 16;
 }
 .pet-stage {
   position: absolute;
   inset: 0;
+  /* 방석 위 소백의 투명 여백이 화면 밖으로 나가 가로 스크롤이 생기지 않게 한다. */
+  overflow: clip;
   pointer-events: none;
 }
 .pet-stage .hero {
@@ -83,8 +101,8 @@ button:active:not(:disabled) {
   position: absolute;
   height: calc(min(34cqh, 78cqw) * var(--realm-size));
   aspect-ratio: 1;
-  bottom: calc(19% + var(--yard-stage-lift));
-  left: 47%;
+  bottom: var(--hero-foot);
+  left: 50%;
   /* 발끝 아래 투명 여백을 제외해 체격이 바뀌어도 바닥에 붙인다. */
   translate: 0 calc(3% + var(--foot-gap));
   transform: translateX(-50%);
@@ -102,31 +120,152 @@ button:active:not(:disabled) {
   position: absolute;
   width: 49%;
   height: 3.8%;
-  bottom: calc(18.7% + var(--yard-stage-lift));
-  left: 22%;
+  bottom: calc(var(--hero-foot) - 1.9%);
+  left: 25.5%;
   background: radial-gradient(ellipse, #36283691, transparent 68%);
   transform: rotate(-5deg);
 }
+/* 배경 그림 속 전각의 테두리와 누를 수 있는 영역 */
+.room-gate {
+  position: absolute;
+  left: calc(var(--scene-left) + var(--scene-width) * 0.5185);
+  bottom: calc(var(--scene-bottom) + var(--scene-width) * 0.6296);
+  width: calc(var(--scene-width) * 0.4815);
+  aspect-ratio: 520 / 560;
+  overflow: visible;
+  pointer-events: none;
+}
+.room-gate-area {
+  fill: transparent;
+  cursor: pointer;
+  pointer-events: fill;
+  -webkit-tap-highlight-color: transparent;
+}
+.room-gate-line {
+  fill: none;
+  stroke: #fff3bf;
+  stroke-width: 7;
+  stroke-linejoin: round;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 2px #ff8a00) drop-shadow(0 0 7px #ffb020)
+    drop-shadow(0 0 18px #ff9a1f);
+  transition:
+    stroke-width 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+.room-entrance:active .room-gate-line,
+.gate-near .room-gate-line {
+  stroke-width: 11;
+  opacity: 1;
+  animation: none;
+}
+@media (hover: hover) {
+  .room-entrance:hover .room-gate-line {
+    stroke-width: 11;
+    opacity: 1;
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-gate-line {
+    animation: gate-glow 2.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes gate-glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 처마 밑 가로 현판. 처마가 상단 바에 가리면 바로 아래로 내려온다. */
 .yard .room-sign {
   position: absolute;
-  pointer-events: auto;
-  right: 9%;
-  min-height: 44px;
-  top: 41.2%;
-  font-size: 4.25cqw;
-  font-weight: bold;
-  letter-spacing: 0.03em;
-  color: #ffe7ae;
-  text-shadow: 1px 1px 2px #1b0d08;
-  background: linear-gradient(#60372c, #362226);
-  border: 1px solid #311b17;
-  padding: 2cqw 3.7cqw;
-  border-radius: 5px;
+  left: min(
+    var(--scene-left) + var(--scene-width) * 0.875,
+    100cqw - var(--scene-width) * 0.118
+  );
+  bottom: min(
+    var(--scene-bottom) + var(--scene-width) * 0.853,
+    100cqh - 19.8cqw - var(--safe-top) - 40px
+  );
+  /* 처마 기울기에 맞춘다. */
+  transform: translateX(-50%) rotate(-1.8deg);
+  padding: 0.26em 0.72em;
+  border: 0;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 0.36em 50%, #e9bd74 0.1em, transparent 0.13em),
+    radial-gradient(circle at calc(100% - 0.36em) 50%, #e9bd74 0.1em, transparent 0.13em),
+    repeating-linear-gradient(transparent 0 3px, #0000001f 3px 4px),
+    linear-gradient(#22120c, #4a2a1b 45%, #331c12);
   box-shadow:
-    0 3px 5px #23191866,
-    inset 0 0 0 2px #dfa864,
-    inset 0 0 0 4px #40231c;
-  outline: 1px solid #ffdd9c;
+    inset 0 0 0 1px #14090599,
+    inset 0 0 0 2px #a97b3f,
+    0 4px 5px #0b0503a6;
+  color: #f6d692;
+  font-size: calc(var(--scene-width) * 0.036);
+  font-weight: bold;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 1px #140905;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.yard .room-sign::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+.yard .room-sign:focus-visible {
+  outline: 2px solid #ffe19c;
+  outline-offset: 2px;
+}
+/* 전각 드나들기: 배경과 인물을 문 쪽으로 함께 확대하고 어둡게 덮는다. */
+.world,
+.pet-stage {
+  transform-origin: 100% calc(100% - var(--scene-bottom) - var(--scene-width) * 0.741);
+}
+.gate-near :is(.world, .pet-stage) {
+  transform: scale(2.4);
+}
+.gate-moving :is(.world, .pet-stage) {
+  transition: transform var(--gate-time) cubic-bezier(0.35, 0.2, 0.3, 1);
+}
+.gate-moving.gate-near :is(.world, .pet-stage) {
+  transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0.6);
+}
+.gate-veil {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  background: #1a0f0b;
+}
+.gate-moving .gate-veil {
+  animation: gate-veil var(--gate-time) cubic-bezier(0.7, 0, 0.9, 0.5) reverse both;
+}
+.gate-moving.gate-near .gate-veil {
+  animation: gate-veil-in var(--gate-time) ease-in both;
+}
+@keyframes gate-veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes gate-veil-in {
+  from,
+  25% {
+    opacity: 0;
+  }
+}
+#yard-panel.from-gate[open] {
+  animation: gate-panel 0.26s ease-out;
+}
+@keyframes gate-panel {
+  from {
+    opacity: 0;
+  }
 }
 .yard-top,
 .yard-navigation {
@@ -139,6 +278,8 @@ button:active:not(:disabled) {
   text-shadow: 0 2px 2px #0c1928;
 }
 .yard-top {
+  /* 세로가 짧을 때 뒤로 들어온 전각이 상단 버튼을 가로채지 않게 한다. */
+  z-index: 2;
   top: 0;
   padding: calc(2.9cqw + env(safe-area-inset-top)) 3.4cqw 2.9cqw;
   gap: 2.7cqw;
@@ -363,13 +504,9 @@ button:active:not(:disabled) {
 .training-actions img {
   display: block;
 }
-.spirit-pet {
-  --pet-foot: calc(18% + var(--yard-stage-lift));
-  --pet-width: min(26cqw, 12.6cqh);
-  --pet-nav-height: calc(22.6cqw + var(--safe-bottom) + 1px);
-}
 .yard .pet-body {
-  left: calc(45% + min(10cqw, 5cqh));
+  /* 꼬리까지 포함한 소백의 가운데를 방석 가운데에 맞춘다. */
+  left: calc(var(--mat-center) - 0.415 * var(--pet-width));
   width: var(--pet-width);
   bottom: var(--pet-foot);
 }
@@ -390,6 +527,9 @@ button:active:not(:disabled) {
 }
 .yard:has(.pet-reply) {
   overflow: visible;
+}
+.yard:is(.gate-near, .gate-moving) {
+  overflow: hidden;
 }
 .pet-ask input {
   font-size: 16px;
@@ -420,15 +560,9 @@ button:active:not(:disabled) {
   }
 }
 @container (aspect-ratio > 3/4) {
+  .world,
   .spirit-pet {
-    --pet-foot: calc(29% + var(--yard-stage-lift));
-    --pet-nav-height: 67px;
-  }
-  .pet-stage .hero {
-    bottom: calc(29% + var(--yard-stage-lift));
-  }
-  .shadow {
-    bottom: calc(28% + var(--yard-stage-lift));
+    --yard-nav-height: 67px;
   }
   .yard-navigation {
     padding-block: 6px;
@@ -448,18 +582,6 @@ button:active:not(:disabled) {
   }
   .yard-portrait {
     width: 48px;
-  }
-  .land,
-  .floor {
-    background-size: max(116cqw, 142.15cqh) 80cqh;
-  }
-  .floor {
-    background-size: max(116cqw, 142.15cqh) 155cqh;
-  }
-
-  .yard .room-sign {
-    top: 38%;
-    font-size: 14px;
   }
 }
 body:has(dialog[open]) {

@@ -3,6 +3,7 @@
 // 기능은 정중앙 두루마리에서 열고, 폐관 수련·운기 조식 중에는 고른 장소를 브라우저 가득 띄워요.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
+import { useRoomGate } from '@/lib/roomGate'
 import { useYardBack } from '@/lib/yardBack'
 import { staticPlaces } from '@/lib/assets'
 import { realmImage, realmMotion, realmVideo } from '@/lib/growth'
@@ -18,8 +19,10 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
+import HomeLandscape from '@/components/yard/HomeLandscape.vue'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
+import RoomGate from '@/components/yard/RoomGate.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
 import SpiritPet from '@/components/yard/SpiritPet.vue'
@@ -37,6 +40,7 @@ const subjects = useSubjectStore()
 const training = useTrainingStore()
 const yard = useYardStore()
 useYardBack(yard, training)
+const { phase: gatePhase, gateClass, gateTime, enter } = useRoomGate(yard, training)
 
 // 기록과 진행 중인 수련은 로그인한 사용자마다 따로 저장해요.
 const owner = String(auth.user?.id ?? '')
@@ -237,20 +241,20 @@ onBeforeUnmount(() => {
   <main
     ref="yardElement"
     class="yard"
-    :class="{
-      'focus-mode': training.sceneActive,
-      'hide-incense': hideIncense,
-      'timer-view': training.sceneActive && training.focusView,
-    }"
+    :class="[
+      gateClass,
+      {
+        'focus-mode': training.sceneActive,
+        'hide-incense': hideIncense,
+        'timer-view': training.sceneActive && training.focusView,
+      },
+    ]"
+    :style="{ '--gate-time': gateTime }"
     @mousedown.capture="focusTrigger"
     :aria-label="yardLabel"
     tabindex="-1"
   >
-    <div v-show="!training.sceneActive" class="world" aria-hidden="true">
-      <div class="land"></div>
-      <div class="floor"></div>
-      <div class="plum"></div>
-    </div>
+    <HomeLandscape v-if="!training.sceneActive" />
     <img
       v-for="(src, place) in staticPlaces"
       :key="place"
@@ -292,6 +296,7 @@ onBeforeUnmount(() => {
 
     <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
     <SpiritPet v-if="!training.sceneActive">
+      <RoomGate @enter="enter" />
       <div class="shadow" aria-hidden="true"></div>
       <div v-if="growth.summary" class="hero" :data-realm="growth.stage.realm.code">
         <MotionFigure
@@ -310,9 +315,6 @@ onBeforeUnmount(() => {
           @click="hero?.play()"
         ></button>
       </div>
-      <button type="button" class="room-sign" @click="yard.openPanel('together')">
-        합동 수련방
-      </button>
     </SpiritPet>
 
     <div v-if="!training.sceneActive && boardVisible" id="yard-home-board" class="yard-home-board">
@@ -337,7 +339,8 @@ onBeforeUnmount(() => {
         {{ yard.recoveryError }}
       </p>
     </footer>
+    <div v-if="gatePhase" class="gate-veil" aria-hidden="true"></div>
   </main>
 
-  <ScrollPanel @closed="onPanelClosed" />
+  <ScrollPanel :class="{ 'from-gate': gatePhase === 'inside' }" @closed="onPanelClosed" />
 </template>
