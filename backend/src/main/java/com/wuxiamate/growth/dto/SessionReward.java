@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import com.wuxiamate.growth.enums.Realm;
+import com.wuxiamate.growth.enums.SolarTerm;
 
 /** 수련 한 회차의 보상 판정과 지급 당시 상승한 경지 */
 public record SessionReward(
@@ -16,6 +17,8 @@ public record SessionReward(
 		BigDecimal multiplier,
 		boolean goalReached,
 		boolean penalized,
+		SolarTerm eventCode,
+		BigDecimal eventMultiplier,
 		Reason reasonCode,
 		Realm promotedToRealm
 ) {

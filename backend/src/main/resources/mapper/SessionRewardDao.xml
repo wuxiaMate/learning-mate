@@ -12,14 +12,25 @@
 			<arg column="multiplier" javaType="java.math.BigDecimal"/>
 			<arg column="goal_reached" javaType="_boolean"/>
 			<arg column="penalized" javaType="_boolean"/>
+			<arg column="event_code" javaType="com.wuxiamate.growth.enums.SolarTerm"/>
+			<arg column="event_multiplier" javaType="java.math.BigDecimal"/>
 			<arg column="reason_code" javaType="com.wuxiamate.growth.dto.SessionReward$Reason"/>
 			<arg column="promoted_to_realm" javaType="com.wuxiamate.growth.enums.Realm"/>
 		</constructor>
 	</resultMap>
 
+	<sql id="calcInput">
+		JSON_OBJECT(
+			'kind', #{session.kind}, 'focusSeconds', #{session.focusSeconds,jdbcType=INTEGER},
+			'targetSeconds', #{session.targetSeconds,jdbcType=INTEGER},
+			'focusRate', #{session.focusRate,jdbcType=INTEGER}, 'endReason', #{session.endReason,jdbcType=VARCHAR},
+			'solarTerm', #{reward.eventCode,jdbcType=VARCHAR}
+		)
+	</sql>
+
 	<select id="find" resultMap="reward">
 		SELECT id, session_id, user_id, status, amount, base_minutes, multiplier, goal_reached,
-		       penalized, reason_code, promoted_to_realm
+		       penalized, event_code, event_multiplier, reason_code, promoted_to_realm
 		FROM session_rewards
 		WHERE session_id = #{sessionId} AND user_id = #{userId}
 	</select>
@@ -27,16 +38,12 @@
 	<insert id="insert">
 		INSERT INTO session_rewards (
 			id, session_id, user_id, status, amount, base_minutes, multiplier, goal_reached, penalized,
-			reason_code, promoted_to_realm, rule_version, calc_input, created_at, updated_at
+			event_code, event_multiplier, reason_code, promoted_to_realm, rule_version, calc_input, created_at, updated_at
 		) VALUES (
 			#{reward.id}, #{reward.sessionId}, #{reward.userId}, #{reward.status}, #{reward.amount},
 			#{reward.baseMinutes}, #{reward.multiplier}, #{reward.goalReached}, #{reward.penalized},
-			#{reward.reasonCode,jdbcType=VARCHAR}, #{reward.promotedToRealm,jdbcType=VARCHAR}, #{ruleVersion},
-			JSON_OBJECT(
-				'kind', #{session.kind}, 'focusSeconds', #{session.focusSeconds,jdbcType=INTEGER},
-				'targetSeconds', #{session.targetSeconds,jdbcType=INTEGER},
-				'focusRate', #{session.focusRate,jdbcType=INTEGER}, 'endReason', #{session.endReason,jdbcType=VARCHAR}
-			),
+			#{reward.eventCode,jdbcType=VARCHAR}, #{reward.eventMultiplier}, #{reward.reasonCode,jdbcType=VARCHAR}, #{reward.promotedToRealm,jdbcType=VARCHAR}, #{ruleVersion},
+			<include refid="calcInput"/>,
 			#{now}, #{now}
 		)
 	</insert>

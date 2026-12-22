@@ -20,7 +20,9 @@ import com.wuxiamate.growth.dto.SessionReward.Status;
 import com.wuxiamate.growth.dto.request.SessionRewardPreviewRequest;
 import com.wuxiamate.growth.dto.response.SessionRewardPreviewResponse;
 import com.wuxiamate.growth.dto.response.SessionRewardResponse;
+import com.wuxiamate.growth.dto.response.SessionRewardResponse.Event;
 import com.wuxiamate.growth.enums.Realm;
+import com.wuxiamate.growth.enums.SolarTerm;
 import com.wuxiamate.growth.service.SessionRewardPolicy.Decision;
 import com.wuxiamate.growth.service.SessionRewardPolicy.Progress;
 import com.wuxiamate.user.dao.UserDao;
@@ -35,6 +37,7 @@ public class SessionRewardService {
 	private final FocusSessionDao focusSessionDao;
 	private final SessionRewardDao rewardDao;
 	private final GrowthService growthService;
+	private final SolarTermService solarTermService;
 	private final AppTime appTime;
 
 	// ------------------------------------------------------------
@@ -43,7 +46,8 @@ public class SessionRewardService {
 
 	/** 1. 수련 유형에 필요한 결과값이 없으면 400 VALIDATION_FAILED
 	 *  2. 요청으로 받은 결과와 성장 상태로 지급량·상승 경지를 계산. 내공 범위 초과 시 400 VALIDATION_FAILED
-	 *  3. 수련·보상·내공 원장의 조회나 저장 없이 계산 결과 반환
+	 *  3. 오늘 끝난 수련으로 보고 오늘이 절기면 절기 배율 포함
+	 *  4. 수련·보상·내공 원장의 조회나 저장 없이 계산 결과 반환
 	 */
 	public SessionRewardPreviewResponse preview(SessionRewardPreviewRequest request) {
 		if (!SessionRewardPolicy.hasRequiredMetrics(
@@ -51,7 +55,8 @@ public class SessionRewardService {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
 		Decision decision = SessionRewardPolicy.calculate(
-				request.kind(), request.focusSeconds(), request.targetSeconds(), request.focusRate());
+				request.kind(), request.focusSeconds(), request.targetSeconds(), request.focusRate(),
+				solarTermService.on(appTime.today()).orElse(null));
 		Progress progress;
 		try {
 			progress = SessionRewardPolicy.projectGrowth(request.currentInnerPower(), request.currentRealm(), decision.amount());
@@ -59,7 +64,8 @@ public class SessionRewardService {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
 		return new SessionRewardPreviewResponse(SessionRewardPolicy.RULE_VERSION, decision.amount(), decision.baseMinutes(),
-				decision.multiplier(), decision.goalReached(), decision.penalized(), decision.reason(),
+				decision.multiplier(), decision.goalReached(), decision.penalized(),
+				Event.of(decision.event(), decision.eventMultiplier()), decision.reason(),
 				progress.innerPower(), progress.realm(), progress.realm().displayName(), progress.promoted());
 	}
 
@@ -90,10 +96,7 @@ public class SessionRewardService {
 		if (decision.amount() > 0) {
 			promotion = growthService.applyGrowth(userId, decision.amount(), now);
 		}
-		SessionReward reward = new SessionReward(UuidV7.next(), sessionId, userId,
-				decision.amount() > 0 ? Status.GRANTED : Status.NOT_ELIGIBLE, decision.amount(),
-				decision.baseMinutes(), decision.multiplier(), decision.goalReached(), decision.penalized(),
-				decision.reason(), promotion);
+		SessionReward reward = reward(UuidV7.next(), session, decision, promotion);
 		rewardDao.insert(reward, session, SessionRewardPolicy.RULE_VERSION, now);
 		if (reward.status() == Status.GRANTED) {
 			rewardDao.insertLedger(UuidV7.next(), reward, session.getEndedAt());
@@ -103,7 +106,7 @@ public class SessionRewardService {
 
 	/** 1. 폐기된 수련은 미지급 판정
 	 *  2. 종료 결과가 미확정이면 409 SESSION_REWARD_NOT_READY
-	 *  3. 저장된 결과값을 보상 계산에 전달
+	 *  3. 저장된 결과값과 수련이 끝난 한국 날짜의 절기를 보상 계산에 전달
 	 */
 	private Decision decideConfirmedResult(FocusSession session) {
 		if (session.getStatus() == SessionStatus.DISCARDED) {
@@ -116,7 +119,15 @@ public class SessionRewardService {
 				|| !SessionRewardPolicy.hasRequiredMetrics(session.getKind(), focus, target, rate)) {
 			throw new BusinessException(ErrorCode.SESSION_REWARD_NOT_READY);
 		}
-		return SessionRewardPolicy.calculate(session.getKind(), focus, target, rate);
+		SolarTerm term = solarTermService.on(appTime.dateAt(session.getEndedAt())).orElse(null);
+		return SessionRewardPolicy.calculate(session.getKind(), focus, target, rate, term);
+	}
+
+	private static SessionReward reward(UUID id, FocusSession session, Decision decision, Realm promotion) {
+		return new SessionReward(id, session.getId(), session.getUserId(),
+				decision.amount() > 0 ? Status.GRANTED : Status.NOT_ELIGIBLE, decision.amount(),
+				decision.baseMinutes(), decision.multiplier(), decision.goalReached(), decision.penalized(),
+				decision.event(), decision.eventMultiplier(), decision.reason(), promotion);
 	}
 
 	// ------------------------------------------------------------

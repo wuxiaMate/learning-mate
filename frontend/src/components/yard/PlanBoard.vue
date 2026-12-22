@@ -47,7 +47,11 @@ watch(
   () => journal.focusToday(),
   () => growth.refresh(),
 )
-const solarTerm = computed(() => solarTermOn(journal.focusToday()))
+/** 1. 서버가 보상에 쓰는 오늘 절기 사용, 조회 전이거나 날짜가 다르면 계산값으로 표시 */
+const solarTerm = computed(() => {
+  const today = journal.focusToday()
+  return growth.summary?.date === today ? growth.summary.solarTerm : solarTermOn(today)
+})
 
 const previous = ref(null)
 const next = ref(null)

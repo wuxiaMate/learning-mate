@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class GrowthController {
 	private final GrowthService growthService;
 
-	/** 1. 로그인 회원의 잔액·당일 지급 합계·입문 일수·연속 수련일 조회, 미인증 시 UNAUTHENTICATED */
+	/** 1. 로그인 회원의 잔액·당일 지급 합계·입문 일수·연속 수련일·오늘 절기 조회, 미인증 시 UNAUTHENTICATED */
 	@GetMapping("/api/growth")
 	public ApiResponse<GrowthService.Summary> summary(@LoginUser UUID userId) {
 		return ApiResponse.ok(growthService.summary(userId));
