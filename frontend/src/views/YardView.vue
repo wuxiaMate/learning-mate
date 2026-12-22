@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
-    <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
+    <!-- 무인과 소백이 같은 장면을 쓰고, 대화창은 두 캐릭터의 발아래에 놓인다. -->
     <SpiritPet v-if="!training.sceneActive">
       <RoomGate @enter="enter" />
       <div class="shadow" aria-hidden="true"></div>

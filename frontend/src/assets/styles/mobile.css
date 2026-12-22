@@ -513,21 +513,6 @@ button:active:not(:disabled) {
 .pet-name {
   display: none;
 }
-/* 대화는 장면 위에 표시해 소백과 조작 버튼의 위치가 답변 길이에 영향을 받지 않게 한다. */
-.pet-reply {
-  position: absolute;
-  /* 긴 말풍선의 이동 버튼을 누를 수 있게 입력창보다 위에 그린다. */
-  z-index: 6;
-  inset: calc(max(64px, 20cqw) + var(--safe-top)) 0
-    calc(var(--pet-foot) + 0.95 * var(--pet-width) + 8px);
-  display: flex;
-  flex-direction: column;
-  justify-content: safe flex-end;
-  pointer-events: none;
-}
-.yard:has(.pet-reply) {
-  overflow: visible;
-}
 .yard:is(.gate-near, .gate-moving) {
   overflow: hidden;
 }
