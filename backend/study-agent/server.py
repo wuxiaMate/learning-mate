@@ -1,4 +1,9 @@
-"""Spring에서만 호출하는 학습 에이전트 서버. 받은 재료로 GMS에 1주일 커리큘럼을 요청하고 검증한다."""
+"""Spring에서만 호출하는 학습 에이전트 서버.
+- POST /lectures: 과목별 유튜브 강의 검색 (AI 사용 안 함)
+- POST /guides: 확정된 계획의 안내 문구 작성 (출력 전용 프롬프트)
+- POST /research: 공부법 조사와 판단 (주 1회 미리 실행)
+- POST /curricula: 시험 지식이 없는 시험의 1주일 커리큘럼
+"""
 
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,10 +14,13 @@ from threading import BoundedSemaphore
 import time
 
 import gms
+import lectures
 import prompt
+from prompts import output as guide_prompt
+import research
 import validate
 
-BODY_MAX = 32 * 1024
+BODY_MAX = 64 * 1024
 
 
 class CurriculumService:
@@ -29,8 +37,7 @@ class CurriculumService:
         validate.check_material(material)
         started = time.monotonic()
         output, usage = self.client.structured(
-            prompt.COACHING if material.get('coachingOnly') else prompt.SYSTEM,
-            prompt.user_content(material), 'weekly_curriculum',
+            prompt.SYSTEM, prompt.user_content(material), 'weekly_curriculum',
             prompt.schema(material), prompt.max_output_tokens(material),
         )
         try:
@@ -39,6 +46,23 @@ class CurriculumService:
             raise RuntimeError(f'출력 검증 실패: {error}') from None
         log('계획 완료', slots=len(material['slots']), seconds=round(time.monotonic() - started, 1), **usage)
         return {**result, 'model': self.client.model, 'promptVersion': prompt.PROMPT_VERSION, 'usage': usage}
+
+    def guide(self, material):
+        """1. 확정된 계획 형식 검사 (ValueError → 400)
+        2. 출력 전용 프롬프트를 한 번 호출하고 항목 ID 확인 (실패 → 502)
+        """
+        guide_prompt.check(material)
+        started = time.monotonic()
+        output, usage = self.client.structured(
+            guide_prompt.SYSTEM, guide_prompt.user_content(material), 'study_guide',
+            guide_prompt.schema(material), guide_prompt.max_output_tokens(material),
+        )
+        try:
+            result = guide_prompt.result(material, output)
+        except ValueError as error:
+            raise RuntimeError(f'출력 검증 실패: {error}') from None
+        log('안내 문구 완료', items=len(material['items']), seconds=round(time.monotonic() - started, 1), **usage)
+        return {**result, 'model': self.client.model, 'promptVersion': guide_prompt.VERSION, 'usage': usage}
 
 
 def log(message, **fields):
@@ -59,11 +83,11 @@ class AgentHandler(BaseHTTPRequestHandler):
         """기본 접근 로그는 남기지 않는다 (처리 결과는 log로 기록)."""
 
     def do_POST(self):
-        """1. 경로 /curricula만 허용 (그 외 404)
-        2. 토큰 불일치 401, 본문 크기·JSON 오류 400, 동시 실행 4개 초과 503
-        3. 재료 오류 400, GMS·검증 실패 502, 성공 200
+        """1. 등록한 경로만 허용 (그 외 404)
+        2. 토큰 불일치 401, 본문 크기·JSON 오류 400, 키 없는 기능·동시 실행 초과 503
+        3. 재료 오류 400, 외부 호출·검증 실패 502, 성공 200
         """
-        if self.path != '/curricula':
+        if self.path not in self.server.routes:
             return self.send_error(404)
         header = self.headers.get('Authorization', '').encode()
         if not compare_digest(header, self.server.authorization):
@@ -79,18 +103,20 @@ class AgentHandler(BaseHTTPRequestHandler):
             log('본문 형식 오류')
             return self.send_error(400)
 
-        if not self.server.slots.acquire(blocking=False):
+        run, slots = self.server.routes[self.path]
+        if run is None or not slots.acquire(blocking=False):
+            log('사용할 수 없음', path=self.path, reason='키 없음' if run is None else '동시 실행 초과')
             return self.send_error(503)
         try:
-            answer = self.server.curriculum.plan(material)
+            answer = run(material)
         except ValueError as error:
             log('재료 오류', reason=str(error))
             return self.send_error(400)
         except (RuntimeError, KeyError, TypeError) as error:
-            log('계획 실패', reason=str(error) if isinstance(error, RuntimeError) else type(error).__name__)
+            log('처리 실패', path=self.path, reason=str(error) if isinstance(error, RuntimeError) else type(error).__name__)
             return self.send_error(502)
         finally:
-            self.server.slots.release()
+            slots.release()
 
         data = json.dumps(answer, ensure_ascii=False).encode()
         self.send_response(200)
@@ -101,9 +127,28 @@ class AgentHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def lectures_or_refresh(service):
+    """1. videoIds가 있으면 저장한 영상 정보 갱신, 없으면 과목별 강의 검색"""
+    return lambda body: service.refresh(body) if isinstance(body, dict) and 'videoIds' in body else service.find(body)
+
+
+def routes(client):
+    """1. 경로마다 실행할 함수와 동시 실행 제한. 키가 없는 기능은 None (503)"""
+    curriculum = CurriculumService(client)
+    lecture = lectures.from_env(log)
+    study = research.from_env(client, log)
+    writing = BoundedSemaphore(4)
+    return {
+        '/curricula': (curriculum.plan, writing),
+        '/guides': (curriculum.guide, writing),
+        '/lectures': (lectures_or_refresh(lecture) if lecture else None, BoundedSemaphore(8)),
+        '/research': (study.run if study else None, BoundedSemaphore(1)),
+    }
+
+
 def main():
     """1. 내부 토큰(32자 이상)과 GMS 키 확인
-    2. 기본값으로 루프백 8097에만 열고 동시 실행 4개로 제한
+    2. 기본값으로 루프백 8097에만 열기
     """
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -114,9 +159,10 @@ def main():
     address = (os.environ.get('STUDY_AGENT_BIND_HOST', '127.0.0.1'), int(os.environ.get('STUDY_AGENT_PORT', '8097')))
     with ThreadingHTTPServer(address, AgentHandler) as server:
         server.authorization = ('Bearer ' + token).encode()
-        server.curriculum = CurriculumService(client)
-        server.slots = BoundedSemaphore(4)
-        log(f'준비 완료 ({address[0]}:{address[1]}, 모델 {client.model}, 추론 {client.reasoning or "기본"})')
+        server.routes = routes(client)
+        log(f'준비 완료 ({address[0]}:{address[1]}, 모델 {client.model}, 추론 {client.reasoning or "기본"}, '
+            f'강의 검색 {"켜짐" if server.routes["/lectures"][0] else "꺼짐"}, '
+            f'공부법 조사 {"켜짐" if server.routes["/research"][0] else "꺼짐"})')
         server.serve_forever()
 
 
