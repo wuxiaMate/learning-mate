@@ -39,14 +39,18 @@ public class RoomAnalysisController {
 			return ResponseEntity.status(401).build();
 		}
 		boolean delivered = signals.sendAnalysis(result.roomId(), result.memberId(), result.mediaIdentity(), result.trackSid(),
-				result.presence().name(), result.usingPhone(), result.observedAt());
+				result.presence().name(), result.usingPhone(),
+				result.attention() == null ? Attention.UNKNOWN.name() : result.attention().name(), result.observedAt());
 		return delivered ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
 	}
 
 	public record Analysis(@NotNull UUID roomId, @NotNull UUID memberId, @NotBlank @Size(max = 73) String mediaIdentity,
 			@NotBlank @Size(max = 64) @Pattern(regexp = "TR_[a-zA-Z0-9]+") String trackSid,
-			@NotNull Presence presence, boolean usingPhone, @NotNull Instant observedAt) {
+			@NotNull Presence presence, boolean usingPhone, Attention attention, @NotNull Instant observedAt) {
 	}
 
 	public enum Presence { PRESENT, NOT_VISIBLE, UNKNOWN }
+
+	/** 집중, 엎드림, 눈 감음, 판정 불가. 이 값을 보내지 않는 워커의 결과는 판정 불가로 전달한다. */
+	public enum Attention { FOCUSED, HEAD_DOWN, EYES_CLOSED, UNKNOWN }
 }

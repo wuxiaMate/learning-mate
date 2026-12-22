@@ -294,7 +294,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 	}
 
 	public boolean sendAnalysis(UUID roomId, UUID memberId, String mediaIdentity, String trackSid, String presenceState,
-			boolean usingPhone, Instant observedAt) {
+			boolean usingPhone, String attention, Instant observedAt) {
 		// 방과 카메라 발행 연결이 일치하고 공유 권한이 남아 있는 멤버의 소켓을 찾는다.
 		var peer = peers.get(memberId);
 		if (!liveKit.enabled() || peer == null || !peer.identity.roomId().equals(roomId)
@@ -306,7 +306,7 @@ public class RoomSignalHandler extends TextWebSocketHandler {
 			if (!peer.camera || !trackSid.equals(peer.trackSid) || !observedAt.isAfter(peer.lastAnalysis)) return false;
 			peer.lastAnalysis = observedAt;
 			send(peer, Map.of("type", "analysis", "presence", presenceState,
-					"usingPhone", usingPhone, "observedAt", observedAt.toString()));
+					"usingPhone", usingPhone, "attention", attention, "observedAt", observedAt.toString()));
 			return true;
 		}
 	}
