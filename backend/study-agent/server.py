@@ -4,7 +4,8 @@
 - POST /guides: 확정된 계획의 안내 문구 작성 (출력 전용 프롬프트)
 - POST /research: 공부법 조사와 판단 (주 1회 미리 실행)
 - POST /curricula: 시험 지식이 없는 시험의 1주일 커리큘럼
-- POST /pdf: 학습 자료와 문제지 인쇄 (AI 사용 안 함)
+- POST /extras: 모르는 개념의 추가 학습자료 작성
+- POST /pdf: 추가 학습자료와 문제지 인쇄 (AI 사용 안 함)
 """
 
 from hmac import compare_digest
@@ -19,12 +20,15 @@ import gms
 import lectures
 import paper
 import prompt
+from prompts import extra as extra_prompt
 from prompts import order as order_prompt
 from prompts import output as guide_prompt
 import research
 import validate
 
 BODY_MAX = 256 * 1024
+# 추가 학습자료는 글이 길어 따로 둔다. Spring 읽기 제한 100초보다 짧게 한다.
+EXTRA_TIMEOUT = 90
 
 
 class CurriculumService:
@@ -84,6 +88,30 @@ class CurriculumService:
             raise RuntimeError(f'출력 검증 실패: {error}') from None
         log('단원 순서 완료', units=len(material['units']), seconds=round(time.monotonic() - started, 1), **usage)
         return {**result, 'model': self.client.model, 'promptVersion': order_prompt.VERSION, 'usage': usage}
+
+
+class ExtraService:
+    """오래 걸리는 추가 학습자료를 제한시간이 긴 호출기로 만든다."""
+
+    def __init__(self, client):
+        self.client = gms.Gms(client.key, client.model, client.reasoning, EXTRA_TIMEOUT)
+
+    def write(self, material):
+        """1. 질문과 참고 자료 검사 (ValueError → 400)
+        2. GMS 한 번 호출하고 블록 검사 (실패 → 502)
+        """
+        extra_prompt.check(material)
+        started = time.monotonic()
+        output, usage = self.client.structured(
+            extra_prompt.SYSTEM, extra_prompt.user_content(material), 'study_extra',
+            extra_prompt.schema(), extra_prompt.MAX_OUTPUT_TOKENS,
+        )
+        try:
+            result = extra_prompt.result(output)
+        except ValueError as error:
+            raise RuntimeError(f'출력 검증 실패: {error}') from None
+        log('추가 자료 완료', steps=len(result['steps']), seconds=round(time.monotonic() - started, 1), **usage)
+        return {**result, 'model': self.client.model, 'promptVersion': extra_prompt.VERSION, 'usage': usage}
 
 
 def log(message, **fields):
@@ -163,6 +191,7 @@ def routes(client):
         '/curricula': (curriculum.plan, writing),
         '/guides': (curriculum.guide, writing),
         '/orders': (curriculum.order, writing),
+        '/extras': (ExtraService(client).write, BoundedSemaphore(4)),
         '/pdf': (paper.answer, BoundedSemaphore(12)),
         '/lectures': (lectures_or_refresh(lecture) if lecture else None, BoundedSemaphore(8)),
         '/research': (study.run if study else None, BoundedSemaphore(1)),

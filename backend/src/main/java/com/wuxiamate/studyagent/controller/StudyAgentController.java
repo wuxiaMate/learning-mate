@@ -32,6 +32,7 @@ import com.wuxiamate.studyagent.service.CurriculumDraftService;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyExtraService;
 import com.wuxiamate.studyagent.service.StudyMaterialService;
 import com.wuxiamate.studyagent.service.StudyOrderService;
 import com.wuxiamate.studyagent.service.StudyProgress;
@@ -53,6 +54,7 @@ public class StudyAgentController {
 	private final CurriculumDraftService curriculumDraftService;
 	private final StudyMaterialService studyMaterialService;
 	private final StudyOrderService studyOrderService;
+	private final StudyExtraService studyExtraService;
 
 	@GetMapping("/progress")
 	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
@@ -103,11 +105,46 @@ public class StudyAgentController {
 		return download(studyMaterialService.questionPdf(userId, stage, unitKey));
 	}
 
+	/** 1. 다 만든 내 추가 학습자료를 PDF로 인쇄해 내려보냄 (없으면 404 NOT_FOUND, 인쇄 실패 502 STUDY_PDF_FAILED) */
+	@GetMapping("/extras/{id}/pdf")
+	public ResponseEntity<Resource> extraPdf(@LoginUser UUID userId, @PathVariable UUID id) {
+		return download(studyExtraService.pdf(userId, id));
+	}
+
 	private static ResponseEntity<Resource> download(StudyMaterialService.Pdf pdf) {
 		return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noCache())
 				.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
 						.filename(pdf.fileName(), StandardCharsets.UTF_8).build().toString())
 				.body(pdf.file());
+	}
+
+	/** 1. 단원의 내 추가 학습자료(개념집, 문제지) 목록 반환, unitKey를 빼면 필기나 실기의 모든 단원 */
+	@GetMapping("/extras")
+	public ResponseEntity<ApiResponse<List<StudyExtraService.Extra>>> extras(@LoginUser UUID userId,
+			@RequestParam int stage, @RequestParam(required = false) String unitKey) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyExtraService.list(userId, stage, unitKey)));
+	}
+
+	/** 1. 다 만든 내 추가 학습자료 반환, 없으면 404 NOT_FOUND */
+	@GetMapping("/extras/{id}")
+	public ResponseEntity<ApiResponse<StudyExtraService.Extra>> extra(@LoginUser UUID userId, @PathVariable UUID id) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyExtraService.get(userId, id)));
+	}
+
+	/** 1. 문제은행에서 고른 난이도의 10문제를 뽑아 추가 문제지로 저장 */
+	@PostMapping("/extras/questions")
+	public ApiResponse<StudyExtraService.Extra> createQuestions(@LoginUser UUID userId,
+			@Valid @RequestBody StudyExtraService.QuestionRequest request) {
+		return ApiResponse.ok(studyExtraService.createQuestions(userId, request));
+	}
+
+	/** 1. 추가 개념집 만들기 시작 (하루 한도 초과 429 STUDY_AGENT_LIMIT), 완성은 목록 조회로 확인 */
+	@PostMapping("/extras")
+	public ApiResponse<StudyExtraService.Extra> createExtra(@LoginUser UUID userId,
+			@Valid @RequestBody StudyExtraService.Request request) {
+		return ApiResponse.ok(studyExtraService.create(userId, request));
 	}
 
 	/** 1. 공부할 단원 순서 반환 (저장하지 않음), 바람을 적었을 때만 하루 요청 한도 사용 (초과 429 STUDY_AGENT_LIMIT) */

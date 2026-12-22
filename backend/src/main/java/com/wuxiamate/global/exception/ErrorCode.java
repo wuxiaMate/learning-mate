@@ -60,7 +60,7 @@ public enum ErrorCode {
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 곳에서 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요."),
     STUDY_SLOTS_PASSED(HttpStatus.BAD_REQUEST, "고른 시간이 모두 지났거나 시험일 이후예요. 다른 시간을 골라 주세요."),
     STUDY_PDF_FAILED(HttpStatus.BAD_GATEWAY, "PDF를 만들지 못했어요. 잠시 후 다시 시도해 주세요."),
-    STUDY_AGENT_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘 학습 에이전트 요청을 모두 썼어요. 내일 다시 짜 주세요."),
+    STUDY_AGENT_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘 학습 에이전트 요청을 모두 썼어요. 내일 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;

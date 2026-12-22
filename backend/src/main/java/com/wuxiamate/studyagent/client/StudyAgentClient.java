@@ -18,9 +18,10 @@ import com.wuxiamate.studyagent.service.StudyMethod;
 
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 루프백의 학습 에이전트 Python 서버에 강의 검색·안내 문구·공부법 조사·커리큘럼 초안·PDF를 요청한다. */
+/** 루프백의 학습 에이전트 Python 서버에 강의 검색·안내 문구·공부법 조사·커리큘럼 초안·추가 학습자료·PDF를 요청한다. */
 @Slf4j
 @Component
 public class StudyAgentClient {
@@ -62,6 +63,11 @@ public class StudyAgentClient {
 	public record Research(StudyMethod.Content method, List<StudyMethod.Source> sources, String promptVersion) {
 	}
 
+	/** 추가 학습자료. steps는 단원 자료와 같은 단계와 블록 */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Extra(String title, JsonNode steps, String promptVersion) {
+	}
+
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	private record Printed(byte[] pdf) {
 	}
@@ -71,8 +77,9 @@ public class StudyAgentClient {
 	private final RestClient lectureWorker;
 	private final RestClient writingWorker;
 	private final RestClient researchWorker;
+	private final RestClient extraWorker;
 
-	/** 1. 내부 토큰이 32자 이상일 때만 사용, 연결 2초, 읽기 제한은 강의 8초·글쓰기와 PDF 40초·조사 5분 */
+	/** 1. 내부 토큰이 32자 이상일 때만 사용, 연결 2초, 읽기 제한은 강의 8초·글쓰기와 PDF 40초·추가 자료 100초·조사 5분 */
 	public StudyAgentClient(JsonMapper jsonMapper,
 			@Value("${STUDY_AGENT_WORKER_URL:http://127.0.0.1:8097}") String endpoint,
 			@Value("${STUDY_AGENT_INTERNAL_TOKEN:}") String token) {
@@ -83,6 +90,7 @@ public class StudyAgentClient {
 		lectureWorker = worker(client, endpoint, token, Duration.ofSeconds(8));
 		writingWorker = worker(client, endpoint, token, Duration.ofSeconds(40));
 		researchWorker = worker(client, endpoint, token, Duration.ofMinutes(5));
+		extraWorker = worker(client, endpoint, token, Duration.ofSeconds(100));
 	}
 
 	private static RestClient worker(HttpClient client, String endpoint, String token, Duration timeout) {
@@ -121,6 +129,11 @@ public class StudyAgentClient {
 	/** 1. 구글 글 조사와 공부법 판단 (예약 작업에서만 호출) */
 	public Optional<Research> research(Map<String, Object> payload) {
 		return post(researchWorker, "/research", payload, Research.class);
+	}
+
+	/** 1. 모르는 개념의 추가 학습자료 (오래 걸려 요청 스레드에서 부르지 않음) */
+	public Optional<Extra> extra(Map<String, Object> payload) {
+		return post(extraWorker, "/extras", payload, Extra.class);
 	}
 
 	/** 1. 학습 자료의 단계(steps)나 문제(questions)를 인쇄한 PDF */
