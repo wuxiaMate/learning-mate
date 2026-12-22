@@ -66,6 +66,10 @@ test_*.py
 tests/
 .pytest_cache/
 
+# ---------- DB 백업 ----------
+# 회원 데이터가 들어 있는 덤프 (tools/db)
+/backups/
+
 # ---------- IDE ----------
 .idea/
 *.iml
