@@ -173,7 +173,7 @@ async function logout() {
   training.suspend()
   yard.reset()
   if (accountAction.value === 'withdraw') rooms.clearWithdrawnAccount()
-  else rooms.leave()
+  else rooms.leaveAll()
   await router.replace({ name: 'login', query: { reason: 'logged-out' } })
 }
 </script>

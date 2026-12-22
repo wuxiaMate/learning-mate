@@ -9,9 +9,13 @@ export const ROOM_CATEGORY_LABELS = {
   SELF_GROWTH: '자기계발',
 }
 
-export async function listRooms(category, signal, query = '') {
+export async function listRooms({ category = '', query = '', joined = false } = {}, signal) {
   const response = await client.get('/rooms', {
-    params: { category: category || undefined, q: query.trim() || undefined },
+    params: {
+      category: category || undefined,
+      q: query.trim() || undefined,
+      joined: joined || undefined,
+    },
     signal,
   })
   return response.data.data

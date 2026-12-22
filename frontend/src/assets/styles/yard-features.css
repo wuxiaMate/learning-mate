@@ -559,6 +559,20 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 @container (max-width: 680px) { .room-tools { grid-template-columns: 1fr; } }
 .room-list-view h3 small { color: var(--soft); font-size: 14px; font-weight: 400; }
 .panel .room-create-button { min-height: 38px; padding: 4px 16px; font-size: 15px; }
+.room-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.room-tabs button {
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 700;
+}
+.room-tabs button:hover { color: var(--paper); }
+.room-tabs button[aria-pressed='true'] { border-bottom-color: #9e3c32; color: #9e3c32; }
+
 .room-categories { display: flex; flex-wrap: wrap; gap: 6px; }
 .room-categories button {
   min-height: 32px;
@@ -594,6 +608,7 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
   font-weight: 700;
   line-height: 1.5;
 }
+.room-inside { flex: none; padding: 1px 8px; border-radius: 10px; background: #9e3c32; color: #fff4e2; font-size: 12px; font-weight: 700; line-height: 1.5; }
 .room-lock {
   flex: none;
   margin-left: auto;
@@ -664,35 +679,6 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .room-rules ol { display: grid; gap: 2px; margin: 0; padding-left: 20px; color: var(--soft); font-size: 13px; }
 .room-rules .room-rule-own { color: #8b3527; font-weight: 700; }
 .room-password input { letter-spacing: .3em; }
-.room-display { margin: 0; padding: 0; border: 0; }
-.room-display legend { margin-bottom: 8px; padding: 0; color: var(--soft); }
-.room-display-option {
-  display: grid;
-  grid-template-columns: 16px 112px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: rgb(255 251 243 / 50%);
-  cursor: pointer;
-}
-.room-display-option.selected { border-color: #9e3c32; box-shadow: 0 0 0 1px #9e3c32 inset; background: rgb(255 248 235 / 85%); }
-.room-display-option input { accent-color: #9e3c32; }
-.room-display-option > span:last-child { display: grid; gap: 2px; }
-.room-display-option small { color: var(--soft); font-size: 12px; }
-.room-display-option .seat-avatar { width: 100%;max-width:112px; height: 76px; }
-.room-looks { display: flex; gap: 6px; }
-.room-looks button {
-  min-height: 30px;
-  padding: 2px 14px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: transparent;
-  color: var(--paper);
-  font-size: 13px;
-}
-.room-looks button[aria-pressed='true'] { border-color: #792f21; background: #9e3c32; color: #fff4e2; }
 .room-join-error { margin: 0; color: #9e3c32; font-weight: 700; }
 .panel .room-join .primary:disabled { opacity: .48; cursor: default; }
 
@@ -705,12 +691,9 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
   overflow: hidden;
   border-radius: 6px;
 }
-.seat-avatar > .seat-camera { width: 100%; height: 100%; object-fit: cover; }
 .seat-avatar > .seat-pet { width: 100%; height: 100%; object-fit: contain; }
-.seat-pet.pet-gold { filter: sepia(.7) saturate(2.6) hue-rotate(-14deg) brightness(.98); }
-.seat-pet.pet-ink { filter: brightness(.48) contrast(1.25) sepia(.25); }
-.seat-desk {width:48%;object-fit:contain}
-.seat-avatar > :is(.seat-pet, .seat-camera) { position: absolute; inset: 0; display: block; }
+.seat-cushion { width: 62%; object-fit: contain; }
+.seat-avatar > .seat-pet { position: absolute; inset: 0; display: block; }
 .seat-clock, .seat-desk-badge {
   position: absolute;
   top: 6px;
@@ -726,23 +709,13 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
   stroke-linecap: round;
 }
 
-.seat-live {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: rgb(20 24 24 / 70%);
-  color: #ffb38f;
-  font-size: 10px;
-  line-height: 16px;
-}
 .seat-pet:only-child, .seat-avatar.seat-pet { background: transparent; }
 .seat-avatar.seat-pet { background: radial-gradient(circle at 50% 70%, #fff4dc, #eadbbd 70%); }
 .seat-avatar.seat-empty { background: transparent; }
-.seat-avatar.seat-away .seat-camera { filter: grayscale(1) brightness(.75); }
+.seat-avatar.seat-silhouette { background: #ece1cd; }
+.seat-silhouette .seat-pet { opacity: .42; }
 .seat-avatar.seat-away.seat-pet { background: #e6dccb; }
-.seat-avatar.seat-away .seat-pet { filter: grayscale(.85) opacity(.65); }
+.seat-avatar.seat-away .seat-pet { opacity: .7; }
 
 .room-view { display: grid; gap: 10px; }
 .panel .room-notice-bar {
@@ -802,7 +775,7 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .room-seat-time { font: 700 17px/1.2 var(--sans, sans-serif); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .room-seat-status { max-width: 100%; overflow: hidden; color: var(--soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .state-studying :is(.room-seat-name, .room-seat-time) { color: #b3481f; }
-.state-away :is(.room-seat-name, .room-seat-time), .state-offline :is(.room-seat-name, .room-seat-time) { color: #8b7f73; }
+.state-away :is(.room-seat-name, .room-seat-time), .state-online :is(.room-seat-name, .room-seat-time), .state-offline :is(.room-seat-name, .room-seat-time) { color: #8b7f73; }
 .room-seat-goal {
   position: absolute;
   top: 6px;

@@ -1,43 +1,27 @@
 <script setup>
-// 실제 수련방에서 영상이 없을 때는 선택한 영물을 표시한다.
+// 수련방 자리 그림: 방에 있으면 백여우, 방에 없는 멤버는 여우 실루엣, 멤버가 없는 빈자리는 방석
 import { computed } from 'vue'
-import cameraSeat from '@/assets/icons/video_camera.png'
-import spiritFox from '@/assets/yard/spirit-fox.png'
+import whiteFox from '@/assets/images/characters/sobaek/seat-fox.webp'
+import foxSilhouette from '@/assets/images/characters/sobaek/seat-fox-silhouette.webp'
+import emptySeat from '@/assets/images/room/seat-empty.webp'
 
 const props = defineProps({
-  display: { type: String, default: 'empty' },
-  preview: { type: Boolean, default: true },
-  look: { type: String, default: 'white' },
-  stream: { type: Object, default: null },
-  state: { type: String, default: 'studying' },
+  // studying·away·idle·disconnecting(방 안) | online·offline(방에 없는 멤버) | empty(빈자리)
+  state: { type: String, default: 'empty' },
 })
 
-const avatar = computed(() => {
-  if (props.stream) return 'camera'
-  if (props.display === 'camera' && !props.preview) return 'pet'
-  return props.display
+const look = computed(() => {
+  if (props.state === 'empty') return 'empty'
+  return ['online', 'offline'].includes(props.state) ? 'silhouette' : 'pet'
 })
 </script>
 
 <template>
-  <span class="seat-avatar" :class="[`seat-${avatar}`, `seat-${state}`]" aria-hidden="true">
-    <video v-if="stream" class="seat-camera" :srcObject="stream" autoplay muted playsinline />
-    <img v-else-if="avatar === 'camera'" class="seat-camera" :src="cameraSeat" alt="" />
-    <img
-      v-else-if="avatar === 'pet'"
-      class="seat-pet"
-      :class="`pet-${look}`"
-      :src="spiritFox"
-      alt=""
-    />
-    <img
-      v-if="avatar === 'empty' || (state === 'idle' && !stream)"
-      class="seat-desk"
-      :class="{ 'seat-desk-badge': avatar !== 'empty' }"
-      src="@/assets/icons/books.png"
-      alt=""
-    />
-    <span v-if="stream" class="seat-live">● 카메라</span>
+  <span class="seat-avatar" :class="[`seat-${look}`, `seat-${state}`]" aria-hidden="true">
+    <img v-if="look === 'pet'" class="seat-pet" :src="whiteFox" alt="" />
+    <img v-else-if="look === 'silhouette'" class="seat-pet" :src="foxSilhouette" alt="" />
+    <img v-else class="seat-cushion" :src="emptySeat" alt="" />
+    <img v-if="state === 'idle'" class="seat-desk-badge" src="@/assets/icons/books.png" alt="" />
     <img v-if="state === 'away'" class="seat-clock" src="@/assets/icons/alarm_clock.png" alt="" />
   </span>
 </template>
