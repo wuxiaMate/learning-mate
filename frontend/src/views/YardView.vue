@@ -212,9 +212,11 @@ onMounted(() => {
   yardElement.value?.focus({ preventScroll: true })
 })
 
+// 로그인 만료나 약관 재동의로 떠나도 열린 창 상태가 남지 않게 초기화한다.
 onBeforeUnmount(() => {
   yardTopObserver.disconnect()
   yard.cancelTrainingLookup()
+  yard.reset()
   window.clearInterval(focusDayTimer)
   window.clearInterval(sessionHeartbeat)
   document.removeEventListener('visibilitychange', onVisibilityChange)
