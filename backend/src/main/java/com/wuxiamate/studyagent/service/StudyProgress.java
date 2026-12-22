@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +22,7 @@ import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.studyagent.catalog.StudyAgentCatalog;
 import com.wuxiamate.studyagent.catalog.StudyAgentCatalog.Subject;
+import com.wuxiamate.studyagent.dto.CurriculumResponse;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -28,6 +31,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +39,17 @@ public class StudyProgress {
 	private final JdbcTemplate jdbcTemplate;
 	private final AppTime appTime;
 	private final StudyAgentCatalog studyAgentCatalog;
+	private final JsonMapper jsonMapper;
+
+	/** 회독 분량에 들지 않는 계획: 지난 일반 과제, 주간 복습 */
+	private static final Set<String> EXTRA_UNITS = Set.of("general", "review");
+
+	/** 담은 계획에 함께 저장한 안내 (강의 구간은 study_plan_lectures) */
+	public record Guide(String activity, String focus, List<String> todo, String check, List<StudyBlocks.Block> blocks,
+			List<CurriculumResponse.Reference> references) {}
+
+	/** 일정에서 다시 보여 줄 안내와 강의 */
+	public record Detail(Guide guide, CurriculumResponse.LecturePart lecture) {}
 
 	public record Origin(@NotNull @Min(1) @Max(2) Integer stage,
 			@NotNull @Pattern(regexp = "개념|모의고사") String mode,
@@ -54,7 +69,7 @@ public class StudyProgress {
 
 	public record History(List<Subject> subjects, List<Entry> entries) {}
 
-	private List<Subject> subjects(int stage) {
+	List<Subject> subjects(int stage) {
 		if (stage != 1 && stage != 2) throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		return studyAgentCatalog.edition("1320", null).orElseThrow().stages().get(stage - 1).subjects();
 	}
@@ -62,7 +77,7 @@ public class StudyProgress {
 	// 계획 등록 트랜잭션 안에서만 생성한다. 중복 시간 등으로 실패한 계획은 이력에 남지 않는다.
 	public void attach(UUID planId, Origin origin) {
 		var units = StudyRoadmap.units(subjects(origin.stage()), origin.mode());
-		if (!units.containsKey(origin.unitKey()) && !"general".equals(origin.unitKey())) {
+		if (!units.containsKey(origin.unitKey()) && !EXTRA_UNITS.contains(origin.unitKey())) {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
 		jdbcTemplate.update("""
@@ -70,6 +85,36 @@ public class StudyProgress {
 				VALUES (?, ?, ?, ?, ?)
 				""", planId.toString(), origin.stage(), origin.mode(), origin.unitKey(), origin.detail());
 		snapshot(planId, "CREATE");
+	}
+
+	/** 1. attach 직후 같은 트랜잭션에서 안내 문구·시간 배분과 강의 구간 저장 */
+	void attachGuide(UUID planId, Guide guide, CurriculumResponse.LecturePart lecture) {
+		jdbcTemplate.update("UPDATE study_plan_progress SET guide=? WHERE plan_id=?",
+				jsonMapper.writeValueAsString(guide), planId.toString());
+		if (lecture != null) {
+			jdbcTemplate.update("""
+					INSERT INTO study_plan_lectures(plan_id, lecture_id, start_seconds, end_seconds) VALUES (?, ?, ?, ?)
+					""", planId.toString(), lecture.id().toString(), lecture.startSeconds(), lecture.endSeconds());
+		}
+	}
+
+	/** 1. 내 계획의 안내와 강의 조회, 에이전트로 담지 않은 계획은 빈 값 (다른 사용자·삭제된 계획도 빈 값) */
+	@Transactional(readOnly = true)
+	public Optional<Detail> detail(UUID userId, UUID planId) {
+		return jdbcTemplate.query("""
+				SELECT a.guide, w.start_seconds, w.end_seconds, l.id, l.video_id, l.title, l.channel_title, l.duration_seconds
+				FROM plans p JOIN study_plan_progress a ON a.plan_id=p.id
+				LEFT JOIN study_plan_lectures w ON w.plan_id=p.id
+				LEFT JOIN study_lectures l ON l.id=w.lecture_id AND l.available
+				WHERE p.id=? AND p.user_id=? AND p.deleted_at IS NULL AND a.guide IS NOT NULL
+				""", (rs, index) -> {
+			int start = rs.getInt("start_seconds");
+			var lecture = rs.getString("id") == null ? null : new CurriculumResponse.LecturePart(
+					UUID.fromString(rs.getString("id")), rs.getString("title"), rs.getString("channel_title"),
+					CurriculumPlanner.watchUrl(rs.getString("video_id"), start), rs.getInt("duration_seconds"),
+					start, rs.getInt("end_seconds"));
+			return new Detail(jsonMapper.readValue(rs.getString("guide"), Guide.class), lecture);
+		}, planId.toString(), userId.toString()).stream().findFirst();
 	}
 
 	public void snapshot(UUID planId, String kind) {
