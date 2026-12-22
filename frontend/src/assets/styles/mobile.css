@@ -1146,25 +1146,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 .agent-scroll {
   padding-inline: 12px;
 }
-.agent-curriculum li {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 10px;
-  padding-block: 10px;
-}
-.agent-curriculum time {
-  grid-column: 1;
-}
-.agent-curriculum .agent-tag {
-  grid-column: 2;
-}
-.agent-curriculum strong {
-  grid-column: 1/-1;
-  line-height: 1.45;
-}
-.agent-curriculum small,
-.agent-curriculum .agent-detail {
-  grid-column: 1/-1;
-}
 .agent-steps .agent-step-name {
   font-size: 12px;
 }

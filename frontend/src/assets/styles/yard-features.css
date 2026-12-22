@@ -486,10 +486,9 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .agent-progress li.current { color: #9e3c32; font-weight: 700; }
 .agent-progress li.current::after { content: ' …'; }
 .agent-progress p { margin: 0; color: var(--soft); }
-.agent-note { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid #b88c5c; background: #fff3df; font-size: 14px; }
+.agent-note { margin: 0 0 8px; padding: 6px 10px; background: #fff3df; font-size: 14px; }
 .agent-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
 .agent-insight { margin: 0 0 8px; color: var(--soft); font-size: 13px; }
-.agent-curriculum .agent-detail { white-space: pre-line; grid-column: 3 / -1; margin: -4px 0 0; color: var(--soft); font-size: 13px; line-height: 1.45; }
 .agent-choice { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; }
 .agent-choice legend { color: var(--soft); }
 .agent-choice label { display: inline-flex; align-items: center; gap: 5px; }
@@ -497,23 +496,9 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .agent-choice.agent-exams { flex-direction: column; align-items: flex-start; }
 .agent-exams label { flex-wrap: wrap; }
 .agent-start { max-width: 220px; }
-.agent-roadmap { display: grid; gap: 4px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); font-size: 14px; }
-.agent-roadmap p { margin: 0; }
-.agent-roadmap small { color: var(--soft); }
-.agent-roadmap progress { width: 100%; height: 8px; accent-color: var(--paper); }
 .agent-summary { margin: 0 0 8px; color: var(--soft); }
 .agent-summary strong { color: var(--paper); font-size: 17px; }
-.agent-curriculum, .agent-materials { display: grid; margin: 0; padding: 0; list-style: none; }
-.agent-curriculum li {
-  display: grid;
-  grid-template-columns: 112px 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 2px;
-  border-bottom: 1px solid var(--line);
-}
-.agent-curriculum time { color: var(--soft); font-size: 13px; }
-.agent-curriculum small { color: var(--soft); white-space: nowrap; }
+.agent-materials { display: grid; margin: 0; padding: 0; list-style: none; }
 .agent-tag { justify-self: start; padding: 0 7px; border: 1px solid #9e3c32; border-radius: 9px; color: #9e3c32; font-size: 12px; }
 .agent-result h4 { margin: 14px 0 4px; font: 700 16px/1.3 var(--serif); }
 .agent-materials li { display: flex; align-items: center; gap: 10px; padding: 5px 2px; }

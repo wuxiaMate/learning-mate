@@ -52,6 +52,7 @@ const MESSAGES = {
   PLAN_SERIES_NOT_FOUND: '반복 계획을 찾을 수 없어요.',
   PLAN_OVERLAP: '이 시간에 다른 계획이 있어요.',
   PLAN_OCCURRENCE_PROTECTED: '지난 반복 계획이나 이미 수련한 계획은 삭제할 수 없어요.',
+  STUDY_SLOTS_PASSED: '고른 시간이 모두 지났거나 시험일 이후예요. 다른 시간을 골라 주세요.',
   STUDY_AGENT_LIMIT: '오늘 학습 에이전트 요청을 모두 썼어요. 내일 다시 짜 주세요.',
   NOT_FOUND: '찾을 수 없는 주소예요.',
   METHOD_NOT_ALLOWED: '지원하지 않는 요청이에요.',

@@ -33,3 +33,21 @@ export async function getStudyProgress(stage, signal) {
 export async function saveStudyResult(id, feedback) {
   await client.put('/study-agent/progress/' + id, feedback)
 }
+
+/** 고친 계획의 시간 배분과 이어 볼 강의 구간을 다시 계산 (AI 미사용, 저장하지 않음) */
+export async function recalculateCurriculum(body) {
+  const response = await client.post('/study-agent/curricula/recalculate', body, { timeout: 15000 })
+  return response.data.data
+}
+
+/** 커리큘럼 전체를 수련 일정에 저장 (겹치면 409 PLAN_OVERLAP, 하나도 저장하지 않음) */
+export async function saveCurriculum(body) {
+  const response = await client.post('/study-agent/curricula/save', body, { timeout: 30000 })
+  return response.data.data
+}
+
+/** 담은 계획의 할 일과 강의 (에이전트로 담지 않은 계획은 null) */
+export async function getStudyPlanGuide(planId, signal) {
+  const response = await client.get('/study-agent/plans/' + planId, { signal })
+  return response.data.data
+}
