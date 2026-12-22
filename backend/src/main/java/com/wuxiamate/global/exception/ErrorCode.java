@@ -45,6 +45,7 @@ public enum ErrorCode {
     ROOM_PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "비밀번호가 맞지 않아요."),
     ROOM_PASSWORD_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "1분 뒤에 비밀번호를 다시 입력해 주세요."),
     ROOM_VIDEO_CONSENT_REQUIRED(HttpStatus.BAD_REQUEST, "이 방에서 카메라 영상 공유에 동의해 주세요."),
+    APPEARANCE_LOCKED(HttpStatus.CONFLICT, "아직 오르지 못한 경지의 외형이에요."),
     QUEST_NOT_COMPLETED(HttpStatus.CONFLICT, "아직 퀘스트를 다 채우지 못했어요"),
     QUEST_EXPIRED(HttpStatus.CONFLICT, "퀘스트 기간이나 목록이 바뀌었어요. 다시 확인해 주세요."),
     QUEST_NOT_SELECTED(HttpStatus.NOT_FOUND, "선정된 퀘스트가 아니에요."),
