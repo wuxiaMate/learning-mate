@@ -194,7 +194,7 @@ function onClick(event) {
         aria-label="창 닫기"
         @click="yard.closePanel()"
       >
-        <img src="@/assets/icons/cross_mark.png" alt="" />
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 2 16 16M16 2 2 16" /></svg>
       </button>
     </header>
     <div ref="content" class="panel-content">

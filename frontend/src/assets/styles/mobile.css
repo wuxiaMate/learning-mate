@@ -515,9 +515,15 @@ dialog[open] {
 .close-button {
   grid-column: 3;
 }
-.close-button img {
+.close-button svg {
   width: 18px;
-  filter: grayscale(1) brightness(3.4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.panel-heading .close-button:hover {
+  color: inherit;
 }
 .panel-back {
   grid-column: 1;
@@ -581,11 +587,6 @@ body dialog:not(#yard-panel) {
   color: #402820;
   border: none;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'])
-  .close-button
-  img {
-  filter: sepia(0.75) brightness(0.52);
-}
 #yard-panel[data-panel='training'] {
   margin-bottom: calc(var(--safe-bottom) + min(17dvh, 154px));
   background:
@@ -597,6 +598,10 @@ body dialog:not(#yard-panel) {
 }
 #yard-panel[data-panel='training'] .close-button {
   grid-column: 1;
+}
+/* 수련방에서 열면 왼쪽에 뒤로 가기가 있으므로 X는 오른쪽에 둔다. */
+#yard-panel[data-panel='training'] .panel-back ~ .close-button {
+  grid-column: 3;
 }
 #yard-panel[data-panel='training'] .panel-heading h2 {
   display: flex;
