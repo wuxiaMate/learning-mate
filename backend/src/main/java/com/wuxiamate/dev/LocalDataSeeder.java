@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
@@ -28,8 +29,8 @@ public class LocalDataSeeder implements ApplicationRunner {
 	@Transactional
 	public void run(ApplicationArguments args) {
 		Instant now = appTime.now();
-		seed(User.signUp("테스트 계정 A", User.Sect.HWASAN, now));
-		seed(User.signUp("테스트 계정 B", User.Sect.HWASAN, now));
+		seed(User.signUp("테스트 계정 A", User.Sect.HWASAN, Occupation.UNIVERSITY_STUDENT, now));
+		seed(User.signUp("테스트 계정 B", User.Sect.HWASAN, Occupation.EMPLOYEE, now));
 		seed(User.devAdmin("admin", now));
 	}
 

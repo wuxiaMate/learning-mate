@@ -26,6 +26,7 @@ import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.terms.TermsCatalog;
 import com.wuxiamate.terms.TermsDecision;
 import com.wuxiamate.user.dto.response.UserResponse;
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.service.AccountPurgeService;
 import com.wuxiamate.user.service.UserService;
@@ -236,7 +237,7 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	/**
-	 * 가입 3단계: 무호·문파로 계정 생성 후 로그인
+	 * 가입 4단계: 무호·직업·문파로 계정 생성 후 로그인
 	 * - nickname: 컨트롤러 @Valid에서 공백 제거·2~12자 검사 완료된 값
 	 * 1. 가입 대기 정보 확인, 없으면 400 SIGNUP_SESSION_EXPIRED
 	 * 2. 약관 동의 없으면 400 TERMS_AGREEMENT_REQUIRED
@@ -249,7 +250,7 @@ public class AuthServiceImpl implements AuthService {
 	 * 6. 기존 회원과 같은 방식으로 로그인 세션 설정
 	 */
 	@Override
-	public UserResponse signup(String nickname, User.Sect sect, HttpServletRequest request) {
+	public UserResponse signup(String nickname, Occupation occupation, User.Sect sect, HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
 		PendingSignup pending = pendingSignup(session);
 
@@ -261,7 +262,8 @@ public class AuthServiceImpl implements AuthService {
 		UserResponse user;
 		try {
 			user = authAccountService.register(
-					pending.provider(), pending.providerUserId(), pending.email(), nickname, sect, pending.terms());
+					pending.provider(), pending.providerUserId(), pending.email(), nickname, occupation, sect,
+					pending.terms());
 		}
 		catch (DataIntegrityViolationException ex) {
 			switch (ConstraintViolations.nameOf(ex)) {

@@ -28,6 +28,7 @@ import com.wuxiamate.focus.enums.SessionKind;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.user.dto.request.DailyGoalRequest;
 import com.wuxiamate.user.dto.request.MarketingConsentRequest;
+import com.wuxiamate.user.dto.request.OccupationRequest;
 import com.wuxiamate.user.dto.request.TrainingSetupRequest;
 import com.wuxiamate.user.dto.response.DailyGoalResponse;
 import com.wuxiamate.user.dto.response.MarketingConsentResponse;
@@ -44,7 +45,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 로그인 사용자 설정 API
- * - 로그인 세션의 사용자 ID를 기준으로 무호, 하루 순공 목표, 마케팅 수신 관리
+ * - 로그인 세션의 사용자 ID를 기준으로 무호, 직업, 하루 순공 목표, 마케팅 수신 관리
  * - 응답 캐시 금지
  */
 @RestController
@@ -92,7 +93,7 @@ public class UserController {
 	private final MarketingConsentService marketingConsentService;
 
 	// ------------------------------------------------------------
-	// 1. 무호 확인 및 변경
+	// 1. 무호 확인·변경, 직업 변경
 	// ------------------------------------------------------------
 
 	/**
@@ -125,6 +126,23 @@ public class UserController {
 			@LoginUser UUID userId,
 			@Valid @RequestBody NicknameCheckRequest body) {
 		UserResponse user = userService.changeNickname(userId, body.nickname());
+
+		return ResponseEntity.ok()
+				.cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(user));
+	}
+
+	/**
+	 * PATCH /occupation: 로그인 사용자의 직업 입력 또는 변경
+	 * 1. 로그인 세션에서 사용자 ID 주입 (세션 없으면 401 UNAUTHENTICATED)
+	 * 2. 직업 코드 검증 (누락·목록에 없는 값이면 400 VALIDATION_FAILED)
+	 * 3. 200 응답에 변경된 사용자 정보 반환 (사용자 없음 404 USER_NOT_FOUND)
+	 */
+	@PatchMapping(path = "/occupation", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ApiResponse<UserResponse>> changeOccupation(
+			@LoginUser UUID userId,
+			@Valid @RequestBody OccupationRequest body) {
+		UserResponse user = userService.changeOccupation(userId, body.occupation());
 
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())

@@ -21,6 +21,7 @@ import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dao.UserSettingsDao;
 import com.wuxiamate.user.dao.UserTermsAgreementDao;
 import com.wuxiamate.user.dto.response.UserResponse;
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.SocialAccount;
 import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.dto.UserDailyGoal;
@@ -91,7 +92,7 @@ public class AuthAccountServiceImpl implements AuthAccountService {
 
 	/**
 	 * 계정 생성 (한 트랜잭션, 하나라도 실패하면 전부 취소)
-	 * 1. 사용자 (무호, 문파)
+	 * 1. 사용자 (무호, 직업, 문파)
 	 * 2. 소셜 계정 연결 (무호·소셜 계정 중복은 AuthService에서 처리)
 	 * 3. 약관 동의 이력: 항목별 1행 (마케팅 거부도 기록)
 	 * 4. 기본 설정, 성장 정보(내공 0, 삼류), 하루 목표(120분, 가입일부터)
@@ -99,9 +100,9 @@ public class AuthAccountServiceImpl implements AuthAccountService {
 	@Transactional
 	@Override
 	public UserResponse register(OAuthProvider provider, String providerUserId, String email, String nickname,
-			User.Sect sect, List<TermsDecision> terms) {
+			Occupation occupation, User.Sect sect, List<TermsDecision> terms) {
 		Instant now = appTime.now();
-		User user = User.signUp(nickname, sect, now);
+		User user = User.signUp(nickname, sect, occupation, now);
 		userDao.insert(user);
 		socialAccountDao.insert(SocialAccount.link(user, provider, providerUserId, email, now));
 		for (TermsDecision decision : terms) {
