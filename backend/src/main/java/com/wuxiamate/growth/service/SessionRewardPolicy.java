@@ -83,8 +83,8 @@ final class SessionRewardPolicy {
 	// 2. 성장 계산
 	// ------------------------------------------------------------
 
-	/** 1. 현재 내공에 지급량을 더하고 저장 범위 초과 시 ArithmeticException
-	 *  2. 내공이 지급된 경우 도달한 경지를 계산하고 상승 여부를 반환
+	/** 1. 현재 내공에 지급량을 더하고 저장 범위 초과 시 ArithmeticException (재판정 차액은 음수 가능)
+	 *  2. 내공이 바뀐 경우 도달한 경지를 계산하고 상승 여부를 반환, 내공이 줄어도 경지는 유지
 	 */
 	static Progress projectGrowth(long currentInnerPower, Realm currentRealm, int amount) {
 		long innerPower = Math.addExact(currentInnerPower, amount);

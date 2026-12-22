@@ -33,6 +33,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SessionRewardService {
+	public static final String RULE_VERSION = SessionRewardPolicy.RULE_VERSION;
+
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionRewardDao rewardDao;
@@ -131,7 +133,40 @@ public class SessionRewardService {
 	}
 
 	// ------------------------------------------------------------
-	// 3. 출관 보상 조회
+	// 3. 출관 보상 재판정
+	// ------------------------------------------------------------
+
+	/** 1. 사용자 → 소유 수련 순으로 잠금 조회. 수련이나 이전 판정이 없으면 변경 없이 false
+	 *  2. 저장된 수련 결과를 현재 규칙으로 다시 계산
+	 *  3. 이전 판정과 지급량이 다르면 차액을 잔액과 REWARD_ADJUST 원장에 반영 (줄어도 경지 유지)
+	 *  4. 판정 행을 새 결과와 규칙 버전으로 갱신. 미지급으로 바뀌면 상승 경지 기록 제거
+	 *  5. 지급량이 바뀐 경우에만 true
+	 */
+	@Transactional
+	public boolean rejudge(UUID userId, UUID sessionId, String cause) {
+		if (userDao.findByIdForUpdate(userId).isEmpty()) {
+			return false;
+		}
+		var session = focusSessionDao.findByUserIdAndIdForUpdate(userId, sessionId);
+		var previous = rewardDao.find(userId, sessionId);
+		if (session.isEmpty() || previous.isEmpty()) {
+			return false;
+		}
+		Decision decision = decideConfirmedResult(session.get());
+		Instant now = appTime.now();
+		int difference = decision.amount() - previous.get().amount();
+		SessionReward next = reward(previous.get().id(), session.get(), decision,
+				decision.amount() > 0 ? previous.get().promotedToRealm() : null);
+		if (difference != 0) {
+			growthService.applyGrowth(userId, difference, now);
+			rewardDao.insertAdjustment(UuidV7.next(), next, difference, cause, now);
+		}
+		rewardDao.update(next, session.get(), SessionRewardPolicy.RULE_VERSION, now);
+		return difference != 0;
+	}
+
+	// ------------------------------------------------------------
+	// 4. 출관 보상 조회
 	// ------------------------------------------------------------
 
 	/** 1. 사용자 소유의 저장된 보상 반환. 타인 수련이나 미정산이면 404 SESSION_REWARD_NOT_FOUND */

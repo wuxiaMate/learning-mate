@@ -19,6 +19,14 @@
 		</constructor>
 	</resultMap>
 
+	<resultMap id="target" type="com.wuxiamate.growth.dao.SessionRewardDao$Target">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="session_id" javaType="java.util.UUID"/>
+			<arg column="user_id" javaType="java.util.UUID"/>
+		</constructor>
+	</resultMap>
+
 	<sql id="calcInput">
 		JSON_OBJECT(
 			'kind', #{session.kind}, 'focusSeconds', #{session.focusSeconds,jdbcType=INTEGER},
@@ -52,6 +60,41 @@
 		INSERT INTO inner_power_ledger (id, user_id, entry_type, amount, session_reward_id, created_at)
 		VALUES (#{id}, #{reward.userId}, 'SESSION_REWARD', #{reward.amount}, #{reward.id}, #{endedAt})
 	</insert>
+
+	<update id="update">
+		UPDATE session_rewards
+		SET status = #{reward.status}, amount = #{reward.amount}, base_minutes = #{reward.baseMinutes},
+			multiplier = #{reward.multiplier}, goal_reached = #{reward.goalReached}, penalized = #{reward.penalized},
+			event_code = #{reward.eventCode,jdbcType=VARCHAR}, event_multiplier = #{reward.eventMultiplier},
+			reason_code = #{reward.reasonCode,jdbcType=VARCHAR},
+			promoted_to_realm = #{reward.promotedToRealm,jdbcType=VARCHAR}, rule_version = #{ruleVersion},
+			calc_input = <include refid="calcInput"/>, version = version + 1, updated_at = #{now}
+		WHERE id = #{reward.id}
+	</update>
+
+	<insert id="insertAdjustment">
+		INSERT INTO inner_power_ledger (id, user_id, entry_type, amount, session_reward_id, memo, created_at)
+		VALUES (#{id}, #{reward.userId}, 'REWARD_ADJUST', #{amount}, #{reward.id}, #{memo}, #{now})
+	</insert>
+
+	<select id="findOutdated" resultMap="target">
+		SELECT id, session_id, user_id
+		FROM session_rewards
+		WHERE rule_version &lt;&gt; #{ruleVersion}
+		<if test="afterId != null">
+			AND id &gt; #{afterId}
+		</if>
+		ORDER BY id
+		LIMIT #{limit}
+	</select>
+
+	<select id="findEndedBetween" resultMap="target">
+		SELECT r.id, r.session_id, r.user_id
+		FROM session_rewards r
+		JOIN focus_sessions s ON s.id = r.session_id
+		WHERE s.status = 'ENDED' AND s.ended_at &gt;= #{from} AND s.ended_at &lt; #{to}
+		ORDER BY r.id
+	</select>
 
 	<delete id="deleteLedgerOfUser">
 		DELETE FROM inner_power_ledger WHERE user_id = #{userId}
