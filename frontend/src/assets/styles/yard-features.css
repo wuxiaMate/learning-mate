@@ -49,9 +49,11 @@
   background: transparent;
   pointer-events: auto;
 }
-/* 버튼의 클릭 영역을 유지하면서 소백 그림만 줄인다. */
-.pet-body img { display: block; width: 54%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
-.pet-body:hover img { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
+/* 영상의 투명 여백을 뺀 소백의 키가 버튼 폭의 94%가 되게 하고, 발끝을 버튼 바닥에 맞춘다. */
+.pet-body .motion-figure { width: 101%; margin-bottom: -1.7%; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
+/* 정지 그림에는 여백이 없어 영상 속 소백과 같은 자리에 놓는다. */
+.pet-body .motion-figure > img { inset: 5% auto auto 1.7%; width: auto; height: 93.3%; }
+.pet-body:hover .motion-figure { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
 .pet-name {
   margin-top: -6px;
   padding: 0 8px;
@@ -60,19 +62,6 @@
   background: var(--overlay);
   color: var(--paper);
   font: 700 12px/1.55 var(--serif);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pet-body img { animation: pet-idle 3.4s ease-in-out infinite, pet-hop 420ms ease-out; }
-}
-@keyframes pet-idle {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -4px; }
-}
-@keyframes pet-hop {
-  0% { scale: 1 1; }
-  35% { scale: 1.06 .92; }
-  65% { scale: .96 1.06; translate: 0 -10px; }
-  100% { scale: 1 1; }
 }
 .pet-bubble {
   position: relative;
