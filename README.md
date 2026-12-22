@@ -395,7 +395,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-
 | 수련 카메라 AI 판정 | 브라우저가 보낸 화면에서 재실, 휴대폰 사용, 집중 상태를 판정 | `docker compose up -d --build --wait camera-ai` |
 | 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `docker compose up -d --build --wait sobaek` ([안내](backend/sobaek/README.md)) |
 
-개인 수련에서는 카메라 미리보기를 사용할 수 있습니다. 카메라 AI 판정 서버는 준비됐지만 아직 화면과 연결되지 않았습니다. 자세한 내용은 [수련 카메라 기능과 검증 범위](tools/phone-use/README.md)를 참고합니다.
+개인 수련에서 카메라를 켜면 AI 판정이 함께 동작합니다. 판정 서버가 꺼져 있으면 AI 판정 없이 시간만 잽니다. 자세한 내용은 [수련 카메라 기능과 검증 범위](tools/phone-use/README.md)를 참고합니다.
 
 ### 로컬 DB 백업·복원
 
