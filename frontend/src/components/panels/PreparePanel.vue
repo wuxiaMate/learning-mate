@@ -8,6 +8,7 @@ import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
 import { usePlansForDate } from '@/composables/usePlansForDate'
 import { placeImages } from '@/lib/assets'
+import { createCameraJudge } from '@/lib/cameraAi'
 import { PANEL_PROPS } from '@/lib/panel'
 import { planTimeLabel, scheduleDate } from '@/lib/plans'
 import {
@@ -19,6 +20,7 @@ import {
   resolveEnvironment,
   validMinutes,
 } from '@/lib/setup'
+import { UNKNOWN_REASONS } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useExamStore } from '@/stores/exams'
 import { useAuthStore } from '@/stores/auth'
@@ -167,6 +169,65 @@ const connected = computed(() => {
 
 const cameraReady = computed(() => connected.value || cameraSkipped.value)
 
+/* ---------- 사람 확인 ---------- */
+
+// 연결 직후 이 시간 동안 사람을 찾지 못하면 카메라 위치 확인 안내
+const PERSON_CHECK_MS = 4000
+// 점검 결과: ''(점검 전) → checking → visible(사람 보임) / missing(안 보임) / failed(판정 서버 연결 실패)
+const personCheck = ref('')
+const blockedReason = ref('')
+let stopPersonCheck
+let personTimer
+
+const personMessage = computed(() => {
+  if (personCheck.value === 'visible') return '사람이 잘 보여요. 이대로 수련할 수 있어요.'
+  if (blockedReason.value)
+    return `${UNKNOWN_REASONS[blockedReason.value]}. 조명과 카메라를 확인해 주세요.`
+  return {
+    checking: '사람이 보이는지 확인하고 있어요.',
+    missing: '사람이 보이지 않아요. 얼굴과 상체가 보이게 카메라를 맞춰 주세요.',
+    failed: '사람 확인을 하지 못했어요. 카메라는 그대로 쓸 수 있어요.',
+  }[personCheck.value]
+})
+
+/**
+ * 연결한 카메라에 사람이 보이는지 확인
+ * 1. 수련 중과 같은 판정 서버로 미리보기 화면을 보내고 첫 확인을 기다림
+ * 2. 4초 안에 보이지 않으면 위치 안내, 이후에 보이면 바로 확인 완료로 변경
+ * 3. 어둡거나 가려져 있으면 이유를 함께 표시
+ * 4. 확인 결과로 입관을 막지 않음 (카메라 연결만 필수)
+ */
+function checkPerson(current) {
+  endPersonCheck()
+  personCheck.value = 'checking'
+  personTimer = window.setTimeout(() => {
+    if (personCheck.value === 'checking') personCheck.value = 'missing'
+  }, PERSON_CHECK_MS)
+  stopPersonCheck = createCameraJudge(
+    current,
+    () => !document.hidden && hasLiveCamera(),
+    (status, reason) => {
+      if (status === 'failed') personCheck.value = 'failed'
+      if (status === 'checking') {
+        blockedReason.value = reason in UNKNOWN_REASONS ? reason : ''
+        if (personCheck.value === 'failed') personCheck.value = 'checking'
+      }
+    },
+    ({ presence, reason }) => {
+      blockedReason.value = presence === 'UNKNOWN' && reason in UNKNOWN_REASONS ? reason : ''
+      personCheck.value = presence === 'PRESENT' ? 'visible' : 'missing'
+    },
+  )
+}
+
+function endPersonCheck() {
+  stopPersonCheck?.()
+  stopPersonCheck = undefined
+  window.clearTimeout(personTimer)
+  personCheck.value = ''
+  blockedReason.value = ''
+}
+
 function skipCameraForTest() {
   if (!devCameraBypass) return
   stopPreview()
@@ -181,6 +242,7 @@ function hasLiveCamera() {
 
 function stopPreview(release = true) {
   cameraRequest += 1
+  endPersonCheck()
   if (release) stream.value?.getTracks().forEach((track) => track.stop())
   stream.value = null
   if (preview.value) preview.value.srcObject = null
@@ -239,6 +301,7 @@ async function connectCamera() {
       )
     }
     cameraTick.value += 1
+    checkPerson(current)
     await listCameras(request, current)
   } catch (error) {
     if (!isCurrentCameraRequest(request)) return
@@ -517,6 +580,16 @@ onBeforeUnmount(() => {
         ></video>
         <p v-if="cameraSkipped" class="hint" role="status">카메라 확인을 건너뛰었어요.</p>
         <p class="hint" role="status" :hidden="!cameraStatus">{{ cameraStatus }}</p>
+        <button
+          v-if="cameraStatus && !cameraBusy && !stream"
+          class="quiet-button"
+          type="button"
+          data-camera-retry
+          @click="connectCamera"
+        >
+          다시 시도
+        </button>
+        <p v-if="personMessage" class="hint" role="status" data-person-check>{{ personMessage }}</p>
       </fieldset>
 
       <fieldset class="field">
