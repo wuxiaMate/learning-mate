@@ -12,8 +12,6 @@ export const AGENT_FIELDS = [
   { id: 'ncs', label: 'NCS', note: '공기업 직업기초능력 필기 대비' },
 ]
 
-// 둘째 두루마리 "에이전트에게 요청하기" 최대 글자 수 (서버 검증과 같음)
-export const AGENT_REQUEST_MAX = 300
 // 커리큘럼을 짜는 동안 차례로 보여 줄 진행 문구
 export const AGENT_PROGRESS = ['시간표 확인', '나를 진단하기', '커리큘럼 짜기']
 // 수련 일정에 담을 때 쓰는 계획 색

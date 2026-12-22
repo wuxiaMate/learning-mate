@@ -107,7 +107,6 @@ const title = computed(() => {
   if (panel === 'taxonomy-edit') {
     return options.value.subject ? '과목 수정' : '과목 추가'
   }
-  if (panel === 'study-plan-edit' && options.value.exam) return '공부 순서 정하기'
   if (panel === 'exam-edit') {
     return options.value.exam ? '시험 수정' : '시험 추가'
   }

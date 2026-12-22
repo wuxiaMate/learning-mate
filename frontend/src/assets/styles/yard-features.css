@@ -491,8 +491,6 @@
 .agent-target-results small { color: var(--soft); }
 .agent-target-results .agent-tag { margin-left: auto; }
 .agent-target-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--soft); font-size: 13px; }
-.agent-request { display: grid; gap: 4px; }
-.agent-request textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
 .agent-progress { display: grid; gap: 10px; padding: 18px 4px; }
 .agent-progress ol { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
 .agent-progress li { color: var(--soft); }

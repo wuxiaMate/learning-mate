@@ -22,6 +22,9 @@ export function materialKey({ stage, studyMode, unitKey }) {
   return stage && studyMode === '개념' && /^[a-z]+\d+-\d+$/.test(unitKey ?? '') ? unitKey : ''
 }
 
+// 학습 자료와 비법 노트를 준비한 종목 (정보처리기사)
+export const STUDY_CODE = '1320'
+
 /** 시험 이름으로 자료의 단계(필기 1, 실기 2) 찾기, 자료를 준비하지 않은 시험은 0 */
 export function examStage(name) {
   if (!name.replace(/\s/g, '').includes('정보처리기사')) return 0

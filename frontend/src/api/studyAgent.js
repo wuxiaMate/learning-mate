@@ -1,7 +1,8 @@
 import client from './client'
 
-export async function getInformationExams() {
-  const response = await client.get('/study-agent/information-exams')
+/** 종목 코드의 회차별 시험 일정 (공공데이터를 받지 못했으면 unavailable) */
+export async function getExamSchedules(code, signal) {
+  const response = await client.get('/study-agent/exam-schedules', { params: { code }, signal })
   return response.data.data
 }
 
@@ -22,12 +23,6 @@ export async function searchStudyTargets(query, signal) {
  */
 export async function createStudyCurriculum(body, signal) {
   const response = await client.post('/study-agent/curricula', body, { signal, timeout: 60000 })
-  return response.data.data
-}
-
-/** 공부할 단원 순서 (원하는 순서를 적으면 에이전트가 읽어 수 초 걸릴 수 있음, 저장하지 않음) */
-export async function createStudyOrder(body, signal) {
-  const response = await client.post('/study-agent/orders', body, { signal, timeout: 60000 })
   return response.data.data
 }
 

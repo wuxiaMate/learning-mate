@@ -24,6 +24,7 @@ import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.studyagent.catalog.StudyAgentCatalog;
 import com.wuxiamate.studyagent.dto.CurriculumDraft;
 import com.wuxiamate.studyagent.dto.CurriculumRequest;
 import com.wuxiamate.studyagent.dto.CurriculumResponse;
@@ -50,6 +51,7 @@ import lombok.RequiredArgsConstructor;
 public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
+	private final StudyAgentCatalog studyAgentCatalog;
 	private final InformationExamSchedule schedule;
 	private final StudyProgress studyProgress;
 	private final CurriculumDraftService curriculumDraftService;
@@ -165,9 +167,12 @@ public class StudyAgentController {
 		return ApiResponse.ok(studyOrderService.order(userId, request));
 	}
 
-	@GetMapping("/information-exams")
-	public ApiResponse<InformationExamSchedule.Schedule> informationExams(@LoginUser UUID userId) {
-		return ApiResponse.ok(schedule.get());
+	/** 1. 종목 코드의 회차별 시험 일정 반환, 목록에 없는 종목이면 400 VALIDATION_FAILED */
+	@GetMapping("/exam-schedules")
+	public ApiResponse<InformationExamSchedule.Schedule> examSchedules(@LoginUser UUID userId,
+			@RequestParam String code) {
+		if (studyAgentCatalog.qualification(code).isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		return ApiResponse.ok(schedule.get(code));
 	}
 
 	// ------------------------------------------------------------
