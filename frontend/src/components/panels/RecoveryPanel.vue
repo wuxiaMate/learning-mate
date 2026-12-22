@@ -8,6 +8,7 @@ import { PANEL_PROPS } from '@/lib/panel'
 import { rewardNote } from '@/lib/reward'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import RealmPromotion from './RealmPromotion.vue'
 
 const props = defineProps(PANEL_PROPS)
 const training = useTrainingStore()
@@ -155,6 +156,7 @@ async function resume(skipCamera = false) {
     v-else-if="['recovery-auto-ended', 'recovery-other-ended'].includes(props.name) && outcome"
     class="side-data"
   >
+    <RealmPromotion v-if="outcome.reward?.promotion" :promotion="outcome.reward.promotion" />
     <h3>{{ outcome.title || '수련 결과' }}</h3>
     <p v-if="outcome.endReason !== 'USER'" class="side-note">
       {{ outcome.endReason === 'PAUSE_TIMEOUT' ? '일시정지 시간이 길어' : '연결이 오래 끊겨' }}
