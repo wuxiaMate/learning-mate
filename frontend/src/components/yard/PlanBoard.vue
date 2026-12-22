@@ -52,7 +52,9 @@ const solarTerm = computed(() => solarTermOn(journal.focusToday()))
 const previous = ref(null)
 const next = ref(null)
 
-const overview = computed(() => journal.overview(training.session, training.elapsed))
+const overview = computed(() =>
+  journal.overview(training.session, training.elapsed, growth.summary?.streakDays ?? null),
+)
 /** 1. 한국 날짜, 적용 목표 또는 수련 결과 변경 시 확정 순공 재조회 */
 const focusQuery = computed(() => [journal.focusToday(), journal.todayGoalMinutes, training.result])
 const {

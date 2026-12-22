@@ -53,6 +53,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
       <span class="yard-character-identity">
         <strong :data-length="nicknameLength">{{ nickname }}</strong
         ><span><img src="@/assets/icons/cherry_blossom.png" alt="" />화산문파</span>
+        <small v-if="growth.summary" class="yard-rank-note"
+          >입문 {{ growth.summary.joinedDays }}일째</small
+        >
       </span>
       <span class="growth-loading" v-if="!growth.summary">{{
         growth.error ? '내공 조회 실패' : '내공 확인 중'
@@ -72,6 +75,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', resume))
         <span class="yard-rank-note">
           {{ stage.nextRealm ? stage.nextRealm.name + '까지 내공 ' + remaining : '최고 경지' }}
         </span>
+        <span class="yard-rank-note"> 연속 수련 {{ growth.summary.streakDays }}일 </span>
       </span>
     </span>
   </button>

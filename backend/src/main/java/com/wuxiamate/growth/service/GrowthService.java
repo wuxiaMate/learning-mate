@@ -2,6 +2,7 @@ package com.wuxiamate.growth.service;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -15,6 +16,8 @@ import com.wuxiamate.growth.dao.UserGrowthDao;
 import com.wuxiamate.growth.dto.UserGrowth;
 import com.wuxiamate.growth.enums.Realm;
 import com.wuxiamate.growth.service.SessionRewardPolicy.Progress;
+import com.wuxiamate.statistics.service.FocusStatisticsService;
+import com.wuxiamate.user.dao.UserDao;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,10 +26,18 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GrowthService {
 	private final UserGrowthDao userGrowthDao;
+	private final UserDao userDao;
+	private final FocusStatisticsService focusStatisticsService;
 	private final AppTime appTime;
 
-	/** 누적 내공과 경지·고른 외형(null이면 현재 경지 외형)·변경 버전 및 한국 날짜별 내공 */
-	public record Summary(long innerPower, Realm realm, Realm appearance, int version, LocalDate date, long todayPower) {}
+	/**
+	 * 회원의 성장 상태
+	 * - 누적 내공과 경지·고른 외형(null이면 현재 경지 외형)·변경 버전 및 한국 날짜별 내공
+	 * - joinedDays: 가입한 날을 1일째로 센 입문 일수
+	 * - streakDays: 하루 목표를 채운 날이 이어진 수 (오늘 아직 못 채웠으면 어제까지)
+	 */
+	public record Summary(long innerPower, Realm realm, Realm appearance, int version, LocalDate date, long todayPower,
+			long joinedDays, int streakDays) {}
 
 	// ------------------------------------------------------------
 	// 1. 한국 날짜 기준 잔액 조회
@@ -41,13 +52,17 @@ public class GrowthService {
 	/**
 	 * 1. 요청 시각의 한국 날짜를 UTC 범위로 변환해 해당 날짜 원장 합산
 	 * 2. 성장 행이 없는 기존 회원은 삼류·잔액 0으로 표시
+	 * 3. 입문 일수·연속 수련일은 저장하지 않고 조회할 때 계산
 	 */
 	public Summary summary(UUID userId, Instant now) {
 		var date = appTime.dateAt(now);
 		var range = appTime.dayRange(date);
 		long todayPower = userGrowthDao.sumLedger(userId, range.from(), range.to());
 		var row = userGrowthDao.findById(userId).orElseGet(() -> UserGrowth.start(userId, now));
-		return new Summary(row.getInnerPower(), row.getRealm(), row.getAppearance(), row.getVersion(), date, todayPower);
+		long joinedDays = userDao.findById(userId)
+				.map(user -> ChronoUnit.DAYS.between(appTime.dateAt(user.getCreatedAt()), date) + 1).orElse(1L);
+		return new Summary(row.getInnerPower(), row.getRealm(), row.getAppearance(), row.getVersion(), date, todayPower,
+				joinedDays, focusStatisticsService.streakDays(userId, date));
 	}
 
 	// ------------------------------------------------------------

@@ -126,6 +126,9 @@ function tierReached(index, tier) {
           >
           <template v-else>최고 단계</template>
         </p>
+        <p class="growth-next">
+          입문 {{ growth.summary.joinedDays }}일째 · 연속 수련 {{ growth.summary.streakDays }}일
+        </p>
       </div>
     </section>
 
