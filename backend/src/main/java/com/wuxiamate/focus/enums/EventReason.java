@@ -7,5 +7,8 @@ public enum EventReason {
 	OTHER,
 	OFFLINE,
 	CONNECTION_GAP,
-	HIDDEN
+	HIDDEN,
+	PHONE_USE,
+	HEAD_DOWN,
+	EYES_CLOSED
 }
