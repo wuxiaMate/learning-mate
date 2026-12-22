@@ -28,8 +28,8 @@ public class TermsCatalog {
 	 */
 	private final List<Item> items = List.of(
 			load(TermsType.SERVICE, "서비스 이용약관", "2026-12-07", "service.md", null),
-			load(TermsType.PRIVACY, "개인정보 수집·이용", "2026-12-07", "privacy-consent.md",
-					"소셜 계정 식별값, 이메일(제공 시), 무호, 수련 기록을 회원 관리와 서비스 제공에 쓰고 탈퇴 30일 뒤 파기해요."),
+			load(TermsType.PRIVACY, "개인정보 수집·이용", "2026-12-22", "privacy-consent.md",
+					"소셜 계정 식별값, 이메일(제공 시), 무호, 직업, 수련 기록을 회원 관리와 서비스 제공에 쓰고 탈퇴 30일 뒤 파기해요."),
 			load(TermsType.AGE_14, "만 14세 이상 확인", "2026-12-07", "age-14.md",
 					"만 14세 미만은 가입할 수 없어요."),
 			load(TermsType.MARKETING, "마케팅 정보 수신", "2026-12-07", "marketing.md",
