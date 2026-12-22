@@ -2,7 +2,7 @@
 // 수련 중 오른쪽 아래: 경과 시간, 폐관 수련의 목표 시간과 가는 진척선, 상태에 맞는 조작
 import { computed, ref, watch } from 'vue'
 import { formatElapsed } from '@/lib/dates'
-import { PAUSE_REASONS } from '@/lib/records'
+import { PAUSE_REASONS, UNKNOWN_REASONS } from '@/lib/records'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -27,10 +27,12 @@ const previewStream = computed(() =>
 )
 
 // AI가 멈춘 이유와, 다시 이어지는 조건
-const HOLD_REASONS = { ...PAUSE_REASONS, AWAY: '자리 이탈', UNKNOWN: '판정 불가' }
+const HOLD_REASONS = { ...PAUSE_REASONS, AWAY: '자리 이탈' }
 const HOLD_MESSAGES = {
   AWAY: '자리를 비운 시간을 빼고 멈췄어요. 돌아오면 이어져요.',
-  UNKNOWN: '화면이 어두워 시간을 멈췄어요. 밝아지면 이어져요.',
+  LOW_LIGHT: '화면이 어두워 시간을 멈췄어요. 밝아지면 이어져요.',
+  OCCLUDED: '카메라가 가려져 시간을 멈췄어요. 치우면 이어져요.',
+  OTHER: '카메라 화면을 읽지 못해 시간을 멈췄어요. 다시 보이면 이어져요.',
   PHONE_USE: '휴대폰을 쓰고 있어 시간을 멈췄어요. 내려놓으면 이어져요.',
   HEAD_DOWN: '엎드려 있어 시간을 멈췄어요. 일어나면 이어져요.',
   EYES_CLOSED: '눈을 감고 있어 시간을 멈췄어요. 눈을 뜨면 이어져요.',
@@ -38,6 +40,7 @@ const HOLD_MESSAGES = {
 
 const stateLabel = computed(() => {
   if (training.cameraLost) return '판정 불가'
+  if (training.hold in UNKNOWN_REASONS) return '판정 불가 · ' + UNKNOWN_REASONS[training.hold]
   if (training.hold) return '일시정지 · ' + HOLD_REASONS[training.hold]
   return training.paused ? '일시정지' : '집중'
 })

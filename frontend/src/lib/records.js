@@ -39,6 +39,13 @@ export const PAUSE_REASONS = {
   EYES_CLOSED: '눈 감음',
 }
 
+// 카메라로 집중 여부를 알 수 없는 이유
+export const UNKNOWN_REASONS = {
+  LOW_LIGHT: '화면이 어두움',
+  OCCLUDED: '카메라가 가려짐',
+  OTHER: '화면을 읽지 못함',
+}
+
 const EVENT_LABELS = {
   START: '수련 시작',
   FOCUS: '수련 재개',
@@ -50,8 +57,10 @@ const EVENT_LABELS = {
 }
 
 export function eventLabel(type, reason) {
-  const cause = type === 'PAUSE' ? PAUSE_REASONS[reason] : undefined
-  return cause ? cause + '으로 일시정지' : (EVENT_LABELS[type] ?? type)
+  if (type === 'PAUSE' && reason in PAUSE_REASONS) return PAUSE_REASONS[reason] + '으로 일시정지'
+  if (type === 'UNKNOWN' && reason in UNKNOWN_REASONS)
+    return `판정 불가 (${UNKNOWN_REASONS[reason]})`
+  return EVENT_LABELS[type] ?? type
 }
 
 export function trainingRecordDetail(data, local) {
