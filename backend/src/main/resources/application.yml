@@ -26,6 +26,12 @@ spring:
       initialize-schema: never
       table-name: SPRING_SESSION
 
+  task:
+    scheduling:
+      pool:
+        # 공부법 조사처럼 오래 걸리는 작업이 매분 도는 수련 자동 종료를 막지 않게 함
+        size: 2
+
 mybatis:
   mapper-locations: classpath*:/mapper/*.xml
   type-handlers-package: com.wuxiamate.global.persistence
