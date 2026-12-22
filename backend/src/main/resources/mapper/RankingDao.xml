@@ -33,6 +33,7 @@
 			<arg column="score" javaType="_long"/>
 			<arg column="total_inner_power" javaType="_long"/>
 			<arg column="realm_code" javaType="com.wuxiamate.growth.enums.Realm"/>
+			<arg column="appearance_code" javaType="com.wuxiamate.growth.enums.Realm"/>
 			<arg column="week_focus_seconds" javaType="_long"/>
 		</constructor>
 	</resultMap>
@@ -107,9 +108,11 @@
 	<!-- 상위 목록과 내 주변을 한 조건으로 조회해 겹치는 행의 중복 반환 방지 -->
 	<select id="findVisibleStandings" resultMap="standing">
 		SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank,
-		       u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds
+		       u.nickname, s.score, s.total_inner_power, s.realm_code,
+		       COALESCE(g.appearance_code, g.realm_code, s.realm_code) AS appearance_code, s.week_focus_seconds
 		FROM ranking_snapshots s
 		JOIN users u ON u.id = s.user_id
+		LEFT JOIN user_growth g ON g.user_id = s.user_id
 		LEFT JOIN ranking_snapshots mine
 		  ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = #{viewer}
 		LEFT JOIN ranking_snapshots previous
@@ -151,10 +154,12 @@
 			WHERE s.hour_slot = #{previousSlot,jdbcType=TIMESTAMP} AND s.period_type = #{period}
 		)
 		SELECT c.user_id, c.display_position, c.ranking, p.ranking AS previous_rank,
-		       m.nickname, c.score, c.total_inner_power, c.realm_code, c.week_focus_seconds
+		       m.nickname, c.score, c.total_inner_power, c.realm_code,
+		       COALESCE(g.appearance_code, g.realm_code, c.realm_code) AS appearance_code, c.week_focus_seconds
 		FROM current_rows c
 		JOIN members m ON m.user_id = c.user_id
 		LEFT JOIN previous_rows p ON p.user_id = c.user_id
+		LEFT JOIN user_growth g ON g.user_id = c.user_id
 		ORDER BY c.display_position
 	</select>
 </mapper>

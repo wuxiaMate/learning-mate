@@ -4,7 +4,6 @@ import { computed, onUnmounted, ref } from 'vue'
 import { getRoomRanking } from '@/api/rooms'
 import { getHwasanRanking } from '@/api/statistics'
 import { useApiQuery } from '@/composables/useApiQuery'
-import { images } from '@/lib/assets'
 import {
   formatDuration,
   SERVICE_TIME_ZONE,
@@ -12,7 +11,7 @@ import {
   startOfWeek,
   zonedDateKey,
 } from '@/lib/dates'
-import { REALMS, TIERS } from '@/lib/growth'
+import { REALMS, TIERS, realmImage } from '@/lib/growth'
 import { PANEL_PROPS } from '@/lib/panel'
 
 const props = defineProps(PANEL_PROPS)
@@ -202,12 +201,19 @@ function change(row) {
         :key="row.position"
         :class="[`podium-${row.position}`, { 'ranking-me': row.isMe }]"
       >
-        <span class="podium-figure"><img :src="images.trainee" alt="" /></span>
+        <span class="podium-figure"
+          ><img :src="realmImage({ code: row.appearanceCode ?? row.realmCode })" alt=""
+        /></span>
         <span class="podium-rank">{{ row.rank }}</span>
-        <strong>{{ row.nickname }}<small v-if="row.isMe"> (나)</small></strong>
+        <strong class="podium-name"
+          ><span>{{ row.nickname }}</span
+          ><small v-if="row.isMe">(나)</small></strong
+        >
         <small>{{ realmNames[row.realmCode] }} {{ tierNames[row.realmTier] }}</small>
         <span class="podium-score">{{ row.score.toLocaleString() }}</span>
-        <small>이번 주 순공 {{ weekFocus(row) }}</small>
+        <small class="podium-focus"
+          >이번 주 순공 <span>{{ weekFocus(row) }}</span></small
+        >
       </li>
     </ol>
 

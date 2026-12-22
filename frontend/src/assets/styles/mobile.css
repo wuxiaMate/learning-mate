@@ -1437,11 +1437,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 .ranking-podium li {
   padding-inline: 2px;
 }
-.ranking-podium img {
-  position: relative;
-  left: 50%;
-  translate: -50%;
-}
 .podium-rank {
   width: 24px;
   height: 24px;

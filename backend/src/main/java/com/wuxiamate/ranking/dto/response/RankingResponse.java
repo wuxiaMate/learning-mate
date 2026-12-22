@@ -12,9 +12,9 @@ import com.wuxiamate.ranking.RankingPeriod;
 public record RankingResponse(RankingPeriod period, LocalDate periodStart, Instant capturedAt, Integer memberCount,
 		List<Row> top, List<Row> nearMe, Row me, EmptyReason emptyReason) {
 
-	/** 공동 순위와 표시 위치, 직전 대비 변동과 성장 정보. 상위 비율은 내 행에만 포함 */
+	/** 공동 순위와 표시 위치, 직전 대비 변동과 성장 정보, 회원이 고른 인물 외형. 상위 비율은 내 행에만 포함 */
 	public record Row(int position, int rank, ChangeType changeType, Integer rankDelta, String nickname,
-			Realm realmCode, RealmTier realmTier, long score, Long weekFocusSeconds, boolean isMe, Integer topPercent) {
+			Realm realmCode, RealmTier realmTier, Realm appearanceCode, long score, Long weekFocusSeconds, boolean isMe, Integer topPercent) {
 	}
 
 	/** 직전 집계 대비 신규 진입·상승·하락·유지 상태 */
