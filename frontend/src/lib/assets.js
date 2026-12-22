@@ -17,6 +17,14 @@ import morningBreeze from '@/assets/yard/focus/morning-breeze.mp4'
 import noonBreeze from '@/assets/yard/focus/noon-breeze.mp4'
 import sunsetBreeze from '@/assets/yard/focus/sunset-breeze.mp4'
 import nightBreeze from '@/assets/yard/focus/night-breeze.mp4'
+import homeDawn from '@/assets/yard/home/dawn.webp'
+import homeDay from '@/assets/yard/home/day.webp'
+import homeEvening from '@/assets/yard/home/evening.webp'
+import homeNight from '@/assets/yard/home/night.webp'
+import homeDawnFilm from '@/assets/yard/home/dawn.webm'
+import homeDayFilm from '@/assets/yard/home/day.webm'
+import homeEveningFilm from '@/assets/yard/home/evening.webm'
+import homeNightFilm from '@/assets/yard/home/night.webm'
 import recordVideoExample from '@/assets/yard/focus/record-video-example.mp4'
 
 export const images = {
@@ -36,6 +44,14 @@ export const films = {
   noon: noonBreeze,
   sunset: sunsetBreeze,
   night: nightBreeze,
+}
+
+// 연무장 홈 배경. 정지 그림(still)은 같은 영상(film)의 첫 장면
+export const homeScenes = {
+  dawn: { still: homeDawn, film: homeDawnFilm },
+  day: { still: homeDay, film: homeDayFilm },
+  evening: { still: homeEvening, film: homeEveningFilm },
+  night: { still: homeNight, film: homeNightFilm },
 }
 
 // 폐관 수련 장소는 정지 풍경을, 운기 조식 장소는 하루 풍경(매화 처마)과 연무장을 써요.

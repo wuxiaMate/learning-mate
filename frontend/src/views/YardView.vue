@@ -3,9 +3,10 @@
 // 기능은 정중앙 두루마리에서 열고, 폐관 수련·운기 조식 중에는 고른 장소를 브라우저 가득 띄워요.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
+import { useRoomGate } from '@/lib/roomGate'
 import { useYardBack } from '@/lib/yardBack'
 import { staticPlaces } from '@/lib/assets'
-import { realmImage } from '@/lib/growth'
+import { realmImage, realmMotion, realmVideo } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
@@ -18,7 +19,10 @@ import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
+import HomeLandscape from '@/components/yard/HomeLandscape.vue'
+import MotionFigure from '@/components/yard/MotionFigure.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
+import RoomGate from '@/components/yard/RoomGate.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
 import SpiritPet from '@/components/yard/SpiritPet.vue'
@@ -27,6 +31,8 @@ import YardNavigation from '@/components/yard/YardNavigation.vue'
 const auth = useAuthStore()
 // 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
 const growth = useGrowthStore()
+const heroMotion = computed(() => realmMotion(growth.stage))
+const hero = ref(null)
 const exams = useExamStore()
 const journal = useJournalStore()
 const rooms = useRoomsStore()
@@ -34,6 +40,7 @@ const subjects = useSubjectStore()
 const training = useTrainingStore()
 const yard = useYardStore()
 useYardBack(yard, training)
+const { phase: gatePhase, gateClass, gateTime, enter } = useRoomGate(yard, training)
 
 // 기록과 진행 중인 수련은 로그인한 사용자마다 따로 저장해요.
 const owner = String(auth.user?.id ?? '')
@@ -43,6 +50,12 @@ if (!training.session) training.restore(owner)
 const BOARD_STORAGE_KEY = 'yard-board-visible'
 
 const yardElement = ref(null)
+const yardTop = ref(null)
+const yardTopHeight = ref(0)
+// 상단 바는 문구 줄 수에 따라 높이가 달라져 수련 현황판이 실제 높이를 따라가게 한다.
+const yardTopObserver = new ResizeObserver(([entry]) => {
+  yardTopHeight.value = entry.target.offsetHeight
+})
 const boardVisible = ref(readBoardVisible())
 const navigation = ref(null)
 const sessionBar = ref(null)
@@ -213,10 +226,12 @@ onMounted(() => {
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
+  yardTopObserver.observe(yardTop.value)
   yardElement.value?.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
+  yardTopObserver.disconnect()
   yard.cancelTrainingLookup()
   window.clearInterval(focusDayTimer)
   window.clearInterval(sessionHeartbeat)
@@ -234,20 +249,20 @@ onBeforeUnmount(() => {
   <main
     ref="yardElement"
     class="yard"
-    :class="{
-      'focus-mode': training.sceneActive,
-      'hide-incense': hideIncense,
-      'timer-view': training.sceneActive && training.focusView,
-    }"
+    :class="[
+      gateClass,
+      {
+        'focus-mode': training.sceneActive,
+        'hide-incense': hideIncense,
+        'timer-view': training.sceneActive && training.focusView,
+      },
+    ]"
+    :style="{ '--gate-time': gateTime, '--yard-top-height': `${yardTopHeight}px` }"
     @mousedown.capture="focusTrigger"
     :aria-label="yardLabel"
     tabindex="-1"
   >
-    <div v-show="!training.sceneActive" class="world" aria-hidden="true">
-      <div class="land"></div>
-      <div class="floor"></div>
-      <div class="plum"></div>
-    </div>
+    <HomeLandscape v-if="!training.sceneActive" />
     <img
       v-for="(src, place) in staticPlaces"
       :key="place"
@@ -265,7 +280,7 @@ onBeforeUnmount(() => {
       :progress="goalProgress"
     />
 
-    <header class="yard-top" :hidden="training.sceneActive">
+    <header ref="yardTop" class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
       <button
         class="yard-settings yard-board-toggle"
@@ -289,17 +304,25 @@ onBeforeUnmount(() => {
 
     <!-- 무인과 소백이 같은 장면을 쓰면 말풍선과 입력창 사이에 함께 배치할 수 있다. -->
     <SpiritPet v-if="!training.sceneActive">
+      <RoomGate @enter="enter" />
       <div class="shadow" aria-hidden="true"></div>
-      <img
-        v-if="growth.summary"
-        class="hero"
-        :data-realm="growth.stage.realm.code"
-        :src="realmImage(growth.stage.realm)"
-        alt=""
-      />
-      <button type="button" class="room-sign" @click="yard.openPanel('together')">
-        합동 수련방
-      </button>
+      <div v-if="growth.summary" class="hero" :data-realm="growth.stage.realm.code">
+        <MotionFigure
+          ref="hero"
+          :key="growth.stage.realm.code"
+          :still="realmImage(growth.stage.realm)"
+          :idle="realmVideo(growth.stage.realm, 'idle')"
+          :action="heroMotion.learned ? heroMotion.video : null"
+        />
+        <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->
+        <button
+          v-if="heroMotion.learned"
+          class="hero-touch"
+          type="button"
+          :aria-label="`${heroMotion.name} 동작 보기`"
+          @click="hero?.play()"
+        ></button>
+      </div>
     </SpiritPet>
 
     <div v-if="!training.sceneActive && boardVisible" id="yard-home-board" class="yard-home-board">
@@ -324,7 +347,8 @@ onBeforeUnmount(() => {
         {{ yard.recoveryError }}
       </p>
     </footer>
+    <div v-if="gatePhase" class="gate-veil" aria-hidden="true"></div>
   </main>
 
-  <ScrollPanel @closed="onPanelClosed" />
+  <ScrollPanel :class="{ 'from-gate': gatePhase === 'inside' }" @closed="onPanelClosed" />
 </template>

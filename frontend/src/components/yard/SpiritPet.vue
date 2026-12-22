@@ -3,6 +3,9 @@
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { askSobaek } from '@/api/sobaek'
 import spiritFox from '@/assets/images/characters/sobaek/백여우/백여우 이미지.png'
+import foxGreet from '@/assets/images/characters/sobaek/백여우/greet.webm'
+import foxIdle from '@/assets/images/characters/sobaek/백여우/idle.webm'
+import MotionFigure from '@/components/yard/MotionFigure.vue'
 import { useRoomsStore } from '@/stores/rooms'
 import { PANEL_TITLES, useYardStore } from '@/stores/yard'
 
@@ -15,17 +18,18 @@ const open = ref(false)
 const question = ref('')
 const reply = ref(null)
 const input = ref(null)
-const hopping = ref(0)
+const figure = ref(null)
 const pending = ref(false)
 let request = null
 
 /**
  * 영물 누르기
- * 1. 닫혀 있으면 인사 말풍선과 입력창을 열고 입력창에 초점
- * 2. 열려 있으면 입력창과 말풍선 닫기
+ * 1. 인사 동작 재생
+ * 2. 닫혀 있으면 인사 말풍선과 입력창을 열고 입력창에 초점
+ * 3. 열려 있으면 입력창과 말풍선 닫기
  */
 async function toggle() {
-  hopping.value += 1
+  figure.value?.play()
   if (open.value) {
     close()
     return
@@ -50,7 +54,6 @@ async function ask() {
   pending.value = true
   reply.value = { text: '소백이 안내를 찾고 있어요.', question: text }
   question.value = ''
-  hopping.value += 1
   try {
     const answer = await askSobaek(
       {
@@ -68,7 +71,10 @@ async function ask() {
     }
   } catch {
     if (request === activeRequest) {
-      reply.value = { text: '소백이 지금 답변할 수 없어요. 잠시 후 다시 시도해 주세요.', question: text }
+      reply.value = {
+        text: '소백이 지금 답변할 수 없어요. 잠시 후 다시 시도해 주세요.',
+        question: text,
+      }
       question.value = text
     }
   } finally {
@@ -139,7 +145,7 @@ onBeforeUnmount(close)
         :aria-label="`${PET_NAME}에게 묻기`"
         @click="toggle"
       >
-        <img :key="hopping" :src="spiritFox" alt="" />
+        <MotionFigure ref="figure" :still="spiritFox" :idle="foxIdle" :action="foxGreet" />
         <span class="pet-name">{{ PET_NAME }}</span>
       </button>
     </div>

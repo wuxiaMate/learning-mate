@@ -49,9 +49,11 @@
   background: transparent;
   pointer-events: auto;
 }
-/* 버튼의 클릭 영역을 유지하면서 소백 그림만 줄인다. */
-.pet-body img { display: block; width: 54%; height: auto; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
-.pet-body:hover img { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
+/* 영상의 투명 여백을 뺀 소백의 키가 버튼 폭의 94%가 되게 하고, 발끝을 버튼 바닥에 맞춘다. */
+.pet-body .motion-figure { width: 101%; margin-bottom: -1.7%; filter: drop-shadow(0 4px 6px rgb(30 38 52 / 28%)); }
+/* 정지 그림에는 여백이 없어 영상 속 소백과 같은 자리에 놓는다. */
+.pet-body .motion-figure > img { inset: 5% auto auto 1.7%; width: auto; height: 93.3%; }
+.pet-body:hover .motion-figure { filter: drop-shadow(0 0 10px rgb(255 228 170 / 90%)); }
 .pet-name {
   margin-top: -6px;
   padding: 0 8px;
@@ -60,19 +62,6 @@
   background: var(--overlay);
   color: var(--paper);
   font: 700 12px/1.55 var(--serif);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pet-body img { animation: pet-idle 3.4s ease-in-out infinite, pet-hop 420ms ease-out; }
-}
-@keyframes pet-idle {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -4px; }
-}
-@keyframes pet-hop {
-  0% { scale: 1 1; }
-  35% { scale: 1.06 .92; }
-  65% { scale: .96 1.06; translate: 0 -10px; }
-  100% { scale: 1 1; }
 }
 .pet-bubble {
   position: relative;
@@ -113,7 +102,7 @@
   position: absolute;
   z-index: 5;
   inset-inline: 0;
-  bottom: calc(var(--pet-nav-height) + 10px);
+  bottom: calc(var(--yard-nav-height) + 10px);
   display: flex;
   width: 90%;
   margin-inline: auto;
@@ -192,23 +181,26 @@
 }
 .growth-aura { position: absolute; inset: 18% 18% 6%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 232 180 / 85%), transparent); }
 /* 연무장과 성장 창에서 같은 체격을 사용한다. 1024px 원화의 발끝 아래 여백도 함께 보정한다. */
-img[data-realm='SAMRYU'] { --realm-size: 0.68; --foot-gap: 4%; }
-img[data-realm='IRYU'] { --realm-size: 0.77; --foot-gap: 3.4%; }
-img[data-realm='ILRYU'] { --realm-size: 0.84; --foot-gap: 2.1%; }
-img[data-realm='JEOLJEONG'] { --realm-size: 0.92; --foot-gap: 3.1%; }
-img[data-realm='CHOJEOLJEONG'] { --realm-size: 1; --foot-gap: 3.3%; }
+[data-realm='SAMRYU'] { --realm-size: 0.68; --foot-gap: 4%; --action-size: 1.14; --action-shift: -6.25% -2.75%; }
+[data-realm='IRYU'] { --realm-size: 0.77; --foot-gap: 3.4%; --action-size: 1.158; --action-shift: -7.5% -3%; }
+[data-realm='ILRYU'] { --realm-size: 0.84; --foot-gap: 2.1%; --action-size: 1.184; --action-shift: -6.75% -2.75%; }
+[data-realm='JEOLJEONG'] { --realm-size: 0.92; --foot-gap: 3.1%; --action-size: 1.178; --action-shift: -6.5% -3.5%; }
+[data-realm='CHOJEOLJEONG'] { --realm-size: 1; --foot-gap: 3.3%; --action-size: 1.169; --action-shift: -0.5% -1.25%; }
 /* 초절정 이후에는 장식과 자세 차이만 보정해 성인 키를 유지한다. */
-img[data-realm='HWAGYEONG'] { --realm-size: 0.98; --foot-gap: 2.8%; }
-img[data-realm='HYEONGYEONG'] { --realm-size: 1; --foot-gap: 1.3%; }
-img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
+[data-realm='HWAGYEONG'] { --realm-size: 0.98; --foot-gap: 2.8%; --action-size: 1.205; --action-shift: -4% -4.5%; }
+[data-realm='HYEONGYEONG'] { --realm-size: 1; --foot-gap: 1.3%; --action-size: 1.205; --action-shift: -2% -2.5%; }
+[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; --action-size: 1.22; --action-shift: 2.25% -4.75%; }
 
-/* 정사각형 비율과 동작 애니메이션을 유지하고 발끝을 카드 하단에서 10px 위에 맞춘다. */
-.growth-figure img {
-  position: relative;
+/* 동작 영상은 인물이 기본 자세보다 작게 그려져 있어 첫 자세가 기본 자세와 겹치도록 맞춘다. */
+[data-realm] .motion-action {
+  scale: var(--action-size);
+  translate: var(--action-shift);
+}
+
+/* 정사각형 비율을 유지하고 발끝을 카드 하단에서 10px 위에 맞춘다. */
+.growth-figure .motion-figure {
   width: calc(min(100%, 300px) * var(--realm-size));
-  aspect-ratio: 1;
   translate: 0 calc(var(--foot-gap) - 10px);
-  transform-origin: 50% calc(100% - var(--foot-gap));
 }
 .growth-face-hint {
   position: absolute;
@@ -222,7 +214,7 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 }
 .growth-motion-bubble {
   position: absolute;
-  top: 40px;
+  top: 8px;
   left: 50%;
   padding: 4px 12px;
   translate: -50% 0;
@@ -238,22 +230,7 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
   15%, 75% { opacity: 1; translate: -50% 0; }
   100% { opacity: 0; }
 }
-.motion-bow { animation: motion-bow 1.2s ease-in-out; }
-.motion-stance { animation: motion-stance 1.3s ease-in-out; }
-.motion-sway { animation: motion-sway 1.3s ease-in-out; }
-@keyframes motion-bow {
-  30%, 62% { transform: translateY(12px) scaleY(.9) rotate(-5deg); }
-}
-@keyframes motion-stance {
-  25%, 70% { transform: scale(1.1, .86) translateY(6px); }
-  85% { transform: scale(.97, 1.05) translateY(-10px); }
-}
-@keyframes motion-sway {
-  20% { transform: rotate(-9deg) translateX(-8px); }
-  50% { transform: rotate(9deg) translateX(10px); }
-  75% { transform: rotate(-4deg); }
-}
-.growth-figure:has(.motion-bow, .motion-stance, .motion-sway) .growth-aura {
+.growth-figure:has([data-phase='acting']) .growth-aura {
   background: radial-gradient(closest-side, rgb(255 214 160 / 95%), rgb(214 82 58 / 35%) 70%, transparent);
   animation: motion-aura 1.3s ease-out;
 }
@@ -747,6 +724,9 @@ img[data-realm='SAENGSAGYEONG'] { --realm-size: 0.99; --foot-gap: 2.7%; }
 .room-status-line strong { color: #b3481f; font-size: 18px; }
 .room-divider { display: inline-block; width: 1px; height: 14px; margin: 0 10px; background: var(--line); vertical-align: -1px; }
 .room-status-meta { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+/* 방 정보 줄을 끝까지 늘려 순위 버튼을 오른쪽 끝에 고정 */
+.room-status-meta:has(.room-ranking-button) { flex: 1 1 auto; }
+.room-ranking-button { margin-left: auto; }
 .room-seats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

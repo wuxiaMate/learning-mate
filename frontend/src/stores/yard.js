@@ -33,6 +33,7 @@ export const PANEL_TITLES = {
   'together-join': '입장 준비',
   'together-room': '합동 수련방',
   'together-notice': '방 소개와 공지',
+  'together-ranking': '방 순위',
   ranking: '화산파 랭킹',
   settings: '설정',
   end: '출관할까요?',
@@ -67,6 +68,7 @@ const OWNERS = {
   'together-join': 'together',
   'together-room': 'together',
   'together-notice': 'together',
+  'together-ranking': 'together',
   'together-reference': 'together',
   'study-agent': 'schedule',
   'schedule-day': 'schedule',
@@ -225,7 +227,7 @@ export const useYardStore = defineStore('yard', () => {
     growth: ['story'],
     story: ['prepare'],
     together: ['together-create', 'together-join', 'together-room'],
-    'together-room': ['together-notice', 'together-join', 'training'],
+    'together-room': ['together-notice', 'together-ranking', 'together-join', 'training'],
   }
 
   function backPanel() {

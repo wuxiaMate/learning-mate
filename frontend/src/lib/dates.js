@@ -16,6 +16,24 @@ const yearDayFormatter = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
 })
 
+const serviceHourFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SERVICE_TIME_ZONE,
+  hour: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * 한국 시각의 하루 시간대
+ * 1. 기기 시간대와 관계없이 한국 시각의 시(0~23) 계산
+ * 2. 05~10시 새벽(dawn), 10~16시 낮(day), 16~21시 저녁(evening), 나머지 밤(night)
+ */
+export function dayPeriod(date = new Date()) {
+  const hour = Number(serviceHourFormatter.format(date))
+  if (hour < 5 || hour >= 21) return 'night'
+  if (hour < 10) return 'dawn'
+  return hour < 16 ? 'day' : 'evening'
+}
+
 export function dateKey(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
