@@ -39,7 +39,8 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | --- | --- | --- |
 | 화산 정문 (소셜 로그인) | `/login` | `src/views/LoginView.vue` |
 | 소셜 로그인 콜백 | `/auth/callback/:provider` | `src/views/OAuthCallbackView.vue` |
-| 약관 동의 · 무호 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 약관 동의 · 무호 · 직업 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/occupation` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 기존 회원 직업 입력 | `/account/occupation` | `src/views/SignupOccupationView.vue` |
 | 계정 복구 | `/account/recovery` | `src/views/AccountRecoveryView.vue` |
 | 약관 · 개인정보 | `/policies/terms` · `/policies/privacy` | `src/views/PolicyView.vue` |
 | 화산문파 수련장 (연무장) | `/` | `src/views/YardView.vue` |
