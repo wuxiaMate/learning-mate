@@ -3,3 +3,5 @@ mediapipe>=0.10.21,<0.11
 opencv-contrib-python==4.13.0.92
 opencv-python==4.13.0.92
 ultralytics>=8.3,<9
+# ByteTrack matches phone boxes between frames with lap.
+lap>=0.5.12

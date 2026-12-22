@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import re
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -16,13 +17,19 @@ import numpy as np
 from aiohttp import ClientSession, ClientTimeout, web
 from livekit import api, rtc
 
-from phone_use import FrameAnalyzer, MAX_SAMPLE_GAP_SECONDS
+from phone_use import FrameAnalyzer
 
 
 LOG = logging.getLogger(__name__)
 FRAME_TIMEOUT = 3
 TRACK_START_TIMEOUT = 15
 SAMPLE_INTERVAL = 0.2
+AWAY_SECONDS = 30
+RETURN_SECONDS = 2
+FIRST_CHECK_SECONDS = 0.4
+DARK_SECONDS = 2
+SEEN_RATIO = 0.7
+UNKNOWN_STATE = ('UNKNOWN', False, 'UNKNOWN')  # 재실, 휴대폰 사용, 집중
 
 
 @dataclass(frozen=True)
@@ -56,26 +63,52 @@ class Camera:
 
 
 class PresenceFilter:
+    """Turn per-frame person sightings into a steady seat state."""
+
     def __init__(self):
         self.state = 'UNKNOWN'
-        self.candidate = None
-        self.samples = 0
+        self.clear()
+
+    def clear(self):
+        self.samples = deque()
+        self.missing_since = None
+        self.dark_since = None
         self.last_sample = None
 
     def update(self, visible, now):
-        if self.last_sample is not None and now - self.last_sample > MAX_SAMPLE_GAP_SECONDS:
-            # 프레임 간격이 벌어지면 확정된 상태를 유지하고 연속 판정 횟수만 초기화한다.
-            self.candidate = None
-            self.samples = 0
+        """Take True for a person, False for an empty seat, None when it is too dark to tell."""
+        if self.last_sample is not None and now - self.last_sample > FRAME_TIMEOUT:
+            self.clear()  # 영상이 끊긴 시간은 자리 비움 시간으로 세지 않는다.
         self.last_sample = now
-        candidate = 'PRESENT' if visible else 'NOT_VISIBLE'
-        if candidate != self.candidate:
-            self.candidate = candidate
-            self.samples = 0
-        self.samples += 1
-        if self.samples >= 3:
-            self.state = candidate
+        self.samples.append((now, visible is True))
+        while len(self.samples) > 1 and now - self.samples[1][0] >= RETURN_SECONDS - 1e-6:
+            self.samples.popleft()
+
+        if visible:
+            self.missing_since = self.dark_since = None
+            if self.state != 'PRESENT' and self.seen_steadily(now):
+                self.state = 'PRESENT'
+        elif visible is None:
+            self.missing_since = None
+            self.dark_since = now if self.dark_since is None else self.dark_since
+            if now - self.dark_since >= DARK_SECONDS:
+                self.state = 'UNKNOWN'
+        else:
+            self.dark_since = None
+            self.missing_since = now if self.missing_since is None else self.missing_since
+            if now - self.missing_since >= AWAY_SECONDS:
+                self.state = 'NOT_VISIBLE'
         return self.state
+
+    def seen_steadily(self, now):
+        # 자리 비움에서 돌아올 때는 2초를 확인하고, 처음 연결했을 때는 바로 확인한다.
+        needed = RETURN_SECONDS if self.state == 'NOT_VISIBLE' else FIRST_CHECK_SECONDS
+        recent = []
+        for time, seen in reversed(self.samples):
+            recent.append(seen)
+            if now - time >= needed - 1e-6:
+                return sum(recent) >= SEEN_RATIO * len(recent)
+        return False  # 확인할 시간만큼 프레임이 아직 쌓이지 않았다.
 
 
 def bgr_frame(event):
@@ -182,7 +215,7 @@ class RoomWorker:
             await self.process(camera, stream, analyzer.result(), executor, ended)
         except Exception:
             LOG.exception('Analysis failed for camera %s', camera.sid)
-            await self.report(camera, ('UNKNOWN', False), datetime.now(timezone.utc))
+            await self.report(camera, UNKNOWN_STATE, datetime.now(timezone.utc))
         finally:
             try:
                 if stream:
@@ -206,14 +239,16 @@ class RoomWorker:
                 event = await asyncio.wait_for(anext(stream), FRAME_TIMEOUT)
                 now = monotonic()
                 observed_at = datetime.now(timezone.utc)
-                visible, using_phone, _, _ = await loop.run_in_executor(
+                result = await loop.run_in_executor(
                     executor, lambda: analyzer.analyze(bgr_frame(event), now),
                 )
-                state = (presence.update(visible, now), using_phone)
+                seat = presence.update(result.visible, now)
+                attention = result.attention if seat == 'PRESENT' else 'UNKNOWN'
+                state = (seat, result.using_phone, attention)
             except TimeoutError:
                 presence = PresenceFilter()
                 observed_at = datetime.now(timezone.utc)
-                state = ('UNKNOWN', False)
+                state = UNKNOWN_STATE
             except StopAsyncIteration:
                 break
 
@@ -221,8 +256,8 @@ class RoomWorker:
             if state != delivered and await self.report(camera, state, observed_at):
                 delivered = state
             await asyncio.sleep(max(0, SAMPLE_INTERVAL - (monotonic() - now)))
-        if delivered != ('UNKNOWN', False):
-            await self.report(camera, ('UNKNOWN', False), datetime.now(timezone.utc))
+        if delivered != UNKNOWN_STATE:
+            await self.report(camera, UNKNOWN_STATE, datetime.now(timezone.utc))
 
     async def report(self, camera, state, observed_at):
         try:
@@ -233,6 +268,7 @@ class RoomWorker:
                 'trackSid': camera.sid,
                 'presence': state[0],
                 'usingPhone': state[1],
+                'attention': state[2],
                 'observedAt': observed_at.isoformat(),
             }) as response:
                 if response.status == 404:
