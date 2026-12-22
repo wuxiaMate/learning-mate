@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { errorMessage } from '@/api/errors'
-import { createExam } from '@/api/exams'
+import { createExam, getExams } from '@/api/exams'
 import { searchExamSchedules } from '@/api/qualifications'
 import { dayFormatter, localDate } from '@/lib/dates'
 import { useAuthStore } from '@/stores/auth'
@@ -15,15 +15,16 @@ const journal = useJournalStore()
 const titleId = useId()
 const dialog = ref(null)
 const keyword = ref('')
-const thisYear = Number(journal.focusToday().slice(0, 4))
+const today = journal.focusToday()
+const thisYear = Number(today.slice(0, 4))
 const years = [thisYear, thisYear + 1]
 const year = ref(thisYear + 1)
 const results = ref(null)
+const searched = ref({})
 const searching = ref(false)
 const saving = ref(false)
 const error = ref('')
 const pending = ref(null)
-const QUICK = ['정보처리기사', '정보보안기사', '전기기사', '산업안전기사']
 const STAGES = [
   ['written', '필기'],
   ['practical', '실기'],
@@ -43,10 +44,14 @@ function period(from, to) {
   return to && to !== from ? `${short(from)} ~ ${short(to)}` : short(from)
 }
 
+function stagesOf(item) {
+  return STAGES.filter(([stage]) => item[stage])
+}
+
 /**
  * 시험일정 검색
  * 1. 빈 검색어면 안내 후 중단
- * 2. 서버(공공데이터 연동)에서 종목·연도로 회차 목록 조회
+ * 2. 서버(큐넷 연동)에서 종목·연도로 회차 목록 조회
  * 3. 오류 발생 시 결과를 비우고 재시도 안내
  */
 async function search(value = keyword.value) {
@@ -60,8 +65,12 @@ async function search(value = keyword.value) {
   }
   searching.value = true
   try {
-    const found = await searchExamSchedules({ keyword: query, year: year.value })
-    if (active) results.value = found
+    const condition = { keyword: query, year: year.value }
+    const found = await searchExamSchedules(condition)
+    if (active) {
+      searched.value = condition
+      results.value = found
+    }
   } catch (cause) {
     if (active) {
       results.value = null
@@ -82,21 +91,24 @@ function choose(item, stage, label) {
 
 /**
  * 고른 회차를 내 시험으로 등록
- * 1. 시험 이름(종목 + 필기/실기)과 시험 시작일로 등록 요청
- * 2. 시험 목록 캐시 갱신 후 창 닫기
- * 3. 오류 발생 시 확인 상태를 유지하고 안내
+ * 1. 내 시험을 새로 조회해 이름과 날짜가 같은 시험이 있으면 안내 후 중단
+ * 2. 시험 이름(종목 + 필기/실기)과 시험 시작일로 등록 요청
+ * 3. 시험 목록 캐시 갱신 후 창 닫기
+ * 4. 오류 발생 시 확인 상태를 유지하고 안내
  */
 async function confirmAdd() {
   if (saving.value || !pending.value) return
   saving.value = true
   error.value = ''
   const owner = auth.user?.id
+  const { name, examDate } = pending.value
   try {
-    const saved = await createExam({
-      name: pending.value.name,
-      examDate: pending.value.examDate,
-      subjectIds: [],
-    })
+    const mine = await getExams()
+    if (mine.some((exam) => exam.name === name && exam.examDate === examDate)) {
+      if (active) error.value = '이미 내 시험에 있어요.'
+      return
+    }
+    const saved = await createExam({ name, examDate, subjectIds: [] })
     exams.updateCached(owner, saved.id, saved)
     if (active) emit('added', saved)
   } catch (cause) {
@@ -123,7 +135,7 @@ async function confirmAdd() {
         </button>
       </header>
       <div class="panel-content">
-        <p class="qualification-source">한국산업인력공단 공공데이터 · 국가기술자격 정기 시험</p>
+        <p class="qualification-source">한국산업인력공단 큐넷 · 정보처리기사 정기 시험</p>
         <form class="qualification-search" role="search" @submit.prevent="search()">
           <label class="schedule-field">
             자격 종목
@@ -147,19 +159,19 @@ async function confirmAdd() {
         </form>
         <div class="qualification-quick" aria-label="자주 찾는 종목">
           <button
-            v-for="item in QUICK"
-            :key="item"
             class="side-text-button"
             type="button"
-            @click="search(item)"
+            :disabled="searching"
+            @click="search('정보처리기사')"
           >
-            {{ item }}
+            정보처리기사
           </button>
         </div>
         <p v-if="error" class="hint" role="alert">{{ error }}</p>
         <p v-if="searching" class="journal-empty" role="status">시험 일정을 찾는 중이에요.</p>
         <p v-else-if="results && !results.length" class="journal-empty">
-          {{ year }}년 '{{ keyword }}' 시험 일정이 없어요.
+          {{ searched.year }}년 '{{ searched.keyword }}' 시험 일정이 없어요. 지금은 정보처리기사만
+          찾을 수 있어요.
         </p>
         <ul v-else-if="results" class="qualification-results">
           <li v-for="item in results" :key="item.id" class="qualification-round">
@@ -178,13 +190,15 @@ async function confirmAdd() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="[stage, label] in STAGES" :key="stage">
+                <tr v-for="[stage, label] in stagesOf(item)" :key="stage">
                   <th scope="row">{{ label }}</th>
                   <td>{{ period(item[stage].registerStart, item[stage].registerEnd) }}</td>
                   <td>{{ period(item[stage].examStart, item[stage].examEnd) }}</td>
                   <td>{{ period(item[stage].passDate) }}</td>
                   <td>
+                    <span v-if="item[stage].examStart < today">지난 시험</span>
                     <button
+                      v-else
                       class="side-text-button"
                       type="button"
                       :data-qualification-add="`${item.id}-${stage}`"
@@ -220,3 +234,15 @@ async function confirmAdd() {
     </dialog>
   </Teleport>
 </template>
+
+<style scoped>
+.qualification-results {
+  position: relative;
+}
+
+@media (max-width: 430px) {
+  .qualification-round td:not(:last-child) {
+    white-space: normal;
+  }
+}
+</style>

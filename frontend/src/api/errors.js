@@ -47,6 +47,7 @@ const MESSAGES = {
   SESSION_NOT_FOUND: '수련을 찾을 수 없어요.',
   SESSION_ON_OTHER_DEVICE: '다른 기기에서 수련 중이에요.',
   SUBJECT_LIMIT: '과목이 너무 많아요.',
+  PUBLIC_DATA_UNAVAILABLE: '시험 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   EXAM_NOT_FOUND: '시험을 찾을 수 없어요.',
   PLAN_NOT_FOUND: '계획을 찾을 수 없어요.',
   PLAN_SERIES_NOT_FOUND: '반복 계획을 찾을 수 없어요.',
