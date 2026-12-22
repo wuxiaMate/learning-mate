@@ -82,7 +82,7 @@ public class StudyAgentController {
 	/**
 	 * 1주일 커리큘럼 생성
 	 * 1. 로그인 세션 확인 (미로그인 401 UNAUTHENTICATED)
-	 * 2. 분야·시험·단계·직업·요청문·시작일·칸 검증 (오류 400 VALIDATION_FAILED)
+	 * 2. 분야·시험·단계·요청문·시작일·칸 검증 (오류 400 VALIDATION_FAILED)
 	 * 3. 하루 요청 한도 초과면 429 STUDY_AGENT_LIMIT
 	 * 4. 에이전트 결과 또는 규칙 기반 결과를 200으로 반환 (저장하지 않음)
 	 */

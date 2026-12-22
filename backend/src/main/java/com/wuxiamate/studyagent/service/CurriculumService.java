@@ -42,6 +42,9 @@ import com.wuxiamate.studyagent.dto.CurriculumResponse.Item;
 import com.wuxiamate.studyagent.dto.CurriculumResponse.Material;
 import com.wuxiamate.studyagent.dto.StudyTargetResponse;
 import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
+import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.user.dto.Occupation;
+import com.wuxiamate.user.dto.User;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -80,6 +83,7 @@ public class CurriculumService {
 	private final StudyAgentClient studyAgentClient;
 	private final ExamDao examDao;
 	private final AppTime appTime;
+	private final UserDao userDao;
 	private final StudyProgress studyProgress;
 
 	// ------------------------------------------------------------
@@ -189,7 +193,12 @@ public class CurriculumService {
 		return new CurriculumContext(request.field(), FIELD_LABELS.get(request.field()), targetName, stageLabel, request.studyMode(),
 				grounded, grounded ? edition.label() : null, knowledgeStage,
 				grounded || stage == null ? List.of() : stage.subjects(), profile,
-				phase(daysLeft), daysLeft, exam, request.job(), preference, slots, links, roadmap);
+				phase(daysLeft), daysLeft, exam, occupationLabel(userId), preference, slots, links, roadmap);
+	}
+
+	/** 1. 회원 정보의 직업 이름, 아직 입력하지 않은 회원은 null */
+	private String occupationLabel(UUID userId) {
+		return userDao.findById(userId).map(User::getOccupation).map(Occupation::getLabel).orElse(null);
 	}
 
 	/** 1. 단계 없는 종목·직접 입력은 null, 단계 하나는 자동, 둘 이상은 요청 단계 필수 (없으면 400) */
@@ -285,7 +294,7 @@ public class CurriculumService {
 		payload.put("target", target);
 		payload.put("profile", profile);
 		payload.put("phase", phase);
-		payload.put("job", context.job());
+		if (context.job() != null) payload.put("job", context.job());
 		payload.put("learnerRequest", context.request());
 		payload.put("slots", slots);
 		if (context.roadmap() != null) {

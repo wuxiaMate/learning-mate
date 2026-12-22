@@ -13,6 +13,7 @@ import com.wuxiamate.studyagent.service.CurriculumSlots.Slot;
  * 커리큘럼 한 건을 짜는 데 쓰는 재료 (Spring이 결정적으로 고른 값)
  * - knowledgeStage: 사람이 정리한 시험 지식의 단계 (grounded일 때만)
  * - basis: 근거로 쓴 출제기준 판 이름 (grounded일 때만)
+ * - job: 회원 정보의 직업 이름 (아직 입력하지 않은 회원은 null)
  * - referenceSubjects: 공공데이터 과목명 (근거가 아닌 참고, grounded가 아닐 때만)
  */
 public record CurriculumContext(String field, String fieldLabel, String targetName, String stageLabel, String studyMode,

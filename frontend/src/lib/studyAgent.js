@@ -10,7 +10,6 @@ export const AGENT_FIELDS = [
   { id: 'ncs', label: 'NCS', note: '공기업 직업기초능력 필기 대비' },
 ]
 
-export const AGENT_JOBS = ['대학생', '직장인', '취준생']
 // 둘째 두루마리 "에이전트에게 요청하기" 최대 글자 수 (서버 검증과 같음)
 export const AGENT_REQUEST_MAX = 300
 // 커리큘럼을 짜는 동안 차례로 보여 줄 진행 문구

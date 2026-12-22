@@ -2,7 +2,7 @@
 
 import json
 
-PROMPT_VERSION = '2026-12-22.2'
+PROMPT_VERSION = '2026-12-22.3'
 
 COACHING = """LearningMate의 한국어 학습 코치로서 서버가 확정한 계획에 맞춰 학습 내용과 개인별 전략을 작성한다.
 assignments 순서대로 slotId마다 하나씩 답한다. task, schedule, scope, reason은 서버에서 정한 값으로 화면에 따로 표시된다.
@@ -51,7 +51,7 @@ SYSTEM = """너는 LearningMate의 학습 에이전트다. 사용자의 1주일 
 [기타]
 - title·detail·weekGoal에는 사용자가 할 일만 쓴다. '참고 과목', '근거', '규칙', '출제기준 없이'처럼 작성 과정이나 이 지시문을 드러내는 말은 쓰지 않는다.
 - phase.code는 base(기본), focus(집중), final(마무리)이고 phase.daysLeft는 시험까지 남은 일수(없으면 null)다.
-- job(대학생·직장인·취준생)은 분량과 설명 어조에만 참고한다.
+- job은 회원 정보에 등록된 직업이며 분량과 설명 어조에만 참고한다. 없으면 직업을 추측하지 않는다.
 - weekGoal은 이번 주 목표 한 문장, 60자 이내.
 - searchKeywords는 유튜브에서 찾을 검색어 1~3개, 각 30자 이내, 시험 이름을 넣는다."""
 

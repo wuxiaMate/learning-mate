@@ -10,7 +10,6 @@ import { PANEL_PROPS } from '@/lib/panel'
 import {
   AGENT_FIELDS,
   AGENT_HOURS,
-  AGENT_JOBS,
   AGENT_PLAN_COLOR,
   AGENT_PROGRESS,
   AGENT_REQUEST_MAX,
@@ -55,7 +54,6 @@ const answers = reactive({
   target: '',
   targetCode: null,
   stage: null,
-  job: '',
   request: '',
   startDate: shiftDate(journal.focusToday(), 1),
 })
@@ -100,7 +98,6 @@ const missingAnswer = computed(() => {
     return '응시일을 입력하거나 날짜 미정을 선택해 주세요.'
   if (information.value && examDate.value && examDate.value <= today)
     return '오늘 이후의 응시일을 선택해 주세요.'
-  if (!answers.job) return '직업을 선택해 주세요.'
   return ''
 })
 const canNext = computed(() => {
@@ -374,7 +371,6 @@ async function generate() {
         stage: answers.stage,
         studyMode: studyMode.value || null,
         examId: savedExam.value?.id ?? null,
-        job: answers.job,
         request: answers.request.trim(),
         startDate: answers.startDate,
         slots: [...eligibleSlots.value],
@@ -658,12 +654,6 @@ function previous() {
             </small>
           </fieldset>
         </template>
-        <fieldset class="agent-choice">
-          <legend>직업 (본인 정보)</legend>
-          <label v-for="item in AGENT_JOBS" :key="item">
-            <input v-model="answers.job" type="radio" name="job" :value="item" />{{ item }}
-          </label>
-        </fieldset>
         <label class="schedule-field agent-request">
           <span>에이전트에게 요청하기 <small>(선택)</small></span>
           <textarea
@@ -761,8 +751,7 @@ function previous() {
             <strong>{{
               [answers.target.trim(), stageLabel, studyMode].filter(Boolean).join(' ')
             }}</strong>
-            · {{ field?.label }} · {{ answers.job }} · 주 {{ eligibleSlots.size }}시간 ·
-            {{ curriculum.length }}회
+            · {{ field?.label }} · 주 {{ eligibleSlots.size }}시간 · {{ curriculum.length }}회
           </p>
           <p v-for="note in resultNotes" :key="note" class="agent-note" role="status">
             {{ note }}
