@@ -50,6 +50,12 @@ if (!training.session) training.restore(owner)
 const BOARD_STORAGE_KEY = 'yard-board-visible'
 
 const yardElement = ref(null)
+const yardTop = ref(null)
+const yardTopHeight = ref(0)
+// 상단 바는 문구 줄 수에 따라 높이가 달라져 수련 현황판이 실제 높이를 따라가게 한다.
+const yardTopObserver = new ResizeObserver(([entry]) => {
+  yardTopHeight.value = entry.target.offsetHeight
+})
 const boardVisible = ref(readBoardVisible())
 const navigation = ref(null)
 const sessionBar = ref(null)
@@ -220,10 +226,12 @@ onMounted(() => {
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
+  yardTopObserver.observe(yardTop.value)
   yardElement.value?.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
+  yardTopObserver.disconnect()
   yard.cancelTrainingLookup()
   window.clearInterval(focusDayTimer)
   window.clearInterval(sessionHeartbeat)
@@ -249,7 +257,7 @@ onBeforeUnmount(() => {
         'timer-view': training.sceneActive && training.focusView,
       },
     ]"
-    :style="{ '--gate-time': gateTime }"
+    :style="{ '--gate-time': gateTime, '--yard-top-height': `${yardTopHeight}px` }"
     @mousedown.capture="focusTrigger"
     :aria-label="yardLabel"
     tabindex="-1"
@@ -272,7 +280,7 @@ onBeforeUnmount(() => {
       :progress="goalProgress"
     />
 
-    <header class="yard-top" :hidden="training.sceneActive">
+    <header ref="yardTop" class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
       <button
         class="yard-settings yard-board-toggle"

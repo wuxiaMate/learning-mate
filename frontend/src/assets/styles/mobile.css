@@ -976,7 +976,8 @@ dialog.panel:not(#yard-panel) .panel-content {
 .yard .yard-home-board {
   position: absolute;
   z-index: 2;
-  top: calc(var(--safe-top) + var(--yard-top-height, 78px) + 8px);
+  /* 절기 표시가 창 위로 나와도 상단 바와 떨어져 보일 만큼 띄운다. */
+  top: calc(var(--yard-top-height) + 22px);
   left: 3.4cqw;
   right: 3.4cqw;
   display: flex;
