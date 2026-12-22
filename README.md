@@ -391,7 +391,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-
 | 서비스 | 하는 일 | 실행 |
 | --- | --- | --- |
 | 합동 수련방 AI 탐지 | LiveKit 영상을 받아 판정 결과를 Spring에 전달 | `docker compose --env-file .env -f tools/phone-use/compose.room.yml up -d`, `pip install -r tools/phone-use/room-requirements.txt` 후 `python tools/phone-use/room_worker.py` |
-| 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `pip install -r backend/sobaek/requirements.txt` 후 `python backend/sobaek/server.py` ([안내](backend/sobaek/README.md)) |
+| 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `docker compose up -d --build --wait sobaek` ([안내](backend/sobaek/README.md)) |
 
 ### 로컬 DB 백업·복원
 
