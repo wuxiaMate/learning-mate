@@ -15,7 +15,6 @@ import {
   PLACE_NAMES,
   PLACE_ORDER,
   PLACES_BY_MODE,
-  SKY_TIMES,
   SOUNDS,
   resolveEnvironment,
   validMinutes,
@@ -75,7 +74,6 @@ const form = reactive({
   place: initial.place,
   sound: initial.sound,
   volume: initial.volume,
-  skyTime: breathing && initial.skyTime === 'target' ? 'cycle' : initial.skyTime,
   incense: initial.incense,
   name: plan.value?.name ?? defaultName,
   subject: plan.value ? plan.value.subject || FREE_TRAINING : defaultSubject.value,
@@ -129,7 +127,6 @@ async function restoreServerSetup() {
       place: setup.place.toLowerCase(),
       sound: SOUNDS[tracks.indexOf(setup.track)] ?? initial.sound,
       volume: setup.volume,
-      skyTime: setup.skyTime.toLowerCase(),
       incense: setup.incense,
       ...(!plan.value && { subject: defaultSubject.value, minutes: defaultMinutes.value }),
     })
@@ -151,7 +148,7 @@ async function rememberServerSetup(owner, duration, linked, selected) {
       place: selected.place.toUpperCase(),
       track: tracks[SOUNDS.indexOf(selected.sound)],
       volume: selected.volume,
-      skyTime: selected.skyTime.toUpperCase(),
+      skyTime: 'CLOCK',
       incense: selected.incense,
     })
   } catch (cause) {
@@ -386,7 +383,6 @@ async function submit() {
       place: form.place,
       sound: form.sound,
       volume: Number(form.volume),
-      skyTime: form.skyTime,
       incense: form.incense,
     }
     const name = form.name.trim() || defaultName
@@ -625,28 +621,13 @@ onBeforeUnmount(() => {
           />
         </label>
       </div>
-      <div class="prepare-environment-row">
-        <SubjectField
-          v-model="form.subject"
-          required
-          allow-free-training
-          :disabled="!configuring || starting"
-          @update:model-value="subjectError = ''"
-        />
-        <label class="schedule-field" :hidden="!breathing"
-          >풍경 시간
-          <select v-model="form.skyTime" name="skyTime" :disabled="form.place !== 'plum'">
-            <option
-              v-for="option in SKY_TIMES"
-              :key="option.value"
-              :value="option.value"
-              :hidden="option.value === 'target' && breathing"
-            >
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-      </div>
+      <SubjectField
+        v-model="form.subject"
+        required
+        allow-free-training
+        :disabled="!configuring || starting"
+        @update:model-value="subjectError = ''"
+      />
       <p v-if="subjectError" class="hint" role="alert">{{ subjectError }}</p>
       <label class="prepare-incense" :hidden="breathing"
         >일주향 표시<input v-model="form.incense" type="checkbox" name="incense"
