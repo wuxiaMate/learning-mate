@@ -6,10 +6,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +23,7 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.studyagent.catalog.StudyAgentCatalog;
 import com.wuxiamate.studyagent.catalog.StudyAgentCatalog.Edition;
+import com.wuxiamate.studyagent.client.StudyAgentClient;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +42,8 @@ public class StudyMaterialService implements ApplicationRunner {
 	private final JsonMapper jsonMapper;
 	private final ResourcePatternResolver resolver;
 	private final StudyAgentCatalog studyAgentCatalog;
+	private final StudyQuestionService studyQuestionService;
+	private final StudyAgentClient studyAgentClient;
 
 	/** 자료 파일 하나 (과목 하나의 단원들) */
 	record MaterialFile(String targetCode, int stage, LocalDate editionFrom, String subject, List<Unit> units) {
@@ -55,8 +60,8 @@ public class StudyMaterialService implements ApplicationRunner {
 	public record SubjectUnits(String code, String name, List<UnitSummary> units) {
 	}
 
-	/** 단원과 자료의 단계 수 (아직 만들지 않은 단원은 0), 내려받을 PDF가 있는지 */
-	public record UnitSummary(String unitKey, String name, int steps, boolean pdf) {
+	/** 단원과 자료의 단계 수 (아직 만들지 않은 단원은 0), 내려받을 자료 PDF와 기출 유형 문제가 있는지 */
+	public record UnitSummary(String unitKey, String name, int steps, boolean pdf, boolean questions) {
 	}
 
 	/** 내려받을 PDF와 저장할 파일 이름 */
@@ -130,7 +135,7 @@ public class StudyMaterialService implements ApplicationRunner {
 						IntStream.range(0, subject.topics().size()).mapToObj(index -> {
 							String key = subject.code() + "-" + index;
 							return new UnitSummary(key, subject.topics().get(index), steps.getOrDefault(key, 0),
-									pdfFile(stage, key).exists());
+									pdfFile(stage, key).exists(), studyQuestionService.exists(stage, key));
 						}).toList()))
 				.toList();
 	}
@@ -156,8 +161,34 @@ public class StudyMaterialService implements ApplicationRunner {
 	public Optional<Pdf> pdf(int stage, String unitKey) {
 		return overview(stage).stream().flatMap(subject -> subject.units().stream())
 				.filter(unit -> unit.pdf() && unit.unitKey().equals(unitKey)).findFirst()
-				.map(unit -> new Pdf("정보처리기사 " + (stage == 1 ? "필기 " : "실기 ") + unit.name() + ".pdf",
+				.map(unit -> new Pdf(exam(stage) + " " + unit.name() + ".pdf",
 						pdfFile(stage, unitKey)));
+	}
+
+	/**
+	 * 단원의 기출 유형 문제지 PDF
+	 * 1. 문제은행이 없는 단원이면 404 NOT_FOUND
+	 * 2. 사용자에게 정해진 20문제를 인쇄, 실패하면 502 STUDY_PDF_FAILED
+	 */
+	public Pdf questionPdf(UUID userId, int stage, String unitKey) {
+		var subject = overview(stage).stream()
+				.filter(found -> found.units().stream().anyMatch(unit -> unit.questions() && unit.unitKey().equals(unitKey)))
+				.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		String name = subject.units().stream().filter(unit -> unit.unitKey().equals(unitKey)).findFirst().orElseThrow().name();
+		var questions = studyQuestionService.sheet(userId, stage, unitKey);
+		return print(name + " 기출 유형 문제", stage, List.of(exam(stage) + " · " + subject.name() + " · " + questions.size() + "문제",
+				"정답과 해설은 맨 뒤에 있어요. 기출 유형을 따라 AI가 새로 만든 문제예요."), "questions", questions);
+	}
+
+	/** 1. 제목·안내 줄과 내용(steps 또는 questions)을 PDF로 인쇄, 실패하면 502 STUDY_PDF_FAILED */
+	Pdf print(String title, int stage, List<String> lines, String kind, Object content) {
+		byte[] pdf = studyAgentClient.pdf(Map.of("title", title, "lines", lines, kind, content))
+				.orElseThrow(() -> new BusinessException(ErrorCode.STUDY_PDF_FAILED));
+		return new Pdf(exam(stage) + " " + title + ".pdf", new ByteArrayResource(pdf));
+	}
+
+	static String exam(int stage) {
+		return "정보처리기사 " + (stage == 1 ? "필기" : "실기");
 	}
 
 	/** tools/study-material-pdf/build.py가 만든 파일 */

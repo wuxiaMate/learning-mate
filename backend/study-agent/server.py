@@ -4,6 +4,7 @@
 - POST /guides: 확정된 계획의 안내 문구 작성 (출력 전용 프롬프트)
 - POST /research: 공부법 조사와 판단 (주 1회 미리 실행)
 - POST /curricula: 시험 지식이 없는 시험의 1주일 커리큘럼
+- POST /pdf: 학습 자료와 문제지 인쇄 (AI 사용 안 함)
 """
 
 from hmac import compare_digest
@@ -16,13 +17,14 @@ import time
 
 import gms
 import lectures
+import paper
 import prompt
 from prompts import order as order_prompt
 from prompts import output as guide_prompt
 import research
 import validate
 
-BODY_MAX = 64 * 1024
+BODY_MAX = 256 * 1024
 
 
 class CurriculumService:
@@ -161,6 +163,7 @@ def routes(client):
         '/curricula': (curriculum.plan, writing),
         '/guides': (curriculum.guide, writing),
         '/orders': (curriculum.order, writing),
+        '/pdf': (paper.answer, BoundedSemaphore(12)),
         '/lectures': (lectures_or_refresh(lecture) if lecture else None, BoundedSemaphore(8)),
         '/research': (study.run if study else None, BoundedSemaphore(1)),
     }

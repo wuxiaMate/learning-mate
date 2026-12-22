@@ -92,8 +92,18 @@ public class StudyAgentController {
 	@GetMapping("/materials/{unitKey}/pdf")
 	public ResponseEntity<Resource> materialPdf(@LoginUser UUID userId, @PathVariable String unitKey,
 			@RequestParam int stage) {
-		var pdf = studyMaterialService.pdf(stage, unitKey)
-				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		return download(studyMaterialService.pdf(stage, unitKey)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND)));
+	}
+
+	/** 1. 단원의 기출 유형 20문제를 PDF로 인쇄해 내려보냄 (문제가 없는 단원 404 NOT_FOUND, 인쇄 실패 502 STUDY_PDF_FAILED) */
+	@GetMapping("/materials/{unitKey}/questions/pdf")
+	public ResponseEntity<Resource> questionPdf(@LoginUser UUID userId, @PathVariable String unitKey,
+			@RequestParam int stage) {
+		return download(studyMaterialService.questionPdf(userId, stage, unitKey));
+	}
+
+	private static ResponseEntity<Resource> download(StudyMaterialService.Pdf pdf) {
 		return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noCache())
 				.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
 						.filename(pdf.fileName(), StandardCharsets.UTF_8).build().toString())
