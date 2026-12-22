@@ -188,7 +188,7 @@ DELETE_PLAN: 일정 또는 수련 계획 삭제. 완료 기록 삭제에는 사�
 EDIT_ROOM_SETTINGS: 방 설정 변경. TRANSFER_ROOM_OWNER: 방장 양도.
 MANAGE_ROOM_NOTICES: 방 공지 본문 작성·고정·수정·삭제. VIEW_ROOM_NOTICES: 방 공지 조회. REPLY_TO_ROOM_NOTICE: 공지 댓글 작성. DELETE_NOTICE_REPLY: 공지 댓글 삭제.
 SHARE_ROOM_INVITE: 참여 중인 방의 초대 복사. REISSUE_ROOM_INVITE: 초대 재발급. 받은 코드 입력이나 방 찾기·만들기·가입은 NONE.
-RETURN_TO_ROOM: 참여 중인 방 열기. CONFIGURE_ROOM_SEAT: 내 방 자리나 영상 변경. RECONNECT_ROOM: 연결 끊긴 방에 재접속. START_TRAINING_IN_ROOM: 방 안 수련 시작.
+RETURN_TO_ROOM: 참여 중인 방 열기. CONFIGURE_ROOM_SEAT: 내 방 자리 설정 변경. RECONNECT_ROOM: 연결 끊긴 방에 재접속. START_TRAINING_IN_ROOM: 방 안 수련 시작.
 VIEW_ROOM_ACTIVITY: 방 활동 기록 보기. LEAVE_ROOM_VIEW: 방에서 나와 문파 목록으로. LEAVE_ROOM_MEMBERSHIP: 방 멤버 탈퇴.
 NONE: 위 목록의 동작이 분명하지 않거나 위에 없는 요청이다. 독립 목표 여러 개면 clarify와 NONE이다. 공지 댓글은 사용자가 댓글 또는 답변을 명시한 경우에만 적용한다. 공지 본문 삭제 요청에서 댓글을 추정하지 않는다.
 room_scope는 현재 앱 문맥의 방을 가리키면 context, 별도로 지목한 다른 방 또는 현재 방과 연결할 수 없는 방이면 unbound를 반환한다. 방과 무관한 작업은 context다."""
