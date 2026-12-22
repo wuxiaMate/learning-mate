@@ -1,0 +1,1320 @@
+{
+  "targetCode": "1320",
+  "stage": 1,
+  "editionFrom": "2027-01-01",
+  "subject": "s2",
+  "units": [
+    {
+      "name": "SQL 응용",
+      "steps": [
+        {
+          "title": "SELECT로 찾기",
+          "concepts": ["Q5"],
+          "items": ["1-2-1"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "`SELECT`는 표에서 원하는 행과 열을 골라 보는 명령어예요. 이 단원에서는 작은 서점의 책 목록을 계속 사용해요. 가격의 단위는 천 원이에요."},
+            {"type": "table", "name": "book", "caption": "book (책)", "columns": ["id", "title", "genre", "price", "stock"], "rows": [[1, "별의 문", "소설", 12, 5], [2, "밤의 강", "소설", 15, 0], [3, "수의 언어", "과학", 18, 3], [4, "작은 우주", "과학", 15, 7], [5, "느린 산책", "에세이", null, 2]]},
+            {"type": "text", "text": "'느린 산책'은 아직 가격을 정하지 않아서 `NULL`이에요."},
+            {"type": "heading", "text": "조건을 걸고 정렬하기"},
+            {"type": "sql", "code": "SELECT title, price\nFROM book\nWHERE genre = '소설'\nORDER BY price DESC;", "columns": ["title", "price"], "rows": [["밤의 강", 15], ["별의 문", 12]]},
+            {"type": "list", "items": ["`FROM`: 어느 표에서 가져올지 정해요.", "`WHERE`: 어떤 **행**을 남길지 정해요.", "`SELECT`: 어떤 **열**을 보여 줄지 정해요.", "`ORDER BY`: 정렬해요. `ASC`는 오름차순(생략 가능), `DESC`는 내림차순이에요."]},
+            {"type": "table", "caption": "WHERE에 자주 쓰는 조건", "columns": ["조건", "뜻", "예"], "rows": [["IN", "목록 중 하나와 같음", "genre IN ('소설', '과학')"], ["BETWEEN a AND b", "a 이상 b 이하", "price BETWEEN 12 AND 15"], ["LIKE '%의%'", "'의'가 들어간 글자. %는 0글자 이상", "title LIKE '%의%'"], ["LIKE '_의%'", "두 번째 글자가 '의'. _는 정확히 1글자", "title LIKE '_의%'"], ["AND, OR, NOT", "조건을 잇거나 뒤집음", "price > 12 AND stock > 0"]]},
+            {"type": "note", "kind": "trap", "title": "AND를 먼저 계산해요", "text": "`A OR B AND C`는 `A OR (B AND C)`와 같아요. OR를 먼저 계산하려면 괄호로 묶으세요. 그리고 BETWEEN의 두 값 사이에는 OR가 아니라 **AND**를 써요."},
+            {"type": "heading", "text": "중복 빼기: DISTINCT"},
+            {"type": "sql", "code": "SELECT DISTINCT genre\nFROM book\nORDER BY genre;", "columns": ["genre"], "rows": [["과학"], ["소설"], ["에세이"]]},
+            {"type": "text", "text": "`DISTINCT`는 `SELECT` 바로 뒤에 써요. 쓰지 않으면 같은 장르가 반복되어 5행이 그대로 나와요."},
+            {"type": "quiz", "concept": "Q5", "question": "아래 SQL의 결과는 몇 행일까요?", "code": "SELECT DISTINCT price\nFROM book;", "expectedRows": 4, "choices": ["2행", "3행", "4행", "5행"], "answer": 2, "why": ["중복된 15를 지운 뒤 남는 값은 더 많아요.", "NULL도 결과에 한 행으로 나와요. 빼고 세면 안 돼요.", "12, 15, 18, NULL로 4행이에요. 두 번 나온 15만 한 행으로 합쳐져요.", "DISTINCT를 쓰지 않았을 때의 행 수예요."]},
+            {"type": "quiz", "concept": "Q5", "question": "재고가 있는 소설 또는 과학 책을 찾으려고 해요. 올바른 조건은 무엇일까요?", "choices": ["genre = '소설' OR genre = '과학' AND stock > 0", "genre IN ('소설', '과학') AND stock > 0", "genre BETWEEN '소설' OR '과학' AND stock > 0", "genre LIKE '소설, 과학' AND stock > 0"], "answer": 1, "why": ["AND를 먼저 계산해서 재고가 없는 소설인 '밤의 강'도 나와요.", "장르 조건을 IN으로 묶어서 재고 조건이 두 장르에 모두 적용돼요.", "BETWEEN은 AND와 함께 쓰는 범위 조건이에요.", "'소설, 과학'이라는 글자와 같은 장르를 찾아서 아무것도 나오지 않아요."]}
+          ]
+        },
+        {
+          "title": "NULL 다루기",
+          "concepts": ["Q6"],
+          "items": ["1-2-1"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "`NULL`은 **값을 모르거나 없다**는 표시예요. 0도 아니고 빈 글자도 아니에요."},
+            {"type": "heading", "text": "=로는 찾을 수 없어요"},
+            {"type": "sql", "code": "SELECT title\nFROM book\nWHERE price = NULL;", "columns": ["title"], "rows": []},
+            {"type": "text", "text": "모르는 값과 같은지 물으면 답도 '모름'이에요. `WHERE`는 답이 참인 행만 남기므로 아무것도 나오지 않아요. NULL은 `IS NULL`로 찾아요."},
+            {"type": "sql", "code": "SELECT title\nFROM book\nWHERE price IS NULL;", "columns": ["title"], "rows": [["느린 산책"]]},
+            {"type": "list", "items": ["NULL이 **아닌** 값을 찾을 때는 `IS NOT NULL`을 써요. `<> NULL`이나 `!= NULL`은 쓸 수 없어요.", "`NULL + 1`처럼 NULL을 넣어 계산하면 결과도 NULL이에요.", "`COALESCE(price, 0)`은 price가 NULL이면 0으로 바꿔 줘요. Oracle의 `NVL`도 같은 일을 해요."]},
+            {"type": "quiz", "concept": "Q6", "question": "아래 SQL의 결과는 몇 행일까요?", "code": "SELECT title\nFROM book\nWHERE price <> 15;", "expectedRows": 2, "choices": ["2행", "3행", "4행", "5행"], "answer": 0, "why": ["12와 18만 15와 다르다고 확실히 말할 수 있어요.", "가격이 NULL인 '느린 산책'은 15와 다른지 알 수 없어서 빠져요.", "15가 아닌 행만 남겨야 해요.", "조건 없이 전부 센 수예요."]}
+          ]
+        },
+        {
+          "title": "그룹 함수",
+          "concepts": ["Q7"],
+          "items": ["1-2-4"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**집계 함수**는 여러 행을 계산해 값 하나로 만들어요. `COUNT`(개수), `SUM`(합계), `AVG`(평균), `MAX`(최댓값), `MIN`(최솟값)이 있어요."},
+            {"type": "sql", "code": "SELECT COUNT(*) AS all_rows,\n       COUNT(price) AS priced,\n       SUM(price) AS total,\n       AVG(price) AS average\nFROM book;", "columns": ["all_rows", "priced", "total", "average"], "rows": [[5, 4, 60, 15]]},
+            {"type": "note", "kind": "trap", "title": "NULL은 빼고 계산해요", "text": "`COUNT(*)`는 모든 행을 세지만 `COUNT(price)`는 NULL을 빼고 세요. 평균도 60 ÷ 5가 아니라 60 ÷ 4 = 15예요."},
+            {"type": "heading", "text": "묶어서 계산하기: GROUP BY와 HAVING"},
+            {"type": "sql", "code": "SELECT genre, COUNT(*) AS cnt, MAX(price) AS max_price\nFROM book\nGROUP BY genre\nHAVING COUNT(*) >= 2\nORDER BY genre;", "columns": ["genre", "cnt", "max_price"], "rows": [["과학", 2, 18], ["소설", 2, 15]]},
+            {"type": "table", "caption": "WHERE와 HAVING의 차이", "columns": ["구분", "WHERE", "HAVING"], "rows": [["거르는 대상", "묶기 전의 행", "묶은 뒤의 그룹"], ["집계 함수", "쓸 수 없음", "쓸 수 있음"], ["함께 쓰는 절", "어느 SELECT에나", "주로 GROUP BY와 함께"]]},
+            {"type": "text", "text": "SQL은 적힌 순서와 다르게 처리돼요. 이 순서를 알면 어디에 어떤 조건을 써야 할지 알 수 있어요."},
+            {"type": "flow", "rows": [{"label": "처리 순서", "items": ["FROM", "WHERE", "GROUP BY", "HAVING", "SELECT", "ORDER BY"], "arrow": true}]},
+            {"type": "heading", "text": "소계와 총계: ROLLUP, CUBE"},
+            {"type": "text", "text": "`GROUP BY`에 붙여 소계와 총계를 한 번에 구하는 함수들이에요. 아래에서 장르가 NULL인 마지막 행이 총계예요."},
+            {"type": "sql", "code": "SELECT genre, COUNT(*) AS cnt\nFROM book\nGROUP BY ROLLUP (genre);", "verify": "SELECT * FROM (SELECT genre, COUNT(*) AS cnt FROM book GROUP BY genre ORDER BY genre) UNION ALL SELECT NULL, COUNT(*) FROM book", "columns": ["genre", "cnt"], "rows": [["과학", 2], ["소설", 2], ["에세이", 1], [null, 5]]},
+            {"type": "table", "caption": "열 A, B를 넣었을 때 묶는 방법", "columns": ["함수", "묶는 단위"], "rows": [["ROLLUP (A, B)", "(A, B), (A), 전체"], ["CUBE (A, B)", "(A, B), (A), (B), 전체. 가능한 모든 조합"], ["GROUPING SETS (A, B)", "(A), (B). 적은 것만 따로"]]},
+            {"type": "note", "kind": "tip", "title": "ROLLUP은 순서가 중요해요", "text": "`ROLLUP (A, B)`는 오른쪽부터 하나씩 빼며 묶어요. 그래서 (A) 소계는 있지만 (B) 소계는 없어요. CUBE는 순서를 바꿔도 묶는 단위가 같아요."},
+            {"type": "quiz", "concept": "Q7", "question": "재고가 1권 이상인 책만 골라 장르별로 묶고, 그중 책이 2권 이상인 장르만 보려고 해요. 조건을 어디에 써야 할까요?", "choices": ["두 조건 모두 WHERE", "두 조건 모두 HAVING", "재고는 HAVING, 책 수는 WHERE", "재고는 WHERE, 책 수는 HAVING"], "answer": 3, "why": ["책 수는 집계 함수로 구하므로 WHERE에 쓸 수 없어요.", "재고는 묶기 전에 행마다 걸러야 해요.", "서로 바뀌었어요. WHERE에는 집계 함수를 쓸 수 없어요.", "재고는 묶기 전의 행 조건이고, 책 수는 묶은 뒤의 그룹 조건이에요."]},
+            {"type": "quiz", "concept": "Q7", "question": "지역과 상품으로 매출을 묶을 때, 지역별 소계, 상품별 소계, 전체 합계를 모두 얻으려면 무엇을 써야 할까요?", "choices": ["ROLLUP (지역, 상품)", "ROLLUP (상품, 지역)", "CUBE (지역, 상품)", "GROUPING SETS (지역, 상품)"], "answer": 2, "why": ["상품별 소계가 빠져요.", "지역별 소계가 빠져요.", "가능한 모든 조합으로 묶어서 두 소계와 전체 합계가 모두 나와요.", "두 소계만 나오고 전체 합계는 없어요."]}
+          ]
+        },
+        {
+          "title": "윈도우 함수",
+          "concepts": ["N4"],
+          "items": ["1-2-3"],
+          "level": "hard",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**윈도우 함수**는 행을 합치지 않고, 각 행 옆에 순위나 합계를 붙여 줘요. `GROUP BY`를 쓰면 행 수가 줄지만 윈도우 함수를 쓰면 그대로예요."},
+            {"type": "code", "code": "함수() OVER (\n  PARTITION BY 나눌_열\n  ORDER BY 정렬할_열\n)"},
+            {"type": "list", "items": ["`OVER`: 윈도우 함수라는 표시예요. 반드시 써야 해요.", "`PARTITION BY`: 계산할 묶음을 나눠요. 생략하면 전체가 한 묶음이에요.", "`ORDER BY`: 묶음 안에서 계산할 순서를 정해요."]},
+            {"type": "heading", "text": "순위 함수 세 가지"},
+            {"type": "sql", "code": "SELECT title, price,\n  RANK()       OVER (ORDER BY price DESC) AS rnk,\n  DENSE_RANK() OVER (ORDER BY price DESC) AS dense_rnk,\n  ROW_NUMBER() OVER (ORDER BY price DESC, id) AS row_num\nFROM book\nWHERE price IS NOT NULL\nORDER BY price DESC, id;", "columns": ["title", "price", "rnk", "dense_rnk", "row_num"], "rows": [["수의 언어", 18, 1, 1, 1], ["밤의 강", 15, 2, 2, 2], ["작은 우주", 15, 2, 2, 3], ["별의 문", 12, 4, 3, 4]]},
+            {"type": "list", "items": ["`RANK`: 공동 2위가 둘이면 다음은 **4위**예요.", "`DENSE_RANK`: 공동 순위가 있어도 다음은 **3위**예요. 번호를 건너뛰지 않아요.", "`ROW_NUMBER`: 값이 같아도 서로 다른 번호를 붙여요."]},
+            {"type": "heading", "text": "묶음마다 따로 계산하기"},
+            {"type": "sql", "code": "SELECT title, genre, price,\n  SUM(price) OVER (PARTITION BY genre) AS genre_total\nFROM book\nWHERE genre IN ('소설', '과학')\nORDER BY id;", "columns": ["title", "genre", "price", "genre_total"], "rows": [["별의 문", "소설", 12, 27], ["밤의 강", "소설", 15, 27], ["수의 언어", "과학", 18, 33], ["작은 우주", "과학", 15, 33]]},
+            {"type": "text", "text": "책마다 한 행씩 남고, 옆에 자기 장르의 합계가 붙었어요."},
+            {"type": "table", "caption": "윈도우 함수의 종류", "columns": ["종류", "함수", "하는 일"], "rows": [["순위", "RANK, DENSE_RANK, ROW_NUMBER", "순위나 번호를 붙임"], ["집계", "SUM, AVG, COUNT, MAX, MIN", "묶음의 합계나 평균을 붙임"], ["행 순서", "LAG, LEAD, FIRST_VALUE, LAST_VALUE", "앞 행, 뒤 행, 처음, 마지막 값을 가져옴"], ["비율", "RATIO_TO_REPORT, PERCENT_RANK, NTILE", "비율을 구하거나 정한 수로 나눔"]]},
+            {"type": "quiz", "concept": "N4", "question": "점수가 95, 90, 90, 90, 85일 때 85점의 RANK와 DENSE_RANK는?", "choices": ["RANK 5, DENSE_RANK 3", "RANK 3, DENSE_RANK 5", "RANK 5, DENSE_RANK 5", "RANK 3, DENSE_RANK 3"], "answer": 0, "why": ["앞에 4명이 있어 RANK는 5이고, 앞의 점수 종류가 95와 90 두 가지라 DENSE_RANK는 3이에요.", "두 함수를 서로 바꾼 답이에요.", "DENSE_RANK는 공동 순위 뒤에서 번호를 건너뛰지 않아요.", "RANK는 공동 2위 세 명을 모두 세고 다음 순위를 붙여요."]},
+            {"type": "quiz", "concept": "N4", "question": "학급마다 따로 성적 순위를 매기려면 OVER 안에 무엇을 써야 할까요?", "choices": ["GROUP BY 학급 ORDER BY 성적 DESC", "ORDER BY 학급", "PARTITION BY 학급 ORDER BY 성적 DESC", "PARTITION BY 성적 ORDER BY 학급"], "answer": 2, "why": ["OVER 안에서는 GROUP BY가 아니라 PARTITION BY로 묶음을 나눠요.", "학급 이름 순서로 순위가 매겨져요.", "학급으로 묶음을 나누고, 묶음 안에서 성적이 높은 순서로 순위를 매겨요.", "성적이 같은 학생끼리 묶고 학급 이름으로 순위를 매겨요."]},
+            {"type": "link", "text": "유튜브에서 윈도우 함수 강의 찾아보기", "query": "SQL 윈도우 함수 RANK PARTITION BY 강의"}
+          ]
+        },
+        {
+          "title": "데이터 바꾸기",
+          "concepts": ["Q2"],
+          "items": ["1-2-1"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "`INSERT`는 행을 넣고, `UPDATE`는 값을 바꾸고, `DELETE`는 행을 지워요. 뒤에 오는 단어까지 짝지어 외우세요."},
+            {"type": "table", "caption": "기본 모양", "columns": ["명령어", "모양"], "rows": [["INSERT", "INSERT INTO 표 (열) VALUES (값)"], ["UPDATE", "UPDATE 표 SET 열 = 값 WHERE 조건"], ["DELETE", "DELETE FROM 표 WHERE 조건"]]},
+            {"type": "heading", "text": "행 넣기"},
+            {"type": "sql", "code": "INSERT INTO book (id, title, genre)\nVALUES (6, '새벽 편지', '에세이');\n\nSELECT title, genre, price FROM book WHERE id = 6;", "columns": ["title", "genre", "price"], "rows": [["새벽 편지", "에세이", null]]},
+            {"type": "text", "text": "값을 적지 않은 `price`에는 NULL이 들어갔어요. 기본값을 정해 둔 열이라면 기본값이 들어가요."},
+            {"type": "heading", "text": "값 바꾸기"},
+            {"type": "sql", "code": "UPDATE book\nSET price = 10\nWHERE genre = '에세이';\n\nSELECT title, price FROM book WHERE genre = '에세이' ORDER BY id;", "columns": ["title", "price"], "rows": [["느린 산책", 10], ["새벽 편지", 10]]},
+            {"type": "heading", "text": "조회한 결과를 그대로 넣기"},
+            {"type": "sql", "code": "CREATE TABLE novel (id INTEGER, title VARCHAR(50));\n\nINSERT INTO novel (id, title)\nSELECT id, title FROM book WHERE genre = '소설';\n\nSELECT id, title FROM novel ORDER BY id;", "columns": ["id", "title"], "rows": [[1, "별의 문"], [2, "밤의 강"]]},
+            {"type": "text", "text": "다른 표에서 가져올 때는 `VALUES` 자리에 `SELECT`문을 써요. 원래 표의 행은 그대로 남아요."},
+            {"type": "note", "kind": "trap", "title": "WHERE를 빠뜨리면", "text": "`UPDATE`와 `DELETE`에 WHERE가 없으면 **모든 행**이 바뀌거나 지워져요. 표 자체는 남아요."},
+            {"type": "quiz", "concept": "Q2", "question": "소설의 가격을 모두 2천 원씩 올리는 SQL은 무엇일까요?", "choices": ["UPDATE book SET price = price + 2 WHERE genre = '소설'", "UPDATE price SET book = price + 2 WHERE genre = '소설'", "UPDATE book INTO price + 2 WHERE genre = '소설'", "INSERT INTO book SET price + 2 WHERE genre = '소설'"], "answer": 0, "why": ["표 이름은 UPDATE 뒤에, 바꿀 열과 새 값은 SET 뒤에 써요.", "UPDATE 뒤에는 열이 아니라 표 이름을 써야 해요.", "INTO는 INSERT와 함께 써요. UPDATE에는 SET을 써요.", "이미 있는 행의 값을 바꿀 때는 INSERT가 아니라 UPDATE를 써요."]},
+            {"type": "quiz", "concept": "Q2", "question": "처음 book 표에서 아래 SQL을 실행하면 몇 권이 남을까요?", "run": true, "code": "DELETE FROM book\nWHERE price < 15 OR stock = 0;", "verify": "SELECT COUNT(*) FROM book", "expected": 3, "choices": ["2", "3", "4", "5"], "answer": 1, "why": ["'느린 산책'은 가격이 NULL이라 조건이 참이 되지 않고, 재고도 2권이라 지워지지 않아요.", "'별의 문'(12)과 '밤의 강'(재고 0)이 지워지고 3권이 남아요.", "OR로 이었으므로 두 조건 중 하나만 맞아도 지워져요.", "조건에 맞는 책이 2권 있어요."]}
+          ]
+        },
+        {
+          "title": "권한 주고 거두기",
+          "concepts": ["Q3"],
+          "items": ["1-2-2"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**DCL**은 누가 무엇을 할 수 있는지 정해요. 권한을 줄 때는 `GRANT`, 거둘 때는 `REVOKE`를 써요."},
+            {"type": "code", "code": "GRANT SELECT, UPDATE ON book TO mina;\nREVOKE UPDATE ON book FROM mina;"},
+            {"type": "note", "kind": "tip", "title": "전치사까지 외우세요", "text": "주는 것은 GRANT … **TO**, 거두는 것은 REVOKE … **FROM**이에요. 표 이름 앞에는 둘 다 **ON**을 써요."},
+            {"type": "heading", "text": "객체 권한과 시스템 권한"},
+            {"type": "table", "caption": "두 권한의 문법 차이", "columns": ["구분", "객체 권한", "시스템 권한"], "rows": [["무엇에 대한 권한인가", "정해진 표나 뷰", "데이터베이스에서 하는 작업"], ["예", "SELECT, INSERT, UPDATE, DELETE", "CREATE TABLE, CREATE USER"], ["ON 표이름", "필요", "쓰지 않음"], ["다른 사람에게 줄 권한", "WITH GRANT OPTION", "WITH ADMIN OPTION"]]},
+            {"type": "code", "code": "GRANT SELECT ON book TO mina WITH GRANT OPTION;\nGRANT CREATE TABLE TO mina WITH ADMIN OPTION;"},
+            {"type": "heading", "text": "이어서 준 권한 거두기"},
+            {"type": "flow", "rows": [{"label": "권한 전달", "items": ["관리자", "미나", "준호"], "arrow": true}]},
+            {"type": "text", "text": "미나가 `WITH GRANT OPTION`으로 받은 권한을 준호에게도 줬어요. 관리자가 미나의 권한을 거둘 때 뒤에 쓰는 말에 따라 결과가 달라요."},
+            {"type": "list", "items": ["`CASCADE`: 미나와 준호의 권한을 **함께** 거둬요.", "`RESTRICT`: 미나가 다른 사람에게 준 권한이 있으면 거두지 **않고 취소**해요.", "`REVOKE GRANT OPTION FOR …`: 다른 사람에게 줄 권한만 거둬요."]},
+            {"type": "heading", "text": "DCL이 하는 일"},
+            {"type": "text", "text": "시험에서는 DCL의 역할을 **보안, 무결성 유지, 병행수행 제어, 회복**으로 설명해요. 데이터의 구조를 정의하는 일은 DDL의 역할이라 들어가지 않아요."},
+            {"type": "table", "caption": "DCL로 묶어 묻는 명령어", "columns": ["명령어", "하는 일"], "rows": [["GRANT", "권한을 줌"], ["REVOKE", "권한을 거둠"], ["COMMIT", "변경을 확정함"], ["ROLLBACK", "변경을 취소하고 되돌림"]]},
+            {"type": "quiz", "concept": "Q3", "question": "인턴 소라에게 줬던 책 표의 삭제 권한만 거두려고 해요. 올바른 SQL은?", "choices": ["REVOKE book ON DELETE FROM sora", "GRANT DELETE ON book FROM sora", "REVOKE DELETE ON book TO sora", "REVOKE DELETE ON book FROM sora"], "answer": 3, "why": ["REVOKE 바로 뒤에는 권한, ON 뒤에는 표 이름을 써요.", "GRANT는 권한을 주는 명령어예요.", "거둘 때는 TO가 아니라 FROM을 써요.", "REVOKE 권한 ON 표 FROM 사용자 순서가 맞아요."]},
+            {"type": "quiz", "concept": "Q3", "question": "하윤에게 새 표를 만들 수 있는 권한을 주려고 해요. 알맞은 설명은?", "choices": ["객체 권한이므로 ON 뒤에 표 이름을 쓴다", "시스템 권한이므로 ON 없이 GRANT CREATE TABLE TO로 쓴다", "표를 만드는 일이므로 GRANT를 쓸 수 없다", "REVOKE CREATE TABLE TO로 쓴다"], "answer": 1, "why": ["아직 없는 표를 만드는 권한이라 가리킬 표가 없어요.", "표를 만드는 일은 특정 표가 아니라 데이터베이스에서 하는 작업에 대한 권한이에요.", "만드는 명령어는 CREATE지만, 만들 권한을 주는 명령어는 GRANT예요.", "REVOKE는 권한을 거두는 명령어예요."]}
+          ]
+        },
+        {
+          "title": "프로시저와 절차형 SQL",
+          "concepts": ["N3"],
+          "items": ["1-1-4"],
+          "level": "hard",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "보통 SQL은 원하는 결과만 적어요. **절차형 SQL**은 여기에 변수, 조건, 반복을 더해 프로그램처럼 순서대로 실행해요. 데이터베이스 안에 저장해 두고 이름으로 불러 써요."},
+            {"type": "table", "caption": "절차형 SQL의 종류", "columns": ["종류", "언제 실행되나요?", "값을 돌려주나요?"], "rows": [["프로시저", "사용자가 이름으로 부를 때", "필요하면 OUT 매개변수로"], ["사용자 정의 함수", "SQL 안에서 쓸 때", "반드시 RETURN으로 하나"], ["트리거", "데이터가 바뀌는 등 사건이 생길 때", "돌려주지 않음"], ["이벤트", "정한 시간이 됐을 때", "돌려주지 않음"]]},
+            {"type": "heading", "text": "블록의 구조"},
+            {"type": "flow", "rows": [{"label": "순서", "items": ["선언부 DECLARE", "실행부 BEGIN", "예외부 EXCEPTION", "END"], "arrow": true}]},
+            {"type": "text", "text": "선언부에서는 변수를 만들고, 실행부에는 할 일을 적고, 예외부에는 오류가 났을 때 할 일을 적어요."},
+            {"type": "heading", "text": "책을 파는 프로시저"},
+            {"type": "text", "text": "아래는 Oracle의 PL/SQL 문법이에요. 프로시저에서는 `DECLARE` 대신 `IS`나 `AS` 뒤에 변수를 선언해요. 제품마다 문법이 조금씩 달라요."},
+            {"type": "code", "code": "CREATE OR REPLACE PROCEDURE sell_book (\n  p_id     IN  NUMBER,\n  p_qty    IN  NUMBER,\n  p_result OUT VARCHAR2\n) IS\n  v_stock NUMBER;\nBEGIN\n  SELECT stock INTO v_stock\n  FROM book WHERE id = p_id;\n\n  IF v_stock >= p_qty THEN\n    UPDATE book SET stock = stock - p_qty\n    WHERE id = p_id;\n    p_result := '판매 완료';\n  ELSE\n    p_result := '재고 부족';\n  END IF;\nEND;"},
+            {"type": "table", "caption": "읽는 방법", "columns": ["문법", "뜻"], "rows": [["IN / OUT / INOUT", "받는 값 / 돌려주는 값 / 둘 다"], ["SELECT … INTO 변수", "조회한 값을 변수에 저장"], [":=", "오른쪽 값을 왼쪽 변수에 넣기"], ["IF … THEN … ELSE … END IF", "조건에 따라 다르게 실행"], ["LOOP, WHILE, FOR … END LOOP", "반복 실행"], ["CREATE OR REPLACE", "이미 있으면 새 내용으로 바꾸기"]]},
+            {"type": "text", "text": "만든 프로시저는 `CALL`이나 `EXECUTE`(`EXEC`)로 실행하고, `DROP PROCEDURE`로 없애요."},
+            {"type": "heading", "text": "여러 행을 한 행씩: 커서"},
+            {"type": "text", "text": "`SELECT … INTO`는 한 행만 담을 수 있어요. 여러 행을 한 행씩 처리할 때는 결과의 현재 위치를 가리키는 **커서**를 써요."},
+            {"type": "flow", "rows": [{"label": "커서 사용", "items": ["DECLARE 선언", "OPEN 열기", "FETCH 한 행 읽기", "CLOSE 닫기"], "arrow": true}]},
+            {"type": "quiz", "concept": "N3", "question": "처음 book 표에서 sell_book을 책 번호 3, 수량 4로 실행했어요. 결과는?", "choices": ["재고가 -1이 되고 '판매 완료'", "재고가 3 그대로이고 '재고 부족'", "재고가 0이 되고 '판매 완료'", "재고가 4가 되고 '재고 부족'"], "answer": 1, "why": ["재고 3이 4보다 작아서 UPDATE가 실행되지 않아요.", "3번 책의 재고는 3이에요. 3 >= 4가 거짓이라 ELSE로 가고 재고는 바뀌지 않아요.", "가진 만큼만 파는 코드는 없어요.", "수량은 재고에 저장되는 값이 아니에요."]},
+            {"type": "quiz", "concept": "N3", "question": "아래 코드를 실행한 뒤 total의 값은?", "code": "total := 0;\nFOR i IN 1..4 LOOP\n  IF MOD(i, 2) = 0 THEN\n    total := total + i;\n  END IF;\nEND LOOP;", "choices": ["4", "10", "6", "2"], "answer": 2, "why": ["4뿐 아니라 2도 짝수예요.", "1부터 4까지 모두 더한 값이에요. 홀수는 조건에서 빠져요.", "MOD는 나머지예요. 짝수인 2와 4만 더해요.", "반복은 2에서 멈추지 않고 4까지 이어져요."]}
+          ]
+        },
+        {
+          "title": "사용자 정의 함수",
+          "concepts": ["N2"],
+          "items": ["1-1-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**사용자 정의 함수**는 `SUM`처럼 SQL 안에서 바로 쓰는 함수를 직접 만든 것이에요. 자주 쓰는 계산에 이름을 붙여 다시 써요."},
+            {"type": "code", "code": "CREATE OR REPLACE FUNCTION sale_price (\n  p_price IN NUMBER\n) RETURN NUMBER IS\nBEGIN\n  RETURN p_price - 2;\nEND;"},
+            {"type": "text", "text": "가격에서 2천 원을 뺀 값을 돌려주는 함수예요. 머리 부분의 `RETURN NUMBER`는 돌려줄 값의 **타입**이고, 실행부의 `RETURN`은 실제로 **값**을 돌려줘요."},
+            {"type": "sql", "code": "SELECT title, sale_price(price) AS sale\nFROM book\nWHERE genre = '소설'\nORDER BY id;", "verify": "SELECT title, price - 2 AS sale FROM book WHERE genre = '소설' ORDER BY id", "columns": ["title", "sale"], "rows": [["별의 문", 10], ["밤의 강", 13]]},
+            {"type": "table", "caption": "프로시저와 함수 비교", "columns": ["구분", "프로시저", "사용자 정의 함수"], "rows": [["목적", "여러 작업을 순서대로 처리", "계산해서 값 하나를 돌려줌"], ["RETURN으로 값 돌려주기", "하지 않음. OUT을 씀", "반드시 함"], ["부르는 방법", "CALL, EXECUTE", "SELECT, WHERE 등 SQL 안에서"]]},
+            {"type": "quiz", "concept": "N2", "question": "생년월일을 넣으면 나이를 계산해 주고, SELECT 목록과 WHERE에서 모두 쓰고 싶어요. 무엇을 만들어야 할까요?", "choices": ["사용자 정의 함수", "프로시저", "트리거", "이벤트"], "answer": 0, "why": ["값 하나를 돌려주고 SQL 안에서 바로 쓸 수 있어요.", "프로시저는 CALL로 따로 실행해서 WHERE 조건에 바로 쓰기 어려워요.", "트리거는 데이터가 바뀔 때 자동으로 실행돼요. 직접 부를 수 없어요.", "이벤트는 정한 시간에 실행돼요."]}
+          ]
+        },
+        {
+          "title": "트리거",
+          "concepts": ["A1"],
+          "items": ["1-1-1"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**트리거**(방아쇠)는 `INSERT`, `UPDATE`, `DELETE`가 일어날 때 **자동으로** 실행되는 절차형 SQL이에요. 변경 기록 남기기, 무결성 유지, 로그 출력에 써요."},
+            {"type": "heading", "text": "재고가 바뀌면 기록 남기기"},
+            {"type": "code", "exec": true, "code": "CREATE TABLE stock_log (\n  book_id INTEGER, old_stock INTEGER, new_stock INTEGER\n);\n\nCREATE TRIGGER write_stock_log\nAFTER UPDATE OF stock ON book\nFOR EACH ROW\nBEGIN\n  INSERT INTO stock_log\n  VALUES (OLD.id, OLD.stock, NEW.stock);\nEND;"},
+            {"type": "table", "caption": "읽는 방법", "columns": ["문법", "뜻"], "rows": [["BEFORE / AFTER", "사건이 일어나기 전 / 일어난 뒤에 실행"], ["INSERT, UPDATE, DELETE", "트리거를 부르는 사건"], ["FOR EACH ROW", "바뀐 행마다 한 번씩 실행"], ["OLD / NEW", "바뀌기 전 값 / 바뀐 뒤 값. Oracle에서는 앞에 콜론(:)을 붙임"]]},
+            {"type": "text", "text": "이제 재고만 바꿔도 기록이 저절로 남아요. `stock_log`에 직접 넣는 코드는 없어요."},
+            {"type": "sql", "code": "UPDATE book SET stock = stock - 2 WHERE id = 1;\n\nSELECT * FROM stock_log;", "columns": ["book_id", "old_stock", "new_stock"], "rows": [[1, 5, 3]]},
+            {"type": "note", "kind": "trap", "title": "트리거에 없는 것", "text": "부르는 사람이 없으므로 매개변수를 받지 않고, **값을 돌려주는 RETURN이 필요하지 않아요.** 보통 트리거 안에서는 `COMMIT`과 `ROLLBACK`도 쓸 수 없어요."},
+            {"type": "text", "text": "편리하지만 모르는 사이에 실행돼서 오류를 찾기 어렵고, 너무 많으면 데이터를 바꿀 때마다 느려져요."},
+            {"type": "quiz", "concept": "A1", "question": "위 트리거가 있을 때 과학 책 2권의 재고를 UPDATE 한 번으로 모두 바꾸면 stock_log에는 몇 행이 더해질까요?", "choices": ["0행", "1행", "5행", "2행"], "answer": 3, "why": ["UPDATE OF stock에 맞는 변경이라 트리거가 실행돼요.", "FOR EACH ROW가 없을 때 문장마다 한 번 실행되는 경우예요.", "조건에 맞지 않아 바뀌지 않은 책은 기록하지 않아요.", "FOR EACH ROW라서 바뀐 행 2개에 대해 한 번씩 실행돼요."]}
+          ]
+        },
+        {
+          "title": "이벤트",
+          "concepts": ["N1"],
+          "items": ["1-1-2"],
+          "level": "easy",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**이벤트**는 정한 **시간**이 되면 자동으로 실행되는 작업이에요. 매일 새벽에 오래된 기록을 지우거나 매달 통계를 만드는 일에 알맞아요."},
+            {"type": "code", "code": "CREATE EVENT clean_stock_log\nON SCHEDULE EVERY 1 DAY\nSTARTS '2027-01-01 03:00:00'\nDO\n  DELETE FROM stock_log\n  WHERE created_at < NOW() - INTERVAL 30 DAY;"},
+            {"type": "text", "text": "MySQL 문법이에요. `EVERY`는 반복, `AT`은 한 번만 실행할 때 써요. 이벤트가 동작하려면 이벤트 스케줄러가 켜져 있어야 해요. Oracle은 `DBMS_SCHEDULER`로 비슷한 일을 해요."},
+            {"type": "table", "caption": "트리거와 이벤트", "columns": ["구분", "무엇이 실행시키나요?", "예"], "rows": [["트리거", "데이터 변경", "주문이 들어오면 재고 줄이기"], ["이벤트", "시간", "매일 새벽 3시에 오래된 기록 지우기"]]},
+            {"type": "quiz", "concept": "N1", "question": "매달 1일 0시에 지난달 매출을 자동으로 정리하려고 해요. 알맞은 것은?", "choices": ["트리거", "사용자 정의 함수", "이벤트", "뷰"], "answer": 2, "why": ["트리거는 시간이 아니라 데이터가 바뀔 때 실행돼요.", "함수는 SQL 안에서 직접 불러야 실행돼요.", "정한 시간에 반복해서 실행하는 일에는 이벤트를 써요.", "뷰는 조회 정의를 저장한 가상 테이블이라 스스로 실행되지 않아요."]}
+          ]
+        },
+        {
+          "title": "SQL 오류 처리",
+          "concepts": ["N5"],
+          "items": ["1-2-5"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "절차형 SQL에서 오류를 처리하지 않으면 작업이 그 자리에서 멈춰요. 어떤 오류가 났을 때 무엇을 할지 미리 정해 두는 것이 **오류 처리**예요."},
+            {"type": "heading", "text": "결과를 알려 주는 코드"},
+            {"type": "list", "items": ["`SQLCODE`: 실행 결과를 나타내는 숫자예요. 보통 0이면 성공, 음수이면 오류예요.", "`SQLSTATE`: 다섯 글자로 된 표준 코드예요. 앞 두 글자가 종류를 나타내요."]},
+            {"type": "table", "caption": "SQLSTATE의 앞 두 글자", "columns": ["앞 두 글자", "뜻"], "rows": [["00", "성공"], ["01", "경고"], ["02", "찾은 데이터가 없음"], ["23", "기본키 중복 같은 무결성 제약조건 위반"]]},
+            {"type": "heading", "text": "MySQL: 핸들러"},
+            {"type": "code", "code": "DECLARE EXIT HANDLER FOR SQLEXCEPTION\nBEGIN\n  ROLLBACK;\n  SET p_result = '처리 실패';\nEND;"},
+            {"type": "table", "caption": "핸들러에 쓰는 말", "columns": ["구분", "종류"], "rows": [["오류 뒤의 행동", "CONTINUE: 다음 문장부터 계속 / EXIT: 블록을 끝냄"], ["처리할 상황", "SQLEXCEPTION: 오류 / SQLWARNING: 경고 / NOT FOUND: 데이터 없음"]]},
+            {"type": "heading", "text": "Oracle: 예외부"},
+            {"type": "code", "code": "EXCEPTION\n  WHEN NO_DATA_FOUND THEN\n    p_result := '없는 책';\n  WHEN OTHERS THEN\n    ROLLBACK;\n    p_result := '처리 실패';"},
+            {"type": "list", "items": ["`NO_DATA_FOUND`: `SELECT INTO`의 결과가 없음", "`TOO_MANY_ROWS`: `SELECT INTO`의 결과가 두 행 이상", "`DUP_VAL_ON_INDEX`: 중복되면 안 되는 값이 중복됨", "`ZERO_DIVIDE`: 0으로 나눔", "`OTHERS`: 나머지 모든 예외. 맨 마지막에 써야 해요."]},
+            {"type": "quiz", "concept": "N5", "question": "100건을 반복해서 넣는 중에 한 건이 중복 오류가 나도 나머지를 계속 넣고 싶어요. 알맞은 핸들러는?", "choices": ["EXIT HANDLER", "CONTINUE HANDLER", "NOT FOUND만 처리하는 EXIT HANDLER", "핸들러를 쓰지 않음"], "answer": 1, "why": ["EXIT는 블록을 끝내서 남은 건을 넣지 못해요.", "CONTINUE는 오류를 처리한 뒤 다음 문장부터 계속해요.", "중복 오류는 NOT FOUND가 아니고, EXIT라서 계속할 수도 없어요.", "처리하지 않으면 첫 오류에서 멈춰요."]},
+            {"type": "quiz", "concept": "N5", "question": "앞에서 만든 sell_book을 없는 책 번호로 실행했어요. SELECT INTO에서 생기는 Oracle 예외는?", "choices": ["ZERO_DIVIDE", "TOO_MANY_ROWS", "DUP_VAL_ON_INDEX", "NO_DATA_FOUND"], "answer": 3, "why": ["나눗셈을 하지 않았어요.", "결과가 두 행 이상일 때 생겨요.", "새 값을 넣다가 중복됐을 때 생겨요.", "조건에 맞는 책이 없어서 변수에 담을 값이 없어요."]}
+          ]
+        },
+        {
+          "title": "떠올려 보기",
+          "concepts": [],
+          "items": [],
+          "level": "easy",
+          "frequency": "",
+          "blocks": [
+            {"type": "text", "text": "자료를 보지 말고 먼저 소리 내어 답해 보세요. 막힌 내용은 그 단계로 돌아가 다시 보세요."},
+            {"type": "recall", "question": "DISTINCT는 어디에 쓰고 무슨 일을 하나요?", "answer": "`SELECT` 바로 뒤에 쓰고, 결과에서 중복된 행을 하나로 줄여요."},
+            {"type": "recall", "question": "NULL인 행과 NULL이 아닌 행은 어떻게 찾나요?", "answer": "`IS NULL`과 `IS NOT NULL`을 써요. `=`나 `<>`로는 찾을 수 없어요."},
+            {"type": "recall", "question": "WHERE와 HAVING의 차이는?", "answer": "`WHERE`는 묶기 전의 행을, `HAVING`은 묶은 뒤의 그룹을 걸러요."},
+            {"type": "recall", "question": "공동 2위가 두 명이면 RANK와 DENSE_RANK의 다음 순위는?", "answer": "`RANK`는 4위, `DENSE_RANK`는 3위예요."},
+            {"type": "recall", "question": "INSERT, UPDATE, DELETE 뒤에 오는 단어를 짝지어 보세요.", "answer": "`INSERT INTO … VALUES`, `UPDATE … SET`, `DELETE FROM`이에요."},
+            {"type": "recall", "question": "GRANT와 REVOKE의 문장 모양은?", "answer": "`GRANT 권한 ON 표 TO 사용자`, `REVOKE 권한 ON 표 FROM 사용자`예요."},
+            {"type": "recall", "question": "프로시저와 사용자 정의 함수의 가장 큰 차이는?", "answer": "함수는 RETURN으로 값을 반드시 하나 돌려주고 SQL 안에서 바로 쓸 수 있어요."},
+            {"type": "recall", "question": "트리거와 이벤트는 각각 무엇이 실행시키나요?", "answer": "트리거는 데이터 변경, 이벤트는 정한 시간이 실행시켜요."},
+            {"type": "recall", "question": "CONTINUE HANDLER와 EXIT HANDLER의 차이는?", "answer": "CONTINUE는 오류를 처리하고 계속 진행하고, EXIT는 그 블록을 끝내요."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SQL 활용",
+      "steps": [
+        {
+          "title": "표의 구조",
+          "concepts": ["L1"],
+          "items": ["2-1-2"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "관계형 데이터베이스는 데이터를 표로 저장해요. 시험에서는 표를 **릴레이션**이라고 부르고, 행과 열에도 다른 이름을 써요. 용어만 정확히 짝지어도 풀리는 문제가 자주 나와요."},
+            {"type": "heading", "text": "이 단원에서 계속 쓸 표"},
+            {"type": "table", "name": "emp", "caption": "emp (직원)", "columns": ["id", "name", "dept_id", "salary"], "rows": [[1, "하린", 10, 500], [2, "도윤", 20, 400], [3, "서준", null, 300], [4, "지우", 10, 400]]},
+            {"type": "table", "name": "dept", "caption": "dept (부서)", "columns": ["id", "name"], "rows": [[10, "개발"], [20, "기획"], [30, "보안"]]},
+            {"type": "text", "text": "서준은 부서가 없고, 보안 부서에는 직원이 없어요. 뒤에서 조인을 배울 때 중요한 차이가 돼요."},
+            {"type": "heading", "text": "용어 짝짓기"},
+            {"type": "table", "caption": "dept 표로 보는 용어", "columns": ["시험 용어", "쉬운 말", "dept에서는"], "rows": [["튜플 (Tuple)", "행", "(10, 개발)"], ["속성 (Attribute)", "열", "id, name"], ["도메인 (Domain)", "한 속성에 들어갈 수 있는 값의 집합", "id라면 정수"], ["차수 (Degree)", "속성의 수", "2"], ["카디널리티 (Cardinality)", "튜플의 수", "3"]]},
+            {"type": "note", "kind": "tip", "title": "헷갈리지 않는 방법", "text": "행을 추가하거나 지우면 카디널리티가 바뀌고, 열을 추가하거나 지우면 차수가 바뀌어요."},
+            {"type": "heading", "text": "릴레이션의 특징"},
+            {"type": "list", "items": ["똑같은 튜플이 두 개 있을 수 없다.", "튜플 사이에는 순서가 없다.", "속성 사이에도 순서가 없고, 속성 이름은 서로 달라야 한다.", "속성값은 더 나눌 수 없는 **원자값**이다."]},
+            {"type": "quiz", "concept": "L1", "question": "dept 표에 (40, 인사) 한 행을 추가했어요. 차수와 카디널리티는 어떻게 될까요?", "choices": ["차수 2, 카디널리티 4", "차수 3, 카디널리티 3", "차수 4, 카디널리티 2", "차수 3, 카디널리티 4"], "answer": 0, "why": ["열은 그대로 2개이고 행만 3개에서 4개로 늘었어요.", "행을 추가하면 차수가 아니라 카디널리티가 늘어요.", "차수와 카디널리티를 서로 바꾼 답이에요.", "카디널리티는 맞지만 열은 추가하지 않았어요."]}
+          ]
+        },
+        {
+          "title": "명령어 구분",
+          "concepts": ["Q4"],
+          "items": ["2-1-1"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "SQL 명령어는 **무엇을 다루는지**로 나눠요. 구조를 다루면 DDL, 데이터를 다루면 DML, 권한을 다루면 DCL이에요."},
+            {"type": "table", "caption": "명령어 분류", "columns": ["분류", "다루는 것", "명령어"], "rows": [["DDL (데이터 정의어)", "표, 뷰, 인덱스 같은 구조", "CREATE, ALTER, DROP, TRUNCATE"], ["DML (데이터 조작어)", "표 안의 데이터", "SELECT, INSERT, UPDATE, DELETE"], ["DCL (데이터 제어어)", "권한과 보안", "GRANT, REVOKE"]]},
+            {"type": "heading", "text": "이름이 비슷한 명령어"},
+            {"type": "list", "items": ["`ALTER`는 표의 **구조**를 바꾸고, `UPDATE`는 표 안의 **값**을 바꿔요.", "`DROP`은 **표 자체**를 없애고, `DELETE`는 표 안의 **행**을 지워요.", "`CREATE`는 **표**를 만들고, `INSERT`는 **행**을 넣어요."]},
+            {"type": "note", "kind": "trap", "title": "COMMIT과 ROLLBACK은 어디에 넣을까요?", "text": "트랜잭션을 제어하는 명령어라 TCL로 따로 나누기도 하고, DCL에 넣기도 해요. 기출에서는 DCL로 묶은 문제가 있었어요. 보기에 TCL이 없으면 DCL로 생각하세요."},
+            {"type": "quiz", "concept": "Q4", "question": "직원 표에 전화번호 열을 새로 만들고, 하린의 전화번호를 채우려고 해요. 필요한 명령어를 순서대로 고르면?", "choices": ["UPDATE → ALTER", "ALTER → UPDATE", "INSERT → UPDATE", "CREATE → ALTER"], "answer": 1, "why": ["순서가 반대예요. 열이 있어야 값을 채울 수 있어요.", "열을 만드는 것은 구조 변경이라 ALTER, 이미 있는 행의 값을 채우는 것은 UPDATE예요.", "INSERT는 새 행을 넣는 명령어라 열을 만들 수 없어요.", "CREATE는 새 표를 만들 때 써요. 이미 있는 표에 열을 더할 때는 ALTER를 써요."]},
+            {"type": "quiz", "concept": "Q4", "question": "다음 중 모두 DML인 것은 무엇일까요?", "choices": ["SELECT, DELETE, DROP", "INSERT, UPDATE, GRANT", "INSERT, ALTER, SELECT", "SELECT, INSERT, DELETE"], "answer": 3, "why": ["DROP은 구조를 없애는 DDL이에요.", "GRANT는 권한을 주는 DCL이에요.", "ALTER는 구조를 바꾸는 DDL이에요.", "모두 표 안의 데이터를 다루는 명령어예요. SELECT도 DML에 들어가요."]}
+          ]
+        },
+        {
+          "title": "표 만들고 바꾸기",
+          "concepts": ["Q1"],
+          "items": ["2-1-1", "2-1-4"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "`CREATE TABLE`은 열의 이름과 데이터 타입을 정하면서, 잘못된 값이 들어오지 못하게 막는 **제약조건**도 함께 정해요."},
+            {"type": "code", "exec": true, "code": "CREATE TABLE project (\n  id      INTEGER PRIMARY KEY,\n  title   VARCHAR(50) NOT NULL,\n  budget  INTEGER CHECK (budget >= 0),\n  dept_id INTEGER,\n  FOREIGN KEY (dept_id) REFERENCES dept(id)\n    ON DELETE SET NULL\n);"},
+            {"type": "table", "caption": "자주 나오는 제약조건", "columns": ["제약조건", "뜻"], "rows": [["PRIMARY KEY", "행을 구별하는 기본키. 중복과 NULL을 허용하지 않음"], ["NOT NULL", "반드시 값을 넣어야 함"], ["UNIQUE", "중복된 값을 허용하지 않음"], ["CHECK", "조건에 맞는 값만 허용함"], ["DEFAULT", "값을 넣지 않으면 쓸 기본값을 정함"], ["FOREIGN KEY", "다른 표의 키를 참조하는 외래키"]]},
+            {"type": "heading", "text": "참조하던 행이 지워지면?"},
+            {"type": "text", "text": "`project`가 참조하는 부서를 `dept`에서 지울 때 어떻게 할지는 `ON DELETE` 뒤에 정해요. 값을 바꿀 때는 `ON UPDATE`를 써요."},
+            {"type": "table", "caption": "ON DELETE 옵션", "columns": ["옵션", "부서를 지웠을 때 project의 행"], "rows": [["CASCADE", "함께 지워짐"], ["SET NULL", "dept_id가 NULL로 바뀜"], ["SET DEFAULT", "dept_id가 기본값으로 바뀜"], ["NO ACTION", "변화 없음. 참조가 깨지므로 부서 삭제가 거부됨"]]},
+            {"type": "heading", "text": "구조 바꾸기: ALTER"},
+            {"type": "code", "exec": true, "code": "ALTER TABLE project ADD due_date DATE;"},
+            {"type": "text", "text": "열을 추가할 때는 `ADD`, 없앨 때는 `DROP COLUMN`, 기본값을 바꿀 때는 `ALTER 열이름 SET DEFAULT 값`을 써요. 열의 타입을 바꾸는 문법은 제품마다 달라요."},
+            {"type": "heading", "text": "없애기: DROP"},
+            {"type": "code", "code": "DROP TABLE project RESTRICT;\nDROP TABLE project CASCADE;"},
+            {"type": "list", "items": ["`RESTRICT`: 이 표를 다른 곳에서 참조하고 있으면 삭제를 **취소**해요.", "`CASCADE`: 이 표에 기대는 뷰나 참조 관계까지 **함께 제거**해요."]},
+            {"type": "table", "caption": "지우는 명령어 비교", "columns": ["명령어", "지우는 것", "표 구조", "분류"], "rows": [["DELETE", "조건에 맞는 행. 조건이 없으면 모든 행", "남음", "DML"], ["TRUNCATE", "모든 행", "남음", "DDL"], ["DROP", "표 전체", "사라짐", "DDL"]]},
+            {"type": "note", "kind": "trap", "title": "자주 나오는 틀린 설명", "text": "WHERE가 없는 `DELETE`는 `DROP TABLE`과 같지 않아요. 행이 모두 없어져도 빈 표는 남아요."},
+            {"type": "quiz", "concept": "Q1", "question": "부서를 지울 때, 그 부서를 참조하는 프로젝트는 남기고 부서 번호만 비우고 싶어요. 알맞은 옵션은?", "choices": ["ON DELETE CASCADE", "ON DELETE NO ACTION", "ON DELETE SET NULL", "ON UPDATE CASCADE"], "answer": 2, "why": ["CASCADE는 프로젝트 행까지 함께 지워요.", "NO ACTION이면 참조하는 프로젝트가 있어서 부서를 지울 수 없어요.", "프로젝트 행은 남고 dept_id만 NULL이 돼요.", "ON UPDATE는 지울 때가 아니라 부서 번호를 바꿀 때 적용돼요."]},
+            {"type": "quiz", "concept": "Q1", "question": "DELETE FROM project; 를 실행한 뒤 바로 INSERT로 새 행을 넣으면 어떻게 될까요?", "choices": ["표가 없어서 오류가 난다", "표는 남아 있어서 넣을 수 있다", "제약조건이 모두 사라진 채 들어간다", "표를 다시 만들어야 넣을 수 있다"], "answer": 1, "why": ["표가 없어지는 명령어는 DROP이에요.", "DELETE는 행만 지우므로 표 구조와 제약조건이 그대로 남아요.", "DELETE는 제약조건을 건드리지 않아요.", "CREATE TABLE이 다시 필요한 것은 DROP을 했을 때예요."]}
+          ]
+        },
+        {
+          "title": "뷰",
+          "concepts": ["P4"],
+          "items": ["2-2-1"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**뷰**는 하나 이상의 표에서 필요한 부분만 골라 만든 **가상 테이블**이에요. 데이터를 따로 저장하지 않고 `SELECT`문의 정의만 저장해요."},
+            {"type": "code", "exec": true, "code": "CREATE VIEW dev_emp AS\nSELECT id, name, salary\nFROM emp\nWHERE dept_id = 10;"},
+            {"type": "text", "text": "만든 뒤에는 표처럼 조회할 수 있어요. 아래 결과의 실제 데이터는 뷰가 아니라 `emp`에서 와요."},
+            {"type": "sql", "code": "SELECT name, salary\nFROM dev_emp\nORDER BY id;", "columns": ["name", "salary"], "rows": [["하린", 500], ["지우", 400]]},
+            {"type": "heading", "text": "왜 쓸까요?"},
+            {"type": "list", "items": ["**보안:** 보여 줄 열과 행만 공개할 수 있어요.", "**편리함:** 복잡한 조회를 이름 하나로 다시 쓸 수 있어요.", "**논리적 독립성:** 원래 표의 구조가 바뀌어도 뷰를 쓰는 프로그램이 받는 영향을 줄일 수 있어요."]},
+            {"type": "heading", "text": "꼭 기억할 제한"},
+            {"type": "table", "caption": "시험에서 묻는 뷰의 특징", "columns": ["상황", "정답으로 보는 내용"], "rows": [["저장", "물리적으로 존재하지 않고 정의만 저장됨"], ["인덱스", "독립적인 인덱스를 가질 수 없음"], ["정의 변경", "ALTER로 바꾸지 않고 DROP한 뒤 다시 CREATE"], ["삽입·갱신·삭제", "제약이 따름"], ["뷰 위의 뷰", "만들 수 있음"], ["원래 표 삭제", "그 표로 만든 뷰도 함께 삭제됨"]]},
+            {"type": "text", "text": "그룹 함수, `GROUP BY`, `DISTINCT`를 쓴 뷰는 결과 한 행이 원래 표의 어느 행인지 정할 수 없어서 데이터를 바꿀 수 없어요."},
+            {"type": "note", "kind": "trap", "title": "실제 제품은 조금 달라요", "text": "일부 제품은 뷰를 바꾸는 명령어나 결과를 저장하고 인덱스도 만드는 특별한 뷰를 제공해요. 필기시험에서는 위 표의 일반적인 뷰를 기준으로 푸세요."},
+            {"type": "heading", "text": "뷰를 지울 때"},
+            {"type": "text", "text": "`DROP VIEW A CASCADE`는 A를 이용해 만든 다른 뷰까지 함께 지워요. `RESTRICT`는 A를 쓰는 곳이 있으면 삭제를 취소해요."},
+            {"type": "quiz", "concept": "P4", "question": "인사 담당자가 아닌 직원에게 급여를 뺀 직원 목록만 보여 주려고 뷰를 만들었어요. 이 뷰에 대한 설명으로 옳은 것은?", "choices": ["직원 데이터가 뷰에 한 벌 더 저장된다", "직원 표에 새 직원이 들어와도 뷰를 다시 만들어야 보인다", "급여가 있는 원래 표를 직접 공개하지 않아도 된다", "뷰를 지우면 직원 표의 데이터도 지워진다"], "answer": 2, "why": ["뷰는 데이터를 저장하지 않고 정의만 저장해요.", "조회할 때마다 원래 표에서 가져오므로 새 직원도 바로 보여요.", "뷰를 조회할 권한만 주면 급여 열을 숨길 수 있어요.", "뷰는 정의일 뿐이라 지워도 원래 표는 그대로예요."]},
+            {"type": "quiz", "concept": "P4", "question": "부서별 평균 급여를 보여 주는 뷰에서 개발 부서의 평균을 600으로 UPDATE할 수 없는 이유는?", "choices": ["평균은 여러 행을 계산한 값이라 어느 행을 바꿀지 정할 수 없어서", "뷰의 이름이 표의 이름과 달라서", "UPDATE가 DDL이라서", "뷰에는 WHERE를 쓸 수 없어서"], "answer": 0, "why": ["하린과 지우의 급여를 각각 얼마로 바꿔야 하는지 알 수 없어요.", "이름은 관계가 없어요.", "UPDATE는 DML이에요.", "뷰를 조회할 때도 WHERE를 쓸 수 있어요."]}
+          ]
+        },
+        {
+          "title": "인덱스",
+          "concepts": ["P3"],
+          "items": ["2-2-2"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**인덱스**는 책 뒤의 찾아보기처럼 원하는 행의 위치를 빨리 찾게 해 주는 자료구조예요. 표와 별도의 저장 공간을 써요."},
+            {"type": "code", "exec": true, "code": "CREATE INDEX idx_emp_salary ON emp (salary);"},
+            {"type": "text", "text": "사용자는 `CREATE INDEX`로 만들고 `DROP INDEX`로 없앨 수 있어요. 기본키에는 DBMS가 인덱스를 자동으로 만드는 경우가 많아요."},
+            {"type": "heading", "text": "B-트리 인덱스의 구조"},
+            {"type": "flow", "rows": [{"label": "루트 블록", "items": ["400 기준으로 나눔"]}, {"label": "브랜치 블록", "items": ["400 미만", "400 이상"]}, {"label": "리프 블록", "items": ["300", "400", "400", "500"], "arrow": true}]},
+            {"type": "list", "items": ["**루트와 브랜치 블록**은 어느 쪽으로 내려갈지 알려 줘요.", "**리프 블록**에는 값과 실제 행의 위치가 순서대로 들어 있어요.", "그래서 한 값을 찾을 때뿐 아니라 `BETWEEN` 같은 **범위 검색**에도 좋아요. 시작 위치를 찾은 뒤 옆으로 읽으면 돼요."]},
+            {"type": "sql", "code": "SELECT name, salary\nFROM emp\nWHERE salary BETWEEN 400 AND 500\nORDER BY id;", "columns": ["name", "salary"], "rows": [["하린", 500], ["도윤", 400], ["지우", 400]]},
+            {"type": "text", "text": "인덱스가 있어도 SQL의 결과는 같아요. 달라지는 것은 찾는 속도예요. 그리고 `BETWEEN`은 양쪽 끝값을 모두 포함해요."},
+            {"type": "table", "caption": "인덱스의 종류", "columns": ["종류", "특징"], "rows": [["B-트리", "가장 널리 쓰임. 같은 값과 범위 검색에 모두 좋음"], ["비트맵", "성별처럼 값의 종류가 적은 열에 알맞음"], ["해시", "같은 값을 찾을 때 빠르지만 범위 검색에는 맞지 않음"], ["함수 기반", "열의 값 대신 함수나 계산 결과로 만듦"]]},
+            {"type": "heading", "text": "많이 만들수록 좋을까요?"},
+            {"type": "text", "text": "아니에요. 행을 추가하거나 지우고 값을 바꿀 때 인덱스도 함께 고쳐야 해서 **변경 작업은 느려져요.** 저장 공간도 더 필요해요."},
+            {"type": "list", "items": ["**알맞은 열:** 조건이나 조인에 자주 쓰고, 값이 다양해 결과가 적게 나오는 열", "**맞지 않는 열:** 값이 자주 바뀌거나, 조건에 거의 쓰지 않는 열"]},
+            {"type": "quiz", "concept": "P3", "question": "주문 표에 인덱스를 여러 개 추가했더니 주문 조회는 빨라졌지만 주문 등록이 느려졌어요. 이유로 알맞은 것은?", "choices": ["인덱스가 있으면 INSERT를 쓸 수 없어서", "등록할 때마다 인덱스도 함께 고쳐야 해서", "인덱스가 표의 데이터를 지워서", "인덱스는 주문이 끝난 뒤 자동으로 사라져서"], "answer": 1, "why": ["INSERT는 그대로 쓸 수 있어요.", "인덱스가 많을수록 함께 고칠 것이 늘어나 변경 작업이 느려져요.", "인덱스는 행의 위치만 관리하고 데이터를 지우지 않아요.", "인덱스는 DROP INDEX로 없애기 전까지 남아 있어요."]},
+            {"type": "quiz", "concept": "P3", "question": "가격이 1만 원 이상 3만 원 이하인 상품을 자주 찾아요. 가격 열에 만들 인덱스로 가장 알맞은 것은?", "choices": ["해시 인덱스", "비트맵 인덱스", "인덱스를 만들 수 없다", "B-트리 인덱스"], "answer": 3, "why": ["해시는 같은 값을 찾는 데는 좋지만 순서가 없어서 범위 검색에 맞지 않아요.", "비트맵은 값의 종류가 적을 때 알맞아요. 가격은 종류가 많아요.", "가격 열에도 인덱스를 만들 수 있어요.", "리프 블록에 값이 순서대로 있어서 범위의 시작부터 이어 읽을 수 있어요."]}
+          ]
+        },
+        {
+          "title": "시스템 카탈로그",
+          "concepts": ["P6"],
+          "items": ["2-1-5"],
+          "level": "easy",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**시스템 카탈로그**는 데이터베이스 안에 어떤 표, 열, 뷰, 인덱스, 권한이 있는지 기록한 시스템 테이블이에요. **데이터 사전**이라고도 불러요."},
+            {"type": "text", "text": "여기에 저장된 정보를 **메타데이터**라고 해요. '하린의 급여는 500'은 데이터이고, 'emp 표에 salary라는 정수 열이 있다'는 메타데이터예요."},
+            {"type": "heading", "text": "누가 무엇을 할 수 있나요?"},
+            {"type": "table", "caption": "카탈로그를 다루는 방법", "columns": ["작업", "가능한가요?"], "rows": [["생성과 유지", "DBMS가 스스로 함"], ["사용자가 SELECT로 조회", "가능"], ["사용자가 INSERT·UPDATE·DELETE로 직접 수정", "불가능"], ["CREATE·ALTER·DROP 실행", "DBMS가 카탈로그를 자동으로 갱신"]]},
+            {"type": "note", "kind": "trap", "title": "가장 자주 나오는 틀린 설명", "text": "'사용자가 SQL로 카탈로그를 직접 갱신한다'는 틀린 말이에요. 사용자가 표를 만들면 카탈로그는 DBMS가 바꿔요."},
+            {"type": "heading", "text": "데이터 디렉터리와의 차이"},
+            {"type": "text", "text": "데이터 사전이 '어떤 데이터가 있는지' 적은 목록이라면, **데이터 디렉터리**는 '그 데이터가 어디에 있는지' 알려 주는 안내판이에요. 데이터 사전은 사용자도 조회할 수 있지만, 디렉터리는 시스템만 써요."},
+            {"type": "quiz", "concept": "P6", "question": "사용자가 CREATE TABLE로 새 표를 만들었어요. 시스템 카탈로그에는 무슨 일이 생길까요?", "choices": ["DBMS가 새 표의 정보를 자동으로 기록한다", "사용자가 INSERT로 표 정보를 넣어야 한다", "표에 첫 행이 들어올 때까지 아무 변화가 없다", "기존 메타데이터가 모두 지워진다"], "answer": 0, "why": ["구조가 바뀌면 DBMS가 카탈로그를 스스로 갱신해요.", "사용자는 카탈로그를 직접 수정할 수 없어요.", "카탈로그는 행이 아니라 구조를 기록하므로 표를 만드는 순간 바뀌어요.", "새 정보가 더해질 뿐 기존 정보는 남아요."]}
+          ]
+        },
+        {
+          "title": "트랜잭션",
+          "concepts": ["T1", "T2"],
+          "items": ["2-1-3"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**트랜잭션**은 한꺼번에 모두 처리되어야 하는 작업 묶음이에요. 계좌 이체라면 '내 계좌에서 빼기'와 '상대 계좌에 더하기'가 하나의 트랜잭션이에요."},
+            {"type": "heading", "text": "네 가지 특성 (ACID)"},
+            {"type": "table", "caption": "계좌 이체로 보는 ACID", "columns": ["특성", "뜻", "이체에서는"], "rows": [["원자성 (Atomicity)", "모두 반영되거나 전혀 반영되지 않음", "돈을 빼기만 하고 끝나는 일이 없음"], ["일관성 (Consistency)", "실행 전후에 정해진 규칙이 유지됨", "두 계좌의 합계가 이체 전후로 같음"], ["격리성 (Isolation)", "다른 트랜잭션이 중간에 끼어들 수 없음", "이체 중간의 잔액을 다른 작업이 쓰지 못함"], ["영속성 (Durability)", "완료된 결과는 고장이 나도 남음", "완료 뒤 전원이 꺼져도 이체 결과가 유지됨"]]},
+            {"type": "heading", "text": "COMMIT과 ROLLBACK"},
+            {"type": "list", "items": ["`COMMIT`: 지금까지의 변경을 확정해요.", "`ROLLBACK`: 변경을 취소하고 이전 상태로 되돌려요.", "`SAVEPOINT`: 중간 지점을 표시해 그곳까지만 되돌릴 수 있게 해요."]},
+            {"type": "sql", "code": "BEGIN;\nUPDATE emp SET salary = 900 WHERE id = 1;\nROLLBACK;\nSELECT name, salary FROM emp WHERE id = 1;", "columns": ["name", "salary"], "rows": [["하린", 500]]},
+            {"type": "text", "text": "900으로 바꿨지만 `ROLLBACK`으로 취소해서 원래 값인 500이 나와요. 이렇게 '전부 아니면 전무'를 보장하는 특성이 **원자성**이에요."},
+            {"type": "heading", "text": "트랜잭션의 상태"},
+            {"type": "flow", "rows": [{"label": "성공할 때", "items": ["활동", "부분 완료", "완료"], "arrow": true}, {"label": "실패할 때", "items": ["활동", "실패", "철회"], "arrow": true}]},
+            {"type": "table", "caption": "상태 구분", "columns": ["상태", "뜻"], "rows": [["활동 (Active)", "실행 중"], ["부분 완료 (Partially Committed)", "마지막 연산까지 실행했지만 아직 COMMIT 전"], ["완료 (Committed)", "COMMIT까지 끝남"], ["실패 (Failed)", "오류가 나서 실행이 중단됨"], ["철회 (Aborted)", "실패한 뒤 ROLLBACK까지 끝남"]]},
+            {"type": "note", "kind": "tip", "title": "실패와 철회 구분하기", "text": "문제에 ROLLBACK을 **수행했다**는 말이 있으면 철회예요. 멈추기만 했다면 실패예요. 부분 완료 상태에서도 문제가 생기면 실패로 갈 수 있어요."},
+            {"type": "quiz", "concept": "T1", "question": "쇼핑몰이 주문 완료를 확정한 직후 서버 전원이 꺼졌어요. 다시 켰을 때도 주문이 남아 있어야 한다는 특성은?", "choices": ["원자성", "일관성", "영속성", "격리성"], "answer": 2, "why": ["원자성은 전부 반영되거나 전혀 반영되지 않는다는 특성이에요.", "일관성은 정해진 규칙이 실행 전후에 유지된다는 특성이에요.", "완료된 결과가 고장 뒤에도 남는 것은 영속성이에요.", "격리성은 동시에 실행되는 트랜잭션이 서로 끼어들지 못한다는 특성이에요."]},
+            {"type": "quiz", "concept": "T2", "question": "아래 SQL을 실행한 뒤 하린의 급여는 얼마일까요? 처음 급여는 500이에요.", "code": "BEGIN;\nUPDATE emp SET salary = 550 WHERE id = 1;\nSAVEPOINT s1;\nUPDATE emp SET salary = 700 WHERE id = 1;\nROLLBACK TO s1;\nCOMMIT;", "verify": "SELECT salary FROM emp WHERE id = 1", "expected": 550, "choices": ["500", "550", "700", "NULL"], "answer": 1, "why": ["처음부터 모두 취소한 것이 아니라 s1까지만 되돌렸어요.", "s1을 표시하기 전의 변경인 550은 남고 COMMIT으로 확정됐어요.", "700으로 바꾼 것은 s1 뒤의 작업이라 취소됐어요.", "값을 NULL로 바꾼 작업은 없어요."]}
+          ]
+        },
+        {
+          "title": "병행제어",
+          "concepts": ["T3"],
+          "items": ["2-1-3"],
+          "level": "hard",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "여러 트랜잭션이 같은 데이터를 동시에 쓰면 결과가 틀릴 수 있어요. **병행제어**는 함께 실행하면서도 결과가 어긋나지 않게 조절하는 방법이에요."},
+            {"type": "heading", "text": "조절하지 않으면 생기는 일"},
+            {"type": "text", "text": "하린의 급여 500에 T1은 50을, T2는 30을 더하려고 해요. 둘 다 반영되면 580이어야 해요."},
+            {"type": "table", "caption": "갱신 분실이 생기는 순서", "columns": ["순서", "T1", "T2", "저장된 값"], "rows": [[1, "500을 읽음", "", 500], [2, "", "500을 읽음", 500], [3, "550을 저장", "", 550], [4, "", "530을 저장", 530]]},
+            {"type": "text", "text": "T2가 옛 값으로 덮어써서 T1의 변경이 사라졌어요. 이것이 **갱신 분실**이에요."},
+            {"type": "table", "caption": "병행제어를 하지 않을 때의 문제", "columns": ["문제", "뜻"], "rows": [["갱신 분실", "나중에 저장한 값이 먼저 저장한 변경을 덮어씀"], ["비완료 의존성", "아직 확정되지 않은 값을 읽었는데 그 값이 취소됨"], ["모순성", "읽는 도중 다른 트랜잭션이 값을 바꿔 앞뒤가 맞지 않음"], ["연쇄 복귀", "하나를 취소하면 그 값을 쓴 다른 트랜잭션도 취소해야 함"]]},
+            {"type": "heading", "text": "병행제어의 목적"},
+            {"type": "list", "items": ["데이터베이스 **공유도**와 시스템 활용도를 **최대화**한다.", "사용자의 **응답 시간**을 **최소화**한다.", "데이터베이스의 일관성을 유지한다."]},
+            {"type": "heading", "text": "로킹: 잠그고 쓰기"},
+            {"type": "text", "text": "데이터를 쓰기 전에 잠가서 다른 트랜잭션을 막는 방법이에요. 읽기만 할 때는 **공유 잠금(S)**, 바꿀 때는 **배타 잠금(X)**을 걸어요."},
+            {"type": "table", "caption": "이미 걸린 잠금에 새 잠금을 걸 수 있을까요?", "columns": ["이미 걸린 잠금", "S 요청", "X 요청"], "rows": [["S", "가능", "기다림"], ["X", "기다림", "기다림"]]},
+            {"type": "heading", "text": "로킹 단위: 얼마나 크게 잠글까?"},
+            {"type": "table", "caption": "로킹 단위 비교", "columns": ["단위", "잠금 수", "관리 부담", "병행성·공유도"], "rows": [["큼 (데이터베이스, 파일)", "적음", "작음", "낮음"], ["작음 (레코드, 필드)", "많음", "큼", "높음"]]},
+            {"type": "note", "kind": "tip", "title": "도서관으로 외우기", "text": "도서관 문 전체를 잠그면 관리는 쉽지만 한 명만 쓸 수 있어요. 책마다 잠그면 자물쇠는 많이 필요해도 여러 명이 함께 쓸 수 있어요."},
+            {"type": "heading", "text": "2단계 로킹과 교착상태"},
+            {"type": "text", "text": "**2단계 로킹**은 잠그기만 하는 확장 단계와 풀기만 하는 축소 단계로 나눠요. 한 번 풀기 시작하면 새로 잠글 수 없어요. 결과가 하나씩 차례로 실행한 것과 같도록 **직렬성**을 보장해요."},
+            {"type": "text", "text": "하지만 T1은 A를 잠근 채 B를, T2는 B를 잠근 채 A를 기다리면 둘 다 멈춰요. 이런 **교착상태**는 2단계 로킹으로 막을 수 없어요."},
+            {"type": "heading", "text": "타임 스탬프: 시작한 순서대로"},
+            {"type": "text", "text": "트랜잭션마다 시작한 시간표를 붙여 **처리 순서를 미리 정하는** 방법이에요. 데이터에는 마지막으로 읽고 쓴 트랜잭션의 시간표를 남겨요."},
+            {"type": "list", "items": ["먼저 시작한 트랜잭션이, 나중에 시작한 트랜잭션이 이미 **쓴** 값을 읽으려고 하면 취소하고 다시 시작해요.", "먼저 시작한 트랜잭션이, 나중에 시작한 트랜잭션이 이미 **읽거나 쓴** 값을 바꾸려고 해도 취소하고 다시 시작해요.", "잠그고 기다리지 않으므로 **교착상태가 생기지 않아요.** 대신 취소가 잦을 수 있어요."]},
+            {"type": "table", "caption": "병행제어 기법", "columns": ["기법", "핵심"], "rows": [["로킹", "잠근 뒤 사용"], ["타임 스탬프", "시작 순서대로 처리"], ["낙관적 검증", "먼저 실행하고 끝날 때 충돌을 검사"], ["다중 버전", "데이터의 여러 버전을 두고 알맞은 버전을 읽음"]]},
+            {"type": "quiz", "concept": "T3", "question": "좌석 예매가 몰려 표 전체 대신 좌석 한 칸마다 잠그도록 바꿨어요. 예상되는 변화는?", "choices": ["잠금 수와 병행성이 모두 줄어든다", "잠금 수는 줄고 병행성은 높아진다", "잠금 수와 병행성이 모두 늘어난다", "잠금 수는 늘고 병행성은 낮아진다"], "answer": 2, "why": ["둘 다 반대예요.", "단위가 작아지면 관리할 잠금은 많아져요.", "좌석마다 잠그므로 잠금이 많아지고, 서로 다른 좌석은 동시에 예매할 수 있어요.", "잠금 수는 맞지만, 겹치지 않는 좌석을 함께 처리할 수 있어 병행성은 높아져요."]},
+            {"type": "quiz", "concept": "T3", "question": "T1이 데이터 A에 공유 잠금을 걸었어요. 이때 T2가 바로 할 수 있는 일은?", "choices": ["A에 공유 잠금을 걸고 읽기", "A에 배타 잠금을 걸고 쓰기", "A를 잠그지 않고 바꾸기", "아무것도 할 수 없음"], "answer": 0, "why": ["읽기끼리는 서로 방해하지 않아서 공유 잠금은 함께 걸 수 있어요.", "배타 잠금은 T1의 공유 잠금이 풀릴 때까지 기다려야 해요.", "값을 바꾸려면 배타 잠금이 필요해요.", "공유 잠금 상태에서도 함께 읽을 수 있어요."]},
+            {"type": "quiz", "concept": "T3", "question": "타임 스탬프 기법에서 T1이 T2보다 먼저 시작했어요. T2가 A를 읽은 뒤 T1이 A의 값을 바꾸려고 하면?", "choices": ["T1이 A의 잠금이 풀리기를 기다린다", "T2가 읽은 값을 자동으로 고친다", "두 트랜잭션이 교착상태가 된다", "T1을 취소하고 다시 시작한다"], "answer": 3, "why": ["타임 스탬프 기법은 잠그고 기다리지 않아요.", "이미 읽은 값을 고쳐 주지는 않아요.", "기다리지 않으므로 교착상태가 생기지 않아요.", "시작 순서대로라면 T2는 T1이 바꾼 값을 읽었어야 해요. 순서가 어긋나서 T1을 취소해요."]},
+            {"type": "link", "text": "유튜브에서 병행제어 강의 찾아보기", "query": "정보처리기사 병행제어 로킹 강의"}
+          ]
+        },
+        {
+          "title": "회복",
+          "concepts": ["T4"],
+          "items": ["2-1-3"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**회복**(Recovery)은 장애로 손상된 데이터베이스를 손상되기 전의 정상 상태로 되돌리는 작업이에요. 변경 내용을 적어 둔 **로그**를 많이 이용해요."},
+            {"type": "table", "caption": "로그로 하는 두 가지 작업", "columns": ["작업", "하는 일", "대상"], "rows": [["REDO (재실행)", "로그를 보고 변경을 다시 적용", "완료된 트랜잭션"], ["UNDO (취소)", "로그를 보고 변경을 이전 값으로 되돌림", "완료되지 못한 트랜잭션"]]},
+            {"type": "heading", "text": "회복 기법"},
+            {"type": "table", "caption": "기법마다 필요한 작업", "columns": ["기법", "특징", "REDO", "UNDO"], "rows": [["즉시 갱신", "완료 전에도 데이터베이스에 바로 반영", "필요", "필요"], ["연기 갱신", "완료할 때까지 로그에만 기록", "필요", "필요 없음"], ["검사점", "검사점 이후의 작업만 확인해 회복 시간을 줄임", "필요", "필요"], ["그림자 페이지", "바꾸기 전 복사본으로 되돌림. 로그를 쓰지 않음", "필요 없음", "필요 없음"]]},
+            {"type": "text", "text": "연기 갱신에서 UNDO가 필요 없는 이유는 간단해요. 완료되기 전에는 데이터베이스에 아무것도 쓰지 않았으니 취소할 것도 없어요."},
+            {"type": "heading", "text": "직접 판단해 보기"},
+            {"type": "flow", "rows": [{"label": "T1", "items": ["검사점 뒤 시작", "COMMIT", "장애"], "arrow": true}, {"label": "T2", "items": ["검사점 뒤 시작", "실행 중", "장애"], "arrow": true}]},
+            {"type": "text", "text": "즉시 갱신을 쓴다면 T1은 완료됐으므로 **REDO**, T2는 완료되지 못했으므로 **UNDO**해요."},
+            {"type": "quiz", "concept": "T4", "question": "완료되기 전의 변경은 로그에만 적고, 완료될 때 데이터베이스에 반영하는 시스템이 있어요. 완료 전에 장애가 난 트랜잭션은 어떻게 처리할까요?", "choices": ["UNDO로 데이터베이스를 되돌린다", "REDO로 변경을 다시 적용한다", "로그의 내용을 무시하면 된다", "UNDO와 REDO를 모두 한다"], "answer": 2, "why": ["데이터베이스에 쓴 적이 없어서 되돌릴 것이 없어요.", "완료되지 못한 변경을 다시 적용하면 안 돼요.", "연기 갱신에서는 아직 데이터베이스가 바뀌지 않았으므로 로그만 무시하면 돼요.", "두 작업이 모두 필요한 것은 즉시 갱신이에요."]}
+          ]
+        },
+        {
+          "title": "조인",
+          "concepts": ["N6", "N7"],
+          "items": ["2-2-4"],
+          "level": "hard",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**조인**은 나누어 저장한 표를 조건에 맞춰 옆으로 연결하는 방법이에요. 짝이 없는 행을 버리는지 남기는지로 종류를 구분해요."},
+            {"type": "heading", "text": "내부 조인: 짝이 있는 행만"},
+            {"type": "sql", "code": "SELECT e.name AS emp_name, d.name AS dept_name\nFROM emp e\nINNER JOIN dept d ON e.dept_id = d.id\nORDER BY e.id;", "columns": ["emp_name", "dept_name"], "rows": [["하린", "개발"], ["도윤", "기획"], ["지우", "개발"]]},
+            {"type": "text", "text": "부서가 없는 서준과 직원이 없는 보안 부서는 짝이 없어서 둘 다 빠져요."},
+            {"type": "heading", "text": "왼쪽 외부 조인: 왼쪽 표는 모두"},
+            {"type": "sql", "code": "SELECT e.name AS emp_name, d.name AS dept_name\nFROM emp e\nLEFT OUTER JOIN dept d ON e.dept_id = d.id\nORDER BY e.id;", "columns": ["emp_name", "dept_name"], "rows": [["하린", "개발"], ["도윤", "기획"], ["서준", null], ["지우", "개발"]]},
+            {"type": "text", "text": "`FROM` 바로 뒤의 `emp`가 왼쪽 표예요. 서준은 짝이 없어도 남고, 부서 이름은 `NULL`로 채워져요."},
+            {"type": "table", "caption": "조인 비교", "columns": ["종류", "남는 행"], "rows": [["INNER JOIN", "양쪽에 짝이 있는 행"], ["LEFT OUTER JOIN", "왼쪽 전체와 짝이 맞는 오른쪽"], ["RIGHT OUTER JOIN", "오른쪽 전체와 짝이 맞는 왼쪽"], ["FULL OUTER JOIN", "양쪽 전체"], ["CROSS JOIN", "가능한 모든 조합. 두 표의 행 수를 곱함"]]},
+            {"type": "heading", "text": "조건에 따른 이름"},
+            {"type": "list", "items": ["**동등 조인:** `=`로 비교해 연결해요.", "**비동등 조인:** `>`, `<`, `BETWEEN`처럼 `=`가 아닌 조건으로 연결해요.", "**자연 조인:** 이름이 같은 열을 자동으로 비교하고, 그 열을 결과에 한 번만 보여 줘요."]},
+            {"type": "note", "kind": "tip", "title": "푸는 순서", "text": "짝이 있는 행을 먼저 모두 쓰세요. 외부 조인이라면 기준 표에서 빠진 행을 더하고 나머지 칸을 NULL로 채우면 돼요."},
+            {"type": "quiz", "concept": "N6", "question": "emp와 dept를 부서 번호로 내부 조인할 때 결과에 나오지 않는 것만 모은 것은?", "choices": ["서준, 보안", "하린, 개발", "도윤, 기획", "지우, 보안"], "answer": 0, "why": ["서준은 부서 번호가 NULL이고, 보안은 연결된 직원이 없어서 둘 다 빠져요.", "하린은 개발 부서와 짝이 있어요.", "도윤은 기획 부서와 짝이 있어요.", "보안은 빠지지만 지우는 개발 부서와 짝이 있어요."]},
+            {"type": "quiz", "concept": "N7", "question": "아래 SQL의 결과는 몇 행일까요?", "code": "SELECT e.name, d.name\nFROM emp e\nFULL OUTER JOIN dept d ON e.dept_id = d.id;", "expectedRows": 5, "choices": ["3행", "4행", "5행", "12행"], "answer": 2, "why": ["짝이 있는 행만 센 수예요. 내부 조인의 결과예요.", "서준이나 보안 중 하나만 더한 수예요.", "짝이 있는 3행에 서준과 보안을 각각 1행씩 더해요.", "4 × 3으로 모든 조합을 만드는 교차 조인의 결과예요."]},
+            {"type": "link", "text": "유튜브에서 조인 강의 찾아보기", "query": "정보처리기사 SQL 조인 강의"}
+          ]
+        },
+        {
+          "title": "서브쿼리",
+          "concepts": ["Q8"],
+          "items": ["2-2-5"],
+          "level": "hard",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**서브쿼리**는 다른 SQL 안에 넣은 `SELECT`문이에요. 안쪽만 따로 실행할 수 있다면 안쪽 결과를 먼저 구해 바깥쪽에 넣으면 쉬워요."},
+            {"type": "heading", "text": "값 하나와 비교하기"},
+            {"type": "sql", "code": "SELECT name, salary\nFROM emp\nWHERE salary > (SELECT AVG(salary) FROM emp);", "columns": ["name", "salary"], "rows": [["하린", 500]]},
+            {"type": "text", "text": "전체 평균은 (500 + 400 + 300 + 400) ÷ 4 = 400이에요. 400보다 **커야** 하므로 400을 받는 도윤과 지우는 빠져요."},
+            {"type": "heading", "text": "여러 값과 비교하기"},
+            {"type": "table", "caption": "자주 나오는 연산자", "columns": ["연산자", "참이 되는 조건"], "rows": [["IN", "목록 중 하나와 같음"], ["EXISTS", "안쪽 결과가 한 행이라도 있음"], ["> ANY", "목록의 값 중 하나보다 큼. 곧 최솟값보다 큼"], ["> ALL", "목록의 모든 값보다 큼. 곧 최댓값보다 큼"]]},
+            {"type": "text", "text": "안쪽 결과가 여러 행인데 `=`로 비교하면 오류가 나요. 이때는 `IN`을 써요."},
+            {"type": "heading", "text": "쓰는 위치에 따른 이름"},
+            {"type": "list", "items": ["`SELECT` 절에서 값 하나를 돌려주면 **스칼라 서브쿼리**예요.", "`FROM` 절에서 표처럼 쓰면 **인라인 뷰**예요.", "`WHERE` 절에서 조건으로 쓰면 **중첩 서브쿼리**예요."]},
+            {"type": "heading", "text": "NOT IN과 NULL"},
+            {"type": "text", "text": "직원이 없는 부서를 찾는 SQL이에요. 보안이 나올 것 같지만 결과가 없어요."},
+            {"type": "sql", "code": "SELECT name\nFROM dept\nWHERE id NOT IN (SELECT dept_id FROM emp);", "columns": ["name"], "rows": []},
+            {"type": "note", "kind": "trap", "title": "왜 아무것도 안 나올까요?", "text": "안쪽 결과에 서준의 NULL이 들어 있어요. 30이 NULL과 다른지는 알 수 없어서 조건이 참이 되지 못해요."},
+            {"type": "text", "text": "짝이 있는지만 확인하는 `NOT EXISTS`를 쓰면 돼요. 안쪽에서 바깥쪽의 `d.id`를 쓰므로 부서마다 하나씩 확인한다고 생각하세요. 이런 서브쿼리를 **상관 서브쿼리**라고 해요."},
+            {"type": "sql", "code": "SELECT d.name\nFROM dept d\nWHERE NOT EXISTS (\n  SELECT 1 FROM emp e WHERE e.dept_id = d.id\n);", "columns": ["name"], "rows": [["보안"]]},
+            {"type": "quiz", "concept": "Q8", "question": "아래 SQL의 결과로 나오는 직원은 누구일까요?", "code": "SELECT name\nFROM emp\nWHERE salary < ALL (\n  SELECT salary FROM emp WHERE dept_id = 10\n);", "verify": "SELECT group_concat(name) FROM emp WHERE salary < (SELECT MIN(salary) FROM emp WHERE dept_id = 10)", "expected": "서준", "choices": ["도윤, 서준", "서준", "지우, 서준", "나오지 않음"], "answer": 1, "why": ["도윤의 급여는 400이라 400보다 작지 않아요.", "10번 부서의 급여는 500과 400이에요. 둘 다보다 작으려면 400보다 작아야 하므로 300인 서준만 나와요.", "지우의 급여는 400이라 자기 자신보다 작을 수 없어요.", "서준의 급여 300은 500과 400보다 모두 작아요."]}
+          ]
+        },
+        {
+          "title": "집합 연산",
+          "concepts": ["Q9"],
+          "items": ["2-2-3"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "조인이 표를 **옆으로** 붙인다면, **집합 연산**은 두 조회 결과를 **위아래로** 합치거나 비교해요. 봄과 가을 동아리 명단으로 살펴볼게요."},
+            {"type": "table", "name": "spring", "caption": "spring (봄 명단)", "columns": ["name"], "rows": [["하린"], ["도윤"], ["서준"]]},
+            {"type": "table", "name": "fall", "caption": "fall (가을 명단)", "columns": ["name"], "rows": [["서준"], ["지우"], ["하린"]]},
+            {"type": "table", "caption": "집합 연산자", "columns": ["연산자", "결과", "중복"], "rows": [["UNION", "합집합", "제거"], ["UNION ALL", "합집합", "그대로 둠"], ["INTERSECT", "교집합", "제거"], ["EXCEPT (MINUS)", "차집합. 앞에만 있는 것", "제거"]]},
+            {"type": "sql", "code": "SELECT name FROM spring\nUNION\nSELECT name FROM fall\nORDER BY name;", "columns": ["name"], "rows": [["도윤"], ["서준"], ["지우"], ["하린"]]},
+            {"type": "text", "text": "두 명단에 모두 있는 하린과 서준이 한 번씩만 나와 4행이에요. `UNION ALL`이면 3 + 3 = 6행이에요."},
+            {"type": "sql", "code": "SELECT name FROM spring\nEXCEPT\nSELECT name FROM fall;", "columns": ["name"], "rows": [["도윤"]]},
+            {"type": "text", "text": "차집합은 **순서가 중요해요.** 봄 명단에서 가을 명단을 빼서 봄에만 있던 도윤이 남아요. Oracle에서는 `EXCEPT` 대신 `MINUS`를 오래 써 왔어요."},
+            {"type": "note", "kind": "tip", "title": "쓸 때 지킬 것", "text": "두 SELECT의 열 개수가 같고, 같은 위치의 데이터 타입이 서로 맞아야 해요. ORDER BY는 맨 마지막에 한 번만 써요."},
+            {"type": "quiz", "concept": "Q9", "question": "봄에는 없었고 가을에 새로 들어온 사람만 찾으려면 어떻게 해야 할까요?", "choices": ["spring EXCEPT fall", "spring INTERSECT fall", "spring UNION fall", "fall EXCEPT spring"], "answer": 3, "why": ["봄에만 있던 도윤이 나와요. 순서가 반대예요.", "두 명단에 모두 있는 하린과 서준이 나와요.", "두 명단의 모든 사람이 나와요.", "가을 명단에서 봄 명단을 빼면 지우만 남아요."]}
+          ]
+        },
+        {
+          "title": "떠올려 보기",
+          "concepts": [],
+          "items": [],
+          "level": "easy",
+          "frequency": "",
+          "blocks": [
+            {"type": "text", "text": "자료를 보지 말고 먼저 소리 내어 답해 보세요. 그다음 눌러서 확인하고, 막힌 내용은 그 단계로 돌아가 다시 보세요."},
+            {"type": "recall", "question": "차수와 카디널리티는 각각 무엇의 수인가요?", "answer": "차수는 속성(열), 카디널리티는 튜플(행)의 수예요."},
+            {"type": "recall", "question": "DDL, DML, DCL은 각각 무엇을 다루나요?", "answer": "DDL은 구조, DML은 데이터, DCL은 권한을 다뤄요."},
+            {"type": "recall", "question": "DELETE, TRUNCATE, DROP의 차이는?", "answer": "`DELETE`는 조건에 맞는 행, `TRUNCATE`는 모든 행, `DROP`은 표 전체를 지워요."},
+            {"type": "recall", "question": "뷰에서 할 수 없거나 제약이 따르는 일은?", "answer": "독립적인 인덱스를 가질 수 없고, 정의를 ALTER로 바꿀 수 없으며, 삽입·갱신·삭제에 제약이 있어요."},
+            {"type": "recall", "question": "인덱스의 장점과 단점은?", "answer": "조회는 빨라지지만, 저장 공간이 더 필요하고 변경 작업은 느려져요."},
+            {"type": "recall", "question": "시스템 카탈로그는 누가 고치나요?", "answer": "DBMS가 자동으로 고쳐요. 사용자는 조회만 할 수 있어요."},
+            {"type": "recall", "question": "ACID 네 가지를 설명해 보세요.", "answer": "원자성은 전부 아니면 전무, 일관성은 규칙 유지, 격리성은 끼어들기 금지, 영속성은 완료된 결과의 보존이에요."},
+            {"type": "recall", "question": "실패와 철회 상태의 차이는?", "answer": "실패는 오류로 중단된 상태, 철회는 ROLLBACK까지 끝난 상태예요."},
+            {"type": "recall", "question": "로킹 단위가 작아지면 무엇이 달라지나요?", "answer": "잠금 수와 관리 부담이 늘고, 병행성과 공유도는 높아져요."},
+            {"type": "recall", "question": "즉시 갱신과 연기 갱신에 필요한 작업은?", "answer": "즉시 갱신은 REDO와 UNDO가 모두 필요하고, 연기 갱신은 REDO만 필요해요."},
+            {"type": "recall", "question": "내부 조인과 왼쪽 외부 조인의 차이는?", "answer": "내부 조인은 짝이 있는 행만 남겨요. 왼쪽 외부 조인은 왼쪽 표를 모두 남기고 빈칸을 NULL로 채워요."},
+            {"type": "recall", "question": "NOT IN을 쓸 때 조심할 점은?", "answer": "목록에 NULL이 있으면 참이 되는 행이 없어요. `NOT EXISTS`를 쓰면 피할 수 있어요."},
+            {"type": "recall", "question": "UNION과 UNION ALL의 차이는?", "answer": "`UNION`은 중복을 제거하고, `UNION ALL`은 중복을 그대로 둬요."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "논리 데이터베이스 설계",
+      "steps": [
+        {
+          "title": "데이터베이스와 DBMS",
+          "concepts": ["L15"],
+          "items": ["3-2-1"],
+          "level": "easy",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**데이터베이스**는 여러 사람이 함께 쓰려고 모아서 관리하는 데이터이고, **DBMS**는 그 데이터를 관리하는 프로그램이에요. MySQL과 Oracle이 DBMS예요."},
+            {"type": "table", "caption": "데이터베이스의 특성", "columns": ["특성", "뜻", "온라인 서점에서는"], "rows": [["실시간 접근성", "요청하면 바로 답함", "검색하면 바로 책이 나옴"], ["계속적인 변화", "추가, 수정, 삭제로 늘 최신 상태를 유지함", "주문할 때마다 재고가 바뀜"], ["동시 공용", "여러 사람이 같은 데이터를 함께 씀", "여러 손님이 같은 책을 봄"], ["내용에 의한 참조", "저장 위치가 아니라 값으로 찾음", "'소설'이라는 값으로 찾음"]]},
+            {"type": "heading", "text": "DBMS의 필수 기능"},
+            {"type": "table", "caption": "세 가지 기능", "columns": ["기능", "하는 일"], "rows": [["정의 (Definition)", "데이터의 타입, 구조, 제약조건을 정함"], ["조작 (Manipulation)", "검색, 삽입, 수정, 삭제하도록 사용자와 데이터베이스를 이어 줌"], ["제어 (Control)", "무결성, 보안, 병행제어를 맡아 정확하고 안전하게 지킴"]]},
+            {"type": "note", "kind": "tip", "title": "SQL과 짝지어 외우기", "text": "정의는 DDL, 조작은 DML, 제어는 DCL과 이어져요. 사용자와의 연결 수단(인터페이스)이라는 말이 나오면 **조작** 기능이에요."},
+            {"type": "quiz", "concept": "L15", "question": "권한이 없는 직원이 급여 표를 보지 못하게 막는 것은 DBMS의 어떤 기능일까요?", "choices": ["정의 기능", "조작 기능", "제어 기능", "변환 기능"], "answer": 2, "why": ["정의는 데이터의 구조와 타입을 정하는 기능이에요.", "조작은 데이터를 검색하고 바꾸는 기능이에요.", "보안과 권한 검사는 제어 기능에 들어가요.", "DBMS의 세 가지 필수 기능에 들어가지 않아요."]}
+          ]
+        },
+        {
+          "title": "데이터 모델",
+          "concepts": ["L8"],
+          "items": ["3-2-1"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**데이터 모델**은 현실 세계를 데이터베이스로 옮기려고 단순하게 표현한 그림이에요. 건물을 짓기 전에 그리는 설계도와 같아요."},
+            {"type": "heading", "text": "무엇으로 이루어지나요?"},
+            {"type": "table", "caption": "데이터 모델의 구성 요소", "columns": ["요소", "뜻", "예"], "rows": [["개체 (Entity)", "저장할 가치가 있는 사람, 사물, 개념", "학생, 과목"], ["속성 (Attribute)", "개체의 성질. 데이터의 가장 작은 논리적 단위", "학번, 이름"], ["관계 (Relationship)", "개체와 개체 사이의 연결", "학생이 과목을 수강한다"]]},
+            {"type": "heading", "text": "무엇을 표시해야 하나요?"},
+            {"type": "table", "caption": "데이터 모델에 표시할 요소", "columns": ["요소", "뜻"], "rows": [["구조 (Structure)", "개체 사이의 관계와 데이터의 짜임새"], ["연산 (Operation)", "저장된 실제 값을 다루는 작업"], ["제약조건 (Constraint)", "데이터가 지켜야 할 논리적인 규칙"]]},
+            {"type": "note", "kind": "trap", "title": "비슷한 두 질문을 구분하세요", "text": "**구성 요소**를 물으면 개체·속성·관계, **표시할 요소**를 물으면 구조·연산·제약조건이에요. 연산은 구성 요소가 아니에요."},
+            {"type": "heading", "text": "논리 데이터 모델의 종류"},
+            {"type": "table", "caption": "관계를 표현하는 방법으로 나눠요", "columns": ["모델", "관계를 표현하는 방법"], "rows": [["관계형", "표와 키"], ["계층형", "부모와 자식이 있는 트리"], ["네트워크형", "여러 방향으로 이어진 그래프. 오너-멤버 관계라고도 함"]]},
+            {"type": "quiz", "concept": "L8", "question": "'성적은 0점 이상 100점 이하여야 한다'는 규칙은 데이터 모델에 표시할 요소 중 무엇일까요?", "choices": ["제약조건", "연산", "구조", "개체"], "answer": 0, "why": ["들어갈 수 있는 값을 제한하는 규칙이에요.", "연산은 값을 검색하거나 바꾸는 작업이에요.", "구조는 데이터가 어떻게 짜여 있는지 나타내요.", "개체는 표시할 요소가 아니라 구성 요소예요."]},
+            {"type": "quiz", "concept": "L8", "question": "회사 조직도처럼 부서마다 상위 부서가 하나씩만 있는 구조에 가장 가까운 모델은?", "choices": ["관계형", "네트워크형", "개체형", "계층형"], "answer": 3, "why": ["관계형은 표와 키로 관계를 표현해요.", "네트워크형은 상위가 여러 개일 수 있는 그래프 구조예요.", "논리 데이터 모델의 종류가 아니에요.", "부모가 하나인 트리 구조는 계층형이에요."]}
+          ]
+        },
+        {
+          "title": "스키마 3계층",
+          "concepts": ["L14"],
+          "items": ["3-2-1"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**스키마**는 데이터베이스의 구조와 제약조건을 적은 명세예요. 누구의 눈으로 보느냐에 따라 세 층으로 나눠요."},
+            {"type": "table", "caption": "3계층 스키마", "columns": ["스키마", "누구의 관점인가요?", "담는 내용", "개수"], "rows": [["외부 스키마", "사용자, 응용 프로그래머", "각자 필요한 부분. 서브 스키마라고도 함", "여러 개"], ["개념 스키마", "조직 전체", "모든 데이터의 논리적 구조, 관계, 제약조건, 접근 권한, 무결성 규칙", "하나"], ["내부 스키마", "저장 장치", "레코드 형식, 저장 순서, 인덱스", "하나"]]},
+            {"type": "note", "kind": "tip", "title": "단서가 되는 말", "text": "'조직 전체', '총괄', '접근 권한과 무결성 규칙'이 나오면 **개념**, '개인이나 응용 프로그램의 관점'이면 **외부**, '물리적 저장'이면 **내부** 스키마예요."},
+            {"type": "heading", "text": "층을 나누는 이유: 데이터 독립성"},
+            {"type": "text", "text": "한 층을 바꿔도 위층에 영향을 주지 않기 위해서예요. 이것을 **데이터 독립성**이라고 해요."},
+            {"type": "flow", "rows": [{"label": "층과 독립성", "items": ["외부 스키마", "논리적 독립성", "개념 스키마", "물리적 독립성", "내부 스키마"], "arrow": true}]},
+            {"type": "list", "items": ["**논리적 독립성:** 개념 스키마가 바뀌어도 외부 스키마와 응용 프로그램은 그대로 쓸 수 있어요.", "**물리적 독립성:** 내부 스키마가 바뀌어도 개념 스키마는 그대로예요."]},
+            {"type": "quiz", "concept": "L14", "question": "조회를 빠르게 하려고 저장 장치를 바꾸고 인덱스를 다시 만들었는데, 표 구조와 프로그램은 그대로 쓰고 있어요. 이것을 가능하게 하는 것은?", "choices": ["논리적 독립성", "물리적 독립성", "참조 무결성", "동시 공용"], "answer": 1, "why": ["개념 스키마가 바뀔 때 외부 스키마를 지켜 주는 성질이에요.", "내부 스키마가 바뀌어도 개념 스키마에 영향을 주지 않는 성질이에요.", "외래키 값이 올바른지에 대한 규칙이에요.", "여러 사용자가 함께 쓴다는 데이터베이스의 특성이에요."]},
+            {"type": "quiz", "concept": "L14", "question": "배송 담당자에게 주문 번호와 주소만 보이도록 정한 구조는 어떤 스키마일까요?", "choices": ["개념 스키마", "내부 스키마", "외부 스키마", "저장 스키마"], "answer": 2, "why": ["개념 스키마는 조직 전체의 구조를 나타내요.", "내부 스키마는 저장 장치의 관점이에요.", "특정 사용자에게 필요한 부분만 나타낸 구조예요.", "3계층에 없는 이름이에요."]}
+          ]
+        },
+        {
+          "title": "E-R 모델",
+          "concepts": ["L7"],
+          "items": ["3-2-2"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**E-R 모델**은 현실 세계를 **개체**(Entity)와 **관계**(Relationship)로 표현하는 개념적 모델이에요. 1976년에 피터 첸이 제안했어요. 이것을 그림으로 그린 것이 E-R 다이어그램이에요."},
+            {"type": "table", "caption": "E-R 다이어그램의 기호", "columns": ["기호", "뜻"], "rows": [["사각형 □", "개체 타입"], ["마름모 ◇", "관계 타입"], ["타원 ○", "속성"], ["밑줄 친 이름이 있는 타원", "기본키 속성"], ["이중 타원 ◎", "값이 여러 개인 다중값 속성"], ["이중 사각형", "다른 개체에 기대는 약한 개체"], ["선 ─", "개체와 속성, 개체와 관계를 연결"]]},
+            {"type": "flow", "rows": [{"label": "읽는 예", "items": ["□ 학생", "◇ 수강한다", "□ 과목"]}, {"label": "학생의 속성", "items": ["○ 학번 (밑줄)", "○ 이름", "◎ 전화번호"]}]},
+            {"type": "note", "kind": "trap", "title": "속성은 타원이에요", "text": "보기에 속성을 오각형이나 삼각형으로 바꿔 놓은 문제가 나와요. 두 도형은 기본 기호가 아니에요."},
+            {"type": "heading", "text": "몇 개씩 연결될까요?"},
+            {"type": "table", "caption": "관계의 대응수", "columns": ["대응수", "뜻", "예"], "rows": [["1:1", "서로 하나씩", "학생과 학생증"], ["1:N", "한쪽 하나에 다른 쪽 여러 개", "학과와 소속 학생"], ["N:M", "서로 여러 개", "학생과 과목"]]},
+            {"type": "quiz", "concept": "L7", "question": "회원이 상품을 주문하는 내용을 E-R 다이어그램으로 그려요. '주문한다'와 '상품명'에 쓸 기호는?", "choices": ["사각형, 타원", "마름모, 사각형", "타원, 마름모", "마름모, 타원"], "answer": 3, "why": ["사각형은 회원이나 상품 같은 개체에 써요.", "상품명은 개체가 아니라 상품의 속성이에요.", "두 기호가 서로 바뀌었어요.", "주문한다는 두 개체의 관계이고, 상품명은 속성이에요."]},
+            {"type": "quiz", "concept": "L7", "question": "의사 한 명은 여러 환자를 진료하고, 환자 한 명도 여러 의사에게 진료받을 수 있어요. 두 개체의 대응수는?", "choices": ["N:M", "1:N", "1:1", "N:1"], "answer": 0, "why": ["양쪽 모두 상대가 여러 명일 수 있어요.", "환자 한 명이 의사 한 명에게만 진료받을 때의 관계예요.", "서로 한 명씩만 연결될 때의 관계예요.", "한쪽은 하나로 제한될 때의 관계예요."]}
+          ]
+        },
+        {
+          "title": "설계 단계",
+          "concepts": ["L13"],
+          "items": ["3-2-3"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "데이터베이스는 큰 그림에서 시작해 실제 저장 방법까지 차례로 설계해요."},
+            {"type": "flow", "rows": [{"label": "순서", "items": ["요구 조건 분석", "개념적 설계", "논리적 설계", "물리적 설계", "구현"], "arrow": true}]},
+            {"type": "table", "caption": "단계마다 하는 일", "columns": ["단계", "하는 일", "결과"], "rows": [["요구 조건 분석", "사용자가 필요한 데이터와 업무를 조사", "요구 조건 명세서"], ["개념적 설계", "DBMS와 관계없이 전체 모습을 표현. 트랜잭션 모델링", "E-R 다이어그램, 개념 스키마"], ["논리적 설계", "사용할 DBMS 종류에 맞게 변환. 정규화, 스키마 평가와 정제, 트랜잭션 인터페이스 설계", "릴레이션 스키마"], ["물리적 설계", "저장 레코드 양식, 레코드 집중, 접근 경로 설계", "물리적 구조"]]},
+            {"type": "note", "kind": "trap", "title": "트랜잭션이라는 말이 세 번 나와요", "text": "개념적 설계는 트랜잭션 **모델링**, 논리적 설계는 트랜잭션 **인터페이스** 설계, 물리적 설계는 트랜잭션 **세부** 설계예요."},
+            {"type": "heading", "text": "논리적 데이터 모델링: 그림을 표로"},
+            {"type": "text", "text": "논리적 설계에서는 E-R 다이어그램을 릴레이션으로 바꿔요. 규칙은 다음과 같아요."},
+            {"type": "table", "caption": "E-R 다이어그램을 릴레이션으로 바꾸기", "columns": ["E-R", "릴레이션"], "rows": [["개체", "릴레이션 하나"], ["속성", "릴레이션의 속성"], ["1:N 관계", "N쪽에 1쪽의 기본키를 외래키로 추가"], ["N:M 관계", "새 릴레이션을 만들고 양쪽 기본키를 외래키로 넣음"], ["1:1 관계", "어느 한쪽에 외래키 추가"], ["다중값 속성", "새 릴레이션으로 분리"]]},
+            {"type": "text", "text": "학생과 과목은 N:M이므로 `수강(학번, 과목번호, 성적)`이라는 릴레이션을 새로 만들어요."},
+            {"type": "quiz", "concept": "L13", "question": "학과 하나에 학생 여러 명이 소속돼요. 이 관계를 릴레이션으로 바꾸는 방법은?", "choices": ["학과 릴레이션에 학번을 외래키로 넣는다", "소속 관계는 릴레이션으로 나타낼 수 없다", "학생 릴레이션에 학과번호를 외래키로 넣는다", "두 릴레이션의 속성을 모두 지운다"], "answer": 2, "why": ["학생이 여러 명이라 학과 한 행에 학번을 여러 개 넣어야 해요. 원자값 규칙에 어긋나요.", "관계는 외래키나 새 릴레이션으로 나타낼 수 있어요.", "1:N에서는 N쪽인 학생에 1쪽의 기본키를 넣어요.", "속성은 그대로 두고 외래키만 추가해요."]},
+            {"type": "quiz", "concept": "L13", "question": "어떤 DBMS를 쓸지 정하지 않았을 때도 할 수 있는 설계는?", "choices": ["개념적 설계", "논리적 설계", "물리적 설계", "접근 경로 설계"], "answer": 0, "why": ["개념적 설계는 DBMS에 독립적이에요.", "사용할 DBMS의 종류에 맞춰 스키마를 만들어요.", "DBMS와 저장 장치에 맞춰 설계해요.", "물리적 설계에서 하는 일이에요."]}
+          ]
+        },
+        {
+          "title": "관계 데이터 모델",
+          "concepts": ["L1", "L2"],
+          "items": ["3-1-1"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "관계 데이터 모델은 모든 데이터를 **릴레이션**, 곧 표로 나타내요. 다음 단계의 관계대수에서도 아래 표를 사용해요."},
+            {"type": "table", "name": "student", "caption": "student (학생)", "columns": ["id", "name", "major"], "rows": [[1, "하린", "컴공"], [2, "도윤", "통계"], [3, "서준", "컴공"]]},
+            {"type": "table", "caption": "student 표의 용어", "columns": ["용어", "뜻", "student에서는"], "rows": [["튜플", "행", "(1, 하린, 컴공)"], ["속성", "열", "id, name, major"], ["도메인", "속성에 들어갈 수 있는 값의 집합", "major라면 학과 이름들"], ["차수", "속성의 수", "3"], ["카디널리티", "튜플의 수", "3"]]},
+            {"type": "heading", "text": "틀과 내용"},
+            {"type": "list", "items": ["**릴레이션 스키마:** 릴레이션 이름과 속성으로 이루어진 틀이에요. 거의 바뀌지 않아요.", "**릴레이션 인스턴스:** 어느 순간에 들어 있는 튜플 전체예요. 삽입과 삭제로 계속 바뀌어요."]},
+            {"type": "heading", "text": "릴레이션이 지키는 특징"},
+            {"type": "list", "items": ["모든 튜플은 서로 다르다.", "튜플에도 속성에도 정해진 순서가 없다.", "속성 이름은 한 릴레이션 안에서 유일하다. 하지만 속성의 **값**은 같을 수 있다.", "속성값은 원자값이다. 한 칸에 '서울, 부산'처럼 여러 값을 넣지 않는다."]},
+            {"type": "quiz", "concept": "L1", "question": "속성이 5개이고 튜플이 8개인 릴레이션에서 속성 하나를 없애고 새 튜플 3개를 넣었어요. 차수와 카디널리티는?", "choices": ["차수 11, 카디널리티 4", "차수 4, 카디널리티 11", "차수 4, 카디널리티 8", "차수 5, 카디널리티 11"], "answer": 1, "why": ["차수와 카디널리티를 서로 바꾼 답이에요.", "속성은 5 - 1 = 4개, 튜플은 8 + 3 = 11개예요.", "새로 넣은 튜플 3개를 더하지 않았어요.", "없앤 속성 하나를 빼지 않았어요."]},
+            {"type": "quiz", "concept": "L2", "question": "릴레이션에서 허용되는 것은 무엇일까요?", "choices": ["두 학생의 학과가 똑같이 '컴공'인 것", "모든 값이 똑같은 튜플이 두 개인 것", "이름이 같은 속성이 두 개인 것", "한 칸에 전화번호를 두 개 넣는 것"], "answer": 0, "why": ["속성값은 서로 같아도 괜찮아요. 튜플 전체가 같으면 안 돼요.", "모든 튜플은 서로 달라야 해요.", "속성 이름은 한 릴레이션 안에서 유일해야 해요.", "속성값은 더 나눌 수 없는 원자값이어야 해요."]}
+          ]
+        },
+        {
+          "title": "관계대수",
+          "concepts": ["L5"],
+          "items": ["3-1-2"],
+          "level": "hard",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**관계대수**는 릴레이션에서 원하는 결과를 얻는 방법을 연산으로 나타내요. 어떤 순서로 연산할지 적으므로 **절차적 언어**예요. 연산의 대상도 결과도 모두 릴레이션이에요."},
+            {"type": "table", "caption": "연산자와 기호", "columns": ["구분", "연산", "기호", "하는 일"], "rows": [["순수 관계 연산", "셀렉트", "σ", "조건에 맞는 행 고르기 (수평)"], ["순수 관계 연산", "프로젝트", "π", "필요한 열 고르기 (수직)"], ["순수 관계 연산", "조인", "⋈", "공통 속성으로 연결하기"], ["순수 관계 연산", "디비전", "÷", "모든 조건을 만족하는 것 찾기"], ["일반 집합 연산", "합집합", "∪", "둘 중 하나에라도 있음"], ["일반 집합 연산", "교집합", "∩", "양쪽에 모두 있음"], ["일반 집합 연산", "차집합", "-", "앞에만 있음"], ["일반 집합 연산", "교차곱", "×", "모든 조합 (카티션 프로덕트)"]]},
+            {"type": "heading", "text": "셀렉트와 프로젝트"},
+            {"type": "text", "text": "`π name (σ major='컴공' (student))`은 안쪽부터 읽어요. 학생 중 전공이 컴공인 행을 고르고(σ), 그 결과에서 이름 열만 꺼내요(π)."},
+            {"type": "sql", "code": "SELECT DISTINCT name\nFROM student\nWHERE major = '컴공'\nORDER BY name;", "columns": ["name"], "rows": [["서준"], ["하린"]]},
+            {"type": "note", "kind": "trap", "title": "σ는 SELECT절이 아니라 WHERE절이에요", "text": "이름 때문에 헷갈리지만 σ는 행을 고르는 **WHERE**, π는 열을 고르는 **SELECT**에 해당해요. π의 결과도 릴레이션이라 중복된 행은 없어져요."},
+            {"type": "heading", "text": "교차곱의 크기"},
+            {"type": "text", "text": "모든 행을 서로 짝지으므로 **차수는 더하고 카디널리티는 곱해요.** student(차수 3, 행 3개)와 차수 2, 행 4개인 릴레이션을 교차곱하면 차수 5, 카디널리티 12예요."},
+            {"type": "heading", "text": "디비전: 모두 들은 사람 찾기"},
+            {"type": "table", "name": "takes", "caption": "takes (수강)", "columns": ["student_id", "course"], "rows": [[1, "DB"], [1, "OS"], [2, "DB"], [2, "AI"], [3, "DB"], [3, "OS"], [3, "AI"]]},
+            {"type": "table", "name": "required", "caption": "required (필수 과목)", "columns": ["course"], "rows": [["DB"], ["OS"]]},
+            {"type": "text", "text": "`takes ÷ required`는 필수 과목 DB와 OS를 **모두** 들은 학생을 찾아요. 나눈 쪽의 속성인 course는 결과에서 빠지고 student_id만 남아요."},
+            {"type": "list", "ordered": true, "items": ["학생 1: DB와 OS가 모두 있어요. 포함해요.", "학생 2: OS가 없어요. 빼요.", "학생 3: DB와 OS가 모두 있어요. AI를 더 들었어도 괜찮아요. 포함해요."]},
+            {"type": "sql", "code": "SELECT t.student_id\nFROM takes t\nJOIN required r ON t.course = r.course\nGROUP BY t.student_id\nHAVING COUNT(*) = (SELECT COUNT(*) FROM required)\nORDER BY t.student_id;", "columns": ["student_id"], "rows": [[1], [3]]},
+            {"type": "heading", "text": "조인의 종류"},
+            {"type": "list", "items": ["**세타 조인:** `=`, `>`, `<` 같은 비교 조건으로 연결해요.", "**동등 조인:** 세타 조인 중 `=`만 쓴 것이에요.", "**자연 조인:** 동등 조인에서 중복된 속성을 한 번만 남긴 것이에요."]},
+            {"type": "quiz", "concept": "L5", "question": "차수 2, 카디널리티 5인 R과 차수 3, 카디널리티 6인 S를 교차곱하면?", "choices": ["차수 6, 카디널리티 11", "차수 6, 카디널리티 30", "차수 5, 카디널리티 30", "차수 5, 카디널리티 11"], "answer": 2, "why": ["더하고 곱하는 대상이 서로 바뀌었어요.", "차수는 곱하지 않고 더해요.", "차수는 2 + 3 = 5, 카디널리티는 5 × 6 = 30이에요.", "카디널리티는 더하지 않고 곱해요."]},
+            {"type": "quiz", "concept": "L5", "question": "π title (σ price>10 (book))을 SQL로 옳게 바꾼 것은?", "choices": ["SELECT price FROM book WHERE title > 10", "SELECT DISTINCT title FROM book WHERE price > 10", "SELECT book FROM title WHERE price > 10", "SELECT * FROM book WHERE title = price"], "answer": 1, "why": ["π의 속성과 σ의 조건이 서로 바뀌었어요.", "π의 title은 SELECT, σ의 조건은 WHERE, 괄호 안의 book은 FROM에 써요.", "FROM에는 괄호 안의 릴레이션인 book을 써야 해요.", "열을 고르지 않았고 조건도 달라요."]},
+            {"type": "quiz", "concept": "L5", "question": "'모든 지점에서 판매한 적이 있는 상품'을 찾을 때 가장 알맞은 연산은?", "choices": ["합집합", "프로젝트", "셀렉트", "디비전"], "answer": 3, "why": ["합집합은 두 릴레이션 중 하나에라도 있는 튜플을 모아요.", "프로젝트는 필요한 열만 골라요.", "셀렉트는 한 행씩 조건을 확인해서 '모든 지점'을 확인할 수 없어요.", "'모든'이라는 조건을 만족하는 것을 찾을 때 디비전을 써요."]},
+            {"type": "link", "text": "유튜브에서 관계대수 강의 찾아보기", "query": "정보처리기사 관계대수 디비전 강의"}
+          ]
+        },
+        {
+          "title": "관계해석",
+          "concepts": ["L6"],
+          "items": ["3-1-2"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**관계해석**은 '어떻게'가 아니라 '**무엇을**' 원하는지만 적어요. 그래서 **비절차적 언어**예요. 코드(E. F. Codd)가 수학의 술어 해석(프레디킷 해석)을 바탕으로 제안했어요."},
+            {"type": "text", "text": "`{ t.name | student(t) ∧ t.major = '컴공' }`은 '학생 t 중에서 전공이 컴공인 t의 이름'이라는 뜻이에요. 세로줄 앞은 보고 싶은 것, 뒤는 조건이에요."},
+            {"type": "table", "caption": "논리 기호", "columns": ["기호", "뜻", "외우는 방법"], "rows": [["∀", "모든 것에 대하여 (전칭 정량자)", "All의 A를 뒤집은 모양"], ["∃", "하나라도 존재한다 (존재 정량자)", "Exist의 E를 뒤집은 모양"], ["∧", "그리고", "AND"], ["∨", "또는", "OR"], ["¬", "아니다", "NOT"]]},
+            {"type": "table", "caption": "관계대수와 관계해석", "columns": ["구분", "관계대수", "관계해석"], "rows": [["적는 것", "어떻게 얻는지", "무엇을 원하는지"], ["성격", "절차적", "비절차적"], ["종류", "순수 관계 연산, 일반 집합 연산", "튜플 관계해석, 도메인 관계해석"]]},
+            {"type": "text", "text": "방법은 다르지만 표현할 수 있는 범위는 같아요. 관계대수로 표현한 질의는 관계해석으로도 표현할 수 있어요."},
+            {"type": "quiz", "concept": "L6", "question": "'A 이상을 받은 과목이 하나라도 있는 학생'을 관계해석으로 쓸 때 꼭 필요한 기호는?", "choices": ["∀", "∃", "¬", "÷"], "answer": 1, "why": ["∀는 모든 과목이 조건을 만족해야 한다는 뜻이에요.", "'하나라도 존재한다'를 나타내는 기호예요.", "¬는 조건을 뒤집을 때 써요.", "÷는 관계대수의 디비전 기호예요."]}
+          ]
+        },
+        {
+          "title": "시스템 카탈로그와 뷰",
+          "concepts": ["P6", "P4"],
+          "items": ["3-1-3"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "두 개념은 `SQL 활용` 단원에서 자세히 배워요. 여기서는 논리적 설계와 이어지는 부분만 정리해요."},
+            {"type": "table", "caption": "둘을 비교해 보기", "columns": ["구분", "시스템 카탈로그", "뷰"], "rows": [["무엇인가", "데이터베이스의 구조를 기록한 시스템 테이블", "표에서 필요한 부분만 보여 주는 가상 테이블"], ["누가 만드나", "DBMS", "사용자"], ["담는 것", "표, 열, 권한 등의 메타데이터", "SELECT문의 정의"], ["사용자가 할 수 있는 일", "조회만 가능", "조회 가능, 변경에는 제약이 있음"]]},
+            {"type": "list", "items": ["사용자가 뷰를 만들면 그 **정의가 시스템 카탈로그에 저장**돼요.", "뷰는 사용자마다 필요한 부분을 보여 주므로 **외부 스키마**를 만드는 데 쓰여요.", "원래 표의 구조가 바뀌어도 뷰를 고쳐 프로그램을 그대로 쓸 수 있어 **논리적 독립성**에 도움이 돼요."]},
+            {"type": "quiz", "concept": "P6", "question": "데이터베이스에 어떤 표가 있고 각 열의 타입이 무엇인지 확인하려고 해요. 어디를 조회하면 될까요?", "choices": ["트랜잭션 로그", "외래키", "릴레이션 인스턴스", "시스템 카탈로그"], "answer": 3, "why": ["로그에는 데이터의 변경 기록이 있어요.", "외래키는 다른 릴레이션을 참조하는 속성이에요.", "인스턴스는 저장된 튜플이에요. 구조 정보가 아니에요.", "표와 열의 구조 같은 메타데이터가 들어 있어요."]},
+            {"type": "quiz", "concept": "P4", "question": "학생 표를 '기본 정보'와 '연락처' 두 표로 나눴어요. 기존 프로그램을 고치지 않고 계속 쓰려면?", "choices": ["두 표를 연결한 뷰를 예전 이름으로 만든다", "시스템 카탈로그를 직접 수정한다", "두 표의 기본키를 지운다", "프로그램이 저장 장치를 직접 읽게 한다"], "answer": 0, "why": ["프로그램은 뷰를 예전 표처럼 조회할 수 있어요. 논리적 독립성을 돕는 뷰의 장점이에요.", "사용자는 카탈로그를 직접 수정할 수 없어요.", "기본키를 지우면 두 표를 연결할 수 없어요.", "프로그램을 고쳐야 하고 DBMS를 쓰는 장점도 사라져요."]}
+          ]
+        },
+        {
+          "title": "이상 현상과 정규화",
+          "concepts": ["L9", "L12"],
+          "items": ["3-2-4"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "여러 종류의 정보를 한 표에 몰아넣으면 데이터가 중복되고, 바꿀 때 문제가 생겨요. 이 문제를 **이상 현상**(Anomaly)이라고 해요."},
+            {"type": "table", "caption": "수강 기록을 한 표에 모두 넣은 예. 기본키는 (학번, 과목)", "columns": ["학번", "이름", "학과", "사무실", "과목", "교수", "성적"], "rows": [[1, "하린", "컴공", "A동", "DB", "김교수", "A"], [1, "하린", "컴공", "A동", "OS", "박교수", "B"], [2, "도윤", "통계", "B동", "DB", "김교수", "B"], [3, "서준", "컴공", "A동", "AI", "최교수", "A"]]},
+            {"type": "table", "caption": "세 가지 이상 현상", "columns": ["종류", "뜻", "위 표에서는"], "rows": [["삽입 이상", "원하지 않는 값까지 넣어야 하거나, 필요한 값을 넣지 못함", "아직 수강하지 않은 신입생은 과목이 없어 넣을 수 없음"], ["삭제 이상", "한 튜플을 지울 때 필요한 정보까지 함께 사라짐", "서준의 수강을 취소하면 AI 담당 교수 정보도 사라짐"], ["갱신 이상", "중복된 값 중 일부만 바뀌어 서로 맞지 않음", "하린의 학과를 한 행만 바꾸면 학과가 두 개가 됨"]]},
+            {"type": "note", "kind": "trap", "title": "없는 이상 현상", "text": "보기에 '검색 이상', '종속 이상'이 섞여 나와요. 이상 현상은 **삽입, 삭제, 갱신** 세 가지뿐이에요."},
+            {"type": "heading", "text": "해결 방법: 정규화"},
+            {"type": "text", "text": "**정규화**는 속성 사이의 종속 관계를 살펴 표를 작게 **나누는** 과정이에요. 논리적 설계 단계에서 해요."},
+            {"type": "list", "items": ["중복을 최소화해서 이상 현상을 막아요.", "데이터 구조를 안정적으로 만들어요.", "새로운 종류의 데이터가 생겨도 표를 다시 짤 필요를 줄여요.", "대신 표가 늘어서 조회할 때 **조인이 많아질 수 있어요.**"]},
+            {"type": "table", "caption": "잘 나누는 원칙", "columns": ["원칙", "뜻"], "rows": [["정보의 무손실", "나눈 표를 다시 합쳤을 때 원래와 같아야 함"], ["분리의 원칙", "서로 독립적인 관계는 별도 표로 나타냄"], ["데이터 중복 감소", "같은 정보를 여러 번 저장하지 않음"]]},
+            {"type": "quiz", "concept": "L9", "question": "주문 표에만 고객 주소가 있어요. 고객이 하나뿐인 주문을 취소해 행을 지웠더니 주소도 알 수 없게 됐어요. 어떤 이상 현상일까요?", "choices": ["삽입 이상", "갱신 이상", "삭제 이상", "검색 이상"], "answer": 2, "why": ["새 데이터를 넣을 때 생기는 문제예요.", "중복된 값 중 일부만 바꿨을 때 생기는 문제예요.", "주문만 지우려 했는데 필요한 주소까지 사라졌어요.", "이상 현상의 종류가 아니에요."]},
+            {"type": "quiz", "concept": "L12", "question": "정규화를 한 뒤 나타날 수 있는 결과로 알맞은 것은?", "choices": ["중복 데이터가 늘고 표의 수가 줄어든다", "여러 종속 관계가 표 하나에 모인다", "이상 현상은 늘지만 저장 공간은 줄어든다", "이상 현상은 줄지만 조회할 때 조인이 늘 수 있다"], "answer": 3, "why": ["정규화는 중복을 줄이고 표를 나눠요.", "종속 관계를 여러 표로 나눠요.", "정규화는 이상 현상을 막기 위해 해요.", "표를 나누므로 함께 보려면 조인이 필요해요."]}
+          ]
+        },
+        {
+          "title": "함수 종속",
+          "concepts": ["L10"],
+          "items": ["3-2-4"],
+          "level": "hard",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "학번을 알면 이름을 하나로 정할 수 있어요. 이럴 때 '이름은 학번에 **함수 종속**한다'고 하고 `학번 → 이름`으로 써요. 화살표 왼쪽이 **결정자**, 오른쪽이 **종속자**예요."},
+            {"type": "note", "kind": "tip", "title": "화살표 방향", "text": "'Y는 X에 종속'이면 X가 Y를 정하므로 `X → Y`예요. 이름이 같은 학생이 있을 수 있어서 `이름 → 학번`은 성립하지 않아요."},
+            {"type": "heading", "text": "종속의 세 종류"},
+            {"type": "table", "caption": "앞 단계의 수강 표, 기본키 (학번, 과목)", "columns": ["종류", "뜻", "예"], "rows": [["완전 함수 종속", "기본키 전체를 알아야 정해짐", "(학번, 과목) → 성적"], ["부분 함수 종속", "기본키의 일부만 알아도 정해짐", "학번 → 이름, 과목 → 교수"], ["이행적 함수 종속", "다른 속성을 거쳐서 정해짐", "학번 → 학과, 학과 → 사무실이면 학번 → 사무실"]]},
+            {"type": "heading", "text": "추론 규칙"},
+            {"type": "table", "caption": "암스트롱의 규칙", "columns": ["규칙", "내용"], "rows": [["반사 규칙", "Y가 X의 부분집합이면 X → Y"], ["첨가 규칙", "X → Y이면 XZ → YZ"], ["이행 규칙", "X → Y이고 Y → Z이면 X → Z"], ["분해 규칙", "X → YZ이면 X → Y이고 X → Z"], ["결합 규칙", "X → Y이고 X → Z이면 X → YZ"]]},
+            {"type": "text", "text": "앞의 세 개가 기본 규칙이고, 분해와 결합은 기본 규칙에서 얻을 수 있어요."},
+            {"type": "heading", "text": "키인지 확인하기"},
+            {"type": "text", "text": "속성에서 시작해 화살표를 따라 모든 속성에 닿으면 키가 될 수 있어요. 수강 표에서 (학번, 과목)으로 시작해 볼게요."},
+            {"type": "list", "ordered": true, "items": ["학번으로 이름과 학과를 알 수 있어요.", "학과로 사무실을 알 수 있어요.", "과목으로 교수를, 학번과 과목으로 성적을 알 수 있어요.", "모든 속성에 닿았으니 (학번, 과목)은 키예요. 학번만으로는 성적을 알 수 없어서 키가 아니에요."]},
+            {"type": "quiz", "concept": "L10", "question": "주문상세(주문번호, 상품번호, 상품명, 수량)의 기본키는 (주문번호, 상품번호)예요. '상품번호 → 상품명'은 어떤 종속일까요?", "choices": ["부분 함수 종속", "완전 함수 종속", "이행적 함수 종속", "다치 종속"], "answer": 0, "why": ["기본키의 일부인 상품번호만으로 상품명이 정해져요.", "수량처럼 주문번호와 상품번호가 모두 있어야 정해지는 경우예요.", "기본키가 아닌 다른 속성을 거쳐 정해지는 경우예요.", "하나의 값에 여러 값의 묶음이 대응하는 경우예요."]},
+            {"type": "quiz", "concept": "L10", "question": "사번 → 부서, 부서 → 부서장이 성립해요. 추론 규칙으로 알 수 있는 것은?", "choices": ["부서장 → 사번", "부서 → 사번", "사번 → 부서장", "부서장 → 부서"], "answer": 2, "why": ["화살표를 거꾸로 따라갈 수는 없어요.", "한 부서에 직원이 여러 명일 수 있어요.", "이행 규칙에 따라 사번으로 부서를, 부서로 부서장을 알 수 있어요.", "한 사람이 여러 부서를 맡을 수도 있어서 알 수 없어요."]}
+          ]
+        },
+        {
+          "title": "정규화 단계",
+          "concepts": ["L11"],
+          "items": ["3-2-4"],
+          "level": "hard",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "정규화는 문제를 하나씩 없애며 올라가요. 높은 단계는 낮은 단계의 조건을 모두 만족해요."},
+            {"type": "table", "caption": "단계마다 없애는 것", "columns": ["올라가는 단계", "없애는 것"], "rows": [["비정규 → 1NF", "한 칸에 여러 값이 있는 것 (원자값이 아닌 도메인)"], ["1NF → 2NF", "부분 함수 종속"], ["2NF → 3NF", "이행적 함수 종속"], ["3NF → BCNF", "결정자이면서 후보키가 아닌 것"], ["BCNF → 4NF", "다치 종속"], ["4NF → 5NF", "후보키를 통하지 않은 조인 종속"]]},
+            {"type": "note", "kind": "tip", "title": "앞 글자로 외우기", "text": "**도·부·이·결·다·조.** 도메인, 부분, 이행, 결정자, 다치, 조인 순서예요."},
+            {"type": "heading", "text": "1NF: 한 칸에 값 하나"},
+            {"type": "table", "caption": "나누기 전", "columns": ["학번", "취미"], "rows": [[1, "등산, 독서"], [2, "수영"]]},
+            {"type": "table", "caption": "1NF", "columns": ["학번", "취미"], "rows": [[1, "등산"], [1, "독서"], [2, "수영"]]},
+            {"type": "heading", "text": "2NF: 키의 일부에만 기대는 속성 떼기"},
+            {"type": "text", "text": "앞에서 본 수강 표는 모든 칸이 원자값이라 1NF예요. 하지만 이름은 학번에만, 교수는 과목에만 종속돼요. 이 부분 함수 종속을 떼어 내요."},
+            {"type": "list", "items": ["성적(**학번, 과목**, 성적)", "학생(**학번**, 이름, 학과, 사무실)", "과목(**과목**, 교수)"]},
+            {"type": "heading", "text": "3NF: 건너서 정해지는 속성 떼기"},
+            {"type": "text", "text": "학생 표에는 학번 → 학과 → 사무실이라는 이행적 함수 종속이 남아 있어요. 사무실을 떼어 내요."},
+            {"type": "list", "items": ["학생(**학번**, 이름, 학과)", "학과(**학과**, 사무실)"]},
+            {"type": "text", "text": "이제 컴공 사무실이 바뀌어도 학과 표의 한 행만 고치면 돼요."},
+            {"type": "heading", "text": "BCNF: 모든 결정자가 후보키"},
+            {"type": "text", "text": "특강(학생, 과목, 교수)에서 교수 한 명은 과목 하나만 맡고, 학생은 과목마다 교수 한 명에게 배운다고 해 볼게요."},
+            {"type": "list", "items": ["(학생, 과목) → 교수: 결정자가 후보키예요.", "교수 → 과목: 교수는 결정자이지만 후보키가 **아니에요.** 한 교수에게 학생이 여러 명이니까요."]},
+            {"type": "text", "text": "과목이 후보키 (학생, 과목)에 들어 있어 3NF는 만족하지만 BCNF는 아니에요. 수강교수(**학생, 교수**)와 담당(**교수**, 과목)으로 나누면 BCNF가 돼요."},
+            {"type": "quiz", "concept": "L11", "question": "사원(사번, 이름, 부서번호, 부서명)의 기본키는 사번이에요. 부서번호 → 부서명이 성립할 때, 이 표를 3NF로 만들려면?", "choices": ["이름을 별도 표로 나눈다", "사원(사번, 이름, 부서번호)과 부서(부서번호, 부서명)로 나눈다", "이미 3NF이므로 나눌 필요가 없다", "사번과 이름을 묶어 기본키로 만든다"], "answer": 1, "why": ["이름은 사번에 바로 종속되므로 그대로 두어도 돼요.", "사번 → 부서번호 → 부서명이라는 이행적 함수 종속을 떼어 냈어요.", "부서명이 부서번호를 거쳐 정해지므로 3NF가 아니에요.", "사번만으로 구별되므로 이름을 넣으면 최소성을 잃어요."]},
+            {"type": "quiz", "concept": "L11", "question": "후보키는 속성 하나로 된 기본키뿐이고, 모든 값이 원자값인 표가 있어요. 이 표는 적어도 몇 정규형일까요?", "choices": ["제1정규형", "제3정규형", "보이스-코드 정규형", "제2정규형"], "answer": 3, "why": ["1NF는 만족하지만 더 높은 단계까지 말할 수 있어요.", "이행적 함수 종속이 있을 수 있어서 확실하지 않아요.", "후보키가 아닌 결정자가 있을 수 있어서 확실하지 않아요.", "키가 속성 하나뿐이면 '키의 일부'가 없어서 부분 함수 종속이 생기지 않아요."]},
+            {"type": "quiz", "concept": "L11", "question": "3NF인 표에서 '교수 → 과목'의 교수가 후보키가 아니라서 표를 나눴어요. 어떤 단계로 올라간 것일까요?", "choices": ["제2정규형", "제4정규형", "보이스-코드 정규형", "제5정규형"], "answer": 2, "why": ["2NF는 부분 함수 종속을 없앤 단계예요.", "4NF는 다치 종속을 없앤 단계예요.", "결정자이면서 후보키가 아닌 것을 없애면 BCNF예요.", "5NF는 후보키를 통하지 않은 조인 종속을 없앤 단계예요."]},
+            {"type": "link", "text": "유튜브에서 정규화 강의 찾아보기", "query": "정보처리기사 정규화 1NF 2NF 3NF BCNF 강의"}
+          ]
+        },
+        {
+          "title": "논리 모델 품질 검증",
+          "concepts": ["N8"],
+          "items": ["3-2-5"],
+          "level": "easy",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "논리 데이터 모델을 다 그렸다면 물리 설계로 넘어가기 전에 잘못된 곳이 없는지 확인해요. 나중에 고칠수록 시간과 비용이 많이 들어요."},
+            {"type": "table", "caption": "무엇을 확인하나요?", "columns": ["대상", "확인할 것"], "rows": [["개체", "업무에 필요한 개체가 모두 있고, 같은 뜻의 개체가 중복되지 않았는가?"], ["속성", "한 속성에 값이 하나인가? 알맞은 개체에 들어 있는가?"], ["식별자", "모든 개체에 튜플을 구별할 식별자가 있는가?"], ["관계", "대응수가 업무 규칙과 맞는가? 필요한 관계가 빠지지 않았는가?"], ["정규화", "중복과 이상 현상이 남아 있지 않은가?"], ["이름과 표준", "정한 이름 규칙과 용어를 지켰는가?"]]},
+            {"type": "heading", "text": "좋은 모델의 기준"},
+            {"type": "list", "items": ["**정확성:** 업무와 표기법에 맞게 표현했다.", "**완전성:** 필요한 내용이 빠지지 않았다.", "**준거성:** 정한 표준과 규칙을 지켰다.", "**최신성:** 현재 업무를 반영했다.", "**일관성:** 같은 것을 여러 곳에서 같은 방법으로 표현했다.", "**활용성:** 사용자가 이해하기 쉽고 바뀌는 업무에 대응할 수 있다."]},
+            {"type": "text", "text": "만든 사람만 확인하면 놓치기 쉬워요. 업무 담당자와 함께 실제 업무 예를 모델에 넣어 보며 확인해요."},
+            {"type": "quiz", "concept": "N8", "question": "모델을 검토했더니 '고객'과 '회원'이라는 두 개체가 같은 대상을 뜻하고 있었어요. 가장 직접적으로 어긋난 기준은?", "choices": ["최신성", "일관성", "물리적 독립성", "원자성"], "answer": 1, "why": ["최신성은 현재 업무를 반영했는지에 대한 기준이에요.", "같은 대상을 서로 다른 이름으로 표현했어요. 하나로 합치고 용어를 통일해야 해요.", "스키마의 층을 나누는 이유예요. 품질 기준이 아니에요.", "트랜잭션의 특성이에요."]}
+          ]
+        },
+        {
+          "title": "떠올려 보기",
+          "concepts": [],
+          "items": [],
+          "level": "easy",
+          "frequency": "",
+          "blocks": [
+            {"type": "text", "text": "자료를 보지 말고 먼저 소리 내어 답해 보세요. 막힌 내용은 그 단계로 돌아가 다시 보세요."},
+            {"type": "recall", "question": "데이터베이스의 특성 네 가지는?", "answer": "실시간 접근성, 계속적인 변화, 동시 공용, 내용에 의한 참조예요."},
+            {"type": "recall", "question": "데이터 모델의 구성 요소와 표시할 요소는?", "answer": "구성 요소는 개체·속성·관계, 표시할 요소는 구조·연산·제약조건이에요."},
+            {"type": "recall", "question": "세 가지 스키마는 각각 누구의 관점인가요?", "answer": "외부는 사용자, 개념은 조직 전체, 내부는 저장 장치의 관점이에요."},
+            {"type": "recall", "question": "E-R 다이어그램에서 개체, 관계, 속성의 기호는?", "answer": "사각형, 마름모, 타원이에요."},
+            {"type": "recall", "question": "개념적, 논리적, 물리적 설계의 결과는?", "answer": "E-R 다이어그램과 개념 스키마, 릴레이션 스키마, 물리적 저장 구조예요."},
+            {"type": "recall", "question": "순수 관계 연산자 네 가지와 기호는?", "answer": "셀렉트 σ, 프로젝트 π, 조인 ⋈, 디비전 ÷이에요."},
+            {"type": "recall", "question": "교차곱의 차수와 카디널리티는 어떻게 구하나요?", "answer": "차수는 더하고 카디널리티는 곱해요."},
+            {"type": "recall", "question": "관계대수와 관계해석의 차이는?", "answer": "관계대수는 어떻게 얻는지 적는 절차적 언어, 관계해석은 무엇을 원하는지 적는 비절차적 언어예요."},
+            {"type": "recall", "question": "세 가지 이상 현상은?", "answer": "삽입 이상, 삭제 이상, 갱신 이상이에요."},
+            {"type": "recall", "question": "부분 함수 종속과 이행적 함수 종속의 차이는?", "answer": "부분은 기본키의 일부만으로 정해지는 것, 이행은 다른 속성을 거쳐 정해지는 것이에요."},
+            {"type": "recall", "question": "정규화 단계마다 없애는 것을 순서대로 말해 보세요.", "answer": "도메인(원자값), 부분, 이행, 결정자, 다치, 조인이에요."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "물리 데이터베이스 설계",
+      "steps": [
+        {
+          "title": "물리 설계와 물리 E-R",
+          "concepts": ["P1", "N19"],
+          "items": ["4-5-2"],
+          "level": "easy",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**물리적 설계**는 논리 모델을 실제 저장 장치에 어떻게 담을지 정하는 단계예요. 같은 데이터라도 저장 방법에 따라 속도와 필요한 공간이 달라져요."},
+            {"type": "heading", "text": "무엇을 정하나요?"},
+            {"type": "list", "items": ["**저장 레코드 양식:** 데이터 타입, 길이, 순서", "**레코드 집중:** 함께 쓰는 레코드를 가까이 모으는 방법", "**접근 경로:** 인덱스처럼 데이터를 찾아가는 방법"]},
+            {"type": "heading", "text": "무엇을 고려하나요?"},
+            {"type": "table", "caption": "물리적 설계의 고려 사항", "columns": ["고려 사항", "뜻"], "rows": [["응답 시간", "요청한 뒤 결과를 받을 때까지 걸리는 시간"], ["저장 공간의 효율화", "디스크를 낭비하지 않는 것"], ["트랜잭션 처리량", "정한 시간 동안 처리하는 트랜잭션의 수"]]},
+            {"type": "note", "kind": "trap", "title": "논리적 설계와 구분하세요", "text": "**스키마의 평가와 정제, 트랜잭션 인터페이스 설계, 목표 DBMS에 맞는 스키마 설계**는 물리가 아니라 논리적 설계에서 해요."},
+            {"type": "heading", "text": "물리 E-R 다이어그램"},
+            {"type": "text", "text": "논리 모델의 그림을 실제로 만들 테이블 모양으로 바꾼 것이에요. 테이블 이름, 칼럼 이름, 데이터 타입, 키, NULL 허용 여부까지 적어요."},
+            {"type": "table", "caption": "논리 모델을 물리 모델로 바꾸기", "columns": ["논리", "물리"], "rows": [["개체", "테이블"], ["속성", "칼럼"], ["주 식별자", "기본키"], ["관계", "외래키"], ["예: 회원 / 가입일", "MEMBER / JOIN_DT DATE NOT NULL"]]},
+            {"type": "text", "text": "공통 속성을 가진 상위 개체와 종류별 하위 개체(예: 회원과 개인·기업 회원)는 테이블 하나로 합치거나, 하위 종류마다 만들거나, 각각 따로 만들 수 있어요. 주로 함께 조회하면 합치고, 따로 조회하면 나눠요."},
+            {"type": "quiz", "concept": "P1", "question": "물리적 설계에서 결정할 내용으로 알맞은 것은?", "choices": ["주문 조회가 잦으니 주문일에 인덱스를 만든다", "회원과 주문이 어떤 관계인지 E-R 다이어그램을 그린다", "이행적 함수 종속을 없애 릴레이션을 나눈다", "사용자에게 필요한 기능을 물어본다"], "answer": 0, "why": ["인덱스는 접근 경로를 설계하는 일이에요.", "개념적 설계에서 하는 일이에요.", "정규화는 논리적 설계에서 해요.", "요구 조건 분석에서 하는 일이에요."]},
+            {"type": "quiz", "concept": "N19", "question": "논리 모델의 '주문' 개체와 '주문일' 속성을 물리 E-R 다이어그램에 옮길 때 새로 정해야 하는 것은?", "choices": ["주문이 저장할 가치가 있는 개체인지", "고객과 주문의 대응수", "주문일 칼럼의 데이터 타입과 NULL 허용 여부", "주문 업무의 담당 부서"], "answer": 2, "why": ["개념적 설계에서 이미 판단했어요.", "대응수는 논리 모델까지 이미 정했어요.", "실제 테이블을 만들려면 타입과 NULL 허용 여부가 필요해요.", "요구 조건을 분석할 때 확인하는 내용이에요."]}
+          ]
+        },
+        {
+          "title": "칼럼 속성",
+          "concepts": ["N17"],
+          "items": ["4-3-2"],
+          "level": "easy",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "칼럼마다 데이터 타입, 길이, NULL 허용 여부, 기본값을 정해요. 타입을 잘못 고르면 잘못된 값이 들어오거나 공간이 낭비돼요."},
+            {"type": "table", "caption": "자주 쓰는 데이터 타입", "columns": ["타입", "담는 값", "알맞은 예"], "rows": [["CHAR(n)", "길이가 항상 같은 글자. 남는 칸은 공백으로 채움", "국가 코드 'KR'"], ["VARCHAR(n)", "길이가 달라지는 글자. 최대 n까지", "이름, 주소"], ["INTEGER", "정수", "수량"], ["DECIMAL(p, s)", "전체 p자리, 소수점 아래 s자리", "금액, 비율"], ["DATE, TIMESTAMP", "날짜, 날짜와 시간", "생년월일, 주문 시각"], ["CLOB / BLOB", "아주 긴 글 / 이미지 같은 이진 데이터", "본문 / 사진"]]},
+            {"type": "note", "kind": "trap", "title": "DECIMAL(5, 2)의 가장 큰 값", "text": "5는 소수점을 포함하지 않은 **전체 자릿수**예요. 소수점 아래가 2자리이므로 정수 부분은 3자리이고, 가장 큰 값은 99999.99가 아니라 999.99예요."},
+            {"type": "heading", "text": "정할 때 확인할 것"},
+            {"type": "list", "items": ["계산하지 않는 번호는 글자로 저장해요. 전화번호 '010'을 숫자로 저장하면 맨 앞의 0이 사라져요.", "외래키 칼럼은 참조하는 기본키와 타입과 길이를 똑같이 맞춰요.", "반드시 있어야 하는 값에는 `NOT NULL`을, 보통 같은 값이 들어가면 `DEFAULT`를 정해요.", "정해진 범위의 값만 받을 때는 `CHECK`를 써요."]},
+            {"type": "quiz", "concept": "N17", "question": "우편번호 '06236'을 저장할 칼럼으로 가장 알맞은 것은?", "choices": ["INTEGER", "CHAR(5)", "DECIMAL(5, 2)", "BLOB"], "answer": 1, "why": ["숫자로 저장하면 맨 앞의 0이 사라져 6236이 돼요.", "항상 다섯 글자이고 계산하지 않으므로 고정 길이 글자가 알맞아요.", "정수 부분이 3자리뿐이고, 번호는 계산할 값도 아니에요.", "BLOB은 사진 같은 이진 데이터를 담아요."]}
+          ]
+        },
+        {
+          "title": "키의 종류",
+          "concepts": ["L3"],
+          "items": ["4-3-3"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**키**는 튜플을 구별하거나 다른 표와 연결하는 속성이에요. 두 가지 성질을 먼저 알아 두세요."},
+            {"type": "list", "items": ["**유일성:** 이 값으로 튜플을 하나만 찾을 수 있다.", "**최소성:** 꼭 필요한 속성만 있다. 하나라도 빼면 유일성이 깨진다."]},
+            {"type": "table", "caption": "회원 표. 이메일은 사람마다 달라요", "columns": ["회원번호", "이메일", "이름", "지점번호"], "rows": [[1, "ha@ex.kr", "하린", 10], [2, "do@ex.kr", "도윤", 20], [3, "ha2@ex.kr", "하린", 10]]},
+            {"type": "table", "caption": "회원 표로 보는 키", "columns": ["키", "뜻", "예"], "rows": [["슈퍼키", "유일성만 만족하면 됨", "(회원번호, 이름), 회원번호, 이메일"], ["후보키", "유일성과 최소성을 모두 만족", "회원번호, 이메일"], ["기본키", "후보키 중에서 대표로 고른 것", "회원번호"], ["대체키", "후보키 중 기본키가 아닌 나머지", "이메일"], ["외래키", "다른 릴레이션의 기본키를 참조하는 속성", "지점번호 (지점 표의 기본키를 참조)"]]},
+            {"type": "flow", "rows": [{"label": "포함 관계", "items": ["슈퍼키", "후보키", "기본키 + 대체키"], "arrow": true}]},
+            {"type": "note", "kind": "trap", "title": "대체키는 후보키에서 골라요", "text": "'슈퍼키 중 기본키를 뺀 나머지'라고 하면 틀려요. (회원번호, 이름)은 최소성이 없어서 대체키가 아니에요."},
+            {"type": "heading", "text": "기본키와 외래키의 값"},
+            {"type": "list", "items": ["기본키는 NULL도 중복도 허용하지 않아요. 다른 표가 외래키로 참조할 수 있어요.", "외래키는 중복될 수 있고, 따로 막지 않았다면 NULL도 들어갈 수 있어요.", "외래키가 있는 쪽이 **참조하는 릴레이션**, 기본키가 있는 쪽이 **참조되는 릴레이션**이에요.", "기본키가 아닌 속성으로도 검색할 수 있어요. 검색에 기본키가 꼭 필요한 것은 아니에요."]},
+            {"type": "quiz", "concept": "L3", "question": "차량(차량번호, 차대번호, 모델명)에서 차량번호와 차대번호는 각각 차마다 달라요. 차량번호를 기본키로 골랐다면 차대번호는?", "choices": ["외래키", "대체키", "최소성이 없는 슈퍼키", "키가 아닌 속성"], "answer": 1, "why": ["다른 릴레이션의 기본키를 참조하지 않아요.", "혼자서 차를 구별하는 후보키인데 기본키로 고르지 않았어요.", "속성이 하나뿐이라 최소성도 만족해요.", "차를 하나씩 구별할 수 있으므로 키예요."]},
+            {"type": "quiz", "concept": "L3", "question": "대여(대여번호, 회원번호, 도서번호, 대여일)에서 회원과 도서 표를 참조하는 외래키를 모두 고르면?", "choices": ["대여번호", "대여번호, 대여일", "회원번호만", "회원번호, 도서번호"], "answer": 3, "why": ["대여번호는 대여를 구별하는 기본키예요.", "둘 다 다른 표의 기본키를 참조하지 않아요.", "도서번호도 도서 표를 참조해요.", "각각 회원 표와 도서 표의 기본키를 참조해요."]}
+          ]
+        },
+        {
+          "title": "무결성 제약조건",
+          "concepts": ["L4"],
+          "items": ["4-3-1"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**무결성**은 데이터가 정확하고 서로 맞는 상태예요. 이 상태를 지키려고 정한 규칙이 무결성 제약조건이에요."},
+            {"type": "table", "caption": "무결성의 종류", "columns": ["종류", "규칙"], "rows": [["개체 무결성", "기본키는 NULL이나 중복된 값을 가질 수 없음"], ["참조 무결성", "외래키는 NULL이거나, 참조하는 릴레이션에 있는 기본키 값이어야 함"], ["도메인 무결성", "속성값은 정한 도메인에 속해야 함"], ["고유 무결성", "고유하다고 정한 속성의 값은 서로 달라야 함"], ["NULL 무결성", "NULL을 막은 속성에는 NULL을 넣을 수 없음"], ["키 무결성", "릴레이션에 키가 적어도 하나 있어야 함"]]},
+            {"type": "heading", "text": "제약조건이 막아 주는 모습"},
+            {"type": "code", "exec": true, "code": "CREATE TABLE branch (\n  id   INTEGER NOT NULL PRIMARY KEY,\n  name VARCHAR(20)\n);\nCREATE TABLE staff (\n  id        CHAR(3) NOT NULL PRIMARY KEY,\n  age       INTEGER CHECK (age >= 18),\n  branch_id INTEGER REFERENCES branch(id)\n);\nINSERT INTO branch VALUES (10, '강남');\nINSERT INTO staff VALUES ('A01', 25, 10);"},
+            {"type": "table", "failsColumn": 0, "caption": "모두 거부되는 입력", "columns": ["입력", "어긋난 무결성"], "rows": [["INSERT INTO staff VALUES (NULL, 30, 10)", "개체 무결성: 기본키가 NULL"], ["INSERT INTO staff VALUES ('A01', 30, 10)", "개체 무결성: 기본키가 중복"], ["INSERT INTO staff VALUES ('A02', 30, 99)", "참조 무결성: 99번 지점이 없음"], ["INSERT INTO staff VALUES ('A03', 15, 10)", "도메인 무결성: 18보다 작은 나이"], ["DELETE FROM branch WHERE id = 10", "참조 무결성: 직원이 참조하는 지점"]]},
+            {"type": "note", "kind": "trap", "title": "무결성과 보안은 달라요", "text": "무결성은 **허가받은 사용자**가 실수로 잘못된 값을 넣는 것을 막아요. **허가받지 않은 사용자**에게서 지키는 것은 보안이에요."},
+            {"type": "quiz", "concept": "L4", "question": "퇴사해서 직원 표에서 지운 'A07'이 업무일지의 담당자 외래키에 그대로 남아 있어요. 어긋난 무결성은?", "choices": ["참조 무결성", "개체 무결성", "도메인 무결성", "키 무결성"], "answer": 0, "why": ["외래키가 참조할 수 없는 값을 가리키고 있어요.", "기본키의 NULL과 중복에 대한 규칙이에요.", "정해진 값의 범위에 대한 규칙이에요.", "릴레이션에 키가 있어야 한다는 규칙이에요."]},
+            {"type": "quiz", "concept": "L4", "question": "만족도 칼럼에는 1부터 5까지만 넣기로 했는데 9가 들어왔어요. 이런 입력을 막는 것은?", "choices": ["개체 무결성과 PRIMARY KEY", "참조 무결성과 FOREIGN KEY", "도메인 무결성과 CHECK", "보안과 GRANT"], "answer": 2, "why": ["만족도는 튜플을 구별하는 기본키가 아니에요.", "다른 표를 참조하는 값이 아니에요.", "도메인은 들어갈 수 있는 값의 집합이고, CHECK로 범위를 정해요.", "누가 넣을 수 있는지를 정할 뿐, 값이 맞는지는 확인하지 않아요."]}
+          ]
+        },
+        {
+          "title": "정규화와 반정규화",
+          "concepts": ["L11", "P2"],
+          "items": ["4-4-1", "4-3-4"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**반정규화**는 정규화한 모델을 성능이나 운영의 편의를 위해 일부러 **중복하고, 합치고, 나누는** 일이에요. 정규화를 하지 않은 상태가 아니에요. 정규화를 먼저 하고 꼭 필요한 곳에만 해요."},
+            {"type": "table", "caption": "정규화와 반정규화 비교", "columns": ["구분", "정규화", "반정규화"], "rows": [["중복", "줄어듦", "늘어남"], ["일관성과 무결성", "지키기 쉬움", "지키기 어려움"], ["조회", "조인이 늘 수 있음", "빨라질 수 있음"], ["변경", "한 곳만 고치면 됨", "여러 곳을 함께 고쳐야 함"]]},
+            {"type": "text", "text": "정규화 단계는 원자값(1NF) → 부분 함수 종속 제거(2NF) → 이행적 함수 종속 제거(3NF) → 후보키가 아닌 결정자 제거(BCNF)였어요. 자세한 내용은 `논리 데이터베이스 설계` 단원에 있어요."},
+            {"type": "heading", "text": "반정규화 방법"},
+            {"type": "table", "caption": "네 가지 방법", "columns": ["방법", "하는 일", "언제 쓰나요?"], "rows": [["테이블 통합", "두 테이블을 하나로 합침", "거의 항상 함께 조회할 때"], ["테이블 분할", "행 기준(수평)이나 열 기준(수직)으로 나눔", "일부 행이나 열만 자주 쓸 때"], ["중복 테이블 추가", "집계 결과 등을 담은 테이블을 따로 만듦", "매번 많은 행을 계산할 때"], ["중복 속성 추가", "다른 테이블의 속성을 복사해 둠", "속성 하나 때문에 조인이 잦을 때"]]},
+            {"type": "flow", "rows": [{"label": "수평 분할", "items": ["주문 전체", "2026년 행 / 2027년 행"], "arrow": true}, {"label": "수직 분할", "items": ["상품 전체", "이름·가격 열 / 긴 설명 열"], "arrow": true}]},
+            {"type": "note", "kind": "tip", "title": "먼저 다른 방법을 찾아보세요", "text": "인덱스 추가, SQL 수정, 뷰로 해결할 수 있다면 반정규화를 하지 않아도 돼요. 중복이 생기면 두 값을 항상 똑같이 맞춰야 해요."},
+            {"type": "quiz", "concept": "P2", "question": "게시글 목록을 보여 줄 때마다 댓글 수를 세느라 느려서, 게시글 표에 댓글 수 칼럼을 추가했어요. 이때 새로 생기는 부담은?", "choices": ["목록을 볼 때 조인이 더 많아진다", "게시글의 기본키가 없어진다", "댓글을 읽을 수 없게 된다", "댓글이 달리거나 지워질 때 댓글 수도 함께 고쳐야 한다"], "answer": 3, "why": ["댓글을 세지 않아도 되어 조회는 간단해져요.", "칼럼만 추가하므로 기본키는 그대로예요.", "댓글 표는 바뀌지 않아요.", "같은 정보가 두 곳에 있으므로 서로 맞춰야 해요."]},
+            {"type": "quiz", "concept": "L11", "question": "반정규화를 검토하기 전에 테이블이 3NF인지 확인하려고 해요. 3NF에 없어야 하는 것은?", "choices": ["기본키", "기본키가 아닌 속성을 거쳐 정해지는 속성", "외래키", "원자값"], "answer": 1, "why": ["튜플을 구별하려면 기본키가 있어야 해요.", "이행적 함수 종속이 남아 있으면 3NF가 아니에요.", "나눈 표를 연결하려면 외래키가 필요해요.", "모든 정규형은 원자값을 가져야 해요."]}
+          ]
+        },
+        {
+          "title": "파티셔닝",
+          "concepts": ["P5"],
+          "items": ["4-2-1"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "**파티셔닝**은 큰 테이블이나 인덱스를 **파티션**이라는 작은 단위로 나누어 저장하는 방법이에요. 사용자는 여전히 테이블 하나처럼 쓰지만 물리적으로는 따로 저장돼요."},
+            {"type": "text", "text": "3년 치 주문을 달마다 나눠 두면, 이번 달 주문을 찾을 때 이번 달 파티션만 읽으면 돼요."},
+            {"type": "table", "caption": "나누는 방법", "columns": ["방법", "기준", "예"], "rows": [["범위 분할 (Range)", "값의 범위", "주문일을 월별로"], ["목록 분할 (List)", "정한 값의 목록", "서울·경기 / 부산·울산"], ["해시 분할 (Hash)", "해시 함수의 결과", "회원번호를 고르게 나누기"], ["조합 분할 (Composite)", "범위로 나눈 뒤 다시 해시 등으로", "월별로 나누고 회원번호로 또 나누기"], ["라운드 로빈 (Round-robin)", "차례대로 돌아가며", "1번, 2번, 3번, 다시 1번"]]},
+            {"type": "table", "caption": "장점과 단점", "columns": ["장점", "단점"], "rows": [["필요한 파티션만 읽어 조회 성능이 좋아짐", "여러 파티션을 함께 읽거나 조인하면 비용이 늘 수 있음"], ["파티션별로 백업하고 복구해 더 빠름", "나누는 기준을 정하고 관리해야 함"], ["한 파티션에 장애가 나도 나머지를 쓸 수 있음", "기준을 잘못 정하면 한쪽에 데이터가 몰림"]]},
+            {"type": "note", "kind": "tip", "title": "분포로 고르기", "text": "기간으로 자주 찾으면 **범위**, 데이터를 고르게 퍼뜨리는 것이 중요하면 **해시**가 알맞아요. 해시는 범위로 찾을 때 여러 파티션을 읽어야 해요."},
+            {"type": "quiz", "concept": "P5", "question": "센서 기록을 날짜로 조회하고, 1년이 지난 기록은 한꺼번에 지워요. 알맞은 방법은?", "choices": ["기록일 기준 범위 분할", "센서 번호 기준 해시 분할", "차례대로 넣는 라운드 로빈", "센서 이름 기준 목록 분할"], "answer": 0, "why": ["필요한 기간만 읽을 수 있고, 오래된 파티션을 통째로 지울 수 있어요.", "같은 날짜의 기록이 여러 파티션에 흩어져요.", "날짜와 관계없이 흩어져서 모두 찾아봐야 해요.", "기간으로 찾거나 지우는 데 도움이 되지 않아요."]}
+          ]
+        },
+        {
+          "title": "클러스터링과 지역화",
+          "concepts": ["N13", "N16"],
+          "items": ["4-2-2", "4-2-5"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "디스크에서는 데이터를 한 행이 아니라 **블록** 단위로 읽어요. 함께 찾을 행이 같은 블록에 있으면 적게 읽고도 끝나요. 이 단계의 두 개념은 모두 이 점을 이용해요."},
+            {"type": "heading", "text": "클러스터링"},
+            {"type": "text", "text": "**클러스터링**은 정한 칼럼의 값이 같거나 비슷한 행을 물리적으로 가까이 모아 저장하는 방법이에요."},
+            {"type": "flow", "rows": [{"label": "모으기 전", "items": ["서울 부산 서울", "부산 서울 대전", "대전 부산 서울"]}, {"label": "모은 뒤", "items": ["서울 서울 서울", "서울 부산 부산", "부산 대전 대전"]}]},
+            {"type": "text", "text": "상자 하나가 블록 하나예요. 서울을 찾을 때 모으기 전에는 블록 3개를, 모은 뒤에는 2개만 읽어요."},
+            {"type": "table", "caption": "클러스터링의 종류", "columns": ["종류", "하는 일", "알맞은 경우"], "rows": [["단일 테이블 클러스터링", "한 테이블에서 값이 같은 행을 모음", "넓은 범위를 자주 찾을 때"], ["다중 테이블 클러스터링", "여러 테이블에서 조인할 행을 함께 모음", "두 테이블을 늘 조인할 때"]]},
+            {"type": "note", "kind": "trap", "title": "조회는 빨라지고 변경은 느려져요", "text": "행을 넣고 고칠 때 자리를 맞춰야 해서 변경이 느려져요. 자주 바뀌는 칼럼은 클러스터링 기준으로 맞지 않아요."},
+            {"type": "heading", "text": "데이터 지역화"},
+            {"type": "text", "text": "**지역성**(Locality)은 프로그램이 데이터를 골고루 쓰지 않고 일부를 집중해서 쓰는 성질이에요. **데이터 지역화**는 이 성질에 맞춰 함께 쓰는 데이터를 가까이 두는 것이에요."},
+            {"type": "table", "caption": "지역성의 종류", "columns": ["종류", "뜻", "예"], "rows": [["시간 지역성", "방금 쓴 데이터를 곧 다시 씀", "인기 상품을 메모리에 남겨 두기"], ["공간 지역성", "방금 쓴 데이터의 근처를 곧 씀", "같은 주문의 상품을 한 블록에 두기"], ["순차 지역성", "저장된 순서대로 씀", "기록을 날짜순으로 읽기"]]},
+            {"type": "text", "text": "분산 데이터베이스에서는 데이터를 많이 쓰는 지역 가까이에 두는 것도 지역화예요. 부산 지점의 주문을 부산 서버에 두면 통신이 줄어요."},
+            {"type": "quiz", "concept": "N13", "question": "클러스터링을 적용하기에 가장 알맞은 경우는?", "choices": ["1초마다 값이 바뀌는 칼럼", "지점별로 많은 행을 자주 조회하고 지점은 거의 바뀌지 않는 표", "조회는 거의 없고 입력만 많은 기록 표", "행이 10개뿐인 코드 표"], "answer": 1, "why": ["값이 바뀔 때마다 행의 자리를 맞춰야 해요.", "같은 지점의 행을 모아 두면 읽는 블록이 줄고, 자리를 바꿀 일도 적어요.", "입력이 느려지는 단점만 커져요.", "이미 한 블록에 들어갈 만큼 작아서 효과가 없어요."]},
+            {"type": "quiz", "concept": "N16", "question": "상품 상세를 본 손님은 곧바로 같은 상품의 후기를 봐요. 상품과 후기를 가까이 저장하는 것은 어떤 성질을 이용한 것일까요?", "choices": ["원자성", "참조 무결성", "공간 지역성", "위치 투명성"], "answer": 2, "why": ["트랜잭션이 전부 반영되거나 전혀 반영되지 않는 성질이에요.", "외래키 값에 대한 규칙이에요.", "방금 쓴 데이터의 근처를 곧 쓰는 성질이에요.", "분산 데이터베이스에서 실제 위치를 몰라도 되는 성질이에요."]}
+          ]
+        },
+        {
+          "title": "저장 크기 산정",
+          "concepts": ["N15"],
+          "items": ["4-2-4"],
+          "level": "hard",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**테이블 저장 사이징**은 테이블에 필요한 디스크 크기를 미리 계산하는 일이에요. 너무 작으면 저장할 곳이 모자라고, 너무 크면 공간을 낭비해요."},
+            {"type": "flow", "rows": [{"label": "계산 순서", "items": ["한 행의 크기", "블록당 행 수", "필요한 블록 수", "전체 크기"], "arrow": true}]},
+            {"type": "heading", "text": "직접 계산해 보기"},
+            {"type": "text", "text": "한 행이 평균 100바이트이고, 1년 뒤 100만 행이 될 테이블이에요. 블록 하나의 크기는 8KB(8,192바이트)예요."},
+            {"type": "list", "ordered": true, "items": ["블록에서 관리 정보로 쓰는 192바이트를 빼면 8,000바이트가 남아요.", "나중에 행이 길어질 때를 대비해 10%를 비워 두면 7,200바이트를 쓸 수 있어요.", "7,200 ÷ 100 = 72이므로 블록 하나에 72행이 들어가요.", "1,000,000 ÷ 72를 올림하면 13,889블록이에요.", "13,889 × 8KB = 111,112KB, 약 109MB예요."]},
+            {"type": "note", "kind": "tip", "title": "비워 두는 이유", "text": "이미 저장한 행의 길이가 늘었는데 블록에 자리가 없으면 다른 블록으로 옮겨야 해서 느려져요. Oracle에서는 비워 둘 비율을 `PCTFREE`로 정해요."},
+            {"type": "list", "items": ["행 수는 지금이 아니라 **앞으로 늘어날 양**까지 생각해요.", "테이블뿐 아니라 **인덱스**의 크기도 따로 계산해요.", "NULL이 많은 칼럼과 길이가 변하는 칼럼은 최대 길이가 아니라 평균 길이로 계산해요."]},
+            {"type": "quiz", "concept": "N15", "question": "블록마다 6,000바이트를 쓸 수 있고 한 행은 평균 200바이트예요. 90,000행을 저장하려면 몇 블록이 필요할까요?", "verify": "SELECT 90000 / (6000 / 200)", "expected": 3000, "choices": ["30", "450", "18000", "3000"], "answer": 3, "why": ["블록 하나에 들어가는 행의 수예요.", "90,000을 200으로 나눈 값이에요. 블록당 행 수로 나눠야 해요.", "행의 크기와 블록 크기를 거꾸로 쓴 값이에요.", "블록당 6,000 ÷ 200 = 30행이므로 90,000 ÷ 30 = 3,000블록이에요."]}
+          ]
+        },
+        {
+          "title": "스토리지",
+          "concepts": ["N9"],
+          "items": ["4-1-1"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**스토리지**는 많은 데이터를 저장하려고 서버와 저장 장치를 연결하는 기술이에요. 연결 방법에 따라 세 가지로 나눠요."},
+            {"type": "table", "caption": "스토리지의 종류", "columns": ["종류", "연결 방법", "장점", "단점"], "rows": [["DAS (Direct Attached)", "서버에 전용 케이블로 직접 연결", "빠르고 간단함", "다른 서버와 나눠 쓰기 어려움"], ["NAS (Network Attached)", "일반 네트워크로 연결해 파일을 공유", "여러 서버가 쉽게 공유함", "접속이 많으면 느려짐"], ["SAN (Storage Area Network)", "저장 장치 전용 네트워크를 따로 구성", "빠르고 확장하기 좋음", "비용이 많이 듦"]]},
+            {"type": "heading", "text": "여러 디스크를 하나처럼: RAID"},
+            {"type": "text", "text": "**RAID**는 여러 디스크를 묶어 속도나 안정성을 높이는 기술이에요."},
+            {"type": "table", "caption": "1TB 디스크로 비교한 RAID", "columns": ["방식", "저장 방법", "디스크 고장", "쓸 수 있는 용량"], "rows": [["RAID 0", "나누어 저장", "하나만 고장 나도 데이터를 잃음", "4개면 4TB"], ["RAID 1", "똑같이 복사", "1개까지 견딤", "2개면 1TB"], ["RAID 5", "나누어 저장하고 복구 정보(패리티)를 분산", "1개까지 견딤", "4개면 3TB"], ["RAID 6", "RAID 5에 복구 정보를 하나 더 저장", "2개까지 견딤", "4개면 2TB"], ["RAID 1+0", "복사한 묶음에 나누어 저장", "묶음마다 1개까지 견딤", "4개면 2TB"]]},
+            {"type": "quiz", "concept": "N9", "question": "디스크 하나가 고장 나도 서비스를 계속하고, 1TB 디스크 5개로 가장 많은 용량을 쓰고 싶어요. 알맞은 방식은?", "choices": ["RAID 0", "RAID 1", "RAID 5", "RAID 6"], "answer": 2, "why": ["5TB를 쓸 수 있지만 하나만 고장 나도 데이터를 잃어요.", "똑같이 복사하므로 쓸 수 있는 용량이 적어요.", "디스크 하나만큼만 복구 정보에 쓰므로 4TB를 쓸 수 있어요.", "두 개까지 견디지만 3TB만 쓸 수 있어요."]},
+            {"type": "quiz", "concept": "N9", "question": "작은 사무실에서 기존 네트워크로 여러 컴퓨터가 파일을 공유하려고 해요. 전용 네트워크를 새로 만들 예산은 없어요. 알맞은 것은?", "choices": ["NAS", "SAN", "DAS", "RAID 0"], "answer": 0, "why": ["일반 네트워크에 연결해 파일을 공유할 수 있어요.", "전용 네트워크가 필요해서 비용이 많이 들어요.", "한 서버에 직접 연결하는 방식이라 나눠 쓰기 어려워요.", "디스크를 묶는 방식이지 컴퓨터와 연결하는 방식이 아니에요."]}
+          ]
+        },
+        {
+          "title": "분산 데이터베이스",
+          "concepts": ["P7"],
+          "items": ["4-1-2"],
+          "level": "normal",
+          "frequency": "high",
+          "blocks": [
+            {"type": "text", "text": "**분산 데이터베이스**는 물리적으로는 여러 곳의 컴퓨터에 나뉘어 있지만, 논리적으로는 하나처럼 쓰는 데이터베이스예요."},
+            {"type": "list", "items": ["**분산 처리기:** 지역마다 데이터를 처리하는 컴퓨터", "**분산 데이터베이스:** 지역마다 나누어 저장한 데이터", "**통신 네트워크:** 지역의 컴퓨터를 하나로 연결하는 통신망"]},
+            {"type": "heading", "text": "투명성: 나뉘어 있어도 몰라도 돼요"},
+            {"type": "text", "text": "**투명성**은 사용자가 데이터가 나뉜 사실을 **의식하지 않아도** 된다는 뜻이에요. 나뉜 것을 알 수 있게 보여 준다는 뜻이 아니에요."},
+            {"type": "table", "caption": "네 가지 투명성", "columns": ["투명성", "몰라도 되는 것"], "rows": [["위치 (Location)", "데이터가 실제로 어디에 있는지. 이름만으로 쓸 수 있음"], ["중복 (Replication)", "같은 데이터가 여러 곳에 복사되어 있는지"], ["병행 (Concurrency)", "여러 트랜잭션이 동시에 실행되는지. 결과는 서로 영향을 받지 않음"], ["장애 (Failure)", "일부 컴퓨터나 통신망에 문제가 생겼는지. 트랜잭션은 정확하게 처리됨"]]},
+            {"type": "note", "kind": "tip", "title": "앞 글자로 외우기", "text": "**위·중·병·장.** 보기에 '매체 접근 투명성'처럼 처음 보는 말이 있으면 네 가지와 비교해 보세요. 데이터가 여러 조각으로 나뉜 것을 숨기는 분할 투명성도 있어요."},
+            {"type": "table", "caption": "장점과 단점", "columns": ["장점", "단점"], "rows": [["지역마다 스스로 처리할 수 있음 (지역 자치성)", "설계와 소프트웨어 개발이 어려움"], ["일부가 고장 나도 나머지는 동작함", "개발과 처리 비용이 늘어남"], ["지역 서버를 추가해 늘리기 쉬움", "잠재적인 오류가 늘어남"], ["가까운 데이터를 빠르게 처리함", "통신망의 영향을 받음"]]},
+            {"type": "quiz", "concept": "P7", "question": "재고 표를 대전 서버에서 광주 서버로 옮겼지만, 직원들은 예전과 같은 이름으로 조회하고 있어요. 어떤 투명성 덕분일까요?", "choices": ["중복 투명성", "위치 투명성", "병행 투명성", "장애 투명성"], "answer": 1, "why": ["여러 곳에 복사된 사실을 몰라도 되는 성질이에요.", "실제 위치를 몰라도 이름만으로 쓸 수 있어요.", "동시에 실행되는 트랜잭션끼리 영향을 주지 않는 성질이에요.", "일부가 고장 나도 정확하게 처리되는 성질이에요."]},
+            {"type": "quiz", "concept": "P7", "question": "본사 서버 하나로 운영하던 데이터베이스를 지점마다 나누려고 해요. 미리 대비해야 할 단점은?", "choices": ["지점을 새로 추가하기 어려워진다", "본사가 멈추면 모든 지점도 반드시 멈춘다", "지점이 자기 데이터를 스스로 처리할 수 없다", "설계가 복잡해지고 오류가 생길 곳이 늘어난다"], "answer": 3, "why": ["지역 서버를 추가해 늘리기 쉬운 것이 장점이에요.", "일부가 멈춰도 나머지는 동작할 수 있어요.", "지역 자치성이 높은 것이 장점이에요.", "여러 컴퓨터와 통신망을 함께 관리해야 해서 복잡해져요."]}
+          ]
+        },
+        {
+          "title": "이중화",
+          "concepts": ["N10"],
+          "items": ["4-1-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**데이터베이스 이중화**는 같은 데이터베이스를 여러 개 두고 함께 관리하는 것이에요. 하나가 고장 나면 다른 하나로 서비스를 이어 가고, 접속이 많을 때 일을 나눌 수도 있어요."},
+            {"type": "heading", "text": "언제 똑같이 맞출까요?"},
+            {"type": "table", "caption": "변경을 전달하는 방법", "columns": ["방법", "전달하는 때", "특징"], "rows": [["Eager 기법", "트랜잭션이 끝나기 전에 모두 반영", "항상 같지만 기다리는 시간이 늘어남"], ["Lazy 기법", "트랜잭션이 끝난 뒤 전달", "빠르지만 잠깐 서로 다를 수 있음"]]},
+            {"type": "heading", "text": "평소에 무엇을 할까요?"},
+            {"type": "table", "caption": "구성 방법", "columns": ["구성", "평소", "고장이 나면"], "rows": [["활동-대기 (Active-Standby)", "하나만 서비스하고 다른 하나는 기다림", "대기하던 서버가 이어받음. 구성하기 쉬움"], ["활동-활동 (Active-Active)", "둘 다 서비스함", "남은 서버가 모두 처리함. 처리량은 높지만 구성이 복잡함"]]},
+            {"type": "text", "text": "고장 난 서버의 일을 다른 서버가 자동으로 이어받는 것을 **페일오버**(Failover)라고 해요."},
+            {"type": "note", "kind": "trap", "title": "이중화는 백업을 대신하지 못해요", "text": "실수로 행을 지우면 그 삭제도 다른 서버에 똑같이 반영돼요. 지우기 전으로 돌아가려면 백업이 필요해요."},
+            {"type": "quiz", "concept": "N10", "question": "은행 잔액은 어느 서버에서 보아도 항상 같아야 해요. 조금 느려도 괜찮다면 알맞은 방법은?", "choices": ["Eager 기법", "Lazy 기법", "RAID 0", "수직 분할"], "answer": 0, "why": ["트랜잭션이 끝나기 전에 모든 서버에 반영하므로 값이 어긋나지 않아요.", "끝난 뒤에 전달하므로 잠깐 다른 잔액이 보일 수 있어요.", "여러 디스크에 나누어 저장하는 방식이에요.", "테이블을 열 기준으로 나누는 방법이에요."]}
+          ]
+        },
+        {
+          "title": "백업",
+          "concepts": ["N14"],
+          "items": ["4-2-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**백업**은 장애나 실수에 대비해 데이터를 따로 복사해 두는 일이에요. 무엇을 복사하느냐에 따라 저장하는 시간과 되돌리는 방법이 달라요."},
+            {"type": "table", "caption": "백업의 종류", "columns": ["종류", "복사하는 것", "백업 시간", "복구할 때 필요한 것"], "rows": [["전체 백업", "모든 데이터", "김", "전체 백업 하나"], ["차등 백업", "마지막 전체 백업 뒤에 바뀐 것 모두", "점점 길어짐", "전체 + 마지막 차등"], ["증분 백업", "마지막 백업(종류와 관계없이) 뒤에 바뀐 것만", "짧음", "전체 + 그 뒤의 모든 증분"]]},
+            {"type": "heading", "text": "같은 상황, 다른 복구"},
+            {"type": "text", "text": "일요일에 전체 백업을 하고 월·화·수요일 밤마다 백업했어요. 목요일 아침에 장애가 났어요."},
+            {"type": "flow", "rows": [{"label": "차등이라면", "items": ["일요일 전체", "수요일 차등"], "arrow": true}, {"label": "증분이라면", "items": ["일요일 전체", "월요일", "화요일", "수요일"], "arrow": true}]},
+            {"type": "table", "caption": "다른 기준으로 나누기", "columns": ["기준", "종류"], "rows": [["서비스를 멈추나요?", "콜드 백업: 멈추고 함 / 핫 백업: 운영하면서 함"], ["무엇을 복사하나요?", "물리 백업: 데이터 파일 자체 / 논리 백업: SQL이나 내보낸 데이터"]]},
+            {"type": "heading", "text": "얼마나 자주 해야 할까요?"},
+            {"type": "list", "items": ["**RPO**(목표 복구 시점): 데이터를 얼마나 잃어도 되는가. 1시간이라면 적어도 1시간마다 백업해요.", "**RTO**(목표 복구 시간): 얼마 안에 다시 서비스해야 하는가."]},
+            {"type": "note", "kind": "tip", "title": "되돌려 보는 연습까지", "text": "백업 파일이 있어도 복구되지 않으면 쓸모가 없어요. 원본과 다른 곳에 두고, 실제로 복구되는지 정기적으로 확인해요."},
+            {"type": "quiz", "concept": "N14", "question": "토요일에 전체 백업, 일요일부터 매일 밤 증분 백업을 해요. 화요일 낮에 장애가 났다면 무엇이 필요할까요?", "choices": ["토요일 전체만", "토요일 전체와 월요일 증분", "토요일 전체와 일요일·월요일 증분", "월요일 증분만"], "answer": 2, "why": ["일요일과 월요일에 바뀐 데이터를 잃어요.", "차등 백업이라면 맞지만, 증분은 일요일에 바뀐 것도 따로 필요해요.", "전체 백업에 그 뒤의 증분을 순서대로 모두 더해요.", "증분에는 바뀐 부분만 있어서 혼자서는 복구할 수 없어요."]}
+          ]
+        },
+        {
+          "title": "암호화와 접근 제어",
+          "concepts": ["N11", "N12"],
+          "items": ["4-1-4", "4-1-5"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "접근 제어는 볼 수 있는 사람을 정하고, 암호화는 데이터를 가져가더라도 읽지 못하게 해요. 둘을 함께 써야 안전해요."},
+            {"type": "heading", "text": "암호화 방식"},
+            {"type": "table", "caption": "암호화 알고리즘", "columns": ["방식", "열쇠", "예", "특징"], "rows": [["개인키 (대칭키)", "암호화와 복호화에 같은 키", "AES, DES, SEED, ARIA", "빠르지만 키를 안전하게 전달해야 함"], ["공개키 (비대칭키)", "서로 다른 키", "RSA", "키 관리가 쉽지만 느림"], ["해시 (일방향)", "키 없음", "SHA-256", "원래 값으로 되돌릴 수 없음"]]},
+            {"type": "note", "kind": "tip", "title": "비밀번호는 해시로", "text": "비밀번호는 원래 값을 알 필요 없이 맞는지만 확인하면 돼요. 사람마다 다른 임의의 값(솔트)을 섞어 해시로 저장해요. 다시 봐야 하는 계좌번호는 복호화할 수 있는 방식으로 암호화해요."},
+            {"type": "table", "caption": "어디에서 암호화하나요?", "columns": ["방식", "암호화하는 곳"], "rows": [["API 방식", "응용 프로그램. 프로그램을 고쳐야 함"], ["Plug-in 방식", "데이터베이스에 설치한 암호화 모듈. DB 서버의 부담이 늘어남"], ["TDE 방식", "DBMS가 저장할 때 자동으로. 프로그램을 거의 고치지 않아도 됨"]]},
+            {"type": "heading", "text": "접근 제어 방식"},
+            {"type": "table", "caption": "누가 권한을 정하나요?", "columns": ["방식", "기준", "예"], "rows": [["DAC (임의적)", "데이터 소유자가 정함", "GRANT로 다른 사용자에게 권한 주기"], ["MAC (강제적)", "시스템이 보안 등급을 비교해 정함", "2급 직원은 1급 문서를 볼 수 없음"], ["RBAC (역할 기반)", "맡은 역할에 따라 정함", "'상담원' 역할에 권한을 주고 사람을 배정"]]},
+            {"type": "heading", "text": "보안 모델"},
+            {"type": "list", "items": ["**벨-라파둘라:** 비밀이 새지 않게 하는 **기밀성** 모델이에요. 높은 등급을 읽거나, 낮은 등급에 쓸 수 없어요.", "**비바:** 데이터가 오염되지 않게 하는 **무결성** 모델이에요. 낮은 등급을 읽거나, 높은 등급에 쓸 수 없어요."]},
+            {"type": "text", "text": "누가 언제 무엇을 했는지 기록하는 **감사 추적**도 함께 써요. 문제가 생겼을 때 원인을 찾을 수 있어요."},
+            {"type": "quiz", "concept": "N11", "question": "회원 비밀번호를 저장하는 방법으로 가장 알맞은 것은?", "choices": ["누구나 볼 수 있는 글자 그대로 저장", "AES로 암호화하고 키를 같은 표에 저장", "RSA 개인키를 회원에게 보내기", "솔트를 섞어 해시로 저장"], "answer": 3, "why": ["데이터가 새면 바로 쓸 수 있어요.", "표가 새면 키도 함께 새서 되돌릴 수 있어요.", "비밀번호 저장에 맞지 않고 키를 보내는 일도 위험해요.", "되돌릴 수 없고, 같은 비밀번호라도 저장된 값이 달라요."]},
+            {"type": "quiz", "concept": "N12", "question": "부서 이동이 잦은 회사예요. 사람마다 권한을 고치지 않고 '회계 담당', '영업 담당'만 바꾸고 싶다면?", "choices": ["DAC", "RBAC", "MAC", "TDE"], "answer": 1, "why": ["소유자가 사람마다 권한을 정해야 해서 이동할 때마다 고칠 것이 많아요.", "권한은 역할에 두고 사람의 역할만 바꾸면 돼요.", "역할이 아니라 보안 등급을 비교해요.", "접근 제어가 아니라 암호화 방식이에요."]}
+          ]
+        },
+        {
+          "title": "CRUD 분석과 품질 기준",
+          "concepts": ["P8", "N18"],
+          "items": ["4-5-3", "4-5-1"],
+          "level": "normal",
+          "frequency": "mid",
+          "blocks": [
+            {"type": "text", "text": "물리 모델을 만들었다면 업무에 필요한 작업이 빠지지 않았는지 확인해요. 프로세스와 테이블을 표로 만들어 비교하는 방법이 **CRUD 분석**이에요."},
+            {"type": "text", "text": "**C**reate(생성), **R**ead(읽기), **U**pdate(갱신), **D**elete(삭제)의 앞 글자예요. SQL로는 INSERT, SELECT, UPDATE, DELETE예요."},
+            {"type": "table", "caption": "CRUD 매트릭스", "columns": ["프로세스", "회원", "상품", "주문", "쿠폰"], "rows": [["회원 가입", "C", "", "", ""], ["상품 등록", "", "C", "", ""], ["주문하기", "R", "R, U", "C", "R"], ["주문 취소", "", "U", "R, U", ""], ["회원 탈퇴", "D", "", "R", ""]]},
+            {"type": "heading", "text": "표에서 찾아낼 것"},
+            {"type": "list", "items": ["**세로로 보기:** 쿠폰에는 C가 없어요. 읽기만 하고 만드는 프로세스가 빠졌어요.", "**가로로 보기:** 한 칸도 채워지지 않은 프로세스는 필요 없거나 테이블이 빠졌을 수 있어요.", "**몰린 곳 보기:** 여러 프로세스가 함께 쓰는 테이블은 느려질 수 있으니 먼저 살펴봐요."]},
+            {"type": "note", "kind": "tip", "title": "한 칸에 하나만 적어야 한다면", "text": "영향이 큰 순서인 **C > D > U > R**에 따라 가장 앞의 것을 적어요."},
+            {"type": "heading", "text": "물리 데이터 모델의 품질 기준"},
+            {"type": "table", "caption": "여섯 가지 기준", "columns": ["기준", "확인할 것"], "rows": [["정확성", "요구 사항과 표기법에 맞게 만들었는가?"], ["완전성", "필요한 테이블과 칼럼이 빠지지 않았는가?"], ["준거성", "이름 규칙, 데이터 표준, 법을 지켰는가?"], ["최신성", "지금의 업무와 시스템을 반영했는가?"], ["일관성", "같은 의미의 칼럼은 이름, 타입, 길이가 같은가?"], ["활용성", "사용자가 이해하기 쉽고, 업무가 바뀌어도 적게 고치는가?"]]},
+            {"type": "quiz", "concept": "P8", "question": "CRUD 매트릭스에서 '배송' 테이블에 C와 U만 있고 R이 없어요. 가장 먼저 의심할 것은?", "choices": ["배송 정보를 저장하는 기능이 빠졌다", "배송 표의 기본키가 중복됐다", "배송 정보를 조회하는 기능이 빠졌거나 필요 없는 테이블이다", "배송 표가 정규화되지 않았다"], "answer": 2, "why": ["C가 있으므로 저장하는 기능은 있어요.", "CRUD 매트릭스로는 키의 중복을 알 수 없어요.", "저장만 하고 아무도 읽지 않는다면 조회 기능이 빠졌거나 쓰지 않는 데이터일 수 있어요.", "CRUD 매트릭스로는 정규화 여부를 알 수 없어요."]},
+            {"type": "quiz", "concept": "N18", "question": "주문 표의 회원번호는 CHAR(8), 결제 표의 회원번호는 INTEGER로 되어 있어요. 어긋난 품질 기준은?", "choices": ["일관성", "최신성", "완전성", "영속성"], "answer": 0, "why": ["같은 의미의 칼럼은 타입과 길이도 같아야 해요.", "지금의 업무를 반영했는지에 대한 기준이에요.", "필요한 것이 빠졌는지에 대한 기준이에요.", "트랜잭션의 특성이에요."]}
+          ]
+        },
+        {
+          "title": "SQL 성능 튜닝",
+          "concepts": ["N20"],
+          "items": ["4-5-4"],
+          "level": "hard",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**SQL 튜닝**은 같은 결과를 더 빨리 얻도록 SQL과 인덱스를 고치는 일이에요. 먼저 느린 SQL을 찾고, DBMS가 어떻게 실행하는지 확인해요."},
+            {"type": "heading", "text": "옵티마이저와 실행 계획"},
+            {"type": "text", "text": "**옵티마이저**는 SQL을 처리할 방법을 고르는 DBMS의 기능이고, 그 방법을 적은 것이 **실행 계획**이에요. `EXPLAIN`으로 볼 수 있어요."},
+            {"type": "table", "caption": "옵티마이저의 종류", "columns": ["종류", "고르는 기준"], "rows": [["규칙 기반 (RBO)", "미리 정한 규칙의 우선순위"], ["비용 기반 (CBO)", "행 수 같은 통계로 계산한 비용. 요즘 주로 씀"]]},
+            {"type": "text", "text": "비용 기반은 통계가 오래되면 잘못된 방법을 고를 수 있어요. 그래서 데이터가 많이 바뀌면 통계도 새로 모아요."},
+            {"type": "flow", "rows": [{"label": "튜닝 순서", "items": ["느린 SQL 찾기", "통계 확인", "SQL 고치기", "인덱스 고치기", "실행 계획 계속 확인"], "arrow": true}]},
+            {"type": "heading", "text": "인덱스를 쓰지 못하게 만드는 조건"},
+            {"type": "table", "caption": "price, name, phone에 인덱스가 있을 때", "columns": ["느려지기 쉬운 조건", "이유", "고친 조건"], "rows": [["price * 2 > 30", "칼럼을 계산해서 인덱스의 값과 달라짐", "price > 15"], ["name LIKE '%린'", "앞 글자를 몰라 찾기 시작할 곳이 없음", "name LIKE '하%' (앞 글자로 찾아도 될 때)"], ["phone = 1012345678", "글자 칼럼을 숫자로 바꾸어 비교함", "phone = '01012345678'"], ["status <> '완료'", "대부분의 행이 해당하면 전체를 읽는 편이 나음", "status IN ('대기', '진행')"]]},
+            {"type": "text", "text": "`SELECT *` 대신 필요한 열만 고르고, 반복해서 실행하는 SQL은 한 번에 처리할 수 있는지도 살펴봐요."},
+            {"type": "heading", "text": "조인 방법"},
+            {"type": "table", "caption": "옵티마이저가 고르는 조인 방법", "columns": ["방법", "하는 일", "알맞은 경우"], "rows": [["중첩 루프 조인", "한쪽의 행마다 다른 쪽에서 짝을 찾음", "먼저 읽는 행이 적고 다른 쪽에 인덱스가 있을 때"], ["정렬 병합 조인", "양쪽을 정렬한 뒤 차례로 맞춤", "이미 정렬되어 있거나 범위로 조인할 때"], ["해시 조인", "작은 쪽으로 해시 표를 만들어 짝을 찾음", "많은 행을 =로 조인할 때"]]},
+            {"type": "note", "kind": "trap", "title": "인덱스를 써도 느릴 수 있어요", "text": "대부분의 행을 읽어야 한다면 인덱스와 테이블을 오가는 것보다 테이블 전체를 차례로 읽는 편이 빨라요."},
+            {"type": "quiz", "concept": "N20", "question": "가입일에 인덱스가 있는데 '가입일에 30일을 더한 값이 오늘보다 큰' 조건이 느려요. 가장 먼저 해 볼 일은?", "choices": ["회원 표를 지우고 다시 만든다", "SELECT *로 바꾼다", "가입일의 타입을 BLOB으로 바꾼다", "가입일은 그대로 두고 '오늘 - 30일'과 비교하도록 고친다"], "answer": 3, "why": ["원인을 확인하지 않았고 데이터도 잃을 수 있어요.", "필요 없는 열까지 읽어 더 느려질 수 있어요.", "날짜로 비교할 수 없게 돼요.", "칼럼을 계산하지 않으면 인덱스를 쓸 수 있어요."]},
+            {"type": "quiz", "concept": "N20", "question": "비용 기반 옵티마이저가 갑자기 나쁜 실행 계획을 골랐어요. 어제 데이터를 100배 넣었다면 먼저 확인할 것은?", "choices": ["사용자의 비밀번호", "테이블의 통계 정보", "E-R 다이어그램의 기호", "SQL의 대소문자"], "answer": 1, "why": ["실행 계획을 고르는 데 쓰이지 않아요.", "통계가 예전 행 수로 남아 있으면 비용을 잘못 계산해요.", "설계 그림이 실행 계획을 바꾸지는 않아요.", "명령어의 대소문자는 비용 계산과 관계없어요."]}
+          ]
+        },
+        {
+          "title": "떠올려 보기",
+          "concepts": [],
+          "items": [],
+          "level": "easy",
+          "frequency": "",
+          "blocks": [
+            {"type": "text", "text": "자료를 보지 말고 먼저 소리 내어 답해 보세요. 막힌 내용은 그 단계로 돌아가 다시 보세요."},
+            {"type": "recall", "question": "물리적 설계에서 고려할 세 가지는?", "answer": "응답 시간, 저장 공간의 효율화, 트랜잭션 처리량이에요."},
+            {"type": "recall", "question": "CHAR와 VARCHAR의 차이는?", "answer": "CHAR는 길이가 고정되고, VARCHAR는 실제 길이에 맞춰 달라져요."},
+            {"type": "recall", "question": "슈퍼키와 후보키의 차이는?", "answer": "슈퍼키는 유일성만, 후보키는 유일성과 최소성을 모두 만족해요."},
+            {"type": "recall", "question": "개체, 참조, 도메인 무결성을 설명해 보세요.", "answer": "개체는 기본키의 NULL과 중복 금지, 참조는 외래키가 있는 값을 가리킬 것, 도메인은 정한 값의 범위를 지킬 것이에요."},
+            {"type": "recall", "question": "반정규화로 얻는 것과 잃는 것은?", "answer": "조회가 빨라질 수 있지만 중복이 생겨 일관성을 지키기 어려워져요."},
+            {"type": "recall", "question": "파티션을 나누는 방법을 말해 보세요.", "answer": "범위, 목록, 해시, 조합, 라운드 로빈이에요."},
+            {"type": "recall", "question": "클러스터링의 장점과 단점은?", "answer": "함께 찾는 행을 적은 블록에서 읽을 수 있지만, 행을 넣고 고치는 일은 느려져요."},
+            {"type": "recall", "question": "DAS, NAS, SAN의 연결 방법은?", "answer": "DAS는 서버에 직접, NAS는 일반 네트워크로, SAN은 저장 장치 전용 네트워크로 연결해요."},
+            {"type": "recall", "question": "분산 데이터베이스의 네 가지 투명성은?", "answer": "위치, 중복, 병행, 장애 투명성이에요."},
+            {"type": "recall", "question": "차등 백업과 증분 백업의 차이는?", "answer": "차등은 마지막 전체 백업 뒤의 변경 모두, 증분은 마지막 백업 뒤의 변경만 저장해요."},
+            {"type": "recall", "question": "DAC, MAC, RBAC는 무엇을 기준으로 권한을 정하나요?", "answer": "DAC는 소유자, MAC은 보안 등급, RBAC는 역할이에요."},
+            {"type": "recall", "question": "인덱스를 쓰지 못하게 만드는 조건을 두 가지 말해 보세요.", "answer": "칼럼을 계산하는 조건, `LIKE '%글자'`처럼 앞을 모르는 조건 등이에요."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "데이터 전환",
+      "steps": [
+        {
+          "title": "초기 데이터 구축",
+          "concepts": ["N21"],
+          "items": ["5-1-1"],
+          "level": "easy",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**데이터 전환**은 기존 시스템의 데이터를 새 시스템에서 쓸 수 있는 형태로 옮기는 일이에요. 이사할 때 짐을 정리하고, 옮기고, 빠진 것이 없는지 확인하는 과정과 비슷해요."},
+            {"type": "flow", "rows": [{"label": "전환 과정", "items": ["계획", "추출", "변환", "적재", "검증"], "arrow": true}]},
+            {"type": "heading", "text": "초기 데이터란?"},
+            {"type": "text", "text": "새 시스템을 **처음 열 때 이미 들어 있어야 하는 데이터**예요. 회원 등급 코드가 없으면 회원을 등록할 수 없는 것처럼, 없으면 업무를 시작하지 못해요."},
+            {"type": "table", "caption": "초기 데이터의 종류", "columns": ["종류", "예", "준비하는 방법"], "rows": [["기준 데이터", "등급 코드, 지점 목록", "새로 정리해서 입력"], ["기존 업무 데이터", "회원, 지난 주문", "기존 시스템에서 전환"], ["시스템 운영 데이터", "관리자 계정, 권한, 메뉴", "새 시스템에 맞게 만들기"]]},
+            {"type": "heading", "text": "구축 순서"},
+            {"type": "list", "ordered": true, "items": ["새 시스템에 필요한 초기 데이터와 범위를 정해요.", "어디에서 가져올지, 누가 준비할지 정해요.", "테스트 환경에 먼저 넣어 보고 확인해요.", "다른 표가 참조하는 데이터부터 실제 환경에 넣어요.", "건수와 값을 확인해요."]},
+            {"type": "note", "kind": "trap", "title": "넣는 순서도 중요해요", "text": "회원이 등급 코드를 외래키로 참조한다면 등급 코드를 먼저 넣어야 해요. 순서가 바뀌면 참조 무결성 때문에 거부돼요."},
+            {"type": "quiz", "concept": "N21", "question": "주문은 회원과 상품을 참조하고, 상품은 분류를 참조해요. 초기 데이터를 넣는 순서로 알맞은 것은?", "choices": ["주문 → 회원 → 상품 → 분류", "상품 → 분류 → 회원 → 주문", "분류 → 상품 → 회원 → 주문", "회원 → 주문 → 분류 → 상품"], "answer": 2, "why": ["주문이 참조할 회원과 상품이 아직 없어요.", "상품이 참조할 분류가 아직 없어요.", "참조되는 데이터를 항상 먼저 넣었어요.", "주문이 참조할 상품이 아직 없어요."]}
+          ]
+        },
+        {
+          "title": "ETL",
+          "concepts": ["N22"],
+          "items": ["5-1-2"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**ETL**은 데이터를 꺼내고(**E**xtraction), 바꾸고(**T**ransformation), 넣는(**L**oading) 과정이에요. 원래 데이터가 있는 곳을 **원천**, 옮겨 갈 곳을 **목적** 시스템이라고 해요."},
+            {"type": "table", "caption": "단계마다 하는 일", "columns": ["단계", "하는 일", "주의할 점"], "rows": [["추출", "원천에서 필요한 데이터를 꺼냄", "운영 중인 시스템이 느려지지 않게 함"], ["변환", "형식과 코드를 새 규칙에 맞추고 오류를 고침", "바꾸는 규칙을 문서로 남김"], ["적재", "목적 시스템에 저장", "제약조건과 넣는 순서를 지킴"]]},
+            {"type": "heading", "text": "기존 회원을 새 규칙으로"},
+            {"type": "table", "name": "old_member", "caption": "old_member (기존 회원)", "columns": ["no", "name", "joined", "grade"], "rows": [["0001", "하린", "20240315", "1"], ["0002", "도윤", "2024-04-02", "2"], ["0003", null, "20240510", "1"], ["0004", "서준", "20240521", "9"], ["0004", "서준", "20240521", "9"]]},
+            {"type": "text", "text": "새 시스템에서는 날짜를 `2024-03-15` 모양으로, 등급을 이름으로 저장해요. 옮기기 전에 기존 값과 새 값의 관계를 **매핑 정의서**로 정리해요."},
+            {"type": "table", "caption": "매핑 정의", "columns": ["기존", "새 칼럼", "바꾸는 규칙"], "rows": [["joined", "join_date", "붙임표가 없으면 넣기"], ["grade 1", "grade_name", "일반"], ["grade 2", "grade_name", "우수"]]},
+            {"type": "text", "text": "문제가 없는 0001과 0002만 먼저 변환해 볼게요. 나머지는 `데이터 정제` 단계에서 다뤄요."},
+            {"type": "sql", "code": "CREATE TABLE new_member (\n  no CHAR(4), name VARCHAR(20),\n  join_date CHAR(10), grade_name VARCHAR(10)\n);\n\nINSERT INTO new_member\nSELECT no, name,\n  CASE WHEN joined LIKE '%-%' THEN joined\n       ELSE SUBSTR(joined, 1, 4) || '-' || SUBSTR(joined, 5, 2)\n            || '-' || SUBSTR(joined, 7, 2) END,\n  CASE grade WHEN '1' THEN '일반' WHEN '2' THEN '우수' END\nFROM old_member\nWHERE no IN ('0001', '0002');\n\nSELECT * FROM new_member ORDER BY no;", "columns": ["no", "name", "join_date", "grade_name"], "rows": [["0001", "하린", "2024-03-15", "일반"], ["0002", "도윤", "2024-04-02", "우수"]]},
+            {"type": "text", "text": "`FROM old_member`가 추출, `CASE`로 값을 바꾸는 부분이 변환, `INSERT INTO new_member`가 적재예요. `||`는 글자를 잇는 표시예요."},
+            {"type": "note", "kind": "tip", "title": "ELT도 있어요", "text": "먼저 목적 시스템에 넣은 다음 그 안에서 변환하면 순서를 바꿔 **ELT**라고 해요. 데이터가 아주 많고 목적 시스템의 성능이 좋을 때 써요."},
+            {"type": "quiz", "concept": "N22", "question": "기존 시스템의 성별 'M', 'F'를 새 시스템의 '1', '2'로 바꾸는 일은 ETL의 어느 단계일까요?", "choices": ["변환", "추출", "적재", "백업"], "answer": 0, "why": ["새 시스템의 규칙에 맞게 코드를 바꾸는 일이에요.", "추출은 원천에서 데이터를 꺼내는 단계예요.", "적재는 목적 시스템에 저장하는 단계예요.", "백업은 ETL의 단계가 아니에요."]}
+          ]
+        },
+        {
+          "title": "파일 처리 기술",
+          "concepts": ["N23"],
+          "items": ["5-1-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "두 시스템을 바로 연결할 수 없으면 데이터를 파일로 꺼내서 옮겨요. 보내는 쪽과 받는 쪽이 파일의 모양을 똑같이 알아야 해요."},
+            {"type": "table", "caption": "자주 쓰는 파일 형식", "columns": ["형식", "모양", "특징"], "rows": [["구분자 (CSV)", "0001,하린,2024-03-15", "쉼표 등으로 값을 나눔. 간단하고 널리 쓰임"], ["고정 길이", "0001하린  20240315", "값마다 자리를 정함. 남는 자리는 공백으로 채움"], ["XML", "<name>하린</name>", "태그로 뜻과 구조를 나타냄. 길어짐"], ["JSON", "{ \"name\": \"하린\" }", "이름과 값으로 구조를 나타냄. XML보다 짧음"]]},
+            {"type": "heading", "text": "파일에서 데이터를 찾는 방법"},
+            {"type": "table", "caption": "파일 구조", "columns": ["구조", "찾는 방법", "알맞은 경우"], "rows": [["순차 파일 (SAM)", "처음부터 차례대로 읽음", "모든 데이터를 한꺼번에 옮길 때"], ["색인 순차 파일 (ISAM)", "색인으로 위치를 찾은 뒤 차례대로 읽음", "순서대로도, 하나씩도 읽을 때"], ["직접 파일 (DAM)", "키를 계산해 저장 위치로 바로 감", "하나를 빠르게 찾을 때"]]},
+            {"type": "heading", "text": "파일을 데이터베이스에 넣기"},
+            {"type": "text", "text": "많은 행을 `INSERT`로 하나씩 넣으면 느려요. DBMS가 제공하는 대량 적재 기능을 쓰면 파일을 한꺼번에 넣을 수 있어요. Oracle에는 SQL*Loader, MySQL에는 `LOAD DATA`가 있어요."},
+            {"type": "code", "code": "LOAD DATA INFILE '/data/member.csv'\nINTO TABLE new_member\nCHARACTER SET utf8mb4\nFIELDS TERMINATED BY ',' ENCLOSED BY '\"'\nLINES TERMINATED BY '\\n'\nIGNORE 1 LINES;"},
+            {"type": "table", "caption": "옮기기 전에 맞출 것", "columns": ["항목", "맞지 않으면"], "rows": [["문자 인코딩 (UTF-8, EUC-KR)", "한글이 깨짐"], ["구분자", "주소 안의 쉼표 때문에 칸이 밀림. 값을 따옴표로 감싸서 막음"], ["첫 줄의 제목", "제목이 데이터로 들어감"], ["NULL 표시", "빈 글자와 NULL을 구분하지 못함"]]},
+            {"type": "quiz", "concept": "N23", "question": "CSV 파일을 넣었더니 주소가 '서울시 강남구, 역삼동'인 행만 칸이 하나씩 밀렸어요. 알맞은 해결 방법은?", "choices": ["파일의 문자 인코딩을 바꾼다", "값을 따옴표로 감싸고, 읽을 때도 그렇게 설정한다", "첫 줄을 건너뛴다", "주소 칼럼의 이름을 바꾼다"], "answer": 1, "why": ["글자가 깨진 것이 아니라 칸이 밀렸어요.", "따옴표 안의 쉼표는 구분자가 아니라 값의 일부로 읽어요.", "제목 줄이 아니라 주소가 있는 행의 문제예요.", "칼럼 이름은 값을 나누는 방법에 영향을 주지 않아요."]},
+            {"type": "quiz", "concept": "N23", "question": "밤마다 거래 100만 건을 처음부터 끝까지 읽어 합계를 구해요. 가장 알맞은 파일 구조는?", "choices": ["직접 파일", "색인만 있는 파일", "이진 사진 파일", "순차 파일"], "answer": 3, "why": ["한 건을 빨리 찾을 때 좋은 구조예요.", "색인을 거칠 필요 없이 모두 읽으면 돼요.", "거래 기록을 저장하는 구조가 아니에요.", "모든 데이터를 차례대로 읽을 때 가장 간단하고 효율적이에요."]}
+          ]
+        },
+        {
+          "title": "전환 수행 계획",
+          "concepts": ["N24"],
+          "items": ["5-2-1"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "전환은 보통 서비스를 멈춘 짧은 시간 안에 끝내야 해요. 그래서 누가, 언제, 무엇을, 어떻게 옮길지와 실패했을 때 할 일까지 **전환 계획서**에 적어요."},
+            {"type": "table", "caption": "전환 계획서에 담는 내용", "columns": ["항목", "정하는 것"], "rows": [["개요", "전환하는 목적과 전제 조건"], ["대상과 범위", "옮길 데이터와 옮기지 않을 데이터"], ["환경 구성", "원천·목적 시스템과 전환에 쓸 장비"], ["조직과 역할", "작업마다 맡을 사람"], ["일정", "준비, 연습, 실제 전환, 검증 시각"], ["방법", "옮기는 순서와 변환 규칙"], ["데이터 정비 방안", "오류 데이터를 고치는 방법"], ["비상 계획", "문제가 생겼을 때의 연락과 대응"], ["복구 대책", "실패했을 때 원래대로 되돌리는 방법"]]},
+            {"type": "heading", "text": "한 번에 옮길까, 나눠서 옮길까?"},
+            {"type": "table", "caption": "전환 방식", "columns": ["방식", "하는 일", "장점", "단점"], "rows": [["일괄 전환", "한 번에 모두 바꿈", "기간이 짧고 두 시스템을 함께 운영하지 않음", "실패하면 영향이 큼"], ["단계 전환", "지점이나 업무별로 나눠 바꿈", "문제가 생겨도 영향이 작음", "기간이 길고 두 시스템을 연결해야 함"], ["병행 운영", "두 시스템을 함께 쓰며 결과를 비교", "가장 안전하게 확인함", "일과 비용이 늘어남"]]},
+            {"type": "note", "kind": "tip", "title": "되돌릴 시점을 미리 정하세요", "text": "'새벽 4시까지 검증이 끝나지 않으면 기존 시스템으로 돌아간다'처럼 기준을 정해 두면 급할 때도 판단할 수 있어요. 실제 전환 전에는 같은 방법으로 연습해서 걸리는 시간을 재요."},
+            {"type": "quiz", "concept": "N24", "question": "전환 중 새 시스템에 큰 오류가 생겨 아침까지 고칠 수 없어요. 계획서의 어느 내용을 따라야 할까요?", "choices": ["개요", "대상과 범위", "복구 대책", "환경 구성"], "answer": 2, "why": ["전환의 목적과 전제 조건을 적은 부분이에요.", "무엇을 옮길지 적은 부분이에요.", "기존 시스템으로 되돌리는 방법이 적혀 있어요.", "전환에 쓸 시스템과 장비를 적은 부분이에요."]},
+            {"type": "quiz", "concept": "N24", "question": "전국에 지점이 100곳인 회사가 문제가 생겼을 때의 영향을 줄이려고 해요. 지점을 10곳씩 옮기는 방식은?", "choices": ["단계 전환", "일괄 전환", "차등 백업", "병행제어"], "answer": 0, "why": ["업무나 지역을 나누어 차례로 바꾸는 방식이에요.", "100곳을 한 번에 바꾸는 방식이에요.", "백업의 종류예요.", "여러 트랜잭션을 함께 실행하는 방법이에요."]}
+          ]
+        },
+        {
+          "title": "전환 체크리스트",
+          "concepts": ["N25"],
+          "items": ["5-2-2"],
+          "level": "easy",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "계획서가 전체 그림이라면 **체크리스트**는 당일에 하나씩 확인하며 표시하는 목록이에요. 밤늦게 급히 작업할 때 빠뜨리는 일을 막아 줘요."},
+            {"type": "table", "caption": "체크리스트 예", "columns": ["시점", "확인할 일", "담당", "예정 시각", "완료 기준"], "rows": [["수행 전", "기존 데이터 전체 백업", "DB 담당", "22:00", "백업 파일로 복구 확인"], ["수행 전", "사용자 접속 차단", "운영 담당", "23:00", "접속자 0명"], ["수행 중", "회원 데이터 적재", "전환 담당", "23:30", "오류 0건"], ["수행 후", "건수와 합계 비교", "검증 담당", "02:00", "원천과 일치"], ["수행 후", "새 시스템 열기", "책임자", "05:00", "책임자 승인"]]},
+            {"type": "list", "items": ["한 줄에는 작업을 하나만 적어요.", "담당자는 부서가 아니라 **실제로 할 사람**을 적어요.", "'잘 됐는지 확인' 대신 '오류 0건'처럼 **눈으로 판단할 수 있는 기준**을 적어요.", "앞 작업이 끝나야 할 수 있는 일은 순서를 표시해요.", "끝난 시각과 결과를 적어 두면 다음 연습에서 시간을 고칠 수 있어요."]},
+            {"type": "quiz", "concept": "N25", "question": "체크리스트의 완료 기준으로 가장 알맞은 것은?", "choices": ["데이터가 대체로 잘 들어감", "담당자가 최선을 다함", "가능하면 빨리 끝냄", "주문 건수가 원천과 목적에서 모두 52,310건"], "answer": 3, "why": ["사람마다 '대체로'를 다르게 판단해요.", "작업이 끝났는지 알 수 없어요.", "정확한 시각도 결과도 없어요.", "숫자를 비교해 누구나 똑같이 판단할 수 있어요."]}
+          ]
+        },
+        {
+          "title": "데이터 검증",
+          "concepts": ["N26"],
+          "items": ["5-2-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**데이터 검증**은 원천의 데이터가 빠지거나 바뀌지 않고 목적 시스템에 제대로 들어갔는지 확인하는 일이에요."},
+            {"type": "table", "name": "src", "caption": "src (원천의 포인트)", "columns": ["no", "point"], "rows": [["0001", 100], ["0002", 250], ["0003", 80], ["0004", 120]]},
+            {"type": "table", "name": "dst", "caption": "dst (옮긴 포인트)", "columns": ["no", "point"], "rows": [["0001", 100], ["0002", 205], ["0004", 120]]},
+            {"type": "heading", "text": "1. 건수와 합계 비교"},
+            {"type": "sql", "code": "SELECT '원천' AS place, COUNT(*) AS cnt, SUM(point) AS total FROM src\nUNION ALL\nSELECT '목적', COUNT(*), SUM(point) FROM dst;", "columns": ["place", "cnt", "total"], "rows": [["원천", 4, 550], ["목적", 3, 425]]},
+            {"type": "text", "text": "건수도 합계도 달라요. 문제가 있다는 것은 알았지만 어느 행인지는 아직 몰라요."},
+            {"type": "heading", "text": "2. 다른 행 찾기"},
+            {"type": "sql", "code": "SELECT no, point FROM src\nEXCEPT\nSELECT no, point FROM dst\nORDER BY no;", "columns": ["no", "point"], "rows": [["0002", 250], ["0003", 80]]},
+            {"type": "text", "text": "0002는 250이 205로 바뀌었고, 0003은 빠졌어요. 목적에만 있는 행을 찾으려면 두 표의 순서를 바꿔서 한 번 더 실행해요."},
+            {"type": "note", "kind": "trap", "title": "건수가 같아도 안심할 수 없어요", "text": "한 행이 빠지고 다른 행이 두 번 들어가면 건수는 같아요. 건수, 합계, 실제 값을 함께 확인하세요."},
+            {"type": "table", "caption": "검증 방법", "columns": ["방법", "확인하는 것"], "rows": [["로그 검증", "추출, 변환, 적재할 때 남은 기록의 오류와 건수"], ["기본 항목 검증", "미리 정한 주요 항목"], ["값 검증", "숫자의 합계, 코드의 범위 같은 실제 값"], ["응용 프로그램 검증", "새 화면과 기능에서 데이터가 제대로 보이는지"], ["응용 데이터 검증", "업무 규칙에 맞는지"]]},
+            {"type": "text", "text": "마지막에 한 번만 하지 않고 **추출한 뒤, 변환한 뒤, 적재한 뒤** 단계마다 확인해요. 어디에서 문제가 생겼는지 바로 알 수 있어요."},
+            {"type": "quiz", "concept": "N26", "question": "주문 1,000건을 옮겼고 양쪽 모두 1,000건이에요. 하지만 금액 합계가 달라요. 다음에 할 일로 알맞은 것은?", "choices": ["건수가 같으므로 전환을 끝낸다", "두 표를 비교해 값이 다른 행을 찾는다", "원천의 금액을 목적의 합계에 맞춘다", "주문을 모두 다시 입력해 달라고 고객에게 요청한다"], "answer": 1, "why": ["건수가 같아도 값이 바뀌었거나, 빠진 행과 중복된 행이 함께 있을 수 있어요.", "EXCEPT 등으로 다른 행을 찾으면 원인을 확인할 수 있어요.", "원천이 기준이에요. 근거 없이 바꾸면 안 돼요.", "원천에 데이터가 있으므로 필요 없어요."]}
+          ]
+        },
+        {
+          "title": "데이터 품질 분석",
+          "concepts": ["N28"],
+          "items": ["5-3-2"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "아무리 정확하게 옮겨도 원래 데이터가 틀렸다면 새 시스템에도 틀린 데이터가 들어가요. **데이터 품질 분석**은 원천과 옮긴 데이터에 문제가 있는지 찾아내는 일이에요."},
+            {"type": "table", "caption": "살펴볼 품질 기준", "columns": ["기준", "질문", "문제의 예"], "rows": [["완전성", "꼭 필요한 값이 있는가?", "이름이 비어 있음"], ["유일성", "같은 데이터가 두 번 있지 않은가?", "회원번호가 중복됨"], ["유효성", "정한 형식과 범위에 맞는가?", "없는 등급 코드 9"], ["일관성", "같은 뜻의 값이 서로 맞는가?", "날짜 모양이 두 가지"], ["정확성", "실제 사실과 같은가?", "주소가 예전 주소임"]]},
+            {"type": "heading", "text": "SQL로 문제 찾기"},
+            {"type": "text", "text": "ETL 단계에서 본 `old_member` 표를 분석해 볼게요. 먼저 빈 이름을 찾아요."},
+            {"type": "sql", "code": "SELECT no, joined\nFROM old_member\nWHERE name IS NULL;", "columns": ["no", "joined"], "rows": [["0003", "20240510"]]},
+            {"type": "text", "text": "두 번 이상 나온 회원번호를 찾아요."},
+            {"type": "sql", "code": "SELECT no, COUNT(*) AS cnt\nFROM old_member\nGROUP BY no\nHAVING COUNT(*) > 1;", "columns": ["no", "cnt"], "rows": [["0004", 2]]},
+            {"type": "text", "text": "어떤 등급 코드가 얼마나 있는지 세면 예상하지 못한 값이 드러나요."},
+            {"type": "sql", "code": "SELECT grade, COUNT(*) AS cnt\nFROM old_member\nGROUP BY grade\nORDER BY grade;", "columns": ["grade", "cnt"], "rows": [["1", 2], ["2", 1], ["9", 2]]},
+            {"type": "note", "kind": "tip", "title": "두 번 분석해요", "text": "옮기기 **전**에는 원천 데이터의 문제를 찾고, 옮긴 **뒤**에는 목적 데이터가 원천과 맞고 업무 규칙을 지키는지 확인해요."},
+            {"type": "quiz", "concept": "N28", "question": "출고일이 주문일보다 빠른 주문이 발견됐어요. 두 날짜 모두 형식은 맞고 비어 있지 않아요. 가장 관련 있는 문제는?", "choices": ["서로 맞아야 하는 값이 어긋난 일관성 문제", "필수 값이 빠진 완전성 문제", "같은 행이 두 번 들어간 유일성 문제", "글자가 깨진 인코딩 문제"], "answer": 0, "why": ["각각은 올바른 날짜지만 두 값의 관계가 업무 규칙과 맞지 않아요.", "두 날짜가 모두 들어 있어요.", "중복된 주문이라는 말은 없어요.", "날짜 형식이 맞으므로 글자가 깨진 것이 아니에요."]}
+          ]
+        },
+        {
+          "title": "데이터 정제",
+          "concepts": ["N27"],
+          "items": ["5-3-1"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**데이터 정제**는 품질 분석에서 찾은 문제를 고치거나 빼는 일이에요. 찾는 것은 품질 분석, 고치는 것은 정제라고 구분하세요."},
+            {"type": "table", "caption": "old_member의 문제를 정제하는 방법", "columns": ["문제", "예", "정제 방법"], "rows": [["형식이 다름", "20240315", "2024-03-15로 통일"], ["중복", "0004가 두 행", "모든 값이 같은지 확인하고 한 행만 남김"], ["빈 값", "0003의 이름", "신청서 등 근거를 찾아 채움. 추측해서 채우지 않음"], ["없는 코드", "등급 9", "업무 담당자에게 뜻을 확인하고 규칙을 정함"]]},
+            {"type": "heading", "text": "중복 정제하기"},
+            {"type": "sql", "code": "SELECT DISTINCT no, name, grade\nFROM old_member\nWHERE no = '0004';", "columns": ["no", "name", "grade"], "rows": [["0004", "서준", "9"]]},
+            {"type": "text", "text": "두 행의 모든 값이 같아서 하나로 합쳐도 돼요. 번호만 같고 이름이 다르다면 서로 다른 사람일 수 있으니 담당자에게 확인해야 해요."},
+            {"type": "heading", "text": "원천에서 고칠까, 옮기면서 고칠까?"},
+            {"type": "table", "caption": "고치는 위치", "columns": ["위치", "알맞은 경우"], "rows": [["원천 데이터", "사실을 확인해 값을 바로잡아야 할 때. 전환 전에 처리"], ["전환 프로그램", "날짜 모양이나 코드처럼 규칙으로 모두 바꿀 수 있을 때"], ["양쪽 모두", "원천의 값을 고치고 변환 규칙도 바꿔야 할 때"]]},
+            {"type": "heading", "text": "요청하고 기록하기"},
+            {"type": "flow", "rows": [{"label": "정제 과정", "items": ["오류 확인", "정제 요청서", "정제", "다시 검사", "정제 보고서"], "arrow": true}]},
+            {"type": "list", "items": ["**정제 요청서:** 어떤 데이터에 무슨 문제가 있고, 누가 언제까지 어떻게 고칠지 적어요.", "**정제 보고서:** 실제로 고친 건수와 결과, 남은 문제를 적어요."]},
+            {"type": "note", "kind": "trap", "title": "원본을 남겨 두세요", "text": "고치기 전에 백업하고, 바꾸기 전 값과 바꾼 이유를 기록해요. 규칙을 잘못 정했더라도 되돌릴 수 있어야 해요."},
+            {"type": "quiz", "concept": "N27", "question": "전화번호가 '010-1234-5678'과 '01012345678' 두 모양으로 50만 건 섞여 있어요. 가장 알맞은 정제 방법은?", "choices": ["모든 고객에게 전화해 번호를 다시 묻는다", "붙임표가 있는 번호를 모두 지운다", "전환 프로그램에서 붙임표를 빼는 규칙으로 통일한다", "그대로 옮기고 새 시스템에서도 섞어 쓴다"], "answer": 2, "why": ["번호의 값이 틀린 것이 아니라 모양만 달라요.", "올바른 전화번호를 잃어요.", "정해진 규칙으로 모두 바꿀 수 있어서 옮기면서 고치는 것이 알맞아요.", "검색하거나 중복을 찾을 때 계속 문제가 생겨요."]}
+          ]
+        },
+        {
+          "title": "오류 데이터 측정",
+          "concepts": ["N29"],
+          "items": ["5-3-3"],
+          "level": "normal",
+          "frequency": "base",
+          "blocks": [
+            {"type": "text", "text": "**오류 데이터 측정**은 정상 데이터와 오류 데이터가 얼마나 있는지 세고, 먼저 고칠 것을 정하는 일이에요. '오류가 좀 많다'가 아니라 숫자로 말해야 전환을 해도 되는지 판단할 수 있어요."},
+            {"type": "heading", "text": "오류율 계산하기"},
+            {"type": "text", "text": "`오류율 = 오류 건수 ÷ 전체 건수 × 100`이에요. `old_member`의 5행 중 이름이 없거나 등급 코드가 잘못된 행을 세어 볼게요."},
+            {"type": "sql", "code": "SELECT COUNT(*) AS total,\n  SUM(CASE WHEN name IS NULL\n            OR grade NOT IN ('1', '2') THEN 1 ELSE 0 END) AS errors\nFROM old_member;", "columns": ["total", "errors"], "rows": [[5, 3]]},
+            {"type": "text", "text": "0003과 두 행의 0004가 오류예요. 3 ÷ 5 × 100 = 60%예요. 한 행에 오류가 두 가지 있어도 행 기준으로는 한 건으로 세요. 무엇을 기준으로 셌는지 꼭 함께 적으세요."},
+            {"type": "heading", "text": "오류 목록 관리하기"},
+            {"type": "table", "caption": "오류 관리 목록 예", "columns": ["번호", "내용", "심각도", "상태"], "rows": [["E-01", "회원번호 중복", "상", "Fixed"], ["E-02", "없는 등급 코드", "중", "Assigned"], ["E-03", "주소 앞뒤 공백", "하", "Open"]]},
+            {"type": "table", "caption": "심각도", "columns": ["심각도", "기준"], "rows": [["상", "더 이상 진행할 수 없게 만드는 오류. 가장 먼저 해결"], ["중", "진행은 되지만 업무 결과에 영향을 주는 오류"], ["하", "업무 흐름에 큰 영향이 없는 오류"]]},
+            {"type": "table", "caption": "오류의 상태", "columns": ["상태", "뜻"], "rows": [["Open", "오류를 보고했지만 아직 분석하지 않음"], ["Assigned", "고칠 사람에게 전달함"], ["Fixed", "고침"], ["Closed", "고친 뒤 다시 검사해 문제가 없음을 확인함"], ["Deferred", "우선순위가 낮아 나중으로 미룸"], ["Classified", "확인해 보니 오류가 아님"]]},
+            {"type": "note", "kind": "trap", "title": "Fixed와 Closed는 달라요", "text": "고쳤으면 Fixed, **다시 검사해서** 문제가 없으면 Closed예요."},
+            {"type": "quiz", "concept": "N29", "question": "8,000건을 검사했더니 오류가 있는 행이 200건이었어요. 이 중 150건을 고치고 다시 확인했다면 남은 오류율은?", "verify": "SELECT ((200 - 150) * 100.0 / 8000) || '%'", "expected": "0.625%", "choices": ["2.5%", "1.875%", "25%", "0.625%"], "answer": 3, "why": ["고치기 전의 오류율이에요.", "고친 150건을 전체로 나눈 값이에요.", "남은 50건을 처음 오류 200건으로 나눈 값이에요.", "남은 오류는 50건이고, 50 ÷ 8,000 × 100 = 0.625%예요."]},
+            {"type": "quiz", "concept": "N29", "question": "회원번호가 중복되어 적재가 멈췄어요. 담당자에게 전달했지만 아직 고치지 않았다면 심각도와 상태는?", "choices": ["심각도 하, Closed", "심각도 상, Assigned", "심각도 중, Fixed", "심각도 상, Deferred"], "answer": 1, "why": ["진행이 멈췄으므로 심각도가 높고, 아직 해결되지 않았어요.", "더 진행할 수 없는 오류이고, 고칠 사람에게 전달한 상태예요.", "아직 고치지 않았으므로 Fixed가 아니에요.", "나중으로 미룬 것이 아니라 담당자에게 전달했어요."]}
+          ]
+        },
+        {
+          "title": "떠올려 보기",
+          "concepts": [],
+          "items": [],
+          "level": "easy",
+          "frequency": "",
+          "blocks": [
+            {"type": "text", "text": "자료를 보지 말고 먼저 소리 내어 답해 보세요. 막힌 내용은 그 단계로 돌아가 다시 보세요."},
+            {"type": "recall", "question": "초기 데이터는 어떤 순서로 넣어야 하나요?", "answer": "다른 표가 참조하는 데이터부터 넣어요."},
+            {"type": "recall", "question": "ETL의 세 단계는?", "answer": "추출(Extraction), 변환(Transformation), 적재(Loading)예요."},
+            {"type": "recall", "question": "순차 파일과 직접 파일은 각각 언제 알맞나요?", "answer": "순차는 전체를 차례로 읽을 때, 직접은 하나를 빠르게 찾을 때 알맞아요."},
+            {"type": "recall", "question": "전환 계획서에서 실패에 대비하는 두 항목은?", "answer": "비상 계획과 복구 대책이에요."},
+            {"type": "recall", "question": "체크리스트의 좋은 완료 기준은?", "answer": "'오류 0건'처럼 누구나 똑같이 판단할 수 있는 기준이에요."},
+            {"type": "recall", "question": "건수가 같아도 값까지 확인해야 하는 이유는?", "answer": "빠진 행과 중복된 행이 함께 있거나 값이 바뀌었을 수 있어서예요."},
+            {"type": "recall", "question": "데이터 품질 분석과 정제의 차이는?", "answer": "품질 분석은 문제를 찾고, 정제는 찾은 문제를 고치거나 빼요."},
+            {"type": "recall", "question": "오류율은 어떻게 계산하나요?", "answer": "오류 건수를 전체 건수로 나누고 100을 곱해요."},
+            {"type": "recall", "question": "Fixed와 Closed의 차이는?", "answer": "Fixed는 고친 상태, Closed는 다시 검사해 확인까지 끝낸 상태예요."}
+          ]
+        }
+      ]
+    }
+  ]
+}

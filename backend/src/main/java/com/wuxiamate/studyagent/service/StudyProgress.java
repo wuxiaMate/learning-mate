@@ -48,8 +48,9 @@ public class StudyProgress {
 	public record Guide(String activity, String focus, List<String> todo, String check, List<StudyBlocks.Block> blocks,
 			List<CurriculumResponse.Reference> references) {}
 
-	/** 일정에서 다시 보여 줄 안내와 강의 */
-	public record Detail(Guide guide, CurriculumResponse.LecturePart lecture) {}
+	/** 일정에서 다시 보여 줄 안내와 강의, 학습 자료를 찾을 단계·공부방법·단원 번호 */
+	public record Detail(Guide guide, CurriculumResponse.LecturePart lecture, int stage, String studyMode,
+			String unitKey) {}
 
 	public record Origin(@NotNull @Min(1) @Max(2) Integer stage,
 			@NotNull @Pattern(regexp = "개념|모의고사") String mode,
@@ -102,7 +103,7 @@ public class StudyProgress {
 	@Transactional(readOnly = true)
 	public Optional<Detail> detail(UUID userId, UUID planId) {
 		return jdbcTemplate.query("""
-				SELECT a.guide, w.start_seconds, w.end_seconds, l.id, l.video_id, l.title, l.channel_title, l.duration_seconds
+				SELECT a.guide, a.stage, a.study_mode, a.unit_key, w.start_seconds, w.end_seconds, l.id, l.video_id, l.title, l.channel_title, l.duration_seconds
 				FROM plans p JOIN study_plan_progress a ON a.plan_id=p.id
 				LEFT JOIN study_plan_lectures w ON w.plan_id=p.id
 				LEFT JOIN study_lectures l ON l.id=w.lecture_id AND l.available
@@ -113,7 +114,8 @@ public class StudyProgress {
 					UUID.fromString(rs.getString("id")), rs.getString("title"), rs.getString("channel_title"),
 					CurriculumPlanner.watchUrl(rs.getString("video_id"), start), rs.getInt("duration_seconds"),
 					start, rs.getInt("end_seconds"));
-			return new Detail(jsonMapper.readValue(rs.getString("guide"), Guide.class), lecture);
+			return new Detail(jsonMapper.readValue(rs.getString("guide"), Guide.class), lecture,
+					rs.getInt("stage"), rs.getString("study_mode"), rs.getString("unit_key"));
 		}, planId.toString(), userId.toString()).stream().findFirst();
 	}
 
