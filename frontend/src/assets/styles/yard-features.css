@@ -724,6 +724,9 @@
 .room-status-line strong { color: #b3481f; font-size: 18px; }
 .room-divider { display: inline-block; width: 1px; height: 14px; margin: 0 10px; background: var(--line); vertical-align: -1px; }
 .room-status-meta { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+/* 방 정보 줄을 끝까지 늘려 순위 버튼을 오른쪽 끝에 고정 */
+.room-status-meta:has(.room-ranking-button) { flex: 1 1 auto; }
+.room-ranking-button { margin-left: auto; }
 .room-seats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

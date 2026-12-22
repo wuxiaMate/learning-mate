@@ -258,6 +258,15 @@ function clock(ms) {
       <p class="room-status-meta">
         <span class="room-tag">{{ room.category }}</span>
         {{ rooms.memberCount(room) }}/{{ room.capacity }}명 · 방장 {{ room.owner }}
+        <button
+          v-if="room.directoryOnly"
+          class="quiet-button room-ranking-button"
+          type="button"
+          data-open="together-ranking"
+          @click="yard.openPanel('together-ranking', { key: room.id })"
+        >
+          방 순위
+        </button>
       </p>
     </div>
 
