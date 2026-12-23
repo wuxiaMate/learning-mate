@@ -1,6 +1,7 @@
 // 시안(PC 수련장 최종본 v3)의 그림·영상 파일을 한곳에서 불러와요.
 // Vite가 빌드할 때 파일 이름에 해시를 붙이므로 화면에서는 이 주소만 써요.
 import huashanMainGate from '@/assets/yard/huashan-main-gate.png'
+import loginPoster from '@/assets/yard/login-poster.webp'
 import trainingYard from '@/assets/yard/training-yard.png'
 import chamber from '@/assets/yard/focus/retreat-chamber.webp'
 import waterfall from '@/assets/yard/focus/waterfall-grotto.webp'
@@ -25,7 +26,7 @@ import homeEveningFilm from '@/assets/yard/home/evening.webm'
 import homeNightFilm from '@/assets/yard/home/night.webm'
 import recordVideoExample from '@/assets/yard/focus/record-video-example.mp4'
 
-export const images = { huashanMainGate }
+export const images = { huashanMainGate, loginPoster }
 
 // 연무장 홈 배경. 정지 그림(still)은 같은 영상(film)의 첫 장면
 export const homeScenes = {
