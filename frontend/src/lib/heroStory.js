@@ -1,103 +1,86 @@
+import { shiftDate } from '@/lib/dates'
+
 /**
- * 영웅담 (툰컷 형식 이야기)
- * - 한 장에 그림 칸(cut) 여러 개와 글을 함께 표시
- * - 장마다 열리는 경지와 세부 단계(requires)가 있으며 현재 단계 미만이면 잠김
- * - 그림은 수련장 풍경을 잘라 쓰는 시안 이미지, 정식 컷 이미지로 교체 예정
- * - {name}은 사용자 무호로 치환
+ * 영웅담 (세로 스크롤 웹툰)
+ * - 원고는 폭 800px 그림을 3200px 높이로 잘라 assets/images/story/epNN에 01.webp부터 순서대로 저장
+ * - requiredPower: 화를 여는 누적 내공. 0이면 처음부터 열림, null이면 조건 미정이라 잠김
+ * - height: 자르기 전 원고 전체 높이(px). 그림이 없는 화는 생략
  */
-export const HERO_STORY = [
-  {
-    id: 'gate',
-    chapter: '제1장 · 산문',
-    title: '구름 위의 산문',
-    requires: { realm: 'SAMRYU', tier: 'HASU' },
-    cuts: [
-      { image: 'huashanMainGate', position: '50% 38%', size: 'cover', wide: true },
-      { image: 'huashanMainGate', position: '50% 82%', size: '210%', figure: true },
-      { image: 'morning', position: '30% 40%', size: '180%' },
-    ],
-    narration: '운해를 헤치고 오른 끝에, 붉은 매화가 흩날리는 화산의 산문이 나타났다.',
-    lines: [{ who: '{name}', text: '오늘부터 이곳에서 수련하겠습니다.' }],
-  },
-  {
-    id: 'yard',
-    chapter: '제1장 · 산문',
-    title: '첫 연무장',
-    requires: { realm: 'SAMRYU', tier: 'HASU' },
-    cuts: [
-      { image: 'trainingYard', position: '40% 60%', size: 'cover', wide: true, figure: true },
-      { image: 'trainingYard', position: '12% 20%', size: '260%' },
-      { image: 'noon', position: '60% 50%', size: '170%' },
-    ],
-    narration: '연무장에는 먼저 온 이들의 발자국이 깊게 패어 있었다.',
-    lines: [
-      { who: '사형', text: '검보다 먼저 앉는 법을 배워라. 엉덩이가 무거운 자가 끝까지 간다.' },
-      { who: '{name}', text: '앉는 법이라니요?' },
-    ],
-  },
-  {
-    id: 'bow',
-    chapter: '제2장 · 기초',
-    title: '첫 포권',
-    requires: { realm: 'SAMRYU', tier: 'HASU' },
-    cuts: [
-      { image: 'trainingYard', position: '38% 75%', size: '190%', wide: true, figure: true },
-      { image: 'afternoonLight', position: '50% 50%', size: 'cover' },
-      { image: 'trainingYard', position: '80% 30%', size: '230%' },
-    ],
-    narration: '하루 반 시진, 같은 자리에서 같은 동작을 되풀이했다.',
-    lines: [{ who: '{name}', text: '내공이란 하루아침에 쌓이는 게 아니구나.' }],
-  },
-  {
-    id: 'chamber',
-    chapter: '제2장 · 기초',
-    title: '폐관실의 등불',
-    requires: { realm: 'SAMRYU', tier: 'JUNGSU' },
-    cuts: [
-      { image: 'chamber', position: '50% 50%', size: 'cover', wide: true },
-      { image: 'chamber', position: '30% 60%', size: '200%', figure: true },
-      { image: 'night', position: '50% 30%', size: '170%' },
-    ],
-    narration: '문을 닫자 바깥의 소리가 멀어졌다. 남은 것은 숨소리와 책장 넘기는 소리뿐.',
-    lines: [{ who: '{name}', text: '한 장만 더. 오늘 정한 만큼은 채우고 나간다.' }],
-  },
-  {
-    id: 'waterfall',
-    chapter: '제3장 · 단련',
-    title: '폭포 아래',
-    requires: { realm: 'SAMRYU', tier: 'GOSU' },
-    cuts: [
-      { image: 'waterfall', position: '50% 40%', size: 'cover', wide: true },
-      { image: 'waterfall', position: '60% 80%', size: '200%', figure: true },
-      { image: 'moonVeil', position: '50% 50%', size: '160%' },
-    ],
-    narration: '쏟아지는 물줄기 아래에서도 마음은 흔들리지 않았다.',
-    lines: [{ who: '사부', text: '이제야 검을 쥘 자격이 생겼구나.' }],
-  },
-  {
-    id: 'promotion',
-    chapter: '제3장 · 단련',
-    title: '이류의 문턱',
-    requires: { realm: 'IRYU', tier: 'HASU' },
-    cuts: [
-      { image: 'pavilion', position: '50% 50%', size: 'cover', wide: true },
-      { image: 'pavilion', position: '40% 70%', size: '190%', figure: true },
-      { image: 'sunset', position: '50% 40%', size: '170%' },
-    ],
-    narration: '운해정에 오르자 산 아래 세상이 한눈에 들어왔다.',
-    lines: [{ who: '{name}', text: '여기까지 왔다. 하지만 아직 시작일 뿐이다.' }],
-  },
-  {
-    id: 'cave',
-    chapter: '제4장 · 사생동',
-    title: '사생동의 시험',
-    requires: { realm: 'ILRYU', tier: 'HASU' },
-    cuts: [
-      { image: 'cave', position: '50% 50%', size: 'cover', wide: true },
-      { image: 'cave', position: '35% 60%', size: '210%', figure: true },
-      { image: 'night', position: '70% 40%', size: '190%' },
-    ],
-    narration: '삶과 죽음을 가른다는 동굴. 그 끝에서 기다리는 것은 무엇인가.',
-    lines: [{ who: '???', text: '여기까지 온 자는 오랜만이군.' }],
-  },
-]
+export const STORY_TITLE = '화산의 검, 어둠을 베다'
+
+const SLICE_WIDTH = 800
+const SLICE_HEIGHT = 3200
+
+const files = import.meta.glob('@/assets/images/story/*/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+export const EPISODES = [
+  { no: 1, title: '쫓기는 아이', requiredPower: 0, height: 58840 },
+  // TODO(해금 조건): 2화를 여는 내공이 정해지면 값 변경. 지금은 처음부터 열림
+  { no: 2, title: '백진', requiredPower: 0, height: 55337 },
+  { no: 3, title: '첫 호흡', requiredPower: null },
+  { no: 4, title: '막히면 돌아가는 검', requiredPower: null },
+  { no: 5, title: '무림맹이 닥치다', requiredPower: null },
+  { no: 6, title: '멈춘 시간', requiredPower: null },
+  { no: 7, title: '주머니의 규칙', requiredPower: null },
+  { no: 8, title: '화산의 아침', requiredPower: null },
+  { no: 9, title: '첫 설', requiredPower: null },
+  { no: 10, title: '경맥의 벽', requiredPower: null },
+  { no: 11, title: '돌아가는 길', requiredPower: null },
+  { no: 12, title: '사형 명무', requiredPower: null },
+  { no: 13, title: '사저 명운', requiredPower: null },
+].map((episode) => ({ ...episode, ...episodeImages(episode) }))
+
+/**
+ * 1. 화 번호의 그림 폴더에서 썸네일과 원고 조각을 순서대로 조회
+ * 2. 조각마다 크기를 함께 반환해 그림을 받기 전에도 스크롤 길이 유지
+ */
+function episodeImages({ no, height = 0 }) {
+  const folder = Object.entries(files)
+    .filter(([path]) => path.includes(`/ep${String(no).padStart(2, '0')}/`))
+    .sort(([a], [b]) => a.localeCompare(b))
+  return {
+    thumbnail: folder.find(([path]) => path.endsWith('/thumb.webp'))?.[1],
+    slices: folder
+      .filter(([path]) => !path.endsWith('/thumb.webp'))
+      .map(([, src], index) => ({
+        src,
+        width: SLICE_WIDTH,
+        height: Math.min(SLICE_HEIGHT, height - index * SLICE_HEIGHT),
+      })),
+  }
+}
+
+export function findEpisode(no) {
+  return EPISODES.find((episode) => episode.no === Number(no))
+}
+
+/**
+ * 1. 원고가 있고 조건이 정해진 화만 누적 내공과 비교
+ * 2. 성장 정보를 아직 받지 못했으면 잠김
+ */
+export function isOpen(episode, growth) {
+  return Boolean(
+    growth &&
+    episode.slices.length &&
+    episode.requiredPower !== null &&
+    growth.innerPower >= episode.requiredPower,
+  )
+}
+
+/**
+ * 목록 오른쪽에 두 줄로 보여 줄 해금 정보
+ * 1. 잠긴 화는 필요한 내공 (미정이면 ○○○)
+ * 2. 처음부터 열린 화는 가입한 날. 입문 일수는 가입한 날을 1일째로 셈
+ * 3. 내공으로 열린 화는 서버에 달성일이 없어 날짜 없이 표시
+ */
+export function unlockInfo(episode, growth) {
+  if (!isOpen(episode, growth)) {
+    return [`내공 ${episode.requiredPower?.toLocaleString('ko-KR') ?? '○○○'}`, '달성 시 해금']
+  }
+  if (episode.requiredPower > 0 || !growth.date || !growth.joinedDays) return ['해금']
+  return [shiftDate(growth.date, 1 - growth.joinedDays).replaceAll('-', '.'), '해금']
+}

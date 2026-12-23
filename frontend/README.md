@@ -52,7 +52,7 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | 수련 선택 | `components/yard/TrainingChoice.vue` |
 | 현황 · 계획 · 시험 | `components/yard/PlanBoard.vue` |
 | 학습 에이전트 | `components/panels/StudyAgentPanel.vue` |
-| 성장 · 퀘스트 · 랭킹 · 영웅담 | `components/panels/{Growth,Quest,Ranking,HeroStory}Panel.vue` |
+| 성장 · 퀘스트 · 랭킹 · 영웅담 | `components/panels/{Growth,Quest,Ranking,HeroStory,StoryEpisode}Panel.vue` |
 | 폐관 수련 · 운기 조식 준비 (보상 안내 → 수련 환경·카메라 → 배치 안내) | `components/panels/PreparePanel.vue` |
 | 수련 일정 (주간표 + 선택한 날, 계획 추가·수정·삭제, 겹침 안내) | `components/panels/SchedulePanel.vue`, `ScheduleEditor.vue` |
 | 과목 관리 | `components/panels/TaxonomyPanel.vue`, `TaxonomyEditPanel.vue` |

@@ -2,17 +2,9 @@
 // Vite가 빌드할 때 파일 이름에 해시를 붙이므로 화면에서는 이 주소만 써요.
 import huashanMainGate from '@/assets/yard/huashan-main-gate.png'
 import trainingYard from '@/assets/yard/training-yard.png'
-import trainee from '@/assets/yard/trainee.png'
-import cave from '@/assets/yard/focus/sasaengdo-v5.png'
 import chamber from '@/assets/yard/focus/retreat-chamber.webp'
 import waterfall from '@/assets/yard/focus/waterfall-grotto.webp'
 import pavilion from '@/assets/yard/focus/huashan-pavilion.webp'
-import morning from '@/assets/yard/focus/morning.webp'
-import noon from '@/assets/yard/focus/noon.webp'
-import sunset from '@/assets/yard/focus/sunset.webp'
-import night from '@/assets/yard/focus/night.webp'
-import afternoonLight from '@/assets/yard/focus/afternoon-light.webp'
-import moonVeil from '@/assets/yard/focus/moon-veil.webp'
 import caveDrip from '@/assets/yard/focus/cave/drip.webp'
 import caveDripFilm from '@/assets/yard/focus/cave/drip.webm'
 import plumDawn from '@/assets/yard/focus/plum/dawn.webp'
@@ -33,17 +25,7 @@ import homeEveningFilm from '@/assets/yard/home/evening.webm'
 import homeNightFilm from '@/assets/yard/home/night.webm'
 import recordVideoExample from '@/assets/yard/focus/record-video-example.mp4'
 
-export const images = {
-  huashanMainGate,
-  trainingYard,
-  trainee,
-  morning,
-  noon,
-  sunset,
-  night,
-  afternoonLight,
-  moonVeil,
-}
+export const images = { huashanMainGate }
 
 // 연무장 홈 배경. 정지 그림(still)은 같은 영상(film)의 첫 장면
 export const homeScenes = {
@@ -64,12 +46,11 @@ export const plumScenes = {
 // 폐관 수련의 물방울 떨어지는 동굴 풍경
 export const caveScene = { still: caveDrip, film: caveDripFilm }
 
-// 영웅담 장면에 쓰는 정지 풍경
-export const staticPlaces = { cave, chamber, waterfall, pavilion }
-
 // 수련 장소 선택 그림과 영상이 없는 장소의 풍경
 export const placeImages = {
-  ...staticPlaces,
+  chamber,
+  waterfall,
+  pavilion,
   plum: plumDay,
   cave: caveDrip,
   yard: trainingYard,

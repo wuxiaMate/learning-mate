@@ -164,7 +164,7 @@
 
 /* ---------- 국가자격 시험일정 조회 ---------- */
 .qualification-dialog { width: min(780px, calc(100vw - 32px)); }
-.qualification-dialog::backdrop, .story-lock-dialog::backdrop { background: rgb(28 21 15 / 42%); }
+.qualification-dialog::backdrop { background: rgb(28 21 15 / 42%); }
 .qualification-source { margin: 0; color: var(--soft); font-size: 13px; }
 .qualification-search { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; align-items: end; gap: 10px; }
 .qualification-search input, .agent-form input:not([type='radio'], [type='checkbox']) {
@@ -381,60 +381,75 @@
 .panel .quest-claim { min-height: 32px; padding: 3px 12px; font-size: 13px; }
 
 /* ---------- 영웅담 ---------- */
-.story-layout { display: grid; gap: 10px; }
-.story-heading { display: flex; align-items: baseline; gap: 12px; }
-.story-heading p { margin: 0; color: var(--cinnabar); font-size: 13px; font-weight: 700; }
-.story-heading h3 { margin: 0; font: 700 22px/1.3 var(--serif); }
-.story-heading span { margin-left: auto; color: var(--soft); font-size: 13px; }
-.story-cuts { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: 280px 190px; gap: 8px; }
-.story-cut {
-  position: relative;
-  margin: 0;
+.story-list { display: grid; }
+.story-list header { padding: 0 2px 12px; border-bottom: 2px solid var(--cinnabar); }
+.story-list h3 { margin: 0; font: 700 23px/1.3 var(--serif); }
+.story-list header p { margin: 3px 0 0; color: var(--soft); font-size: 14px; }
+.story-list ol { margin: 0; padding: 0; list-style: none; }
+.story-list li { border-bottom: 1px solid var(--line); }
+.story-row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  text-align: left;
+}
+.story-row:enabled:hover { background: var(--paper-highlight); }
+.story-row:disabled { opacity: 1; color: #7b6650; cursor: default; }
+.story-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 118 / 74;
   overflow: hidden;
-  border: 3px solid #2b211a;
-  background-color: #d8c7a8;
-  background-repeat: no-repeat;
-  box-shadow: 0 2px 0 #2b211a;
+  border-radius: 4px;
+  background: #dccaa7;
 }
-.story-cut.wide { grid-column: 1 / -1; }
-.story-figure { position: absolute; bottom: -4%; left: 34%; height: 104%; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 35%)); }
-.story-cut:not(.wide) .story-figure { left: 18%; height: 118%; }
-.story-narration {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  max-width: 46%;
-  padding: 8px 12px;
-  border: 2px solid #2b211a;
-  background: #fff8e6;
-  color: #2b211a;
-  font: 700 14px/1.55 var(--serif);
+.story-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.story-thumb svg { width: 24px; fill: none; stroke: #8a6c49; stroke-width: 2; }
+.story-name small { display: block; color: var(--cinnabar); font-size: 14px; font-weight: 700; }
+.story-name strong { display: block; font: 700 19px/1.35 var(--serif); }
+.story-unlock { display: grid; color: var(--soft); font-size: 14px; line-height: 1.45; text-align: right; white-space: nowrap; }
+.story-row:disabled :is(.story-name small, .story-unlock) { color: inherit; }
+
+#yard-panel[data-panel='story-episode'] > .panel-content { display: block; padding: 0; background: #000; }
+.story-episode > img { display: block; width: 100%; height: auto; }
+/* 읽은 위치. 스크롤 연동 애니메이션을 지원하지 않는 브라우저에서는 숨긴다. */
+.story-progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  .story-progress {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: block;
+    height: 4px;
+    margin-bottom: -4px;
+    background: #d8553f;
+    transform-origin: left;
+    animation: story-progress linear both;
+    animation-timeline: scroll(nearest);
+  }
 }
-.story-bubble {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  max-width: 62%;
-  margin: 0;
-  padding: 9px 14px;
-  border: 2px solid #2b211a;
-  border-radius: 50% / 40%;
-  background: #fff;
-  color: #2b211a;
-  font: 15px/1.45 var(--serif);
-  text-align: center;
+@keyframes story-progress { from { transform: scaleX(0); } }
+.story-end { display: grid; gap: 18px; padding: 46px 4cqw calc(40px + var(--safe-bottom)); color: #f3e9d8; }
+.story-end p { margin: 0; font: 700 20px/1.4 var(--serif); text-align: center; }
+.story-end .story-row {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  padding: 12px;
+  border: 1px solid #4d4439;
+  border-radius: 6px;
+  background: #17130f;
+  color: inherit;
 }
-.story-bubble b { display: block; color: var(--cinnabar); font-size: 12px; }
-.story-bubble.hero { border-color: #9e3c32; }
-.story-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.story-dots { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.story-dots li { width: 10px; height: 10px; border: 1.5px solid #9e3c32; border-radius: 50%; }
-.story-dots li.current { background: #9e3c32; }
-.story-dots li.locked { border-color: #a99a85; border-style: dashed; }
-.story-lock-dialog { width: min(440px, calc(100vw - 32px)); }
-.story-lock-dialog p { margin: 0; }
-.story-lock-title { font: 700 20px/1.3 var(--serif); }
-.story-lock-progress { color: var(--cinnabar); font-weight: 700; }
+.story-end .story-row:enabled:hover { border-color: #a88458; background: #241d17; }
+.story-end .story-thumb { background: #3a3128; }
+.story-end .story-thumb svg { stroke: #c4a878; }
+.story-end .story-row .story-name small { color: #d79a86; }
+.story-end .story-row .story-unlock { color: #cbbda8; }
 
 /* ---------- 학습 에이전트 ---------- */
 #journal-schedule { position: relative; }
