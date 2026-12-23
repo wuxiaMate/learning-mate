@@ -2,24 +2,36 @@ package com.wuxiamate.studyagent.service;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
- * 큐넷 정보처리기사의 회차별 필기·실기 접수·시험·합격 발표 일정
- * - ANNOUNCED: 큐넷 표에 아직 없는 2027년 일정 (공단 공고 제2026-195호)
+ * 국가자격 종목의 회차별 필기(1차)·실기(2차) 접수·시험·합격 발표 일정
+ * - 공공데이터 API(국가기술자격 종목별 시험정보)에서 받음
+ * - 정보처리기사는 키가 없거나 실패하면 큐넷 표를 대신 읽음
+ * - ANNOUNCED: 두 곳에 아직 없는 2027년 일정 (공단 공고 제2026-195호)
  * - 실기는 기사 공통 실기 기간 대신 정보처리기사 필답형 시행일 사용
  * - 실기 합격 발표는 중앙채점 종목 기준인 2차 발표일 사용
  */
+@Slf4j
 @Service
 public class InformationExamSchedule {
 	/** 한 회차의 필기(1) 또는 실기(2) 일정. start·end는 시험 기간, 접수·발표일은 없으면 null */
@@ -28,7 +40,10 @@ public class InformationExamSchedule {
 
 	public record Schedule(List<Period> periods, boolean unavailable) {}
 
+	private static final String API = "http://openapi.q-net.or.kr/api/service/rest/InquiryTestInformationNTQSVC/getJMList?numOfRows=100&jmCd=%s&serviceKey=%s";
+	private static final String INFORMATION_CODE = StudyMethodService.TARGET_CODE;
 	private static final URI SOURCE = URI.create("https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=Q&gId=&jmCd=1320&jmInfoDivCcd=B0&seriesCd=3");
+	private static final Pattern ITEM = Pattern.compile("(?s)<item>(.*?)</item>");
 	private static final Pattern ROW = Pattern.compile("(?is)<tr\\b[^>]*>(.*?)</tr>");
 	private static final Pattern CELL = Pattern.compile("(?is)<td\\b[^>]*>(.*?)</td>");
 	private static final Pattern DATE = Pattern.compile("\\d{4}\\.\\d{2}\\.\\d{2}");
@@ -48,41 +63,115 @@ public class InformationExamSchedule {
 				LocalDate.parse(start), LocalDate.parse(end), LocalDate.parse(passDate));
 	}
 
-	private Schedule cache = new Schedule(ANNOUNCED, true);
-	private Instant expires = Instant.MIN;
+	/** 응답 본문을 일정으로 해석 */
+	private interface Parser {
+		List<Period> apply(String body) throws IOException;
+	}
+
+	private record Cached(Schedule schedule, Instant expires) {}
+
+	private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+	private final String serviceKey;
+
+	/** 1. 공공데이터 키는 이미 인코딩된 값이면 그대로, 아니면 인코딩해서 보관 */
+	public InformationExamSchedule(@Value("${DATA_GO_KR_SERVICE_KEY:}") String serviceKey) {
+		this.serviceKey = serviceKey.contains("%") ? serviceKey : URLEncoder.encode(serviceKey, StandardCharsets.UTF_8);
+	}
+
+	/** 1. 정보처리기사의 회차별 일정 */
+	public Schedule get() {
+		return get(INFORMATION_CODE);
+	}
+
+	/** 1. 종목의 회차별 일정, 유효한 캐시가 있으면 그대로 반환 (성공 6시간, 실패 1분) */
+	public Schedule get(String code) {
+		return cache.compute(code, (key, saved) -> saved != null && Instant.now().isBefore(saved.expires()) ? saved
+				: refresh(key, saved)).schedule();
+	}
 
 	/**
-	 * 회차별 일정 조회
-	 * 1. 유효한 캐시가 있으면 그대로 반환 (성공 6시간, 실패 1분)
-	 * 2. 큐넷 표를 읽어 같은 회차·단계의 공고 일정을 최신 값으로 교체
-	 * 3. 2027년 실기가 하루가 아닌 공통 기간이면 공고의 필답형 시행일 유지
-	 * 4. 응답 오류면 마지막 일정을 unavailable=true로 반환
+	 * 종목의 일정 새로 받기
+	 * 1. 공공데이터 API 조회, 정보처리기사는 받은 일정이 없으면 큐넷 표 조회
+	 * 2. 실패하면 마지막 일정을 unavailable=true로 반환
+	 * 3. 정보처리기사는 같은 회차·단계의 공고 일정을 받은 값으로 교체
 	 */
-	public synchronized Schedule get() {
-		if (Instant.now().isBefore(expires)) return cache;
-		var request = HttpRequest.newBuilder(SOURCE).timeout(Duration.ofSeconds(6)).build();
+	private Cached refresh(String code, Cached saved) {
+		boolean information = INFORMATION_CODE.equals(code);
+		var periods = serviceKey.isBlank() ? null
+				: fetch("공공데이터 " + code, URI.create(API.formatted(code, serviceKey)), InformationExamSchedule::parseApi);
+		if (information && (periods == null || periods.isEmpty())) {
+			periods = fetch("큐넷", SOURCE, InformationExamSchedule::parse);
+		}
+		if (periods == null || information && periods.isEmpty()) {
+			var last = saved != null ? saved.schedule().periods() : information ? ANNOUNCED : List.<Period>of();
+			return new Cached(new Schedule(last, true), Instant.now().plusSeconds(60));
+		}
+		return new Cached(new Schedule(information ? withAnnounced(periods) : periods, false),
+				Instant.now().plus(Duration.ofHours(6)));
+	}
+
+	/** 1. 공고 일정에 받은 일정을 덮어씀, 2027년 실기가 하루가 아닌 공통 기간이면 공고의 필답형 시행일 유지 */
+	private static List<Period> withAnnounced(List<Period> periods) {
+		var combined = new ArrayList<>(ANNOUNCED);
+		for (Period period : periods) {
+			if (period.stage() == 2 && period.start().getYear() == 2027
+					&& !period.start().equals(period.end())) continue;
+			combined.removeIf(p -> p.stage() == period.stage() && p.round().equals(period.round()));
+			combined.add(period);
+		}
+		return List.copyOf(combined);
+	}
+
+	/** 1. 일정을 받아 해석, 통신·형식 오류면 원인을 기록하고 null (키가 든 주소는 기록하지 않음) */
+	private List<Period> fetch(String name, URI uri, Parser parser) {
 		try {
+			var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(6)).build();
 			var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-			var periods = parse(response.body());
-			if (response.statusCode() == 200 && !periods.isEmpty()) {
-				var combined = new ArrayList<>(ANNOUNCED);
-				for (Period period : periods) {
-					if (period.stage() == 2 && period.start().getYear() == 2027
-							&& !period.start().equals(period.end())) continue;
-					combined.removeIf(p -> p.stage() == period.stage() && p.round().equals(period.round()));
-					combined.add(period);
-				}
-				cache = new Schedule(List.copyOf(combined), false);
-				expires = Instant.now().plus(Duration.ofHours(6));
-				return cache;
+			if (response.statusCode() == 200) {
+				var periods = parser.apply(response.body());
+				log.info("시험 일정 받기 ({}, {}건)", name, periods.size());
+				return periods;
 			}
+			log.warn("시험 일정 받기 실패 ({}, status={})", name, response.statusCode());
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-		} catch (IOException | java.time.DateTimeException ignored) {
+		} catch (IOException | DateTimeException e) {
+			log.warn("시험 일정 받기 실패 ({}, {})", name, e.getClass().getSimpleName());
 		}
-		expires = Instant.now().plusSeconds(60);
-		cache = new Schedule(cache.periods(), true);
-		return cache;
+		return null;
+	}
+
+	/** 1. 공공데이터 응답의 회차마다 필기·실기 일정으로 변환, 시험일이 없는 단계는 제외 */
+	static List<Period> parseApi(String xml) throws IOException {
+		if (!xml.contains("<resultCode>00</resultCode>")) throw new IOException("공공데이터 오류 응답");
+		var result = new ArrayList<Period>();
+		var items = ITEM.matcher(xml);
+		while (items.find()) {
+			String item = items.group(1);
+			String round = value(item, "implplannm");
+			if (round == null) continue;
+			for (int stage = 1; stage <= 2; stage++) {
+				String prefix = stage == 1 ? "doc" : "prac";
+				var start = day(item, prefix + "examstartdt");
+				var end = day(item, prefix + "examenddt");
+				if (start == null) continue;
+				result.add(new Period(round, stage, day(item, prefix + "regstartdt"), day(item, prefix + "regenddt"),
+						start, end == null ? start : end, day(item, stage == 1 ? "docpassdt" : "pracpassstartdt")));
+			}
+		}
+		return List.copyOf(result);
+	}
+
+	/** 1. 태그 하나의 값, 없거나 비었으면 null */
+	private static String value(String item, String tag) {
+		var found = Pattern.compile("<" + tag + ">([^<]+)</" + tag + ">").matcher(item);
+		return found.find() && !found.group(1).isBlank() ? found.group(1).strip() : null;
+	}
+
+	/** 1. 'yyyyMMdd' 태그 값을 날짜로 변환, 없으면 null */
+	private static LocalDate day(String item, String tag) {
+		String text = value(item, tag);
+		return text == null ? null : LocalDate.parse(text, DateTimeFormatter.BASIC_ISO_DATE);
 	}
 
 	/**

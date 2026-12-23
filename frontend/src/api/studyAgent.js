@@ -1,7 +1,8 @@
 import client from './client'
 
-export async function getInformationExams() {
-  const response = await client.get('/study-agent/information-exams')
+/** 종목 코드의 회차별 시험 일정 (공공데이터를 받지 못했으면 unavailable) */
+export async function getExamSchedules(code, signal) {
+  const response = await client.get('/study-agent/exam-schedules', { params: { code }, signal })
   return response.data.data
 }
 
@@ -25,9 +26,9 @@ export async function createStudyCurriculum(body, signal) {
   return response.data.data
 }
 
-/** 공부할 단원 순서 (원하는 순서를 적으면 에이전트가 읽어 수 초 걸릴 수 있음, 저장하지 않음) */
-export async function createStudyOrder(body, signal) {
-  const response = await client.post('/study-agent/orders', body, { signal, timeout: 60000 })
+/** 필기(1)·실기(2)의 시험 형식과 합격 기준, 후기로 정리한 공부법·책·강의 */
+export async function getStudyNote(stage, signal) {
+  const response = await client.get('/study-agent/notes', { params: { stage }, signal })
   return response.data.data
 }
 
@@ -52,15 +53,32 @@ export async function saveCurriculum(body) {
   return response.data.data
 }
 
-/** 자료실에 보여 줄 과목과 단원 (steps가 0이면 아직 자료가 없는 단원, pdf는 내려받을 파일이 있는지) */
+/** 자료실에 보여 줄 과목과 단원 (steps가 0이면 아직 자료가 없는 단원, questions는 기출 유형 문제가 있는지, done은 내가 완료한 부분) */
 export async function getStudyMaterials(stage, signal) {
   const response = await client.get('/study-agent/materials', { params: { stage }, signal })
   return response.data.data
 }
 
-/** 단원 학습 자료 PDF의 주소 (브라우저가 바로 내려받음) */
-export function studyMaterialPdf(stage, unitKey) {
-  return client.getUri({ url: `/study-agent/materials/${unitKey}/pdf`, params: { stage } })
+/** 단원의 학습 자료(material)나 기출 유형 문제(questions)를 완료로 표시하거나 취소 */
+export async function saveStudyCompletion(stage, unitKey, part, done) {
+  await client.put(`/study-agent/materials/${unitKey}/completion`, { stage, part, done })
+}
+
+/** 내려받을 PDF의 주소: 단원의 학습 자료, 단원의 기출 유형 문제, 추가 학습자료 */
+export const studyPdf = {
+  material: (unitKey) => `/study-agent/materials/${unitKey}/pdf`,
+  questions: (unitKey) => `/study-agent/materials/${unitKey}/questions/pdf`,
+  extra: (id) => `/study-agent/extras/${id}/pdf`,
+}
+
+/** PDF를 받아 파일로 저장 (문제지와 추가 자료는 서버가 그때 인쇄해 몇 초 걸림) */
+export async function saveStudyPdf(url, params, fileName) {
+  const response = await client.get(url, { params, responseType: 'blob', timeout: 45000 })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(response.data)
+  link.download = fileName
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 
 /** 단원 하나의 학습 자료 (아직 만들지 않은 단원은 null) */
@@ -69,6 +87,30 @@ export async function getStudyMaterial(stage, unitKey, signal) {
     params: { stage },
     signal,
   })
+  return response.data.data
+}
+
+/** 단원의 내 추가 학습자료 목록, unitKey가 없으면 필기나 실기의 모든 단원 (kind: CONCEPT·QUESTIONS, status: CREATING·READY·FAILED) */
+export async function getStudyExtras(stage, unitKey, signal) {
+  const response = await client.get('/study-agent/extras', { params: { stage, unitKey }, signal })
+  return response.data.data
+}
+
+/** 다 만든 추가 학습자료 하나 (단원 자료와 같은 단계와 블록) */
+export async function getStudyExtra(id) {
+  const response = await client.get('/study-agent/extras/' + id)
+  return response.data.data
+}
+
+/** 문제은행에서 고른 난이도(easy·normal·hard)의 10문제를 뽑아 추가 문제지로 저장 */
+export async function createStudyQuestions(body) {
+  const response = await client.post('/study-agent/extras/questions', body)
+  return response.data.data
+}
+
+/** 추가 개념집 만들기 시작 (만드는 중인 자료를 바로 응답, 완성은 목록으로 확인) */
+export async function createStudyExtra(body) {
+  const response = await client.post('/study-agent/extras', body)
   return response.data.data
 }
 

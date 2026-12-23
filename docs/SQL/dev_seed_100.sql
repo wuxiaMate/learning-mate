@@ -1,8 +1,10 @@
 -- =====================================================================
 -- LearningMate 로컬 개발 DB 리셋 + 사용자 100명 시드 (MySQL 8.4)
 -- =====================================================================
--- 이 파일을 실행하면 flyway_schema_history와 shedlock을 뺀 모든 데이터를 지우고
+-- 이 파일을 실행하면 모든 사용자 데이터를 지우고
 -- 실행 시각 기준으로 "몇 주 동안 쓰던 서비스" 상태를 다시 만든다. 로컬 개발 DB 전용.
+-- 사용자와 상관없는 데이터는 그대로 둔다: flyway_schema_history, shedlock, solar_terms,
+-- 함께 보는 학습 자료(study_materials, study_methods, study_lectures)
 --
 -- 실행 (저장소 루트, PowerShell)
 --   docker compose cp docs/SQL/dev_seed_100.sql mysql:/tmp/dev_seed_100.sql
@@ -60,6 +62,12 @@ TRUNCATE TABLE session_rewards;
 TRUNCATE TABLE session_events;
 TRUNCATE TABLE focus_segments;
 TRUNCATE TABLE focus_sessions;
+TRUNCATE TABLE study_completions;
+TRUNCATE TABLE study_extras;
+TRUNCATE TABLE study_plan_lectures;
+TRUNCATE TABLE study_plan_revisions;
+TRUNCATE TABLE study_plan_progress;
+TRUNCATE TABLE study_curriculum_saves;
 TRUNCATE TABLE plans;
 TRUNCATE TABLE plan_series;
 TRUNCATE TABLE exam_subjects;

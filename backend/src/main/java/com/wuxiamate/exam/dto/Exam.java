@@ -18,5 +18,7 @@ public class Exam {
 	private UUID id;
 	private String name;
 	private LocalDate examDate;
+	// 학습 에이전트에서 추가한 시험인지 (아니면 과목 관리에서 추가한 시험)
+	private boolean studyAgent;
 	private List<UUID> subjectIds = new ArrayList<>();
 }

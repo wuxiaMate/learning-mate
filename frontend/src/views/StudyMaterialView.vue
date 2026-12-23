@@ -1,20 +1,15 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getStudyMaterial } from '@/api/studyAgent'
+import { getStudyExtra, getStudyMaterial, saveStudyCompletion } from '@/api/studyAgent'
 import StudyMaterialBlock from '@/components/panels/StudyMaterialBlock.vue'
-import {
-  FREQUENCY,
-  completeUnit,
-  loadProgress,
-  saveProgress,
-  stepMinutes,
-} from '@/lib/studyMaterial'
+import { FREQUENCY, loadProgress, saveProgress, stepMinutes } from '@/lib/studyMaterial'
 import { useAuthStore } from '@/stores/auth'
 
-/** 단원 하나의 학습 자료를 단계별로 읽는 페이지 (계획의 학습 자료 링크가 새 탭으로 연다) */
+/** 단원의 학습 자료(stage, unitKey) 또는 내 추가 학습자료(extraId)를 단계별로 읽는 페이지. 새 탭으로 연다. */
 const props = defineProps({
-  stage: { type: String, required: true },
-  unitKey: { type: String, required: true },
+  stage: { type: String, default: '' },
+  unitKey: { type: String, default: '' },
+  extraId: { type: String, default: '' },
 })
 
 const auth = useAuthStore()
@@ -25,7 +20,9 @@ const material = ref(null)
 const progress = ref({ done: [], missed: [] })
 const current = ref(0)
 const finished = ref(false)
+const saveFailed = ref(false)
 
+const name = computed(() => material.value?.unitName ?? material.value?.title)
 const steps = computed(() => material.value?.steps ?? [])
 const done = computed(() => new Set(progress.value.done))
 const missed = computed(() => [...progress.value.missed].sort((left, right) => left - right))
@@ -33,6 +30,8 @@ const firstOpen = () => steps.value.findIndex((_, index) => !done.value.has(inde
 const step = computed(() => steps.value[current.value])
 const last = computed(() => current.value === steps.value.length - 1)
 const pageTitle = document.title
+// 이 기기에 진도를 남길 이름
+const progressId = props.extraId ? ['extra', props.extraId] : [props.stage, props.unitKey]
 
 /**
  * 자료 불러오기
@@ -42,15 +41,17 @@ const pageTitle = document.title
 async function load() {
   state.value = 'loading'
   try {
-    material.value = await getStudyMaterial(props.stage, props.unitKey)
+    material.value = await (props.extraId
+      ? getStudyExtra(props.extraId)
+      : getStudyMaterial(props.stage, props.unitKey))
   } catch {
     state.value = 'failed'
     return
   }
   state.value = material.value ? 'ready' : 'empty'
   if (!material.value) return
-  document.title = material.value.unitName + ' 학습 자료'
-  progress.value = loadProgress(auth.user?.id, props.stage, props.unitKey, steps.value.length)
+  document.title = name.value + ' 학습 자료'
+  progress.value = loadProgress(auth.user?.id, ...progressId, steps.value.length)
   current.value = Math.max(0, firstOpen())
 }
 onMounted(load)
@@ -68,19 +69,28 @@ async function show(index) {
 
 function update(change) {
   progress.value = { ...progress.value, ...change }
-  saveProgress(auth.user?.id, props.stage, props.unitKey, progress.value)
+  saveProgress(auth.user?.id, ...progressId, progress.value)
 }
 
 /**
  * 이해했어요
  * 1. 지금 단계를 읽은 것으로 표시
- * 2. 모두 읽었으면 자료실에도 학습 완료로 표시
+ * 2. 단원 자료를 모두 읽었으면 자료실에도 학습 자료 완료로 표시
  * 3. 다음 단계로, 마지막이면 아직 읽지 않은 첫 단계로, 모두 읽었으면 마침 화면으로 이동
  */
 function complete() {
   update({ done: [...new Set([...progress.value.done, current.value])] })
-  if (firstOpen() < 0) completeUnit(auth.user?.id, props.stage, props.unitKey, true)
+  if (firstOpen() < 0 && !props.extraId) void saveCompletion()
   void show(last.value ? firstOpen() : current.value + 1)
+}
+
+async function saveCompletion() {
+  saveFailed.value = false
+  try {
+    await saveStudyCompletion(Number(props.stage), props.unitKey, 'material', true)
+  } catch {
+    saveFailed.value = true
+  }
 }
 
 function miss() {
@@ -102,7 +112,7 @@ function restart() {
 <template>
   <main class="panel study-material">
     <header class="material-head">
-      <h1>{{ material?.unitName ?? '학습 자료' }}</h1>
+      <h1>{{ name ?? '학습 자료' }}</h1>
       <progress
         v-if="steps.length"
         class="material-progress"
@@ -121,6 +131,7 @@ function restart() {
       </p>
     </div>
     <div v-else class="material-body">
+      <p v-if="extraId" class="material-meta">내가 적은 내용: {{ material.question }}</p>
       <details ref="list" class="material-steps">
         <summary>학습 단계 {{ done.size }}/{{ steps.length }} 완료</summary>
         <ol>
@@ -139,13 +150,17 @@ function restart() {
       </details>
 
       <template v-if="finished">
-        <h2 ref="heading" tabindex="-1">{{ material.unitName }} 학습을 모두 마쳤어요</h2>
+        <h2 ref="heading" tabindex="-1">{{ name }} 학습을 모두 마쳤어요</h2>
         <p>
           {{
             missed.length
               ? '문제를 틀린 단계예요. 다시 보고 풀어 보세요.'
               : '틀린 문제 없이 마쳤어요. 며칠 뒤 떠올려 보기를 다시 해 보세요.'
           }}
+        </p>
+        <p v-if="saveFailed" role="alert">
+          완료 표시를 저장하지 못했어요.
+          <button class="side-text-button" type="button" @click="saveCompletion">다시 저장</button>
         </p>
         <button
           v-for="index in missed"
@@ -174,7 +189,14 @@ function restart() {
           :block="block"
           @missed="miss"
         />
-        <p class="material-meta">AI가 작성한 학습 자료예요. 시간은 분량으로 계산한 예상값이에요.</p>
+        <p class="material-meta">
+          AI가 작성한 학습 자료예요.{{
+            extraId
+              ? ' 틀린 내용이 있을 수 있으니 중요한 내용은 단원 자료와 함께 확인해 주세요.'
+              : ''
+          }}
+          시간은 분량으로 계산한 예상값이에요.
+        </p>
       </template>
     </div>
 
@@ -184,10 +206,10 @@ function restart() {
       </template>
       <template v-else>
         <button v-if="current" type="button" class="quiet-button" @click="show(current - 1)">
-          이전
+          이전 단계
         </button>
         <button type="button" class="primary" data-material-next @click="complete">
-          {{ last ? '이 단원 마치기' : '이해했어요, 다음 단계' }}
+          {{ last ? (extraId ? '이 자료 마치기' : '이 단원 마치기') : '이해했어요, 다음 단계' }}
         </button>
       </template>
     </footer>

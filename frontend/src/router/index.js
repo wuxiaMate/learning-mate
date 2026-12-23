@@ -74,6 +74,14 @@ const router = createRouter({
       props: true,
       meta: { requiresAuth: true },
     },
+    // 모르는 개념으로 만든 내 추가 학습자료 (학습 단계의 링크가 새 탭으로 여는 페이지)
+    {
+      path: '/study-materials/extra/:extraId',
+      name: 'study-extra',
+      component: () => import('@/views/StudyMaterialView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
     // 화산문파 수련장 (연무장, 두루마리 기능, 폐관 수련·운기 조식)
     {
       path: '/',

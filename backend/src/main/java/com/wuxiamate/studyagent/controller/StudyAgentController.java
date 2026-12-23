@@ -24,6 +24,7 @@ import com.wuxiamate.global.annotation.LoginUser;
 import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.studyagent.catalog.StudyAgentCatalog;
 import com.wuxiamate.studyagent.dto.CurriculumDraft;
 import com.wuxiamate.studyagent.dto.CurriculumRequest;
 import com.wuxiamate.studyagent.dto.CurriculumResponse;
@@ -32,8 +33,10 @@ import com.wuxiamate.studyagent.service.CurriculumDraftService;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyCompletionService;
+import com.wuxiamate.studyagent.service.StudyExtraService;
 import com.wuxiamate.studyagent.service.StudyMaterialService;
-import com.wuxiamate.studyagent.service.StudyOrderService;
+import com.wuxiamate.studyagent.service.StudyNoteService;
 import com.wuxiamate.studyagent.service.StudyProgress;
 
 import jakarta.validation.Valid;
@@ -48,11 +51,14 @@ import lombok.RequiredArgsConstructor;
 public class StudyAgentController {
 
 	private final CurriculumService curriculumService;
+	private final StudyAgentCatalog studyAgentCatalog;
 	private final InformationExamSchedule schedule;
 	private final StudyProgress studyProgress;
 	private final CurriculumDraftService curriculumDraftService;
 	private final StudyMaterialService studyMaterialService;
-	private final StudyOrderService studyOrderService;
+	private final StudyNoteService studyNoteService;
+	private final StudyExtraService studyExtraService;
+	private final StudyCompletionService studyCompletionService;
 
 	@GetMapping("/progress")
 	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
@@ -74,11 +80,20 @@ public class StudyAgentController {
 				.body(ApiResponse.ok(studyProgress.detail(userId, planId).orElse(null)));
 	}
 
-	/** 1. 자료실에 보여 줄 과목·단원과 자료가 있는 단원의 단계 수 반환 */
+	/** 1. 자료실에 보여 줄 과목·단원과 자료가 있는 단원의 단계 수, 내가 완료한 부분 반환 */
 	@GetMapping("/materials")
-	public ApiResponse<List<StudyMaterialService.SubjectUnits>> materials(@LoginUser UUID userId,
+	public ResponseEntity<ApiResponse<List<StudyMaterialService.SubjectUnits>>> materials(@LoginUser UUID userId,
 			@RequestParam int stage) {
-		return ApiResponse.ok(studyMaterialService.overview(stage));
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyCompletionService.overview(userId, stage)));
+	}
+
+	/** 1. 단원의 학습 자료나 기출 유형 문제를 완료로 표시하거나 취소, 없는 단원이면 400 VALIDATION_FAILED */
+	@PutMapping("/materials/{unitKey}/completion")
+	public ApiResponse<Void> complete(@LoginUser UUID userId, @PathVariable String unitKey,
+			@Valid @RequestBody StudyCompletionService.Request request) {
+		studyCompletionService.check(userId, unitKey, request);
+		return ApiResponse.ok(null);
 	}
 
 	/** 1. 계획의 단원 번호로 학습 자료 반환, 아직 만들지 않은 단원은 data=null */
@@ -92,24 +107,71 @@ public class StudyAgentController {
 	@GetMapping("/materials/{unitKey}/pdf")
 	public ResponseEntity<Resource> materialPdf(@LoginUser UUID userId, @PathVariable String unitKey,
 			@RequestParam int stage) {
-		var pdf = studyMaterialService.pdf(stage, unitKey)
-				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		return download(studyMaterialService.pdf(stage, unitKey)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND)));
+	}
+
+	/** 1. 단원의 기출 유형 20문제를 PDF로 인쇄해 내려보냄 (문제가 없는 단원 404 NOT_FOUND, 인쇄 실패 502 STUDY_PDF_FAILED) */
+	@GetMapping("/materials/{unitKey}/questions/pdf")
+	public ResponseEntity<Resource> questionPdf(@LoginUser UUID userId, @PathVariable String unitKey,
+			@RequestParam int stage) {
+		return download(studyMaterialService.questionPdf(userId, stage, unitKey));
+	}
+
+	/** 1. 다 만든 내 추가 학습자료를 PDF로 인쇄해 내려보냄 (없으면 404 NOT_FOUND, 인쇄 실패 502 STUDY_PDF_FAILED) */
+	@GetMapping("/extras/{id}/pdf")
+	public ResponseEntity<Resource> extraPdf(@LoginUser UUID userId, @PathVariable UUID id) {
+		return download(studyExtraService.pdf(userId, id));
+	}
+
+	private static ResponseEntity<Resource> download(StudyMaterialService.Pdf pdf) {
 		return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noCache())
 				.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
 						.filename(pdf.fileName(), StandardCharsets.UTF_8).build().toString())
 				.body(pdf.file());
 	}
 
-	/** 1. 공부할 단원 순서 반환 (저장하지 않음), 바람을 적었을 때만 하루 요청 한도 사용 (초과 429 STUDY_AGENT_LIMIT) */
-	@PostMapping("/orders")
-	public ApiResponse<StudyOrderService.Order> order(@LoginUser UUID userId,
-			@Valid @RequestBody StudyOrderService.Request request) {
-		return ApiResponse.ok(studyOrderService.order(userId, request));
+	/** 1. 단원의 내 추가 학습자료(개념집, 문제지) 목록 반환, unitKey를 빼면 필기나 실기의 모든 단원 */
+	@GetMapping("/extras")
+	public ResponseEntity<ApiResponse<List<StudyExtraService.Extra>>> extras(@LoginUser UUID userId,
+			@RequestParam int stage, @RequestParam(required = false) String unitKey) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyExtraService.list(userId, stage, unitKey)));
 	}
 
-	@GetMapping("/information-exams")
-	public ApiResponse<InformationExamSchedule.Schedule> informationExams(@LoginUser UUID userId) {
-		return ApiResponse.ok(schedule.get());
+	/** 1. 다 만든 내 추가 학습자료 반환, 없으면 404 NOT_FOUND */
+	@GetMapping("/extras/{id}")
+	public ResponseEntity<ApiResponse<StudyExtraService.Extra>> extra(@LoginUser UUID userId, @PathVariable UUID id) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(ApiResponse.ok(studyExtraService.get(userId, id)));
+	}
+
+	/** 1. 문제은행에서 고른 난이도의 10문제를 뽑아 추가 문제지로 저장 */
+	@PostMapping("/extras/questions")
+	public ApiResponse<StudyExtraService.Extra> createQuestions(@LoginUser UUID userId,
+			@Valid @RequestBody StudyExtraService.QuestionRequest request) {
+		return ApiResponse.ok(studyExtraService.createQuestions(userId, request));
+	}
+
+	/** 1. 추가 개념집 만들기 시작 (하루 한도 초과 429 STUDY_AGENT_LIMIT), 완성은 목록 조회로 확인 */
+	@PostMapping("/extras")
+	public ApiResponse<StudyExtraService.Extra> createExtra(@LoginUser UUID userId,
+			@Valid @RequestBody StudyExtraService.Request request) {
+		return ApiResponse.ok(studyExtraService.create(userId, request));
+	}
+
+	/** 1. 시험 정보와 합격 후기로 정리한 비법 노트 반환, 필기(1)·실기(2)가 아니면 400 VALIDATION_FAILED */
+	@GetMapping("/notes")
+	public ApiResponse<StudyNoteService.Note> note(@LoginUser UUID userId, @RequestParam int stage) {
+		return ApiResponse.ok(studyNoteService.find(stage));
+	}
+
+	/** 1. 종목 코드의 회차별 시험 일정 반환, 목록에 없는 종목이면 400 VALIDATION_FAILED */
+	@GetMapping("/exam-schedules")
+	public ApiResponse<InformationExamSchedule.Schedule> examSchedules(@LoginUser UUID userId,
+			@RequestParam String code) {
+		if (studyAgentCatalog.qualification(code).isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+		return ApiResponse.ok(schedule.get(code));
 	}
 
 	// ------------------------------------------------------------

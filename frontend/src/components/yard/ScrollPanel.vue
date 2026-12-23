@@ -32,8 +32,11 @@ import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
 import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
 import StudyPlanEditPanel from '@/components/panels/StudyPlanEditPanel.vue'
+import StudyNotePanel from '@/components/panels/StudyNotePanel.vue'
 import StudyMaterialsPanel from '@/components/panels/StudyMaterialsPanel.vue'
+import MaterialFilesPanel from '@/components/panels/MaterialFilesPanel.vue'
 import MaterialExamPanel from '@/components/panels/MaterialExamPanel.vue'
+import MaterialIndexPanel from '@/components/panels/MaterialIndexPanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
@@ -80,8 +83,11 @@ const PANELS = {
   story: HeroStoryPanel,
   'study-agent': StudyAgentPanel,
   'study-plan-edit': StudyPlanEditPanel,
+  'study-note': StudyNotePanel,
   'study-materials': StudyMaterialsPanel,
+  'material-files': MaterialFilesPanel,
   'material-exam': MaterialExamPanel,
+  'material-index': MaterialIndexPanel,
 }
 
 const name = computed(() => yard.panel.name)
@@ -107,7 +113,6 @@ const title = computed(() => {
   if (panel === 'taxonomy-edit') {
     return options.value.subject ? '과목 수정' : '과목 추가'
   }
-  if (panel === 'study-plan-edit' && options.value.exam) return '공부 순서 정하기'
   if (panel === 'exam-edit') {
     return options.value.exam ? '시험 수정' : '시험 추가'
   }

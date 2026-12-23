@@ -1,4 +1,4 @@
-﻿# LearningMate 전체 실행: MySQL, 소백 챗봇, 카메라 AI, 백엔드, 프론트
+﻿# LearningMate 전체 실행: MySQL, 소백 챗봇, 카메라 AI, 학습 에이전트, 백엔드, 프론트
 # - 이미 실행 중인 것은 그대로 두므로 여러 번 실행해도 된다.
 # - 한글이 깨지지 않도록 이 파일은 UTF-8 BOM으로 저장한다.
 $repo = Split-Path -Parent $PSScriptRoot
@@ -40,6 +40,12 @@ function Find-Java {
     }
 }
 
+# 백엔드와 학습 에이전트는 .env를 직접 읽지 않아 필요한 값만 골라 넘긴다.
+function Get-EnvValue($Name) {
+    $line = Get-Content -Encoding UTF8 (Join-Path $repo '.env') | Where-Object { $_ -match "^$Name=." } | Select-Object -First 1
+    if ($line) { return $line.Split('=', 2)[1].Trim() }
+}
+
 Set-Location -LiteralPath $repo
 
 Write-Host "`n[1/5] 준비 상태 확인" -ForegroundColor Cyan
@@ -62,12 +68,29 @@ $env:BUILDX_NO_DEFAULT_ATTESTATIONS = '1'
 & docker.exe compose up -d --build sobaek camera-ai
 if ($LASTEXITCODE -ne 0) { Stop-Launch '소백 챗봇이나 카메라 AI를 시작하지 못했습니다. 위 메시지를 확인해 주세요.' }
 
-Write-Host "`n[4/5] 백엔드와 프론트 시작" -ForegroundColor Cyan
+Write-Host "`n[4/5] 학습 에이전트, 백엔드, 프론트 시작" -ForegroundColor Cyan
+# 문제지 PDF와 추가 학습 자료를 만드는 서버. 없어도 나머지 기능은 쓸 수 있어 경고만 한다.
+$env:STUDY_AGENT_INTERNAL_TOKEN = Get-EnvValue 'STUDY_AGENT_INTERNAL_TOKEN'
+if (Get-NetTCPConnection -LocalPort 8097 -State Listen -ErrorAction SilentlyContinue) {
+    Write-Host '  학습 에이전트가 이미 실행 중입니다.'
+} elseif (!(Get-Command python.exe -ErrorAction SilentlyContinue)) {
+    Write-Host '  Python이 없어 학습 에이전트를 건너뜁니다. 문제지 PDF와 추가 학습 자료를 만들 수 없습니다.' -ForegroundColor Yellow
+} elseif ("$env:STUDY_AGENT_INTERNAL_TOKEN".Length -lt 32) {
+    Write-Host '  .env에 STUDY_AGENT_INTERNAL_TOKEN(32자 이상)이 없어 학습 에이전트를 건너뜁니다. 문제지 PDF와 추가 학습 자료를 만들 수 없습니다.' -ForegroundColor Yellow
+} else {
+    Write-Host '  학습 에이전트를 새 창에서 실행합니다.'
+    $env:GMS_API_KEY = Get-EnvValue 'GMS_API_KEY'
+    Start-Process cmd.exe -ArgumentList '/k title LearningMate Study Agent & python backend\study-agent\server.py' -WorkingDirectory $repo
+    # 다른 창에는 AI 키를 넘기지 않는다.
+    Remove-Item Env:GMS_API_KEY -ErrorAction SilentlyContinue
+}
 if (Test-Url $backendUrl) {
     Write-Host '  백엔드가 이미 실행 중입니다.'
 } elseif ($java = Find-Java) {
     Write-Host '  백엔드를 새 창에서 실행합니다.'
     $env:JAVA_HOME = $java
+    # 공공데이터 키는 시험 일정과 24절기에 쓴다.
+    $env:DATA_GO_KR_SERVICE_KEY = Get-EnvValue 'DATA_GO_KR_SERVICE_KEY'
     # 테스트 컴파일을 건너뛴다. 로컬 테스트 코드가 깨져 있어도 백엔드는 실행되게 한다.
     Start-Process cmd.exe -ArgumentList '/k title LearningMate Backend & .\mvnw.cmd spring-boot:run -Dmaven.test.skip=true' -WorkingDirectory $backend
 } else {
@@ -94,6 +117,6 @@ Wait-Url '프론트' $frontendUrl
 if ($LASTEXITCODE -ne 0) { Stop-Launch '소백 챗봇이나 카메라 AI가 준비되지 않았습니다. 확인: docker compose logs sobaek camera-ai' }
 
 Write-Host "`n모두 준비됐습니다. $frontendUrl 에서 테스트 계정 A로 입장하세요." -ForegroundColor Green
-Write-Host '끄기: 백엔드와 프론트는 새로 열린 창을 닫고, Docker는 아래 명령을 실행합니다.'
+Write-Host '끄기: 학습 에이전트, 백엔드, 프론트는 새로 열린 창을 닫고, Docker는 아래 명령을 실행합니다.'
 Write-Host '  docker compose stop mysql sobaek camera-ai'
 Start-Process $frontendUrl
