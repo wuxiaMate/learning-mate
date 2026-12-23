@@ -1,13 +1,17 @@
 @font-face {
   font-family: 'Yeossi Hyangyak';
-  src: url('../fonts/yeossi-regular.ttf') format('truetype');
+  src:
+    url('../fonts/yeossi-regular.woff2') format('woff2'),
+    url('../fonts/yeossi-regular.ttf') format('truetype');
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'Yeossi Hyangyak';
-  src: url('../fonts/yeossi-bold.ttf') format('truetype');
+  src:
+    url('../fonts/yeossi-bold.woff2') format('woff2'),
+    url('../fonts/yeossi-bold.ttf') format('truetype');
   font-weight: 700;
   font-display: swap;
 }

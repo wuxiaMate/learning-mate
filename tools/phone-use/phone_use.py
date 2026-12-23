@@ -24,6 +24,7 @@ PHONE_NAMES = ('cell phone', 'remote')  # YOLO가 손에 든 휴대폰 뒷면을
 PHONE_TRACK_CONFIDENCE = 0.15
 FAR_PHONE_CONFIDENCE = 0.35
 PHONE_HAND_REACH = 0.6
+PHONE_KEEP_REACH = 0.8
 PHONE_MIN_SIZE = 0.12
 HAND_POINTS = {'left': (15, 19, 21), 'right': (16, 20, 22)}  # wrist, index, thumb
 # 눈꼬리, 위 눈꺼풀 두 점, 눈머리, 아래 눈꺼풀 두 점
@@ -31,7 +32,7 @@ EYE_POINTS = ((33, 160, 158, 133, 153, 144), (362, 385, 387, 263, 373, 380))
 HOLD_SECONDS = 0.8
 NEAR_WINDOW_SECONDS = 1.0
 NEAR_RATIO = 0.6
-MISSING_GRACE_SECONDS = 1.0
+MISSING_GRACE_SECONDS = 3.0
 TRACK_HANDOFF_SECONDS = 1.5
 GRIP_SECONDS = 1.5
 GRIP_RATIO = 0.8
@@ -45,12 +46,14 @@ DARK_BRIGHTNESS = 30
 COVERED_DETAIL = 0.04
 EYES_CLOSED_OPENNESS = 0.1
 BOWED_EYES_CLOSED_OPENNESS = 0.06
+EYES_REOPENED_SCALE = 1.5
+SIDE_EYE_WIDTH = 0.6
 BOWED_FACE_RATIO = 0.45
 HEAD_DOWN_RATIO = 0.05
 HIDDEN_HEAD_DOWN_RATIO = 0.12
-UNFOCUSED_SECONDS = 3
-REFOCUS_SECONDS = 1
-UNFOCUSED_RATIO = 0.8
+ATTENTION_SECONDS = 1
+ATTENTION_RATIO = 0.8
+ATTENTION_GAP_SECONDS = 3
 WINDOW_TITLE = 'LearningMate phone-use preview'
 
 Point = tuple[float, float]
@@ -130,6 +133,7 @@ class PhoneUseDetector:
         self.seen = {}
         self.free_since = {}  # 두 손이 모두 떨어져 있는 것을 확인하기 시작한 시각
         self.on_desk = set()  # 손 없이 놓여 있던 것이 확인된 추적 번호
+        self.grasps = {}  # 사용 중인 휴대폰을 마지막으로 쥔 순간의 손과 휴대폰
         self.samples = deque()
         self.grips = deque()
         self.last_update = None
@@ -153,6 +157,7 @@ class PhoneUseDetector:
             if pair is None or self.rests[track] is None:
                 self.rests[track] = box
             self.seen[track] = now
+            near |= self.still_grasped(track, pair, hands, box)
             if pair is None:
                 self.anchors.pop(track, None)
                 if len(hands) < len(HAND_POINTS):
@@ -161,7 +166,6 @@ class PhoneUseDetector:
                     self.on_desk.add(track)
                 continue
             self.free_since.pop(track, None)
-            near = True
             anchor = self.anchors.get(track)
             if anchor is None or anchor.side != pair.side:
                 anchor = self.anchors[track] = pair
@@ -184,7 +188,7 @@ class PhoneUseDetector:
         if near:
             self.last_near = now
         if self.active:
-            # 검출이 잠깐 끊겨도 마지막으로 손 근처에서 본 뒤 1초까지 사용 상태를 유지한다.
+            # 검출이 잠깐 끊겨도 마지막으로 손 근처에서 본 뒤 3초까지 사용 상태를 유지한다.
             self.active = now - self.last_near <= MISSING_GRACE_SECONDS
         elif held:
             # 옆으로 잠깐 치우는 동작을 거르도록 손이 가까워진 시점부터 시간을 잰다.
@@ -196,7 +200,7 @@ class PhoneUseDetector:
         return self.active
 
     def forget(self, track):
-        for values in (self.rests, self.anchors, self.seen, self.free_since):
+        for values in (self.rests, self.anchors, self.seen, self.free_since, self.grasps):
             values.pop(track, None)
         self.on_desk.discard(track)
 
@@ -216,14 +220,31 @@ class PhoneUseDetector:
         rest = HandPhonePair(pair.side, pair.hand, self.rests[track])
         return dist(rest.center, pair.center) > rest.size * 0.4
 
+    def still_grasped(self, track, pair, hands, box) -> bool:
+        """Return whether the phone is at hand, allowing more distance while it is in use."""
+        if not self.active:
+            self.grasps.pop(track, None)
+            return pair is not None
+        # 쥔 손이 휴대폰을 가리면 상자가 윗부분만 잡혀 손과 떨어져 보인다.
+        loose = pair or self.nearest_hand(hands, box, PHONE_KEEP_REACH)
+        if loose is None:
+            return False
+        grasp = self.grasps.setdefault(track, loose)
+        if dist(grasp.center, loose.center) > loose.size * 0.15:
+            self.grasps[track] = loose  # 휴대폰이 움직였으면 아직 손에 있다.
+            return True
+        # 휴대폰은 그대로인데 손만 멀어졌으면 내려놓은 것이다.
+        hand = hands.get(grasp.side)
+        return hand is not None and dist(grasp.hand, hand) <= loose.size * 0.4
+
     @staticmethod
-    def nearest_hand(hands, box) -> HandPhonePair | None:
+    def nearest_hand(hands, box, loose_reach=0) -> HandPhonePair | None:
         pairs = [HandPhonePair(side, hand, box) for side, hand in hands.items()]
         pair = min(pairs, key=lambda item: distance_to_box(item.hand, box), default=None)
         if pair is None or pair.size == 0:
             return None
         # 받쳐 든 손은 휴대폰 아래로 조금 떨어져 보이므로 거리를 더 허용한다.
-        reach = 0.35 if holds_from_below(pair) else 0.25
+        reach = max(loose_reach, 0.35 if holds_from_below(pair) else 0.25)
         return pair if distance_to_box(pair.hand, box) <= max(8, pair.size * reach) else None
 
 
@@ -280,6 +301,7 @@ class SeatOwner:
         self.box = None
         self.width = None  # 자리 주인의 평소 상자 너비. 뒤쪽 사람과 구분하는 기준이다.
         self.last_seen = None
+        self.last_confident = None  # 신뢰도가 충분한 사람 상자를 마지막으로 본 시각
         self.larger_since = None
 
     def select(self, people, frame_area, now):
@@ -306,6 +328,8 @@ class SeatOwner:
         owner = self.switch_to_larger(owner, largest, now)
         if owner:
             self.follow(owner[1], now)
+            if owner[0] >= PERSON_CONFIDENCE:
+                self.last_confident = now
         return owner
 
     @staticmethod
@@ -341,6 +365,9 @@ class SeatOwner:
             if self.width_of(box) >= 0.4 * self.width and overlap(box, self.box) >= 0.3:
                 return self.box
         return None
+
+    def recently_seen(self, now) -> bool:
+        return self.last_confident is not None and now - self.last_confident <= OWNER_GAP_SECONDS
 
     def follow(self, box, now):
         width = self.width_of(box)
@@ -412,14 +439,19 @@ def owner_face(faces, landmarks, owner, width, height):
     return best
 
 
-def person_in_seat(people, landmarks, width, height) -> bool:
-    """Accept a YOLO person or a pose that is large enough to be the seated user."""
+def person_in_seat(people, landmarks, width, height, pose_trusted=True) -> bool:
+    """Accept a YOLO person, or a large enough pose while it can be trusted.
+
+    의자에 걸린 옷에서도 관절이 잡히므로, 자세만으로는 방금까지 사람이 보였을 때만 인정한다.
+    """
     if any(
         confidence >= PERSON_CONFIDENCE
         and (right - left) * (bottom - top) >= PERSON_MIN_AREA * width * height
         for confidence, (left, top, right, bottom) in people
     ):
         return True
+    if not pose_trusted:
+        return False
     points = [
         point for point in landmarks
         if (point.visibility or 0) >= 0.5 and 0 <= point.x <= 1 and 0 <= point.y <= 1
@@ -432,17 +464,21 @@ def person_in_seat(people, landmarks, width, height) -> bool:
 
 
 def eye_openness(face, width, height) -> float | None:
-    """Return the lid distance relative to eye width for the wider eye."""
+    """Return the lid distance relative to eye width for the more open eye."""
     if not face:
         return None
 
-    def ratio(points):
+    def measure(points):
         outer, top1, top2, inner, bottom2, bottom1 = (
             (face[index].x * width, face[index].y * height) for index in points
         )
-        return (dist(top1, bottom1) + dist(top2, bottom2)) / (2 * max(dist(outer, inner), 1))
+        eye_width = max(dist(outer, inner), 1)
+        return eye_width, (dist(top1, bottom1) + dist(top2, bottom2)) / (2 * eye_width)
 
-    return max(ratio(points) for points in EYE_POINTS)
+    eyes = [measure(points) for points in EYE_POINTS]
+    widest = max(eye_width for eye_width, _ in eyes)
+    # 옆얼굴의 먼 쪽 눈은 좁게 찌그러져 감아도 뜬 것처럼 측정되므로 뺀다.
+    return max(openness for eye_width, openness in eyes if eye_width >= SIDE_EYE_WIDTH * widest)
 
 
 def face_is_bowed(face) -> bool:
@@ -463,20 +499,22 @@ def head_height(landmarks, people, height) -> float | None:
     return (shoulders - landmarks[0].y) * height / max(right - left, 1)
 
 
-def frame_attention(head, openness, bowed=False) -> str | None:
+def frame_attention(head, openness, bowed=False, eyes_were_closed=False) -> str:
     """Classify one frame. Leaning or resting the chin stays FOCUSED while the eyes are open."""
     # 얼굴이 가려졌으면 손이나 팔에 묻은 자세까지 엎드림으로 본다.
     if head is not None and head <= (HIDDEN_HEAD_DOWN_RATIO if openness is None else HEAD_DOWN_RATIO):
         return 'HEAD_DOWN'
-    if openness is not None:
-        # 고개를 숙여 필기하면 뜬 눈도 가늘게 보이므로 더 엄격한 기준을 쓴다.
-        closed = BOWED_EYES_CLOSED_OPENNESS if bowed else EYES_CLOSED_OPENNESS
-        return 'EYES_CLOSED' if openness < closed else 'FOCUSED'
-    return None if head is None else 'FOCUSED'
+    if openness is None:
+        return 'FACE_HIDDEN'  # 뒤돌거나 얼굴을 묻어 눈을 확인할 수 없다.
+    # 고개를 숙여 필기하면 뜬 눈도 가늘게 보이므로 더 엄격한 기준을 쓴다.
+    closed = BOWED_EYES_CLOSED_OPENNESS if bowed else EYES_CLOSED_OPENNESS
+    if eyes_were_closed:
+        closed *= EYES_REOPENED_SCALE  # 감은 눈의 값이 기준 근처에서 흔들려도 뜬 것으로 보지 않는다.
+    return 'EYES_CLOSED' if openness < closed else 'FOCUSED'
 
 
 class AttentionDetector:
-    """Report head-down or closed eyes only after they last for a few seconds."""
+    """Recognize head-down, closed eyes or a hidden face once it lasts about a second."""
 
     def __init__(self):
         self.reset()
@@ -487,28 +525,31 @@ class AttentionDetector:
         self.last_update = None
 
     def update(self, observed: str | None, now: float) -> str:
-        if self.last_update is not None and now - self.last_update > UNFOCUSED_SECONDS:
+        if self.last_update is not None and now - self.last_update > ATTENTION_GAP_SECONDS:
             self.reset()
         self.last_update = now
         if observed is None:
-            return self.state  # 얼굴과 자세를 모두 놓친 프레임은 직전 판정을 유지한다.
+            # 사람이 1초 넘게 보이지 않으면 직전 상태를 이어 가지 않는다.
+            if self.samples and now - self.samples[-1][0] > ATTENTION_SECONDS:
+                self.state = 'UNKNOWN'
+                self.samples.clear()
+            return self.state
+        if observed == 'FACE_HIDDEN' and self.state == 'HEAD_DOWN':
+            observed = 'HEAD_DOWN'  # 엎드린 채 얼굴을 묻으면 고개를 들 때까지 엎드림이다.
         self.samples.append((now, observed))
-        while len(self.samples) > 1 and now - self.samples[1][0] >= UNFOCUSED_SECONDS - 1e-6:
+        while len(self.samples) > 1 and now - self.samples[1][0] >= ATTENTION_SECONDS - 1e-6:
             self.samples.popleft()
 
-        unfocused = [state for _, state in self.samples if state != 'FOCUSED']
-        recent = [state for time, state in self.samples if now - time <= REFOCUS_SECONDS + 1e-6]
-        if (
-            now - self.samples[0][0] >= UNFOCUSED_SECONDS - 1e-6
-            and len(unfocused) >= UNFOCUSED_RATIO * len(self.samples)
-        ):
-            self.state = max(('HEAD_DOWN', 'EYES_CLOSED'), key=unfocused.count)
-        elif recent.count('FOCUSED') >= UNFOCUSED_RATIO * len(recent):
-            # 눈을 깜빡이거나 잠깐 고개를 든 것과 구분하려고 1초 동안의 비율로 되돌린다.
-            if self.state == 'UNKNOWN' or (
-                len(recent) >= 2 and now - self.samples[0][0] >= REFOCUS_SECONDS
-            ):
+        states = [state for _, state in self.samples]
+        focused = states.count('FOCUSED')
+        if self.state == 'UNKNOWN' and observed == 'FOCUSED':
+            self.state = 'FOCUSED'
+        elif len(states) >= 2 and now - self.samples[0][0] >= ATTENTION_SECONDS - 1e-6:
+            # 눈을 깜빡이거나 잠깐 고개를 든 것과 구분하려고 1초 동안의 비율로 바꾼다.
+            if focused >= ATTENTION_RATIO * len(states):
                 self.state = 'FOCUSED'
+            elif len(states) - focused >= ATTENTION_RATIO * len(states):
+                self.state = max(('HEAD_DOWN', 'EYES_CLOSED', 'FACE_HIDDEN'), key=states.count)
         return self.state
 
 
@@ -626,17 +667,20 @@ class FrameAnalyzer:
             int(track[4]): tuple(float(value) for value in track[:4])
             for track in self.phone_tracks.update(detected[candidates], frame)
         }
-        visible = person_in_seat(people, landmarks, width, height)
+        face = owner_face(faces, landmarks, owner_box, width, height)
+        visible = person_in_seat(
+            people, landmarks, width, height, face is not None or self.owner.recently_seen(now),
+        )
         blocked = None if visible else blocked_reason(self.cv2, frame)
         if blocked:
             visible = None  # 어둡거나 가려진 화면에서는 자리 비움인지 구분할 수 없다.
         observed = None
         if visible:
-            face = owner_face(faces, landmarks, owner_box, width, height)
             observed = frame_attention(
                 head_height(landmarks, people, height),
                 eye_openness(face, width, height),
                 face_is_bowed(face),
+                self.attention.state == 'EYES_CLOSED',
             )
         return FrameAnalysis(
             visible, self.tracker.update(hands, phones, now), self.attention.update(observed, now),

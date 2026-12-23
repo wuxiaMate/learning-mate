@@ -10,5 +10,6 @@ public enum EventReason {
 	HIDDEN,
 	PHONE_USE,
 	HEAD_DOWN,
-	EYES_CLOSED
+	EYES_CLOSED,
+	FACE_HIDDEN
 }
