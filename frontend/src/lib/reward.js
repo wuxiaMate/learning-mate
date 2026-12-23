@@ -11,7 +11,7 @@ const MIN_FOCUS_RATE = 70
  * 3. 절기 날이면 1.5배를 곱하고 소수점 버림
  * @param {number} duration 순공(밀리초)
  * @param {number|null} target 목표(밀리초), 운기 조식은 null
- * @param {number} lost 자리 비움과 판정 불가로 집중률에서 빠진 시간(밀리초)
+ * @param {number} lost 일시정지·자리 비움·판정 불가로 집중하지 않은 시간(밀리초)
  * @param {string|null} solarTerm 오늘 절기 이름
  */
 export function trainingReward(duration, target, lost = 0, solarTerm = null) {

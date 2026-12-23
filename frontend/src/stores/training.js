@@ -72,20 +72,10 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   const elapsed = computed(() => elapsedOf(session.value, tick.value))
-  /** 1. 자리 비움과 판정 불가로 집중률에서 빠진 시간(밀리초), 지금 빠지는 중이면 현재까지 포함 */
-  function lostOf(current, now = performance.now()) {
-    if (!current) return 0
-    return (current.lost ?? 0) + (current.lostStarted == null ? 0 : now - current.lostStarted)
-  }
-
-  /**
-   * 집중률에서 빠지는 구간 전환
-   * 1. 진행 중이던 구간이 있으면 지금까지의 시간을 더하고 닫음
-   * 2. since가 있으면 그 시점부터 새 구간 시작
-   */
-  function markLost(current, since = null) {
-    current.lost = lostOf(current)
-    current.lostStarted = since
+  /** 1. 수련을 시작한 뒤 집중하지 않은 시간(밀리초): 일시정지·자리 비움·판정 불가, 출관을 요청했으면 그 시각까지 */
+  function lostOf(current) {
+    const until = current.pendingEndAt ? Date.parse(current.pendingEndAt) : Date.now()
+    return Math.max(until - current.startedAt - elapsedOf(current), 0)
   }
 
   // 지금 마치면 받을 내공. 목표 달성·집중률에 따라 배율도 함께 변경
@@ -94,7 +84,7 @@ export const useTrainingStore = defineStore('training', () => {
     if (!current) return null
     const now = tick.value
     const solarTerm = useGrowthStore().summary?.solarTerm ?? null
-    return trainingReward(elapsedOf(current, now), current.target, lostOf(current, now), solarTerm)
+    return trainingReward(elapsedOf(current, now), current.target, lostOf(current), solarTerm)
   })
   const breathing = computed(() => session.value?.target === null)
   const paused = computed(() => session.value?.started === null)
@@ -142,7 +132,6 @@ export const useTrainingStore = defineStore('training', () => {
       if (!current.hold) return
       current.hold = null
       current.started = performance.now()
-      markLost(current)
       current.events.push({ label: '수련 재개', time: Date.now() })
       recordEvent(current, 'FOCUS', 'AI')
     } else {
@@ -164,10 +153,6 @@ export const useTrainingStore = defineStore('training', () => {
       current.hold = next
       const type = next in PAUSE_REASONS ? 'PAUSE' : next in UNKNOWN_REASONS ? 'UNKNOWN' : next
       const reason = type === 'AWAY' ? null : next
-      markLost(
-        current,
-        type === 'PAUSE' ? null : performance.now() - Math.min(now - since, running),
-      )
       current.events.push({ label: eventLabel(type, reason), time: since })
       recordEvent(current, type, 'AI', reason, since)
     }
@@ -234,7 +219,6 @@ export const useTrainingStore = defineStore('training', () => {
           if (!resumeAfterCamera) return
           current.accumulated = currentElapsed()
           current.started = null
-          markLost(current, performance.now())
           current.events.push({ label: '카메라 연결 끊김', time: Date.now() })
           recordEvent(current, 'UNKNOWN', 'SYSTEM', 'CAMERA_LOST')
           tick.value = performance.now()
@@ -278,8 +262,6 @@ export const useTrainingStore = defineStore('training', () => {
           started: null,
           hold: null,
           accumulated: currentElapsed(),
-          lost: lostOf(session.value),
-          lostStarted: null,
           savedAt,
         }),
       )
@@ -337,7 +319,6 @@ export const useTrainingStore = defineStore('training', () => {
     current.accumulated = currentElapsed()
     current.started = null
     current.hold = null
-    markLost(current)
     current.events.push({
       label: reason === 'HIDDEN' ? '화면을 떠나 일시정지' : '연결이 끊겨 일시정지',
       time: now,
@@ -432,7 +413,6 @@ export const useTrainingStore = defineStore('training', () => {
       }
       current.started = performance.now()
       current.hold = null
-      markLost(current)
       eventSyncMessage.value = ''
       current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
@@ -442,7 +422,6 @@ export const useTrainingStore = defineStore('training', () => {
       current.accumulated = currentElapsed()
       current.started = null
       current.hold = null
-      markLost(current)
       current.events.push({ label: '수동 일시정지', time: Date.now() })
       recordEvent(current, 'PAUSE')
     }
@@ -467,7 +446,6 @@ export const useTrainingStore = defineStore('training', () => {
     if (!current.pendingEndAt) {
       current.accumulated = currentElapsed()
       current.started = null
-      markLost(current)
       current.pendingEndAt = new Date().toISOString()
       tick.value = performance.now()
       save()
@@ -543,7 +521,7 @@ export const useTrainingStore = defineStore('training', () => {
     const goalReached = decision?.goalReached ?? estimate.goalReached
     const solarTerm = decision ? (decision.event?.name ?? null) : estimate.solarTerm
     const measuredSeconds = outcome
-      ? outcome.focusSeconds + outcome.awaySeconds + outcome.unknownSeconds
+      ? outcome.focusSeconds + outcome.awaySeconds + outcome.unknownSeconds + outcome.pausedSeconds
       : 0
     const focusRate = Number.isFinite(measuredSeconds)
       ? measuredSeconds
@@ -645,7 +623,6 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function restoreActive(remote) {
-    const lost = (remote.unfocusedSecondsSoFar ?? 0) * 1000
     const matching = session.value?.sessionId === remote.id ? session.value : null
     const lastSeen = Date.parse(remote.lastSeenAt) || matching?.savedAt || Date.now()
     const gapExcluded = Date.now() - lastSeen > RECOVERY_GAP_MS
@@ -673,8 +650,6 @@ export const useTrainingStore = defineStore('training', () => {
       // 오래 끊긴 동안 저장된 로컬 시간이 서버에서 제외한 공백을 되살리지 않게 해요.
       matching.accumulated = serverElapsed
     }
-    session.value.lost = lost
-    session.value.lostStarted = null
     session.value.gapExcluded ||= gapExcluded
     sceneActive.value = false
     stopTimer()

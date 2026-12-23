@@ -9,7 +9,7 @@ import SceneFilm from '@/components/yard/SceneFilm.vue'
 import { dayPeriod, MINUTE } from '@/lib/dates'
 
 const props = defineProps({
-  // { dawn, day, evening, night } 시간대별 { still, film }
+  // { dawn, day, evening, night } 시간대별 { still, film, picture }
   scenes: { type: Object, required: true },
 })
 

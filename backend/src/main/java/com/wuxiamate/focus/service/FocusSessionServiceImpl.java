@@ -53,10 +53,8 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 			throw new BusinessException(ErrorCode.SESSION_ON_OTHER_DEVICE,
 					Map.of("sessionId", active.get().getId()));
 		}
-		return active.map(session -> {
-			var result = sessionResultService.currentResult(session);
-			return new ActiveResult(session, result.focusSeconds(), result.awaySeconds() + result.unknownSeconds());
-		});
+		return active.map(session ->
+				new ActiveResult(session, sessionResultService.currentResult(session).focusSeconds()));
 	}
 
 	@Transactional(readOnly = true)

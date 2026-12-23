@@ -9,26 +9,35 @@ const alphaSupported = ref(null)
 /**
  * 움직이는 캐릭터
  * - 평소에는 기본 자세(idle) 반복, play()를 부르면 동작(action)을 한 번 재생하고 기본 자세로 복귀
- * - 영상을 불러오는 동안이나 투명 영상을 쓸 수 없는 브라우저(Safari)에서는 정지 그림 표시
- * - 동작 줄이기 설정에서는 정지 그림으로 서 있고, 직접 누른 동작만 재생
+ * - 투명 영상을 쓸 수 없거나 자동 재생이 막힌 브라우저(Safari, 저전력 모드)에서는 움직이는 그림(WebP) 사용
+ * - 영상이나 그림을 불러오는 동안에는 정지 그림 표시
  */
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { filmBlocked, loadPicture, playFilm, restartPicture } from '@/lib/motion'
 
 const props = defineProps({
   still: { type: String, required: true },
-  idle: { type: String, required: true },
-  action: { type: String, default: null },
+  // { film, picture } 같은 장면의 투명 영상과 움직이는 그림
+  idle: { type: Object, required: true },
+  action: { type: Object, default: null },
 })
 
 const PROBE_SIZE = 16
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const stillImage = ref(null)
+const figure = ref(null)
 const idleVideo = ref(null)
 const actionVideo = ref(null)
+const idlePicture = ref(null)
+const actionPicture = ref(null)
 const idleReady = ref(false)
 // 'rest' 기본 자세 | 'loading' 동작 첫 장면을 기다리는 중 | 'acting' 동작 재생 중
 const phase = ref('rest')
+const usePictures = computed(() => filmBlocked.value || alphaSupported.value === false)
+
+// 불러온 그림 파일. 첫 장면부터 다시 보여 줄 때 재사용한다.
+let idleFile = null
+let actionFile = null
+let actionTimer = null
 
 const visible = computed(() => {
   if (phase.value === 'acting') return 'action'
@@ -71,34 +80,86 @@ function whenPainted(video, callback) {
 }
 
 function hop() {
-  if (reducedMotion) return
-  stillImage.value?.animate(
-    [{ translate: '0 0' }, { translate: '0 -6%', offset: 0.4 }, { translate: '0 0' }],
-    { duration: 420, easing: 'ease-out' },
-  )
+  figure.value
+    ?.querySelector('.shown')
+    ?.animate([{ translate: '0 0' }, { translate: '0 -6%', offset: 0.4 }, { translate: '0 0' }], {
+      duration: 420,
+      easing: 'ease-out',
+    })
+}
+
+/**
+ * 움직이는 그림으로 기본 자세 시작
+ * 1. 영상으로 재생하던 동작이 있으면 정리
+ * 2. 기본 자세를 불러와 정지 그림과 교체, 실패하면 정지 그림 유지
+ * 3. 누르자마자 움직이도록 동작도 미리 불러옴
+ */
+async function startPictures() {
+  phase.value = 'rest'
+  idleReady.value = false
+  try {
+    idleFile = await loadPicture(props.idle.picture)
+    if (!idlePicture.value) return
+    await restartPicture(idlePicture.value, idleFile)
+    idleReady.value = true
+    if (props.action) actionFile ??= await loadPicture(props.action.picture)
+  } catch {
+    // 불러오지 못한 동작은 누를 때 다시 시도한다.
+  }
+}
+
+/**
+ * 움직이는 그림으로 동작 한 번 재생
+ * 1. 동작을 첫 장면부터 준비해 기본 자세와 교체
+ * 2. 재생 시간이 지나면 기본 자세도 첫 장면부터 준비해 다시 교체
+ */
+async function playPicture() {
+  phase.value = 'loading'
+  try {
+    actionFile ??= await loadPicture(props.action.picture)
+    if (!actionPicture.value) return
+    await restartPicture(actionPicture.value, actionFile)
+    if (!actionPicture.value) return
+    phase.value = 'acting'
+    actionTimer = setTimeout(finishPicture, actionFile.duration)
+  } catch {
+    cancelAction()
+  }
+}
+
+async function finishPicture() {
+  try {
+    if (idleFile) await restartPicture(idlePicture.value, idleFile)
+  } catch {
+    // 되감지 못하면 반복 중이던 장면을 그대로 이어서 보여 준다.
+  }
+  phase.value = 'rest'
 }
 
 /**
  * 동작 한 번 재생
  * 1. 재생 중이거나 동작이 없으면 무시
- * 2. 영상을 쓸 수 없으면 정지 그림을 살짝 뛰게 해 눌렀음을 표시
+ * 2. 영상을 쓸 수 없으면 움직이는 그림으로 재생
  * 3. 재생이 시작되면 기본 자세와 교체, 투명 지원을 확인하기 전이면 첫 장면을 확인한 뒤 교체
+ * 4. 영상 재생이 막히면 바로 움직이는 그림으로 다시 재생
  */
 async function play() {
-  const video = actionVideo.value
   if (phase.value !== 'rest' || !props.action) return false
-  if (!video || alphaSupported.value === false) {
-    hop()
+  if (usePictures.value) {
+    await playPicture()
     return true
   }
+  const video = actionVideo.value
   phase.value = 'loading'
   if (alphaSupported.value === null) {
     whenPainted(video, (supported) => (supported ? showAction() : cancelAction()))
   }
-  try {
-    await video.play()
+  if (await playFilm(video)) {
     if (alphaSupported.value) showAction()
-  } catch {
+  } else if (usePictures.value) {
+    await nextTick()
+    await playPicture()
+  } else {
     cancelAction()
   }
   return true
@@ -123,32 +184,50 @@ function cancelAction() {
 /** 기본 자세로 돌아가고, 다음에 바로 시작하도록 동작을 첫 장면으로 되감는다. */
 function rest() {
   phase.value = 'rest'
-  idleVideo.value?.play().catch(() => {})
+  if (idleVideo.value) void playFilm(idleVideo.value)
   if (actionVideo.value) {
     actionVideo.value.pause()
     actionVideo.value.currentTime = 0
   }
 }
 
+watch(usePictures, (use) => use && startPictures(), { flush: 'post' })
+
 onMounted(() => {
-  if (!idleVideo.value) return
+  if (usePictures.value) {
+    void startPictures()
+    return
+  }
   whenPainted(idleVideo.value, (supported) => {
     idleReady.value = supported
   })
+  void playFilm(idleVideo.value)
 })
+
+onBeforeUnmount(() => clearTimeout(actionTimer))
 
 defineExpose({ play })
 </script>
 
 <template>
-  <span class="motion-figure" :data-phase="phase" aria-hidden="true">
-    <img ref="stillImage" :class="{ shown: visible === 'still' }" :src="still" alt="" />
-    <template v-if="alphaSupported !== false">
+  <span ref="figure" class="motion-figure" :data-phase="phase" aria-hidden="true">
+    <img class="motion-still" :class="{ shown: visible === 'still' }" :src="still" alt="" />
+    <template v-if="usePictures">
+      <img ref="idlePicture" :class="{ shown: visible === 'idle' }" decoding="sync" alt="" />
+      <img
+        v-if="action"
+        ref="actionPicture"
+        class="motion-action"
+        :class="{ shown: visible === 'action' }"
+        decoding="sync"
+        alt=""
+      />
+    </template>
+    <template v-else>
       <video
-        v-if="!reducedMotion"
         ref="idleVideo"
         :class="{ shown: visible === 'idle' }"
-        :src="idle"
+        :src="idle.film"
         autoplay
         loop
         muted
@@ -161,7 +240,7 @@ defineExpose({ play })
         ref="actionVideo"
         class="motion-action"
         :class="{ shown: visible === 'action' }"
-        :src="action"
+        :src="action.film"
         :preload="idleReady ? 'auto' : 'none'"
         muted
         playsinline
@@ -186,6 +265,7 @@ defineExpose({ play })
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   opacity: 0;
   pointer-events: none;
 }

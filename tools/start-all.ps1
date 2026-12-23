@@ -79,10 +79,12 @@ if (Get-NetTCPConnection -LocalPort 8097 -State Listen -ErrorAction SilentlyCont
     Write-Host '  .env에 STUDY_AGENT_INTERNAL_TOKEN(32자 이상)이 없어 학습 에이전트를 건너뜁니다. 문제지 PDF와 추가 학습 자료를 만들 수 없습니다.' -ForegroundColor Yellow
 } else {
     Write-Host '  학습 에이전트를 새 창에서 실행합니다.'
-    $env:GMS_API_KEY = Get-EnvValue 'GMS_API_KEY'
+    # 유튜브 키가 없으면 강의 검색만, SerpApi 키가 없으면 공부법 조사만 꺼진다.
+    $agentKeys = 'GMS_API_KEY', 'YOUTUBE_API_KEY', 'SERPAPI_API_KEY'
+    foreach ($key in $agentKeys) { Set-Item "Env:$key" "$(Get-EnvValue $key)" }
     Start-Process cmd.exe -ArgumentList '/k title LearningMate Study Agent & python backend\study-agent\server.py' -WorkingDirectory $repo
-    # 다른 창에는 AI 키를 넘기지 않는다.
-    Remove-Item Env:GMS_API_KEY -ErrorAction SilentlyContinue
+    # 다른 창에는 이 키들을 넘기지 않는다.
+    foreach ($key in $agentKeys) { Remove-Item "Env:$key" -ErrorAction SilentlyContinue }
 }
 if (Test-Url $backendUrl) {
     Write-Host '  백엔드가 이미 실행 중입니다.'

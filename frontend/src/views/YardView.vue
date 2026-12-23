@@ -6,7 +6,7 @@ import { playTrainingAmbience } from '@/lib/ambience'
 import { useRoomGate } from '@/lib/roomGate'
 import { useYardBack } from '@/lib/yardBack'
 import { homeScenes } from '@/lib/assets'
-import { realmImage, realmMotion, realmVideo } from '@/lib/growth'
+import { realmImage, realmClip, realmMotion } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
@@ -282,8 +282,8 @@ onBeforeUnmount(() => {
           ref="hero"
           :key="growth.look.realm.code"
           :still="realmImage(growth.look.realm)"
-          :idle="realmVideo(growth.look.realm, 'idle')"
-          :action="heroMotion.learned ? heroMotion.video : null"
+          :idle="realmClip(growth.look.realm, 'idle')"
+          :action="heroMotion.learned ? heroMotion.clip : null"
         />
         <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->
         <button
