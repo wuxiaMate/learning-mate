@@ -1,6 +1,7 @@
 <script setup>
 // 긴 화면과 짧은 선택창의 제목, 초점, 닫기를 한 곳에서 처리한다.
 import { computed, nextTick, ref, watch } from 'vue'
+import { findEpisode } from '@/lib/heroStory'
 import { sideReferences } from '@/lib/references'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
@@ -30,6 +31,7 @@ import ReferencePanel from '@/components/panels/ReferencePanel.vue'
 import GrowthPanel from '@/components/panels/GrowthPanel.vue'
 import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
+import StoryEpisodePanel from '@/components/panels/StoryEpisodePanel.vue'
 import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
 import StudyPlanEditPanel from '@/components/panels/StudyPlanEditPanel.vue'
 import StudyNotePanel from '@/components/panels/StudyNotePanel.vue'
@@ -81,6 +83,7 @@ const PANELS = {
   growth: GrowthPanel,
   quests: QuestPanel,
   story: HeroStoryPanel,
+  'story-episode': StoryEpisodePanel,
   'study-agent': StudyAgentPanel,
   'study-plan-edit': StudyPlanEditPanel,
   'study-note': StudyNotePanel,
@@ -118,6 +121,10 @@ const title = computed(() => {
   }
   if (panel === 'together-room') {
     return rooms.getRoom(options.value.key)?.name ?? PANEL_TITLES[panel]
+  }
+  if (panel === 'story-episode') {
+    const episode = findEpisode(options.value.key)
+    if (episode) return `${episode.no}화 ${episode.title}`
   }
   return PANEL_TITLES[panel] ?? ''
 })

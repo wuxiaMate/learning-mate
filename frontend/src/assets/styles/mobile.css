@@ -1318,43 +1318,6 @@ dialog.panel:not(#yard-panel) .panel-content {
   gap: 10px;
 }
 
-.story-cuts {
-  grid-template-columns: 1fr;
-  grid-template-rows: auto;
-}
-.story-cut {
-  display: grid;
-  align-items: start;
-  min-height: 176px;
-  padding: 14px;
-}
-.story-cut.wide {
-  min-height: 218px;
-}
-.story-cut .story-bubble,
-.story-cut .story-narration {
-  position: relative;
-  inset: auto;
-  max-width: 65%;
-  padding: 10px 14px;
-}
-.story-cut .story-bubble {
-  justify-self: end;
-  border-radius: 18px;
-}
-.story-heading {
-  flex-wrap: wrap;
-}
-.story-nav {
-  gap: 6px;
-}
-.story-nav .story-dots {
-  gap: 4px;
-}
-.story-nav .quiet-button,
-.story-nav .primary {
-  padding-inline: 8px;
-}
 #yard-panel:is([data-panel='prepare'], [data-panel='breathing']) .prepare-intro::before {
   content: '';
   display: block;
