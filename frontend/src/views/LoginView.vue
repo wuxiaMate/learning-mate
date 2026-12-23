@@ -101,8 +101,7 @@ async function login(provider) {
 </script>
 
 <template>
-  <GateLayout>
-    <p class="intro">소셜 계정으로 로그인하고 수련을 시작하세요.</p>
+  <GateLayout title="화산열공" poster>
     <div class="providers">
       <button
         v-for="provider in PROVIDERS"

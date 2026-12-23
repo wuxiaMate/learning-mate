@@ -399,3 +399,39 @@
 .gate-login .sect-options{min-width:0}
 .gate-login .terms-dialog{min-width:0;max-height:calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom))}
 .gate-login .terms-dialog-body{padding:4px 16px 16px}
+
+/* 로그인 화면: 하얀 배경 위 그림(제목 글씨 + 주인공과 소백)과 소셜 버튼.
+   그림 높이를 화면 높이에 맞춰 작은 휴대폰에서도 버튼까지 한 화면에 표시 */
+.app-frame .gate-login.poster {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:calc(20px + var(--safe-top)) 0 0;
+  background:#fff;
+  --ink:#182e42;
+  --muted:#364b5d;
+  --paper:#fff;
+  --line:#a1b5c2;
+  --poster-height:clamp(230px,calc(100dvh - 324px - var(--safe-top) - var(--safe-bottom)),560px);
+}
+.gate-login.poster .poster-art {
+  display:block;
+  flex:none;
+  width:100%;
+  height:var(--poster-height);
+  padding:0 1.5cqw;
+  object-fit:contain;
+}
+.gate-login.poster .login {
+  width:100%;
+  padding-top:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:none;
+}
+.gate-login.poster .providers{margin-top:24px}
+.gate-login.poster .providers button{background:#fff}
+.gate-login.poster .feedback{text-align:center;text-wrap:balance}
+.gate-login.poster .gate-policies{justify-content:center;margin-top:12px}
