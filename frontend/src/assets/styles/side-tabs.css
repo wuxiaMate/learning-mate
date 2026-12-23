@@ -385,9 +385,6 @@
   border-radius: 3px;
 }
 .record-segment-focused { background: #5d745b; }
-.record-segment-paused {
-  background: repeating-linear-gradient(135deg, #c6a270 0 3px, #e4c7a1 3px 6px);
-}
 .record-legend { display: flex; gap: 12px; margin-top: 4px; color: var(--soft); font-size: 13px; }
 .record-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .record-legend span::before {
@@ -397,7 +394,6 @@
   background: #5d745b;
   content: '';
 }
-.record-legend .paused::before { background: #c6a270; }
 .record-inspect-stats, .record-detail-heading, .record-inspect-meta, .record-earned {
   display: flex;
   flex-wrap: wrap;

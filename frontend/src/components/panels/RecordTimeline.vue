@@ -83,7 +83,10 @@ const legend = computed(() => [...new Set(segments.value.map(({ name }) => name)
 </template>
 
 <style scoped>
+/* 일시정지도 자리 비움처럼 집중률에서 빠지므로 같은 색으로 보여 줘요. */
+.record-segment-paused,
 .record-segment-away,
+.record-legend .paused::before,
 .record-legend .away::before {
   background: #ba6457;
 }
