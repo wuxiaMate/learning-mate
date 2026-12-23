@@ -471,8 +471,8 @@ onBeforeUnmount(() => {
     <section class="prepare-step prepare-intro" data-setup-step="intro" :hidden="step !== 0">
       <h3 tabindex="-1" data-autofocus>수련 보상</h3>
       <p data-setup-seclusion :hidden="breathing">
-        집중 시간을 정하고 수련해요. 목표를 채우면 내공을 1.2배 받아요. 자리를 비우거나 카메라로
-        확인할 수 없던 시간이 많아 집중률이 <strong>70% 미만</strong>이면 내공을
+        집중 시간을 정하고 수련해요. 목표를 채우면 내공을 1.2배 받아요. 일시정지하거나 자리를 비운
+        시간, 카메라로 확인할 수 없던 시간이 많아 집중률이 <strong>70% 미만</strong>이면 내공을
         <strong>0.5배</strong>만 받아요.
       </p>
       <p data-setup-breathing :hidden="!breathing">
