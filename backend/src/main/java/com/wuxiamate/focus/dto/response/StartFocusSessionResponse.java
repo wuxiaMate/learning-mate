@@ -25,23 +25,21 @@ public record StartFocusSessionResponse(
 		UUID subjectId,
 		UUID examId,
 		Instant lastSeenAt,
-		@JsonInclude(JsonInclude.Include.NON_NULL) Integer focusSecondsSoFar,
-		@JsonInclude(JsonInclude.Include.NON_NULL) Integer unfocusedSecondsSoFar) {
+		@JsonInclude(JsonInclude.Include.NON_NULL) Integer focusSecondsSoFar) {
 
 	public static StartFocusSessionResponse from(FocusSession session) {
-		return from(session, null, null);
+		return from(session, null);
 	}
 
 	public static StartFocusSessionResponse fromActive(ActiveResult result) {
-		return from(result.session(), result.focusSecondsSoFar(), result.unfocusedSecondsSoFar());
+		return from(result.session(), result.focusSecondsSoFar());
 	}
 
-	private static StartFocusSessionResponse from(FocusSession session, Integer focusSecondsSoFar,
-			Integer unfocusedSecondsSoFar) {
+	private static StartFocusSessionResponse from(FocusSession session, Integer focusSecondsSoFar) {
 		return new StartFocusSessionResponse(
 				session.getId(), session.getRoundNo(), session.getKind(), session.getStatus(),
 				session.getCurrentState(), session.getTitle(), session.getTargetSeconds(),
 				session.getPlaceCode(), session.getStartedAt(), session.getPlanId(), session.getSubjectId(), session.getExamId(),
-				session.getLastSeenAt(), focusSecondsSoFar, unfocusedSecondsSoFar);
+				session.getLastSeenAt(), focusSecondsSoFar);
 	}
 }
