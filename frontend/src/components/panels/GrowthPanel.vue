@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
-import { REALMS, TIERS, realmImage, realmMotion, realmVideo } from '@/lib/growth'
+import { REALMS, TIERS, realmClip, realmImage, realmMotion } from '@/lib/growth'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
 import InnerPowerHistory from './InnerPowerHistory.vue'
 import { useGrowthStore } from '@/stores/growth'
@@ -106,8 +106,8 @@ function tierReached(index, tier) {
           :key="look.realm.code"
           :data-realm="look.realm.code"
           :still="realmImage(look.realm)"
-          :idle="realmVideo(look.realm, 'idle')"
-          :action="lookMotion.learned ? lookMotion.video : null"
+          :idle="realmClip(look.realm, 'idle')"
+          :action="lookMotion.learned ? lookMotion.clip : null"
         />
         <span v-if="played" :key="played" class="growth-motion-bubble">{{ lookMotion.name }}</span>
         <span class="growth-face-hint">{{

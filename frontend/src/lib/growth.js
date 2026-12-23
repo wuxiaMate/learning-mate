@@ -4,12 +4,14 @@ export function realmImage(realm) {
     .href
 }
 
-// 경지별 기본 자세(idle)와 동작(attack) 영상
-export function realmVideo(realm, kind) {
-  return new URL(
-    `../assets/images/characters/motion/${realm.code.toLowerCase()}/${kind}.webm`,
-    import.meta.url,
-  ).href
+// 경지별 기본 자세(idle)와 동작(attack)의 투명 영상, 영상이 막힐 때 쓰는 움직이는 그림
+export function realmClip(realm, kind) {
+  const code = realm.code.toLowerCase()
+  return {
+    film: new URL(`../assets/images/characters/motion/${code}/${kind}.webm`, import.meta.url).href,
+    picture: new URL(`../assets/images/characters/motion/${code}/${kind}.webp`, import.meta.url)
+      .href,
+  }
 }
 
 /**
@@ -108,6 +110,6 @@ export function realmMotion(stage) {
     label: tierName(MOTION_TIER),
     at: tierPower(stage.index, MOTION_TIER),
     learned: stage.tier >= MOTION_TIER,
-    video: realmVideo(stage.realm, 'attack'),
+    clip: realmClip(stage.realm, 'attack'),
   }
 }

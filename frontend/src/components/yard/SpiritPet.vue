@@ -4,13 +4,18 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { askSobaek } from '@/api/sobaek'
 import spiritFox from '@/assets/images/characters/sobaek/백여우/백여우 이미지.png'
-import foxGreet from '@/assets/images/characters/sobaek/백여우/greet.webm'
-import foxIdle from '@/assets/images/characters/sobaek/백여우/idle.webm'
+import foxGreetFilm from '@/assets/images/characters/sobaek/백여우/greet.webm'
+import foxGreetPicture from '@/assets/images/characters/sobaek/백여우/greet.webp'
+import foxIdleFilm from '@/assets/images/characters/sobaek/백여우/idle.webm'
+import foxIdlePicture from '@/assets/images/characters/sobaek/백여우/idle.webp'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
 import { realmImage } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
 import { useRoomsStore } from '@/stores/rooms'
 import { PANEL_TITLES, useYardStore } from '@/stores/yard'
+
+const foxIdle = { film: foxIdleFilm, picture: foxIdlePicture }
+const foxGreet = { film: foxGreetFilm, picture: foxGreetPicture }
 
 const PET_NAME = '소백'
 const PET_GREETING = '무엇이 궁금하신가요? 일정, 폐관 수련, 퀘스트처럼 물어봐 주세요.'
