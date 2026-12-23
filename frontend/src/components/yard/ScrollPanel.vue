@@ -11,6 +11,7 @@ import ScheduleDayPanel from '@/components/panels/ScheduleDayPanel.vue'
 import TaxonomyPanel from '@/components/panels/TaxonomyPanel.vue'
 import TaxonomyEditPanel from '@/components/panels/TaxonomyEditPanel.vue'
 import ExamEditPanel from '@/components/panels/ExamEditPanel.vue'
+import MenuChoicePanel from '@/components/panels/MenuChoicePanel.vue'
 import RecordsPanel from '@/components/panels/RecordsPanel.vue'
 import RecordDetailPanel from '@/components/panels/RecordDetailPanel.vue'
 import RecordEditPanel from '@/components/panels/RecordEditPanel.vue'
@@ -30,6 +31,9 @@ import GrowthPanel from '@/components/panels/GrowthPanel.vue'
 import QuestPanel from '@/components/panels/QuestPanel.vue'
 import HeroStoryPanel from '@/components/panels/HeroStoryPanel.vue'
 import StudyAgentPanel from '@/components/panels/StudyAgentPanel.vue'
+import StudyPlanEditPanel from '@/components/panels/StudyPlanEditPanel.vue'
+import StudyMaterialsPanel from '@/components/panels/StudyMaterialsPanel.vue'
+import MaterialExamPanel from '@/components/panels/MaterialExamPanel.vue'
 
 const emit = defineEmits(['closed'])
 const yard = useYardStore()
@@ -43,11 +47,13 @@ let returnFocus = null
 
 const PANELS = {
   training: TrainingChoice,
+  planner: MenuChoicePanel,
   schedule: SchedulePanel,
   'schedule-day': ScheduleDayPanel,
   taxonomy: TaxonomyPanel,
   'taxonomy-edit': TaxonomyEditPanel,
   'exam-edit': ExamEditPanel,
+  library: MenuChoicePanel,
   records: RecordsPanel,
   'record-search': RecordsPanel,
   'record-detail': RecordDetailPanel,
@@ -73,6 +79,9 @@ const PANELS = {
   quests: QuestPanel,
   story: HeroStoryPanel,
   'study-agent': StudyAgentPanel,
+  'study-plan-edit': StudyPlanEditPanel,
+  'study-materials': StudyMaterialsPanel,
+  'material-exam': MaterialExamPanel,
 }
 
 const name = computed(() => yard.panel.name)
@@ -98,6 +107,7 @@ const title = computed(() => {
   if (panel === 'taxonomy-edit') {
     return options.value.subject ? '과목 수정' : '과목 추가'
   }
+  if (panel === 'study-plan-edit' && options.value.exam) return '공부 순서 정하기'
   if (panel === 'exam-edit') {
     return options.value.exam ? '시험 수정' : '시험 추가'
   }

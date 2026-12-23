@@ -54,7 +54,7 @@ public record StudyRoadmap(int total, int completed, int pending, int retry, int
 	 * 1. 모든 과목의 첫 항목을 먼저, 그다음은 비중이 큰 과목의 항목이 앞에 오도록 계산
 	 * 2. 전 범위 모의고사는 마지막
 	 */
-	private static double turn(Unit unit, StudyMethod method) {
+	static double turn(Unit unit, StudyMethod method) {
 		if ("full".equals(unit.key())) return Double.MAX_VALUE;
 		if ("none".equals(unit.subject()) || method == null) return 0;
 		int index = Integer.parseInt(unit.key().substring(unit.key().indexOf('-') + 1));

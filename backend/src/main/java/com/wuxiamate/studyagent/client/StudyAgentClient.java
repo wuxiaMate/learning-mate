@@ -52,6 +52,11 @@ public class StudyAgentClient {
 		}
 	}
 
+	/** 학습자의 바람대로 정한 단원 순서 (검증 전 외부 입력으로 취급) */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record OrderDraft(List<String> keys, String reason) {
+	}
+
 	/** 공부법 조사 결과 */
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Research(StudyMethod.Content method, List<StudyMethod.Source> sources, String promptVersion) {
@@ -102,6 +107,11 @@ public class StudyAgentClient {
 	/** 1. 확정된 계획의 안내 문구 */
 	public Optional<GuideDraft> guides(Map<String, Object> payload) {
 		return post(writingWorker, "/guides", payload, GuideDraft.class);
+	}
+
+	/** 1. 학습자의 바람대로 바꾼 단원 순서 */
+	public Optional<OrderDraft> order(Map<String, Object> payload) {
+		return post(writingWorker, "/orders", payload, OrderDraft.class);
 	}
 
 	/** 1. 구글 글 조사와 공부법 판단 (예약 작업에서만 호출) */

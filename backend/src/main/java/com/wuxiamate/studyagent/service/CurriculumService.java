@@ -433,7 +433,7 @@ public class CurriculumService {
 	}
 
 	/** 1. 길이(코드 포인트) 범위 안이고 URL·마크다운 링크가 없는지 */
-	private static boolean validText(String value, int min, int max) {
+	static boolean validText(String value, int min, int max) {
 		if (value == null) {
 			return false;
 		}

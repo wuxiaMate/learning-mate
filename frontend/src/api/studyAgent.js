@@ -25,6 +25,12 @@ export async function createStudyCurriculum(body, signal) {
   return response.data.data
 }
 
+/** 공부할 단원 순서 (원하는 순서를 적으면 에이전트가 읽어 수 초 걸릴 수 있음, 저장하지 않음) */
+export async function createStudyOrder(body, signal) {
+  const response = await client.post('/study-agent/orders', body, { signal, timeout: 60000 })
+  return response.data.data
+}
+
 export async function getStudyProgress(stage, signal) {
   const response = await client.get('/study-agent/progress', { params: { stage }, signal })
   return response.data.data
@@ -43,6 +49,26 @@ export async function recalculateCurriculum(body) {
 /** 커리큘럼 전체를 수련 일정에 저장 (겹치면 409 PLAN_OVERLAP, 하나도 저장하지 않음) */
 export async function saveCurriculum(body) {
   const response = await client.post('/study-agent/curricula/save', body, { timeout: 30000 })
+  return response.data.data
+}
+
+/** 자료실에 보여 줄 과목과 단원 (steps가 0이면 아직 자료가 없는 단원, pdf는 내려받을 파일이 있는지) */
+export async function getStudyMaterials(stage, signal) {
+  const response = await client.get('/study-agent/materials', { params: { stage }, signal })
+  return response.data.data
+}
+
+/** 단원 학습 자료 PDF의 주소 (브라우저가 바로 내려받음) */
+export function studyMaterialPdf(stage, unitKey) {
+  return client.getUri({ url: `/study-agent/materials/${unitKey}/pdf`, params: { stage } })
+}
+
+/** 단원 하나의 학습 자료 (아직 만들지 않은 단원은 null) */
+export async function getStudyMaterial(stage, unitKey, signal) {
+  const response = await client.get('/study-agent/materials/' + unitKey, {
+    params: { stage },
+    signal,
+  })
   return response.data.data
 }
 

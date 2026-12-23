@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { errorMessage } from '@/api/errors'
 import { WEEKDAYS, formatDuration, localDate, longDayFormatter } from '@/lib/dates'
 import { PLAN_COLORS, planTimeLabel } from '@/lib/plans'
+import { materialKey } from '@/lib/studyMaterial'
 import CurriculumItemEditor from './CurriculumItemEditor.vue'
 import StudyPlanGuide from './StudyPlanGuide.vue'
 
@@ -26,6 +27,7 @@ const dayExisting = computed(() =>
   props.draft.piecesOn(props.draft.existing, day.value).map(({ plan }) => plan),
 )
 const weekday = (date) => WEEKDAYS[(localDate(date).getDay() + 6) % 7]
+const material = (plan) => materialKey({ ...props.draft.state, unitKey: plan.unitKey })
 const longDay = (date) => longDayFormatter.format(localDate(date))
 
 /** 계획이 있는 시간만 한 줄씩 두고 사이의 빈 시간은 얇은 줄 하나로 접음 */
@@ -162,7 +164,13 @@ defineExpose({ selectPlan, editing })
       </button>
     </div>
 
-    <div v-if="plans.length" class="curriculum-board" role="group" aria-label="날짜별 계획">
+    <div
+      v-if="plans.length"
+      class="curriculum-board"
+      role="group"
+      aria-label="날짜별 계획"
+      :style="{ '--days': draft.dates.length }"
+    >
       <div class="curriculum-board-head">
         <span aria-hidden="true"></span>
         <button
@@ -302,6 +310,8 @@ defineExpose({ selectPlan, editing })
             </p>
             <StudyPlanGuide
               v-if="plan.blocks"
+              :stage="draft.state.stage"
+              :unit-key="material(plan)"
               :blocks="plan.blocks"
               :todo="plan.todo"
               :check="plan.check"
@@ -371,7 +381,7 @@ defineExpose({ selectPlan, editing })
 .curriculum-board-head,
 .curriculum-board-body {
   display: grid;
-  grid-template-columns: var(--hours) repeat(7, minmax(0, 1fr));
+  grid-template-columns: var(--hours) repeat(var(--days), minmax(0, 1fr));
 }
 .curriculum-board-head {
   border-bottom: 1px solid var(--line);

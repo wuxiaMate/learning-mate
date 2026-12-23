@@ -1,9 +1,14 @@
 package com.wuxiamate.studyagent.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.wuxiamate.global.annotation.LoginUser;
+import com.wuxiamate.global.exception.BusinessException;
+import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.response.ApiResponse;
 import com.wuxiamate.studyagent.dto.CurriculumDraft;
 import com.wuxiamate.studyagent.dto.CurriculumRequest;
@@ -25,6 +32,8 @@ import com.wuxiamate.studyagent.service.CurriculumDraftService;
 import com.wuxiamate.studyagent.service.CurriculumService;
 
 import com.wuxiamate.studyagent.service.InformationExamSchedule;
+import com.wuxiamate.studyagent.service.StudyMaterialService;
+import com.wuxiamate.studyagent.service.StudyOrderService;
 import com.wuxiamate.studyagent.service.StudyProgress;
 
 import jakarta.validation.Valid;
@@ -42,6 +51,8 @@ public class StudyAgentController {
 	private final InformationExamSchedule schedule;
 	private final StudyProgress studyProgress;
 	private final CurriculumDraftService curriculumDraftService;
+	private final StudyMaterialService studyMaterialService;
+	private final StudyOrderService studyOrderService;
 
 	@GetMapping("/progress")
 	public ResponseEntity<ApiResponse<StudyProgress.History>> history(@LoginUser UUID userId,
@@ -61,6 +72,39 @@ public class StudyAgentController {
 	public ResponseEntity<ApiResponse<StudyProgress.Detail>> plan(@LoginUser UUID userId, @PathVariable UUID planId) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
 				.body(ApiResponse.ok(studyProgress.detail(userId, planId).orElse(null)));
+	}
+
+	/** 1. 자료실에 보여 줄 과목·단원과 자료가 있는 단원의 단계 수 반환 */
+	@GetMapping("/materials")
+	public ApiResponse<List<StudyMaterialService.SubjectUnits>> materials(@LoginUser UUID userId,
+			@RequestParam int stage) {
+		return ApiResponse.ok(studyMaterialService.overview(stage));
+	}
+
+	/** 1. 계획의 단원 번호로 학습 자료 반환, 아직 만들지 않은 단원은 data=null */
+	@GetMapping("/materials/{unitKey}")
+	public ApiResponse<StudyMaterialService.Material> material(@LoginUser UUID userId,
+			@PathVariable String unitKey, @RequestParam int stage) {
+		return ApiResponse.ok(studyMaterialService.find(stage, unitKey).orElse(null));
+	}
+
+	/** 1. 단원 학습 자료를 PDF 파일로 내려보냄, 파일이 없는 단원은 404 NOT_FOUND */
+	@GetMapping("/materials/{unitKey}/pdf")
+	public ResponseEntity<Resource> materialPdf(@LoginUser UUID userId, @PathVariable String unitKey,
+			@RequestParam int stage) {
+		var pdf = studyMaterialService.pdf(stage, unitKey)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noCache())
+				.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+						.filename(pdf.fileName(), StandardCharsets.UTF_8).build().toString())
+				.body(pdf.file());
+	}
+
+	/** 1. 공부할 단원 순서 반환 (저장하지 않음), 바람을 적었을 때만 하루 요청 한도 사용 (초과 429 STUDY_AGENT_LIMIT) */
+	@PostMapping("/orders")
+	public ApiResponse<StudyOrderService.Order> order(@LoginUser UUID userId,
+			@Valid @RequestBody StudyOrderService.Request request) {
+		return ApiResponse.ok(studyOrderService.order(userId, request));
 	}
 
 	@GetMapping("/information-exams")

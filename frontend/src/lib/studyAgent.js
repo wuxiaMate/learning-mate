@@ -1,6 +1,8 @@
+import { localDate, restOfWeek } from '@/lib/dates'
+
 /**
  * 학습 에이전트 (주 단위 커리큘럼)
- * - 분야(자격증·어학·자기계발·NCS)와 답변으로 7일 커리큘럼을 서버 에이전트에 요청
+ * - 분야(자격증·어학·자기계발·NCS)와 답변으로 한 주(시작일~일요일) 커리큘럼을 서버 에이전트에 요청
  * - 서버에 닿지 못할 때만 이 파일의 규칙 기반 커리큘럼과 학습자료로 대신 표시
  */
 export const AGENT_FIELDS = [
@@ -124,29 +126,21 @@ export function slotBlocks(slots) {
 
 /**
  * 주 단위 커리큘럼 생성
- * 1. 시작일부터 7일 동안 날짜별 요일 계산
+ * 1. 시작일부터 그 주 일요일까지 날짜별 요일 계산
  * 2. 시간표에서 고른 요일의 연속 구간마다 계획 1개 생성
  * 3. 분야별 주제를 차례로 배치하고 구간 길이를 목표 시간으로 사용
  */
 export function buildCurriculum({ field, target, slots, startDate, studyMode, stage }) {
   const topics = TOPICS[field]
   const blocks = slotBlocks(slots)
-  const base = new Date(startDate + 'T12:00:00')
   const result = []
-  for (let offset = 0; offset < 7; offset++) {
-    const date = new Date(base)
-    date.setDate(base.getDate() + offset)
-    const weekday = (date.getDay() + 6) % 7
-    const key = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-')
+  for (const date of restOfWeek(startDate)) {
+    const weekday = (localDate(date).getDay() + 6) % 7
     for (const range of blocks.get(weekday) ?? []) {
       const [tag, task] = topics[result.length % topics.length]
       // 서버와 연결되지 않은 경우 시험 규격이나 문항 수를 임의로 만들지 않는다.
       result.push({
-        date: key,
+        date,
         weekday,
         time: `${String(range.start).padStart(2, '0')}:00`,
         end: `${String((range.start + range.hours) % 24).padStart(2, '0')}:00`,

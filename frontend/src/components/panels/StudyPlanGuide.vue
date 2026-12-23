@@ -1,13 +1,16 @@
 <script setup>
 import { formatDuration } from '@/lib/dates'
+import StudyMaterialLink from './StudyMaterialLink.vue'
 
-/** 계획 하나의 강의, 시간별 할 일, 완료 기준 (미리보기와 수련 일정에서 함께 사용) */
+/** 계획 하나의 학습 자료와 강의 링크, 시간별 할 일, 완료 기준 (미리보기와 수련 일정에서 함께 사용) */
 defineProps({
   blocks: { type: Array, required: true },
   todo: { type: Array, required: true },
   check: { type: String, default: '' },
   lecture: { type: Object, default: null },
   references: { type: Array, default: () => [] },
+  stage: { type: Number, default: null },
+  unitKey: { type: String, default: '' },
 })
 
 const LABELS = {
@@ -33,25 +36,26 @@ function position(seconds) {
 
 <template>
   <div class="study-guide">
-    <a
-      v-if="lecture"
-      class="study-guide-lecture"
-      :href="lecture.url"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <span aria-hidden="true">▶</span>
-      <span>
-        <strong>{{ lecture.title }}</strong>
-        <small>
-          {{ lecture.channelTitle }} · {{ position(lecture.startSeconds) }}~{{
-            position(lecture.endSeconds)
-          }}
-          {{ lecture.startSeconds ? '이어 보기' : '보기' }} (전체
-          {{ position(lecture.durationSeconds) }})
-        </small>
-      </span>
-    </a>
+    <dl v-if="unitKey || lecture || references.length" class="study-guide-links">
+      <template v-if="unitKey">
+        <dt>학습 자료</dt>
+        <dd><StudyMaterialLink :key="unitKey" :stage="stage" :unit-key="unitKey" /></dd>
+      </template>
+      <template v-if="lecture || references.length">
+        <dt>강의</dt>
+        <dd v-if="lecture">
+          <a :href="lecture.url" target="_blank" rel="noopener noreferrer">{{ lecture.title }}</a>
+          <small>
+            {{ position(lecture.startSeconds) }}~{{ position(lecture.endSeconds) }}
+            {{ lecture.startSeconds ? '이어 보기' : '보기' }}
+          </small>
+        </dd>
+        <dd v-for="item in references" :key="item.url">
+          <a :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+          <small v-if="item.minutes"> {{ formatDuration(item.minutes * 60000) }}</small>
+        </dd>
+      </template>
+    </dl>
     <ol class="study-guide-blocks">
       <li v-for="(block, index) in blocks" :key="block.kind">
         <b>{{ LABELS[block.kind] ?? block.kind }} {{ block.minutes }}분</b>
@@ -61,13 +65,6 @@ function position(seconds) {
     <p v-if="check" class="study-guide-check">
       <b>완료 기준</b><span>{{ check }}</span>
     </p>
-    <p v-if="references.length" class="study-guide-note">참고 강의 · 막힌 부분만 찾아보세요</p>
-    <ul v-if="references.length" class="study-guide-links" aria-label="참고 강의">
-      <li v-for="item in references" :key="item.url">
-        <a :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
-        <small v-if="item.minutes"> {{ formatDuration(item.minutes * 60000) }}</small>
-      </li>
-    </ul>
   </div>
 </template>
 
@@ -80,35 +77,34 @@ function position(seconds) {
   font-size: 14px;
   line-height: 1.5;
 }
-.study-guide a {
-  color: var(--paper);
-}
-.study-guide-lecture {
+.study-guide-links {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  min-height: 44px;
-  align-items: center;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #fff;
-  text-decoration: none;
+  gap: 2px 10px;
+  margin: 0;
 }
-.study-guide-lecture > span:first-child {
-  color: #9e3c32;
+.study-guide-links dt {
+  grid-column: 1;
+  padding-block: 3px;
+  font-weight: 700;
 }
-.study-guide-lecture strong,
-.study-guide-lecture small {
-  display: block;
+.study-guide-links dt::after {
+  content: ':';
 }
-.study-guide-lecture small,
-.study-guide-links small,
-.study-guide-note {
+.study-guide-links dd {
+  grid-column: 2;
+  margin: 0;
+  padding-block: 3px;
+}
+.study-guide-links :deep(a) {
+  color: #8a3227;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.study-guide-links small {
   color: var(--soft);
 }
-.study-guide-blocks,
-.study-guide-links {
+.study-guide-blocks {
   display: grid;
   gap: 6px;
   margin: 0;
@@ -125,12 +121,7 @@ function position(seconds) {
 .study-guide-check b {
   color: #9e3c32;
 }
-.study-guide-check,
-.study-guide-note {
+.study-guide-check {
   margin: 0;
-}
-.study-guide-links a {
-  display: inline-block;
-  padding-block: 3px;
 }
 </style>

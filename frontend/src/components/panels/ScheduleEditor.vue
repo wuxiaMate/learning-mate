@@ -14,6 +14,7 @@ import {
   scheduleTimeValue,
   splitScheduleTime,
 } from '@/lib/plans'
+import { materialKey } from '@/lib/studyMaterial'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
@@ -282,6 +283,8 @@ async function remove() {
         공부할 내용<template v-if="study.guide.focus"> · {{ study.guide.focus }}</template>
       </summary>
       <StudyPlanGuide
+        :stage="study.stage"
+        :unit-key="materialKey(study)"
         :blocks="study.guide.blocks"
         :todo="study.guide.todo"
         :check="study.guide.check"

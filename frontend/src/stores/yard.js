@@ -15,6 +15,7 @@ import { useTrainingStore } from './training'
 // 두루마리로 여는 화면과 제목
 export const PANEL_TITLES = {
   training: '수련 선택',
+  planner: '계획',
   schedule: '수련 일정',
   'schedule-day': '하루 일정',
   stats: '순공 통계',
@@ -25,6 +26,7 @@ export const PANEL_TITLES = {
   'recovery-other-ended': '다른 기기 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
+  library: '자료실',
   records: '수련록',
   'record-search': '기록 찾기',
   'record-detail': '수련 상세',
@@ -45,6 +47,9 @@ export const PANEL_TITLES = {
   quests: '퀘스트',
   story: '영웅담',
   'study-agent': '학습 에이전트',
+  'study-plan-edit': '새 계획 만들기',
+  'study-materials': '학습 자료',
+  'material-exam': '학습 자료',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -71,12 +76,17 @@ const OWNERS = {
   'together-ranking': 'together',
   'together-reference': 'together',
   'study-agent': 'schedule',
+  'study-plan-edit': 'schedule',
   'schedule-day': 'schedule',
+  'study-materials': 'library',
+  'material-exam': 'library',
 }
 
 const NAV_GROUP = {
+  planner: 'training',
   schedule: 'training',
   taxonomy: 'training',
+  library: 'records',
   records: 'records',
   'record-search': 'records',
   stats: 'stats',
@@ -219,9 +229,14 @@ export const useYardStore = defineStore('yard', () => {
   const canGoBack = computed(() => trail.value.length > 0)
   const children = {
     training: ['prepare', 'breathing'],
-    schedule: ['schedule-day', 'taxonomy', 'study-agent', 'prepare'],
+    planner: ['schedule', 'study-agent'],
+    schedule: ['schedule-day', 'taxonomy', 'prepare'],
     'schedule-day': ['prepare'],
     taxonomy: ['taxonomy-edit', 'exam-edit'],
+    library: ['records', 'study-materials'],
+    'study-agent': ['material-exam', 'study-plan-edit'],
+    'material-exam': ['study-plan-edit'],
+    'study-materials': ['material-exam'],
     records: ['record-search', 'record-detail', 'record-edit'],
     'record-search': ['record-detail', 'record-edit'],
     growth: ['story'],
@@ -246,11 +261,14 @@ export const useYardStore = defineStore('yard', () => {
       if (parent.view) recordView.value = parent.view
       if (RECORD_PANELS.has(name)) options = { ...options, origin: name }
     } else if (children[panel.name]?.includes(name)) {
-      const parentOptions = name === 'exam-edit' ? { tab: 'exams' } : panel.options
+      const parentOptions =
+        name === 'exam-edit' && panel.name === 'taxonomy' ? { tab: 'exams' } : panel.options
       trail.value.push({ name: panel.name, options: parentOptions, view: recordView.value })
     } else if (
       name !== panel.name &&
-      !(name === 'together-join' && panel.name === 'together-create')
+      !(name === 'together-join' && panel.name === 'together-create') &&
+      // 새 계획을 만든 뒤에는 입력 화면이 아니라 계획 목록으로 돌아간다.
+      !(name === 'material-exam' && panel.name === 'study-plan-edit')
     ) {
       trail.value = []
     }

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정보처리기사 실기 유형 문제지</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #d9d9d6; color: #111; font: 10.5pt/1.6 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', serif; word-break: keep-all; overflow-wrap: anywhere; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; gap: 8px; padding: 10px; background: #2b2b2b; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+.bar button { min-height: 44px; padding: 0 18px; font-size: 15px; color: #111; background: #fff; border: 0; border-radius: 4px; }
+.sheet { width: 210mm; height: 297mm; margin: 20px auto; padding: 13mm 16mm 11mm; background: #fff; display: flex; flex-direction: column; }
+.head { flex: none; margin-bottom: 5mm; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 6mm; border-bottom: 2.5pt solid #111; padding-bottom: 2.5mm; }
+.top h1 { margin: 0; font-size: 21pt; line-height: 1.25; }
+.top p { margin: 0 0 1mm; }
+.info { width: 100%; border-collapse: collapse; margin-top: 3mm; }
+.info th, .info td { border: .6pt solid #111; padding: 1.2mm 2mm; text-align: center; font-weight: 400; font-size: 9.5pt; }
+.info th { background: #ececec; width: 13%; }
+.info .blank { width: 21%; }
+.note { margin: 3mm 0 0; font-size: 9.5pt; }
+.run { display: flex; justify-content: space-between; border-bottom: 1.2pt solid #111; padding-bottom: 1.5mm; font-size: 9.5pt; }
+.cols { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 1fr; }
+.answers .cols { grid-template-columns: 1fr 1fr; }
+.col { min-width: 0; }
+.answers .col { padding-right: 5mm; }
+.answers .col + .col { padding: 0 0 0 5mm; border-left: .6pt solid #111; }
+.foot { flex: none; text-align: center; font-size: 9.5pt; padding-top: 3mm; }
+.q { padding-bottom: 7mm; }
+.stem { margin: 0; padding-left: 8mm; text-indent: -8mm; font-weight: 700; }
+.stem b { display: inline-block; width: 8mm; text-indent: 0; }
+.body { margin-left: 8mm; }
+.box { margin: 2.5mm 0 0; border: .6pt solid #111; padding: 2mm 3mm; }
+.box p { margin: 0; } .box .item { padding-left: 5mm; text-indent: -5mm; }
+.box ul { margin: 0; padding-left: 4.5mm; }
+.box ul.options { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 7mm; }
+.name { display: block; margin-top: 2.5mm; font-size: 9.5pt; } .name + .box { margin-top: .5mm; }
+pre { font-family: 'D2Coding', Consolas, 'Malgun Gothic', monospace; font-size: 9.5pt; line-height: 1.42; margin: 0; }
+pre.box { white-space: pre; overflow-x: auto; }
+pre i { font: 10.5pt/1 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+.keep { white-space: nowrap; }
+.tables { display: flex; flex-wrap: wrap; gap: 0 10mm; }
+.tables table { border-collapse: collapse; margin-top: 2.5mm; font-size: 9.5pt; align-self: flex-start; }
+.tables caption { text-align: left; }
+.tables th, .tables td { border: .6pt solid #111; padding: .5mm 4mm; text-align: center; }
+.tables th { background: #ececec; font-weight: 400; }
+.write { margin-top: 3mm; display: grid; gap: 1.5mm 6mm; }
+.write.row { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.write label { display: flex; align-items: center; gap: 2.5mm; }
+.write label.long { align-items: flex-start; }
+.write span { flex: none; min-width: 6mm; font-weight: 700; }
+.write input, .write textarea { flex: 1; min-width: 0; max-width: 95mm; min-height: 8mm; padding: 1mm 2.5mm; border: .8pt solid #111; border-radius: 0; background: #fff; color: #111; font: inherit; resize: none; }
+.write .full textarea { max-width: none; }
+.write textarea.mono { font-family: 'D2Coding', Consolas, 'Malgun Gothic', monospace; }
+.ex { padding-bottom: 5mm; font-size: 9.5pt; line-height: 1.55; }
+.ex p, .ex ul { margin: 0; }
+.ex .key { font-weight: 700; } .ex .key b { display: inline-block; min-width: 7mm; }
+.ex pre { font-weight: 700; white-space: pre-wrap; margin-left: 7mm; font-size: 9pt; }
+.ex ul { padding-left: 4mm; color: #333; }
+.answers { display: none; scroll-margin-top: 70px; }
+.open .answers { display: flex; }
+@media screen and (min-width: 1100px) { .sheet { zoom: 1.3; } }
+@media screen and (max-width: 820px) {
+  body { background: #fff; font-size: 16px; }
+  .sheet { width: auto; height: auto; margin: 0; padding: 20px 16px 0; }
+  .sheet:not(.first-question):not(.first-answers) .run, .foot { display: none; }
+  .sheet .cols { display: block; }
+  .answers .col, .answers .col + .col { padding: 0; border: 0; }
+  .top { display: block; } .top h1 { font-size: 26px; } .top p { font-size: 15px; }
+  .info th, .info td { font-size: 14px; padding: 6px 4px; } .info .paper-only { display: none; } .info th { width: auto; white-space: nowrap; }
+  .note, .name { font-size: 15px; }
+  .run { font-size: 15px; margin-bottom: 16px; }
+  .q { padding-bottom: 40px; }
+  .stem { padding-left: 30px; text-indent: -30px; } .stem b { width: 30px; }
+  .body { margin-left: 0; }
+  .box { padding: 10px 12px; margin-top: 10px; } .box ul { padding-left: 18px; } .box .item { padding-left: 20px; text-indent: -20px; } .box ul.options { gap: 2px 24px; }
+  pre, .tables table { font-size: 13.5px; } .tables th, .tables td { padding: 3px 12px; }
+  .write { margin-top: 14px; gap: 10px; } .write.row { grid-auto-flow: row; } .write label { gap: 10px; }
+  .write input, .write textarea { max-width: none; min-height: 44px; padding: 8px 10px; font-size: 16px; }
+  .ex { font-size: 15px; padding-bottom: 24px; } .ex pre { font-size: 14px; margin-left: 28px; } .ex .key b { min-width: 28px; } .ex ul { padding-left: 18px; }
+}
+@media print {
+  body { background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bar { display: none; }
+  .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; }
+  .answers { display: flex; }
+}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" id="show" aria-expanded="false">정답과 해설 보기</button><button type="button" id="print">인쇄·PDF 저장</button></div>
+<main id="paper"></main>
+<script>
+const QUESTIONS = [{"n": 1, "form": "보기에서 골라 쓰기", "stem": "다음은 모듈의 결합도에 대한 설명이다. ①~③에 해당하는 결합도를 <보기>에서 골라 쓰시오.", "passage": "① 한 모듈이 다른 모듈의 내부 기능이나 지역 변수를 직접 참조하거나 수정한다.\n② 모듈 사이에 값 하나하나만 매개변수로 주고받으며, 받은 모듈의 처리 방법에는 관여하지 않는다.\n③ 여러 모듈이 같은 공유 데이터 영역을 사용하므로, 그 영역을 조금만 바꾸어도 이를 쓰는 모든 모듈이 영향을 받는다.", "conditions": [], "tables": [], "results": [], "code": "", "options": ["자료 결합도", "스탬프 결합도", "제어 결합도", "외부 결합도", "공통 결합도", "내용 결합도"], "answers": [{"label": "①", "answer": "내용 결합도", "accept": []}, {"label": "②", "answer": "자료 결합도", "accept": []}, {"label": "③", "answer": "공통 결합도", "accept": []}], "explain": ["① 다른 모듈의 안쪽을 직접 건드리면 내용 결합도이며, 결합도가 가장 강하다.", "② 값만 주고받으면 자료 결합도이며, 결합도가 가장 약하다.", "③ 공유 데이터 영역을 함께 쓰면 공통 결합도이다."]}, {"n": 2, "form": "코드 실행 결과 쓰기", "stem": "다음 C언어 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "#include <stdio.h>\n\nint main(void) {\n    int a[4] = {3, 5, 9, 12};\n    int *p = a + 1;\n    *(p + 1) = *p + a[0];\n    p++;\n    *p += 2;\n    printf(\"%d %d\\n\", a[2], *(p + 1));\n    return 0;\n}", "options": [], "answers": [{"label": "", "answer": "10 12", "accept": []}], "explain": ["p는 a[1]을 가리킨다. *(p + 1)은 a[2]이므로 a[2] = 5 + 3 = 8이 된다.", "p++ 뒤에 p는 a[2]를 가리킨다. *p += 2로 a[2]는 10이 된다.", "*(p + 1)은 a[3]이므로 12이다."]}, {"n": 3, "form": "빈칸 여러 개 채우기", "stem": "다음은 OSI 7계층에 대한 설명이다. ①~③에 해당하는 계층을 쓰시오.", "passage": "① 라우터가 동작하는 계층으로, 패킷이 목적지까지 가는 경로를 정한다.\n② 포트 번호로 프로그램을 구분하여 양 끝의 프로그램 사이에 데이터를 전달한다. TCP와 UDP가 이 계층에 속한다.\n③ 케이블과 허브가 속하는 계층으로, 비트를 전기 신호나 빛 신호로 바꾸어 보낸다.", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "①", "answer": "네트워크 계층", "accept": ["Network Layer"]}, {"label": "②", "answer": "전송 계층", "accept": ["Transport Layer"]}, {"label": "③", "answer": "물리 계층", "accept": ["Physical Layer"]}], "explain": ["경로를 정하면 네트워크 계층, TCP·UDP는 전송 계층, 비트를 신호로 보내면 물리 계층이다."]}, {"n": 4, "form": "SQL 실행 결과 쓰기", "stem": "다음 <ORDERS> 테이블에 대해 SQL문을 실행한 결과를 쓰시오. (단, NULL은 값이 없음을 의미한다.)", "passage": "", "conditions": [], "tables": [{"name": "ORDERS", "columns": ["ORDER_NO", "STATUS", "AMOUNT"], "rows": [["1", "완료", "100"], ["2", "대기", "NULL"], ["3", "완료", "NULL"], ["4", "취소", "50"], ["5", "완료", "200"]]}], "results": [], "code": "SELECT COUNT(AMOUNT)\nFROM ORDERS\nWHERE STATUS = '완료' OR STATUS = '대기' AND ORDER_NO < 3;", "options": [], "answers": [{"label": "", "answer": "2", "accept": []}], "explain": ["AND를 OR보다 먼저 계산하므로 1, 2, 3, 5번 행이 조건을 만족한다.", "COUNT(AMOUNT)는 NULL을 세지 않으므로 100과 200만 세어 2이다."]}, {"n": 5, "form": "코드 실행 결과 쓰기", "stem": "다음 C언어 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "#include <stdio.h>\n\nstruct Item {\n    int count;\n    int price;\n};\n\nint main(void) {\n    struct Item items[3] = {{2, 30}, {4, 10}, {3, 20}};\n    struct Item *p = items;\n    int total = 0;\n\n    p++;\n    p->count += items[0].count;\n    (p + 1)->price -= 5;\n\n    for (int i = 0; i < 3; i++) {\n        total += items[i].count * items[i].price;\n    }\n\n    printf(\"%d\", total);\n    return 0;\n}", "options": [], "answers": [{"label": "", "answer": "165", "accept": []}], "explain": ["p++ 뒤에 p는 items[1]을 가리킨다. items[1].count는 4 + 2 = 6이 된다.", "(p + 1)은 items[2]이므로 price는 20 - 5 = 15가 된다.", "2*30 + 6*10 + 3*15 = 60 + 60 + 45 = 165"]}, {"n": 6, "form": "용어 하나 쓰기", "stem": "다음 설명에 해당하는 디자인 패턴을 영문으로 쓰시오.", "passage": "• 행위 패턴의 하나이다.\n• 같은 일을 하는 여러 알고리즘을 각각 클래스로 캡슐화하고, 필요한 것으로 바꾸어 끼울 수 있게 한다.\n• 알고리즘을 사용하는 쪽의 코드를 고치지 않고도 알고리즘을 추가하거나 바꿀 수 있다. 예를 들어 정렬 방법이나 할인 계산 방법을 실행 중에 선택할 때 사용한다.", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "", "answer": "Strategy", "accept": []}], "explain": ["알고리즘을 캡슐화해 서로 바꾸어 쓰는 패턴은 Strategy이다.", "State 패턴은 객체의 상태에 따라 행동이 바뀐다는 점이 다르다."]}, {"n": 7, "form": "코드 실행 결과 쓰기", "stem": "다음 Java 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "class Fee {\n    int calc(int n) {\n        return n + 3;\n    }\n\n    int run(int n) {\n        return calc(n) * 2;\n    }\n}\n\nclass NightFee extends Fee {\n    int calc(int n) {\n        return super.calc(n) + n;\n    }\n}\n\npublic class Test {\n    public static void main(String[] args) {\n        Fee fee = new NightFee();\n        System.out.print(fee.run(4));\n    }\n}", "options": [], "answers": [{"label": "", "answer": "22", "accept": []}], "explain": ["run()은 부모의 메소드이지만, 그 안에서 부르는 calc()는 실제 객체인 NightFee의 것이다.", "calc(4) = super.calc(4) + 4 = 7 + 4 = 11", "run(4) = 11 * 2 = 22"]}, {"n": 8, "form": "용어 하나 쓰기", "stem": "다음 설명에 해당하는 공격 기법을 쓰시오.", "passage": "게시판의 글이나 댓글처럼 입력을 받는 곳에 악성 스크립트를 넣어 두는 공격이다. 다른 사용자가 그 페이지를 열면 스크립트가 사용자의 브라우저에서 실행되어 쿠키나 개인정보가 빠져나갈 수 있다. 입력값 검증과 출력값 인코딩으로 막는다.", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "", "answer": "XSS", "accept": ["크로스 사이트 스크립팅", "Cross-Site Scripting"]}], "explain": ["다른 사용자의 브라우저에서 스크립트가 실행되게 하는 공격은 XSS이다.", "CSRF는 사용자가 모르는 사이에 서버로 요청을 보내게 한다는 점이 다르다."]}, {"n": 9, "form": "계산하기", "stem": "어떤 컴퓨터의 IP 주소가 192.168.14.173이고 서브넷 마스크가 255.255.255.224일 때, 이 컴퓨터가 속한 네트워크의 ① 네트워크 주소와 ② 브로드캐스트 주소를 쓰시오.", "passage": "", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "①", "answer": "192.168.14.160", "accept": []}, {"label": "②", "answer": "192.168.14.191", "accept": []}], "explain": ["마스크의 마지막 값이 224이므로 주소는 256 - 224 = 32개씩 나뉜다.", "173은 160~191 구간에 있다. 첫 주소 160이 네트워크 주소, 마지막 주소 191이 브로드캐스트 주소이다."]}, {"n": 10, "form": "SQL 문장 쓰기", "stem": "다음 <주문> 테이블에서 부서별 주문 건수를 구하려고 한다. <처리 조건>을 지켜 <실행 결과>와 같이 조회하는 SQL문을 작성하시오.", "passage": "", "conditions": ["주문 건수가 2건 이상인 부서만 조회한다.", "GROUP BY와 HAVING을 사용하고, WHERE는 사용하지 않는다.", "주문 건수의 열 이름은 AS를 사용해 ‘건수’로 표시한다.", "부서명을 기준으로 오름차순 정렬한다.", "문장 끝의 세미콜론(;)은 생략할 수 있다."], "tables": [{"name": "주문", "columns": ["주문번호", "부서명", "금액"], "rows": [["501", "기획", "12000"], ["502", "개발", "15000"], ["503", "기획", "8000"], ["504", "영업", "9000"], ["505", "개발", "21000"], ["506", "기획", "7000"]]}], "results": [{"name": "실행 결과", "columns": ["부서명", "건수"], "rows": [["개발", "2"], ["기획", "3"]]}], "code": "", "options": [], "answers": [{"label": "", "answer": "SELECT 부서명, COUNT(*) AS 건수\nFROM 주문\nGROUP BY 부서명\nHAVING COUNT(*) >= 2\nORDER BY 부서명 ASC;", "accept": []}], "explain": ["GROUP BY로 부서명이 같은 행을 묶고 COUNT(*)로 건수를 센다.", "묶은 결과에 거는 조건은 WHERE가 아니라 HAVING에 쓴다.", "오름차순이 기본값이므로 ASC는 생략할 수 있다."]}, {"n": 11, "form": "코드 실행 결과 쓰기", "stem": "다음 Python 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "def add(key, value, data={}):\n    data[key] = value\n    return data\n\nfirst = add(\"x\", 2)\nsecond = add(\"y\", 5)\nprint(first)\nprint(second[\"x\"] + second[\"y\"])", "options": [], "answers": [{"label": "", "answer": "{'x': 2, 'y': 5}\n7", "accept": []}], "explain": ["기본값으로 준 딕셔너리는 함수를 만들 때 한 번만 생기고, 부를 때마다 다시 쓰인다.", "두 번째 호출에서 같은 딕셔너리에 y가 더해지므로 first와 second는 같은 것을 가리킨다.", "first는 {'x': 2, 'y': 5}, 합은 2 + 5 = 7이다."]}, {"n": 12, "form": "SQL 빈칸 채우기", "stem": "다음은 <STAFF> 테이블에서 부서별로 급여가 높은 순서대로 순위를 구하는 SQL문이다. <실행 결과>를 참고하여 괄호(①~③)에 들어갈 알맞은 답을 쓰시오.", "passage": "", "conditions": [], "tables": [{"name": "STAFF", "columns": ["EMP_NAME", "DEPT", "SALARY"], "rows": [["한결", "개발", "5000"], ["민서", "개발", "4000"], ["도윤", "개발", "4000"], ["유찬", "개발", "3500"], ["서윤", "기획", "4500"], ["지후", "기획", "3200"]]}], "results": [{"name": "실행 결과", "columns": ["EMP_NAME", "DEPT", "SAL_RANK"], "rows": [["한결", "개발", "1"], ["민서", "개발", "2"], ["도윤", "개발", "2"], ["유찬", "개발", "4"], ["서윤", "기획", "1"], ["지후", "기획", "2"]]}], "code": "SELECT EMP_NAME, DEPT,\n       ( ① )( ) OVER (( ② ) BY DEPT\n                    ORDER BY SALARY ( ③ )) AS SAL_RANK\nFROM STAFF;", "options": [], "answers": [{"label": "①", "answer": "RANK", "accept": []}, {"label": "②", "answer": "PARTITION", "accept": []}, {"label": "③", "answer": "DESC", "accept": []}], "explain": ["① 공동 2위 다음이 4위이므로 순위를 건너뛰는 RANK이다. DENSE_RANK라면 3위가 나온다.", "② 부서별로 나누려면 PARTITION BY를 쓴다.", "③ 급여가 높은 순서이므로 DESC이다."]}, {"n": 13, "form": "코드 실행 결과 쓰기", "stem": "다음 Python 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "nums = [2, 5, 8, 11, 14]\npart = nums[1:4]\ntotal = 0\nfor x in part:\n    if x % 2 == 0:\n        total += x\n    else:\n        total -= x\nprint(total)", "options": [], "answers": [{"label": "", "answer": "-8", "accept": []}], "explain": ["nums[1:4]는 인덱스 1부터 3까지의 [5, 8, 11]이다.", "5를 빼고 8을 더한 뒤 11을 빼므로 total은 -8이다."]}, {"n": 14, "form": "빈칸 여러 개 채우기", "stem": "다음은 정규화에 대한 설명이다. 괄호(①~③)에 들어갈 알맞은 용어를 쓰시오.", "passage": "• 제1정규형은 모든 속성의 값이 더 이상 나눌 수 없는 ( ① )(으)로만 이루어진 상태이다.\n• 제2정규형은 제1정규형에서 기본키의 일부에만 종속되는 ( ② ) 함수적 종속을 없앤 상태이다.\n• 제3정규형은 제2정규형에서 A → B이고 B → C일 때 A → C가 되는 ( ③ ) 함수적 종속을 없앤 상태이다.", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "①", "answer": "원자값", "accept": ["Atomic Value"]}, {"label": "②", "answer": "부분", "accept": ["Partial"]}, {"label": "③", "answer": "이행", "accept": ["Transitive"]}], "explain": ["원자값 → 부분 함수적 종속 제거 → 이행 함수적 종속 제거 순서로 진행한다."]}, {"n": 15, "form": "용어 하나 쓰기", "stem": "다음 설명에 해당하는 용어를 영문 약어로 쓰시오.", "passage": "자바스크립트에서 객체를 적는 방법을 바탕으로 만든 텍스트 형식이다. 키와 값의 쌍으로 데이터를 나타내며, 태그를 쓰는 형식보다 크기가 작다. 프로그래밍 언어에 상관없이 사용할 수 있어 웹 API의 응답 형식으로 널리 쓰인다.", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "", "answer": "JSON", "accept": []}], "explain": ["JSON은 키와 값의 쌍을 이용해 데이터를 표현하는 데이터 교환 형식이다."]}, {"n": 16, "form": "SQL 빈칸 채우기", "stem": "다음은 입력받은 값으로 회원의 포인트를 바꾸는 절차형 SQL을 만들고 실행하는 SQL문이다. 괄호(①~③)에 들어갈 알맞은 답을 쓰시오. (단, MySQL 문법을 따르며 구분자 변경은 생략한다.)", "passage": "", "conditions": [], "tables": [{"name": "회원", "columns": ["회원번호", "포인트"], "rows": [["12", "100"], ["15", "250"]]}], "results": [{"name": "실행 뒤 회원", "columns": ["회원번호", "포인트"], "rows": [["12", "700"], ["15", "250"]]}], "code": "CREATE ( ① ) SET_POINT(( ② ) P_NO INT, ( ② ) P_POINT INT)\nBEGIN\n    UPDATE 회원 SET 포인트 = P_POINT\n    WHERE 회원번호 = P_NO;\nEND;\n\n( ③ ) SET_POINT(12, 700);", "options": [], "answers": [{"label": "①", "answer": "PROCEDURE", "accept": []}, {"label": "②", "answer": "IN", "accept": []}, {"label": "③", "answer": "CALL", "accept": []}], "explain": ["① 값을 돌려주는 RETURNS가 없고 따로 불러서 실행하므로 프로시저이다.", "② 밖에서 값을 받기만 하는 매개변수에는 IN을 쓴다.", "③ 프로시저는 CALL로 실행한다."]}, {"n": 17, "form": "보기에서 골라 쓰기", "stem": "다음은 화이트박스 테스트의 커버리지에 대한 설명이다. ①~③에 해당하는 커버리지를 <보기>에서 골라 쓰시오.", "passage": "① 소스 코드의 모든 명령문이 적어도 한 번은 실행되게 한다.\n② if문 전체의 결과가 참인 경우와 거짓인 경우가 적어도 한 번씩 나오게 한다.\n③ if문 전체의 결과와 상관없이, if문 안에 있는 개별 조건식이 저마다 참과 거짓을 적어도 한 번씩 갖게 한다.", "conditions": [], "tables": [], "results": [], "code": "", "options": ["문장 커버리지", "결정 커버리지", "조건 커버리지", "조건/결정 커버리지", "변경 조건/결정 커버리지", "다중 조건 커버리지"], "answers": [{"label": "①", "answer": "문장 커버리지", "accept": ["구문 커버리지"]}, {"label": "②", "answer": "결정 커버리지", "accept": ["분기 커버리지"]}, {"label": "③", "answer": "조건 커버리지", "accept": []}], "explain": ["모든 명령문은 문장, if문 전체의 참과 거짓은 결정, 개별 조건식의 참과 거짓은 조건 커버리지이다."]}, {"n": 18, "form": "짧게 서술하기", "stem": "소프트웨어 테스트 중 회귀 테스트(Regression Test)의 개념을 간략히 서술하시오.", "passage": "", "conditions": [], "tables": [], "results": [], "code": "", "options": [], "answers": [{"label": "", "answer": "소프트웨어를 수정하거나 변경한 후, 기존 기능에 문제가 생기지 않았는지 확인하기 위해 이전에 수행한 테스트를 다시 실행하는 것이다.", "accept": ["수정 또는 변경 후 수행", "기존 기능에 문제가 없는지 확인", "기존 테스트를 다시 실행"]}], "explain": ["‘수정한 뒤’와 ‘기존 기능에 새로운 오류가 없는지 다시 확인’이 들어가야 한다."]}, {"n": 19, "form": "코드 실행 결과 쓰기", "stem": "다음 Java 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "class Test {\n    static int total = 0;\n    int value = 0;\n\n    Test() {\n        total++;\n        value++;\n    }\n\n    public static void main(String[] args) {\n        Test a = new Test();\n        Test b = new Test();\n        a.value++;\n        System.out.println(total + \",\" + a.value + \",\" + b.value);\n    }\n}", "options": [], "answers": [{"label": "", "answer": "2,2,1", "accept": []}], "explain": ["static 변수 total은 모든 객체가 함께 쓰므로 객체를 두 번 만들면 2가 된다.", "value는 객체마다 따로 있다. a.value는 1에서 한 번 더 늘어 2, b.value는 1이다."]}, {"n": 20, "form": "코드 실행 결과 쓰기", "stem": "다음 C언어 프로그램의 실행 결과를 쓰시오. (단, 출력문의 출력 서식을 준수하시오.)", "passage": "", "conditions": [], "tables": [], "results": [], "code": "#include <stdio.h>\n\nint calc(int n) {\n    if (n < 2) {\n        return n;\n    }\n    return calc(n / 2) + calc(n % 2);\n}\n\nint main(void) {\n    printf(\"%d\", calc(13));\n    return 0;\n}", "options": [], "answers": [{"label": "", "answer": "3", "accept": []}], "explain": ["calc(13) = calc(6) + calc(1), calc(6) = calc(3) + calc(0), calc(3) = calc(1) + calc(1) = 2", "calc(6) = 2 + 0 = 2이므로 calc(13) = 2 + 1 = 3이다.", "13을 2진수로 쓴 1101에서 1의 개수와 같다."]}]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild }
+const mono = (q) => /코드|SQL/.test(q.form)
+const table = (t) => `<table><caption>&lt;${esc(t.name)}&gt;</caption><thead><tr>${t.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+
+// 답 칸: 문장은 긴 칸, 실행 결과는 두 줄 칸, 나머지는 한 줄 칸
+function field(q, a) {
+  const name = `${q.n}번 ${a.label} 답`
+  const rows = { '짧게 서술하기': 2, 'SQL 문장 쓰기': 5, '코드 실행 결과 쓰기': 2 }[q.form]
+  const long = q.form === '짧게 서술하기' || q.form === 'SQL 문장 쓰기'
+  const attrs = `aria-label="${name}" autocomplete="off" autocapitalize="off" spellcheck="false"`
+  return `<label class="${rows ? 'long' : ''}${long ? ' full' : ''}"><span>${a.label || '답'}</span>${rows ? `<textarea rows="${rows}" class="${mono(q) ? 'mono' : ''}" ${attrs}></textarea>` : `<input type="text" ${attrs}>`}</label>`
+}
+function question(q) {
+  const tables = [...q.tables, ...q.results]
+  return make(`<section class="q" aria-labelledby="q${q.n}">
+    <p class="stem" id="q${q.n}"><b>${q.n}.</b>${esc(q.stem).replace(/&lt;.+?&gt;/g, (m) => `<span class="keep">${m}</span>`)}</p>
+    <div class="body">
+    ${q.passage ? `<div class="box">${q.passage.split("\n").map((line) => `<p class="${/^[①②③•]/.test(line) ? 'item' : ''}">${esc(line)}</p>`).join("")}</div>` : ''}
+    ${tables.length ? `<div class="tables">${tables.map(table).join('')}</div>` : ''}
+    ${q.code ? `${q.form.startsWith('SQL') ? '<span class="name">&lt;SQL문&gt;</span>' : ''}<pre class="box" tabindex="0">${esc(q.code).replace(/[①②③]/g, "<i>$&</i>")}</pre>` : ''}
+    ${q.conditions.length ? `<span class="name">&lt;처리 조건&gt;</span><div class="box"><ul>${q.conditions.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+    ${q.options.length ? `<span class="name">&lt;보기&gt;</span><div class="box"><ul class="options">${q.options.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+    <div class="write${q.answers.length > 1 ? " row" : ""}">${q.answers.map((a) => field(q, a)).join('')}</div>
+    </div></section>`)
+}
+function explain(q) {
+  const essay = q.form === '짧게 서술하기'
+  const block = q.answers[0].answer.includes('\n')
+  const also = q.answers.filter((a) => a.accept.length).map((a) => `${a.label} ${a.accept.join(', ')}`.trim()).join(' / ')
+  return make(`<section class="ex"><p class="key"><b>${q.n}.</b>${block ? '' : q.answers.map((a) => `${a.label} ${esc(a.answer)}`.trim()).join('&emsp;')}</p>${block ? `<pre>${esc(q.answers[0].answer)}</pre>` : ''}
+    ${also ? `<p>${essay ? '꼭 들어갈 내용' : '이렇게 써도 됨'}: ${esc(also)}</p>` : ''}<ul>${q.explain.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></section>`)
+}
+
+const FIRST = `<header class="head"><div class="top"><div><p>정보처리기사 실기(필답형) 대비</p><h1>실기 유형 문제지</h1></div><p>LearningMate</p></div>
+  <table class="info"><tr><th>문항 수</th><td>20문항</td><th>시험 시간</th><td>2시간 30분</td><th class="paper-only">이름</th><td class="paper-only blank"></td></tr></table>
+  <p class="note">※ 실기 유형을 참고해 새로 만든 문제입니다. 실제 기출문제가 아닙니다.</p></header>`
+const run = (text) => `<header class="head run"><span>${text}</span><span>정보처리기사 실기 대비</span></header>`
+const paper = document.getElementById('paper')
+let pages = 0
+
+// 문항을 자르지 않고 차례로 채운다. 높이는 실제로 놓아 보고 재며 마지막 문항의 아래 여백은 빼고 센다.
+function fill(blocks, firstHead, nextHead, kind, count) {
+  let sheet, cols, at
+  const add = () => {
+    pages += 1
+    sheet = make(`<article class="sheet ${kind}${sheet ? '' : ` first-${kind}`}">${sheet ? nextHead : firstHead}<div class="cols">${'<div class="col"></div>'.repeat(count)}</div><footer class="foot">- ${pages} -</footer></article>`)
+    paper.append(sheet); cols = sheet.querySelectorAll('.col'); at = 0
+  }
+  const over = () => {
+    const last = cols[at].lastChild
+    return last.offsetTop + last.offsetHeight - parseFloat(getComputedStyle(last).paddingBottom) - cols[at].offsetTop > cols[at].parentNode.clientHeight
+  }
+  add()
+  for (const block of blocks) {
+    cols[at].append(block)
+    if (over() && cols[at].children.length > 1) {
+      if (at + 1 < count) at += 1
+      else add()
+      cols[at].append(block)
+    }
+  }
+}
+function build() {
+  // 휴대폰에서도 A4 너비로 나눈 뒤 한 단으로 이어 보이게 한다.
+  document.body.classList.add('open')
+  const styles = [...document.styleSheets[0].cssRules].filter((r) => r.media && r.media.mediaText.includes('screen'))
+  const media = styles.map((r) => r.media.mediaText)
+  styles.forEach((r) => { r.media.mediaText = 'not all' })
+  fill(QUESTIONS.map(question), FIRST, run('실기 유형 문제지'), 'question', 1)
+  fill(QUESTIONS.map(explain), run('정답과 해설'), run('정답과 해설'), 'answers', 2)
+  styles.forEach((r, i) => { r.media.mediaText = media[i] })
+  document.body.classList.remove('open')
+}
+build()
+document.getElementById('print').onclick = () => window.print()
+document.getElementById('show').onclick = (e) => {
+  const open = document.body.classList.toggle('open')
+  e.target.setAttribute('aria-expanded', open); e.target.textContent = open ? '정답과 해설 숨기기' : '정답과 해설 보기'
+  if (open) document.querySelector('.answers').scrollIntoView({ behavior: 'smooth' })
+}
+</script>
+</body>
+</html>
