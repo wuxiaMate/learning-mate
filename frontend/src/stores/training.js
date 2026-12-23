@@ -26,8 +26,6 @@ export const SESSION_STORAGE_KEY = 'learning-mate-pc-active-session'
 const TICK_MS = 250
 const CHECKPOINT_MS = 5000
 const RECOVERY_GAP_MS = 120_000
-// 판정 서버는 30초 동안 보이지 않아야 자리 이탈로 알려요. (session_worker.py의 AWAY_SECONDS)
-const AWAY_CONFIRM_MS = 30_000
 
 /** 1. 카메라 AI 판정에서 시간을 멈출 이유 선택, 없으면 null. 다시 확인하는 중이면 이전 판정 불가 이유 유지 */
 function holdReason({ presence, reason, usingPhone, attention }, current) {
@@ -59,7 +57,7 @@ export const useTrainingStore = defineStore('training', () => {
   const cameraStream = shallowRef(null)
   let stopTimelapse
   // 카메라 AI: off(카메라 없음) → checking → on, 연결하지 못하면 failed
-  const cameraAi = ref({ status: 'off', usingPhone: false, attention: 'UNKNOWN' })
+  const cameraAi = ref({ status: 'off', usingPhone: false, attention: 'UNKNOWN', notice: null })
   let stopCameraJudge
   let judgedHold = null
   let resumeAfterCamera = false
@@ -104,7 +102,7 @@ export const useTrainingStore = defineStore('training', () => {
     () => Boolean(session.value) && !breathing.value && elapsed.value >= session.value.target,
   )
 
-  // AI가 시간을 멈춘 이유: AWAY(자리 이탈), LOW_LIGHT·OCCLUDED·OTHER(판정 불가), PHONE_USE, HEAD_DOWN, EYES_CLOSED.
+  // AI가 시간을 멈춘 이유: AWAY(자리 이탈), LOW_LIGHT·OCCLUDED·OTHER(판정 불가), PHONE_USE, HEAD_DOWN, EYES_CLOSED, FACE_HIDDEN.
   // 직접 멈췄으면 null이에요.
   const hold = computed(() => session.value?.hold ?? null)
 
@@ -122,21 +120,21 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function setCameraAiStatus(status) {
-    cameraAi.value = { status, usingPhone: false, attention: 'UNKNOWN' }
+    cameraAi.value = { status, usingPhone: false, attention: 'UNKNOWN', notice: null }
   }
 
   /**
    * 카메라 AI 판정을 수련에 반영해요.
-   * 1. 자리 이탈, 어둡거나 가려진 화면, 휴대폰 사용, 엎드림, 눈 감음이면 시간을 멈추고, 그 상태가 끝나면 이어요.
-   * 2. 자리 이탈은 확인에 걸린 30초를 빼고 자리를 뜬 시점에 멈춘 것으로 기록해요.
+   * 1. 자리 이탈, 어둡거나 가려진 화면, 휴대폰 사용, 엎드림, 눈 감음, 얼굴 안 보임이면 시간을 멈추고, 그 상태가 끝나면 이어요.
+   * 2. 자리 이탈은 확인에 걸린 시간을 빼고 자리를 뜬 시점에 멈춘 것으로 기록해요.
    * 3. 직접 멈춘 수련은 건드리지 않아요. AI가 멈춘 수련을 직접 이으면 판정이 바뀔 때까지 그대로 둬요.
    */
   function applyJudgment(judgment) {
     const current = session.value
     if (!current || current.pendingEndAt || cameraLost.value) return
     if (current.started === null && !current.hold) return
-    const { usingPhone, attention } = judgment
-    cameraAi.value = { status: 'on', usingPhone, attention }
+    const { usingPhone, attention, notice = null, awaySeconds } = judgment
+    cameraAi.value = { status: 'on', usingPhone, attention, notice }
     const next = holdReason(judgment, judgedHold)
     if (next === judgedHold) return
     judgedHold = next
@@ -154,7 +152,10 @@ export const useTrainingStore = defineStore('training', () => {
         next === 'AWAY'
           ? Math.min(
               now,
-              Math.max(now - AWAY_CONFIRM_MS, current.lastEventAt ?? current.startedAt + 1),
+              Math.max(
+                now - (awaySeconds ?? 0) * 1000,
+                current.lastEventAt ?? current.startedAt + 1,
+              ),
             )
           : now
       const running = current.started === null ? 0 : performance.now() - current.started
@@ -528,6 +529,8 @@ export const useTrainingStore = defineStore('training', () => {
       void localVideo.catch(() => {})
     }
     session.value = null
+    // 끝난 수련의 일시정지 안내가 연무장에 남지 않게 해요.
+    eventSyncMessage.value = ''
     const estimate = trainingReward(
       duration,
       target,
@@ -682,6 +685,7 @@ export const useTrainingStore = defineStore('training', () => {
     stopTimer()
     sceneActive.value = false
     session.value = null
+    eventSyncMessage.value = ''
     save()
   }
 

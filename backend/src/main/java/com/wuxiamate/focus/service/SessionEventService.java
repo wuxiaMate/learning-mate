@@ -38,7 +38,8 @@ public class SessionEventService {
 			Set.of(EventReason.LOW_LIGHT, EventReason.OCCLUDED, EventReason.CAMERA_LOST, EventReason.OTHER);
 	// 연결 공백(CONNECTION_GAP)은 서버만 기록하므로 요청에서는 받지 않는다.
 	private static final Set<EventReason> PAUSE_REASONS = Set.of(EventReason.OFFLINE, EventReason.HIDDEN,
-			EventReason.PHONE_USE, EventReason.HEAD_DOWN, EventReason.EYES_CLOSED);
+			EventReason.PHONE_USE, EventReason.HEAD_DOWN, EventReason.EYES_CLOSED,
+			EventReason.FACE_HIDDEN);
 
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;

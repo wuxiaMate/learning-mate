@@ -44,6 +44,7 @@ export const PAUSE_REASONS = {
   PHONE_USE: '휴대폰 사용',
   HEAD_DOWN: '엎드림',
   EYES_CLOSED: '눈 감음',
+  FACE_HIDDEN: '얼굴 안 보임',
 }
 
 // 카메라로 집중 여부를 알 수 없는 이유

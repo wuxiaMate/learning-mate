@@ -14,7 +14,9 @@ function socketAddress() {
  * - isActive가 true인 동안만 초당 5장까지 보내고, 앞 장의 답을 받은 뒤 다음 장을 보내요.
  * - onStatus: checking(자리 확인 전) → on(판정 중), 연결이 안 되면 failed로 알리고 다시 연결해요.
  *   자리 확인 전에 화면이 어둡거나 가려져 있으면 checking과 함께 이유(LOW_LIGHT, OCCLUDED, OTHER) 전달
- * - onJudgment: { presence, reason, usingPhone, attention }. reason은 presence가 UNKNOWN일 때만 포함. 연결 직후 자리 확인 전의 답은 넘기지 않아요.
+ * - onJudgment: { presence, reason, usingPhone, attention, notice }. reason은 presence가 UNKNOWN일 때만 포함.
+ *   notice: 곧 시간을 멈출 상태를 인지했을 때의 { reason, seconds(기준 시간), remaining(남은 시간) }, 없으면 null.
+ *   awaySeconds: presence가 NOT_VISIBLE일 때 자리를 비운 시간(초) 연결 직후 자리 확인 전의 답은 넘기지 않아요.
  * @returns {() => void} 전송을 끝내는 함수
  */
 export function createCameraJudge(stream, isActive, onStatus, onJudgment) {

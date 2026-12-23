@@ -37,6 +37,14 @@ const HOLD_MESSAGES = {
   PHONE_USE: '휴대폰을 쓰고 있어 시간을 멈췄어요. 내려놓으면 이어져요.',
   HEAD_DOWN: '엎드려 있어 시간을 멈췄어요. 일어나면 이어져요.',
   EYES_CLOSED: '눈을 감고 있어 시간을 멈췄어요. 눈을 뜨면 이어져요.',
+  FACE_HIDDEN: '얼굴이 보이지 않아 시간을 멈췄어요. 얼굴이 보이면 이어져요.',
+}
+// 곧 멈출 상태를 인지했을 때의 안내. 엎드림은 인지하는 즉시 멈춰서 여기에 없어요.
+const NOTICE_SUBJECTS = {
+  AWAY: '자리 비움이',
+  PHONE_USE: '휴대폰 사용이',
+  EYES_CLOSED: '눈 감음이',
+  FACE_HIDDEN: '얼굴이 보이지 않는 상태가',
 }
 
 const stateLabel = computed(() => {
@@ -51,7 +59,7 @@ const expectedReasons = computed(() => rewardReasons(expected.value ?? {}).join(
 
 // 카메라 AI 안내. 멈춘 수련을 직접 이은 뒤에도 같은 판정이 계속되면 알려 줘요.
 const aiMessage = computed(() => {
-  const { status, usingPhone, attention } = training.cameraAi
+  const { status, usingPhone, attention, notice } = training.cameraAi
   if (training.cameraLost) return ''
   if (training.hold) {
     if (status === 'failed') return 'AI 판정 연결이 끊겼어요. 이어서 수련을 눌러 주세요.'
@@ -60,10 +68,21 @@ const aiMessage = computed(() => {
   if (training.paused) return ''
   if (status === 'failed') return 'AI 판정에 연결하지 못했어요. 시간은 계속 재고 있어요.'
   if (status === 'checking') return 'AI가 자리를 확인하고 있어요.'
+  if (notice?.reason in NOTICE_SUBJECTS) {
+    return `${NOTICE_SUBJECTS[notice.reason]} 인지되었어요. ${notice.seconds}초 지속되면 타이머가 멈춰요.`
+  }
   if (usingPhone) return '휴대폰을 쓰고 있는 것 같아요.'
   if (attention === 'HEAD_DOWN') return '엎드려 있는 것 같아요.'
   if (attention === 'EYES_CLOSED') return '눈을 감고 있는 것 같아요.'
+  if (attention === 'FACE_HIDDEN') return '얼굴이 보이지 않아요.'
   return ''
+})
+
+// 멈추기까지 남은 초. 매초 바뀌므로 화면 낭독기에는 위 안내만 읽어 줘요.
+const noticeSeconds = computed(() => {
+  const { notice } = training.cameraAi
+  if (training.paused || training.cameraLost || !(notice?.reason in NOTICE_SUBJECTS)) return null
+  return Math.max(1, Math.ceil(notice.remaining))
 })
 
 // 연결이 끊기거나 수련을 떠나면 미리보기를 접고, 다시 열 때까지 영상을 표시하지 않아요.
@@ -153,6 +172,7 @@ defineExpose({
       </div>
       <p v-if="training.cameraLost" role="status">카메라 연결이 끊겼어요.</p>
       <p v-if="aiMessage" role="status">{{ aiMessage }}</p>
+      <p v-if="noticeSeconds" aria-hidden="true">남은 시간 {{ noticeSeconds }}초</p>
       <p v-if="training.timelapseMessage && !training.focusView" role="status">
         {{ training.timelapseMessage }}
       </p>
