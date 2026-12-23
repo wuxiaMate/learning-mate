@@ -23,6 +23,17 @@
 docker compose stop mysql sobaek camera-ai
 ```
 
+## 폰으로 테스트
+
+[start-phone.cmd](../start-phone.cmd)는 이 PC에서 실행 중인 앱을 Tailscale 비공개 주소로 엽니다. 개발팀 확인용이며 배포용이 아닙니다.
+
+1. PC와 폰에 Tailscale을 설치하고 같은 Tailscale 네트워크에 로그인합니다. PC는 `winget install --id Tailscale.Tailscale --exact`로 설치합니다.
+2. Tailscale 관리 화면의 DNS 메뉴에서 MagicDNS와 HTTPS Certificates를 켭니다. HTTPS를 쓰면 PC 이름과 네트워크 이름이 인증서 공개 기록에 남습니다.
+3. `start-all.cmd`로 앱을 켠 뒤 `start-phone.cmd`를 실행하고, 표시된 `https://….ts.net` 주소를 폰에서 엽니다.
+4. 테스트 계정으로 입장합니다. 소셜 로그인은 이 주소가 등록돼 있지 않아 쓸 수 없습니다.
+
+개발용 계정 입장은 비밀번호가 없으므로 Tailscale 네트워크에는 개발팀만 초대합니다. 주소는 PC 이름을 바꾸지 않으면 그대로입니다. PC가 꺼지거나 절전 모드에 들어가거나 창을 닫으면 접속이 끊깁니다. 폰에는 실행할 때 빌드한 화면이 나오므로, 프론트 코드를 고친 뒤에는 `start-phone.cmd`를 다시 실행합니다. 실패한 요청은 실행 창에 표시됩니다. 카메라 화면은 판정을 위해 이 PC로 전송되며 저장하지 않습니다.
+
 ## 알려진 실행 문제
 
 | 증상 | 원인과 확인 방법 |

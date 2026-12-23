@@ -80,9 +80,11 @@ spring:
     activate:
       on-profile: local
 
-# 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
 server:
+  # 폰 테스트용 터널(https)로 들어온 요청을 https로 인식 → 없으면 출처가 달라 보여 WebSocket 연결 거부
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:
+        # 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
         secure: false
