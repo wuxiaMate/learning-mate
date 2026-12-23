@@ -31,6 +31,7 @@ public class LocalDataSeeder implements ApplicationRunner {
 		Instant now = appTime.now();
 		seed(User.signUp("테스트 계정 A", User.Sect.HWASAN, Occupation.UNIVERSITY_STUDENT, now));
 		seed(User.signUp("테스트 계정 B", User.Sect.HWASAN, Occupation.EMPLOYEE, now));
+		seed(User.signUp("테스트 계정 C", User.Sect.HWASAN, Occupation.JOB_SEEKER, now));
 		seed(User.devAdmin("admin", now));
 	}
 

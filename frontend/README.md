@@ -20,8 +20,8 @@ npm run build   # 배포용 빌드 → dist/
 
 ### 개발용 계정 입장 버튼
 
-`npm run dev`로 정문(`/login`)을 열면 **테스트 계정 A로 입장**, **테스트 계정 B로 입장** 버튼이 보여요.
-local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 두 테스트 계정과 `admin` 계정을 준비해요.
+`npm run dev`로 정문(`/login`)을 열면 **테스트 계정 A로 입장**, **테스트 계정 B로 입장**, **테스트 계정 C로 입장** 버튼이 보여요.
+local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 세 테스트 계정과 `admin` 계정을 준비해요.
 각 버튼은 선택한 무호로 `POST /api/dev/login`을 호출해서 연무장으로 들어가요.
 
 **admin 계정으로 입장** 버튼도 표시하려면 Git에서 제외되는 `frontend/.env.development.local`에 다음 값을 추가하고 개발 서버를 다시 켜요.

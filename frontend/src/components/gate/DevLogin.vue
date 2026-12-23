@@ -9,7 +9,7 @@ const props = defineProps({
 })
 
 // LocalDataSeeder가 만드는 무호로 테스트 계정을 조회해요.
-const accounts = ['테스트 계정 A', '테스트 계정 B'].map((nickname) => ({
+const accounts = ['테스트 계정 A', '테스트 계정 B', '테스트 계정 C'].map((nickname) => ({
   nickname,
   destination: `${nickname}로`,
 }))
