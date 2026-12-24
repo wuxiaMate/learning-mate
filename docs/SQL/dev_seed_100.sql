@@ -169,7 +169,7 @@ SELECT id, nickname, 'HWASAN',
        role, 'ACTIVE', created_at, created_at FROM seed_users;
 
 INSERT INTO user_terms_agreements (id, user_id, terms_type, terms_version, agreed, decided_at)
-SELECT UUID(), u.id, t.terms_type, IF(t.terms_type IN ('SERVICE', 'PRIVACY'), '2026-12-22', '2026-12-07'),
+SELECT UUID(), u.id, t.terms_type, IF(t.terms_type IN ('SERVICE', 'PRIVACY'), '2026-12-24', '2026-12-07'),
        IF(t.terms_type = 'MARKETING', CRC32(CONCAT('mk:', u.slot)) % 100 < 40, TRUE), u.created_at
 FROM seed_users u
 CROSS JOIN (SELECT 'SERVICE' AS terms_type UNION ALL SELECT 'PRIVACY' UNION ALL SELECT 'AGE_14'
