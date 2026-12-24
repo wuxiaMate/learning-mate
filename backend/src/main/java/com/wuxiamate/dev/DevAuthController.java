@@ -1,0 +1,32 @@
+package com.wuxiamate.dev;
+
+import org.springframework.context.annotation.Profile;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.wuxiamate.global.session.LoginSessions;
+import com.wuxiamate.global.response.ApiResponse;
+import com.wuxiamate.user.dto.response.UserResponse;
+import com.wuxiamate.user.service.UserService;
+
+import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
+
+@Profile("local") // local 프로필 전용
+@RestController
+@RequestMapping("/api/dev")
+@RequiredArgsConstructor
+public class DevAuthController {
+	
+	private final UserService userService;
+	
+	@PostMapping("/login")
+	public ApiResponse<UserResponse> login(@RequestBody DevLoginRequest request, HttpSession session){
+		// 기존 사용자 조회 후 실제 로그인과 같은 세션 키에 사용자 ID 저장
+		UserResponse user = userService.getUserByNickname(request.nickname());
+		LoginSessions.store(session, user.id());
+		return ApiResponse.ok(user);
+	}
+}

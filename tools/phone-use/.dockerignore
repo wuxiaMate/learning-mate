@@ -1,0 +1,5 @@
+# 이미지에 필요한 파일만 빌드에 보낸다.
+*
+!requirements.txt
+!phone_use.py
+!session_worker.py

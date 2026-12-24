@@ -1,0 +1,90 @@
+# 공통 설정 (git 커밋 대상)
+# 비밀값(DB 비밀번호, OAuth client-secret) 작성 금지
+#   - 로컬: application-local.yml (gitignore됨, application-local.example.yml을 복사해서 사용)
+#   - 배포: 환경변수
+spring:
+  application:
+    name: wuxia-mate
+  profiles:
+    # 프로필을 따로 지정하지 않고 실행하면 local로 실행 (배포 시에는 SPRING_PROFILES_ACTIVE로 지정)
+    default: local
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/wuxiamate}
+    username: ${DB_USERNAME:wuxiamate}
+    password: ${DB_PASSWORD:}
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
+
+  # 테이블 생성·변경은 Flyway 담당 (기본 위치 db/migration)
+  flyway:
+    enabled: true
+
+  session:
+    jdbc:
+      # Spring Session 테이블은 Flyway 마이그레이션으로 관리
+      initialize-schema: never
+      table-name: SPRING_SESSION
+
+  task:
+    scheduling:
+      pool:
+        # 공부법 조사처럼 오래 걸리는 작업이 매분 도는 수련 자동 종료를 막지 않게 함
+        size: 2
+
+mybatis:
+  mapper-locations: classpath*:/mapper/*.xml
+  type-handlers-package: com.wuxiamate.global.persistence
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: 8080
+  servlet:
+    session:
+      # 로그인 유지: 마지막 요청부터 30일, 요청마다 30일 재시작
+      # 세션은 DB(Spring Session JDBC) 저장 → 서버 재시작 후에도 유지
+      timeout: 30d
+      cookie:
+        http-only: true
+        same-site: lax
+        # 쿠키는 로그인 시 1회 발급, 요청마다 갱신 안 됨
+        # → 쿠키 수명은 1년, 실제 유지 기간은 서버 세션 30일이 결정
+        # 값이 없으면 브라우저 종료 시 쿠키 삭제
+        max-age: 365d
+        # HTTPS에서만 쿠키 전송, 기본 켜짐 (local 프로필만 http라 끔)
+        secure: true
+
+# 소셜 로그인: client-id·secret은 application-local.yml 또는 환경변수로 주입
+oauth:
+  # 인증 후 브라우저 복귀용 프론트 콜백 기본 주소 (제공자 경로는 코드에서 추가)
+  base-redirect-uri: ${APP_BASE_URL:http://localhost:5173}/auth/callback
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+  naver:
+    client-id: ${NAVER_CLIENT_ID:}
+    client-secret: ${NAVER_CLIENT_SECRET:}
+
+# 서비스 시간대 ("오늘"·날짜 계산 기준)
+app:
+  zone: Asia/Seoul
+
+---
+# local 프로필 전용 공통 설정 (비밀값 아님)
+spring:
+  config:
+    activate:
+      on-profile: local
+
+server:
+  # 폰 테스트용 터널(https)로 들어온 요청을 https로 인식 → 없으면 출처가 달라 보여 WebSocket 연결 거부
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        # 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
+        secure: false

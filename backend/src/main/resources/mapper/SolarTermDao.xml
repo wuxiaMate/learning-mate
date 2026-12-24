@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.growth.dao.SolarTermDao">
+	<resultMap id="row" type="com.wuxiamate.growth.dao.SolarTermDao$Row">
+		<constructor>
+			<idArg column="term_date" javaType="java.time.LocalDate"/>
+			<arg column="term_code" javaType="com.wuxiamate.growth.enums.SolarTerm"/>
+			<arg column="term_name" javaType="string"/>
+			<arg column="source" javaType="com.wuxiamate.growth.dao.SolarTermDao$Source"/>
+		</constructor>
+	</resultMap>
+
+	<sql id="range">
+		term_date &gt;= #{from} AND term_date &lt; #{to}
+	</sql>
+
+	<select id="find" resultType="com.wuxiamate.growth.enums.SolarTerm">
+		SELECT term_code FROM solar_terms WHERE term_date = #{date}
+	</select>
+
+	<select id="existsBetween" resultType="boolean">
+		SELECT EXISTS(SELECT 1 FROM solar_terms WHERE <include refid="range"/>)
+	</select>
+
+	<select id="findBetween" resultMap="row">
+		SELECT term_date, term_code, term_name, source FROM solar_terms WHERE <include refid="range"/> ORDER BY term_date
+	</select>
+
+	<delete id="deleteBetween">
+		DELETE FROM solar_terms WHERE <include refid="range"/>
+	</delete>
+
+	<insert id="insertAll">
+		INSERT INTO solar_terms (term_date, term_code, term_name, source, fetched_at) VALUES
+		<foreach collection="rows" item="row" separator=",">
+			(#{row.date}, #{row.term}, #{row.name}, #{row.source}, #{fetchedAt})
+		</foreach>
+	</insert>
+</mapper>

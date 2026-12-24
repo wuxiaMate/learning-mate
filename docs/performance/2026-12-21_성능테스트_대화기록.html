@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>성능 테스트 학습 대화 기록 (2026-12-21)</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --user: #2f6fed; --user-ink: #ffffff; --bot: #ffffff; --ink: #1f2328;
+    --muted: #6b7280; --line: #e3e5e8; --code-bg: #f3f4f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.65 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: #ffffffee; backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  header h1 { margin: 0; font-size: 17px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 920px; margin: 0 auto; padding: 24px 16px 80px; }
+  .row { display: flex; flex-direction: column; margin: 18px 0; }
+  .row.user { align-items: flex-end; }
+  .row.assistant { align-items: flex-start; }
+  .meta { font-size: 12px; color: var(--muted); margin: 0 6px 4px; }
+  .bubble { max-width: 86%; padding: 12px 16px; border-radius: 16px; overflow-wrap: anywhere; }
+  .user .bubble { background: var(--user); color: var(--user-ink); border-bottom-right-radius: 4px; }
+  .assistant .bubble { background: var(--bot); border: 1px solid var(--line); border-bottom-left-radius: 4px;
+    max-width: 100%; width: 100%; }
+  .plain { white-space: pre-wrap; }
+  .md + .md { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 10px; }
+  .md h1, .md h2, .md h3, .md h4 { line-height: 1.35; margin: 18px 0 8px; }
+  .md h2 { font-size: 18px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .md h3 { font-size: 16px; }
+  .md p { margin: 8px 0; }
+  .md ul, .md ol { padding-left: 22px; margin: 6px 0; }
+  .md code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 13px;
+    font-family: Consolas, "D2Coding", monospace; }
+  .md pre { background: #1f2430; color: #e6e6e6; padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+  .md pre code { background: none; padding: 0; color: inherit; }
+  .md table { border-collapse: collapse; margin: 10px 0; display: block; overflow-x: auto; }
+  .md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .md th { background: #f0f2f5; }
+  .md hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
+  .md blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--line); color: #444; }
+  details.paste { margin: 6px 0; }
+  details.paste summary { cursor: pointer; font-size: 13px; opacity: .9; }
+  details.paste pre { background: #10141c; color: #d7dae0; padding: 10px 12px; border-radius: 8px;
+    max-height: 420px; overflow: auto; font: 12px/1.5 Consolas, monospace; white-space: pre; text-align: left; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>성능 테스트 학습 대화 기록</h1>
+  <p>LearningMate · 12-21 14:31 ~ 12-21 17:39 (KST) · 내 질문 8개</p>
+</header>
+<main>
+<div class="row user"><div class="meta">나 · 12-21 14:31</div><div class="bubble"><div class="plain">나는 이제 기능 단위로 성능 테스트를 하고 싶어. TPS 나 백엔드 역량에서 중요한 CPU는 얼마나 사용되는지 메모리는 얼마나 먹는지 프로파일링 하는 도구나 그런 방법론에 대해 조사해서 가르쳐줘. p99, p95 이런 지표도 있던데 나한테 쉽게 잘 설명해봐</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 14:32</div><div class="bubble"><div class="md"><p>먼저 프로젝트 스택을 확인했습니다. <strong>Spring Boot 4.2 + Java 21 + MyBatis + MySQL 8.4 + WebSocket</strong> 구성이고, 성능 지표를 내보내는 Actuator는 아직 안 들어가 있습니다. 이 스택에 맞춰 설명할게요.</p>
+<hr />
+<h2>1. 큰 그림: 성능 테스트는 세 가지 일을 합친 것</h2>
+<table>
+<thead>
+<tr>
+<th>하는 일</th>
+<th>비유</th>
+<th>답해 주는 질문</th>
+<th>대표 도구</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>부하 테스트</strong></td>
+<td>밖에서 손님을 몰아넣기</td>
+<td>"초당 몇 건까지 버티나? 얼마나 느려지나?"</td>
+<td>k6, JMeter, nGrinder</td>
+</tr>
+<tr>
+<td><strong>모니터링</strong></td>
+<td>계기판 보기</td>
+<td>"그때 CPU·메모리·DB 커넥션은 어땠나?"</td>
+<td>Actuator + Prometheus + Grafana</td>
+</tr>
+<tr>
+<td><strong>프로파일링</strong></td>
+<td>엔진을 열어 보기</td>
+<td>"<strong>어느 메서드가</strong> CPU와 메모리를 먹었나?"</td>
+<td>JFR, IntelliJ Profiler, async-profiler</td>
+</tr>
+</tbody>
+</table>
+<p>작업은 이 순서로 반복합니다. <strong>측정 → 병목 찾기 → 한 가지만 고치기 → 다시 측정</strong>. 부하 테스트만 돌리면 "느리다"는 사실만 알 수 있고, 프로파일러를 같이 써야 "왜 느린지"가 보입니다.</p>
+<hr />
+<h2>2. 지표 쉽게 이해하기</h2>
+<h3>TPS (RPS)</h3>
+<p>초당 처리한 요청 수입니다. 식당으로 치면 1초에 내보내는 음식 수예요. 다만 <strong>TPS는 응답 시간과 같이 봐야 의미가 있습니다.</strong> "500 TPS인데 응답에 3초"라면 좋은 결과가 아닙니다.</p>
+<h3>p50, p95, p99 (백분위 응답 시간)</h3>
+<p>요청 100개를 <strong>응답이 빠른 순서로 줄 세웠다고</strong> 생각하면 됩니다.</p>
+<ul>
+<li><strong>p50</strong>: 50번째 요청의 시간. 보통 사용자가 느끼는 속도입니다.</li>
+<li><strong>p95</strong>: 95번째 요청의 시간. "100명 중 95명은 이 시간 안에 응답을 받았다"는 뜻입니다.</li>
+<li><strong>p99</strong>: 99번째 요청의 시간. 가장 운 나쁜 1%가 겪는 속도입니다.</li>
+</ul>
+<p><strong>평균만 보면 왜 안 될까요?</strong></p>
+<pre><code>요청 100개 중 99개 = 10ms, 1개 = 2,000ms
+평균 = (99×10 + 2000) / 100 ≈ 30ms    ← &quot;빠르네!&quot;
+p99  = 2,000ms                          ← 실제로는 누군가 2초를 기다림
+</code></pre>
+<p>평균은 느린 소수를 가려 버립니다. 그래서 실무에서는 <strong>p95와 p99로 목표를 잡습니다</strong>. 이렇게 느린 쪽 끝을 <strong>꼬리 지연(tail latency)</strong>이라고 부릅니다.</p>
+<p><strong>p99가 "1%뿐"이 아닌 이유:</strong> 화면 하나가 API를 10번 부른다고 해 볼게요. 그중 하나라도 p99에 걸릴 확률은 <code>1 − 0.99¹⁰ ≈ 9.6%</code>입니다. <strong>화면 열 번에 한 번은 느린 셈</strong>이라 p99가 중요합니다.</p>
+<h3>그 밖에 같이 볼 지표</h3>
+<ul>
+<li><strong>에러율</strong>: 부하가 올라가면 느려지기 전에 500 에러나 타임아웃부터 날 수 있습니다.</li>
+<li><strong>동시 사용자(VU)와 TPS의 관계 (리틀의 법칙)</strong>: <code>동시 처리 중인 요청 수 = TPS × 응답 시간</code>
+  예를 들어 200 TPS에 응답 0.1초라면 평균 20개가 동시에 처리 중입니다. 그런데 DB 커넥션 풀(HikariCP 기본값 10)보다 많아지면 요청이 줄을 서기 시작합니다. <strong>TPS가 더 이상 오르지 않고 응답 시간만 늘어나는 지점(포화점)</strong>을 찾는 게 부하 테스트의 핵심입니다.</li>
+</ul>
+<hr />
+<h2>3. 도구 정리</h2>
+<h3>부하 생성: k6를 추천합니다</h3>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>k6</strong> ⭐</td>
+<td>JavaScript로 시나리오 작성(프론트가 Vue라 익숙함), CLI 기반, p95·p99 출력, 통과/실패 기준 설정 가능, WebSocket 지원</td>
+</tr>
+<tr>
+<td>JMeter</td>
+<td>GUI가 있는 오래된 표준 도구. 무겁고 시나리오를 XML로 관리</td>
+</tr>
+<tr>
+<td>nGrinder</td>
+<td>네이버가 만든 도구로 국내 자료가 많음. 컨트롤러와 에이전트를 따로 설치해야 함</td>
+</tr>
+<tr>
+<td>Gatling / Locust</td>
+<td>Scala·Java / Python 기반</td>
+</tr>
+</tbody>
+</table>
+<p>k6 예시입니다(랭킹 조회 API라고 가정).</p>
+<pre><code class="language-js">import http from 'k6/http';
+import { check } from 'k6';
+
+export const options = {
+  stages: [
+    { duration: '30s', target: 20 },  // 워밍업 (JIT 컴파일 시간 확보)
+    { duration: '2m',  target: 50 },  // 본 측정
+    { duration: '30s', target: 0 },
+  ],
+  summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'], // 기본값에는 p99가 없음
+  thresholds: {
+    http_req_duration: ['p(95)&lt;200', 'p(99)&lt;500'], // 목표(SLO): 못 넘으면 실패 처리
+    http_req_failed:   ['rate&lt;0.01'],
+  },
+};
+
+export default function () {
+  const res = http.get('http://localhost:8080/api/rankings');
+  check(res, { 'status 200': (r) =&gt; r.status === 200 });
+}
+</code></pre>
+<h3>JVM 계기판: Actuator + Micrometer + Prometheus + Grafana</h3>
+<p>의존성을 추가하면 <code>/actuator/prometheus</code>에서 아래 지표가 나옵니다.
+- <code>http_server_requests_seconds</code>: <strong>API별</strong> 응답 시간과 호출 수 (기능 단위 측정의 기본)
+- <code>process_cpu_usage</code>, <code>system_cpu_usage</code>: CPU 사용률
+- <code>jvm_memory_used_bytes</code>, <code>jvm_gc_pause_seconds</code>: 힙 사용량, GC 멈춤 시간
+- <code>hikaricp_connections_active</code> / <code>pending</code>: DB 커넥션 포화 여부</p>
+<p>Prometheus와 Grafana는 지금 쓰는 docker-compose에 서비스 2개만 추가하면 됩니다.</p>
+<h3>프로파일러: 어디가 문제인지 찾기</h3>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>언제 쓰나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>JFR (Java Flight Recorder)</strong> ⭐</td>
+<td>JDK 21에 내장되어 있고 오버헤드가 약 1%라 부하 중에도 켜 둘 수 있음. CPU 핫스팟, <strong>메서드별 메모리 할당량</strong>, GC, 락 대기까지 기록</td>
+</tr>
+<tr>
+<td><strong>JDK Mission Control (JMC)</strong></td>
+<td>JFR 파일(.jfr)을 열어 보는 GUI</td>
+</tr>
+<tr>
+<td><strong>IntelliJ Profiler</strong></td>
+<td>Ultimate 버전에 내장. 버튼 하나로 실행하고 <strong>플레임 그래프</strong>로 보여 줌. 가장 쉬움</td>
+</tr>
+<tr>
+<td>async-profiler</td>
+<td>정밀한 플레임 그래프. Linux·Mac 전용이라 Windows에서는 WSL이나 Docker 필요</td>
+</tr>
+<tr>
+<td>VisualVM</td>
+<td>무료이고 실시간 CPU·힙 그래프를 보기 좋음</td>
+</tr>
+<tr>
+<td>Eclipse MAT</td>
+<td>힙 덤프를 분석해 <strong>메모리 누수</strong> 원인 객체를 찾음</td>
+</tr>
+</tbody>
+</table>
+<p>JFR 사용법:</p>
+<pre><code class="language-powershell">jcmd &lt;PID&gt; JFR.start duration=120s filename=ranking.jfr
+</code></pre>
+<p>부하를 거는 동안 녹화하고, 결과 파일을 JMC나 IntelliJ로 열면 됩니다.</p>
+<p><strong>플레임 그래프 읽는 법:</strong> 가로 폭이 넓은 막대일수록 CPU를 많이 쓴 메서드입니다. 위로 쌓인 것은 호출 깊이예요. 넓은 막대를 따라 올라가면 범인이 나옵니다.</p>
+<h3>DB 쪽 (가장 흔한 병목)</h3>
+<ul>
+<li>MySQL <strong>slow query log</strong>와 <code>EXPLAIN</code>: 인덱스를 타는지 확인</li>
+<li>MyBatis <strong>N+1 쿼리</strong>: 목록 1번 조회 후 항목마다 추가 쿼리가 나가는 패턴</li>
+</ul>
+<hr />
+<h2>4. "기능 단위"로 CPU와 메모리를 재는 법</h2>
+<p>CPU 사용률은 프로세스 전체 값이라 기능별로 바로 나뉘지 않습니다. 그래서 <strong>한 번에 한 API만 일정한 부하로 두드리고</strong> 아래처럼 환산합니다.</p>
+<pre><code>요청당 CPU 시간 ≈ CPU 사용률 × 코어 수 ÷ TPS
+예) 8코어, CPU 40%, 200 TPS  →  0.4 × 8 ÷ 200 = 16ms/요청
+
+요청당 메모리 할당량 ≈ 할당 속도(MB/s) ÷ TPS     ← JFR의 Allocation 탭에서 확인
+예) 400 MB/s ÷ 200 TPS = 2MB/요청
+</code></pre>
+<p>이렇게 숫자로 바꿔 두면 "랭킹 API는 요청당 16ms·2MB, 통계 API는 40ms·8MB"처럼 <strong>기능끼리 비교하고 개선 전후를 비교</strong>할 수 있습니다.</p>
+<p><strong>메모리 그래프를 볼 때 주의할 점:</strong> JVM 힙 사용량은 GC 때문에 톱니 모양으로 오르내립니다. 지금 값이 아니라 <strong>① GC 직후 바닥선이 계속 올라가는지(누수 신호)</strong>와 <strong>② 할당 속도(GC를 얼마나 자주 부르는지)</strong>를 보세요.</p>
+<hr />
+<h2>5. 방법론 체크리스트</h2>
+<ol>
+<li><strong>시나리오 고르기</strong>: 이 프로젝트라면 집계 쿼리가 있는 <strong>랭킹·통계</strong> API, 동시 접속이 몰리는 <strong>방 입장·WebSocket</strong>이 1순위 후보입니다.</li>
+<li><strong>목표 먼저 정하기</strong>: 예) "50 TPS에서 p95 &lt; 200ms, 에러 &lt; 1%"</li>
+<li><strong>환경 고정하기</strong>
+   - devtools를 끄고 로그 레벨을 낮춥니다(로그 출력 자체가 CPU를 꽤 먹습니다).
+   - <strong>데이터 양을 현실적으로</strong> 맞춥니다. 이미 있는 <code>dev_seed_100.sql</code>로는 랭킹 쿼리 성능이 잘 드러나지 않으니 수천~수만 건이 필요할 수 있습니다.
+   - 부하 도구와 서버가 같은 PC면 CPU를 나눠 쓰게 됩니다. 결과는 절대값보다 <strong>개선 전후 비교용</strong>으로 보세요.
+   - <strong>워밍업</strong>을 꼭 넣습니다. JVM은 처음 몇십 초 동안 JIT 컴파일 때문에 느립니다.</li>
+<li><strong>테스트 종류 나누기</strong>
+   - Smoke: 1~2명으로 동작만 확인
+   - Load: 예상 트래픽으로 측정
+   - Stress: 계속 올려서 포화점 찾기
+   - Spike: 순간적으로 몰리는 상황
+   - Soak: 30분 이상 유지해 메모리 누수 확인</li>
+<li><strong>측정 중에는 JFR을 켜고 Grafana를 함께 봅니다.</strong> 끝나면 플레임 그래프로 원인을 찾습니다.</li>
+<li><strong>한 번에 하나만 바꾸고</strong> 같은 조건으로 다시 측정해 숫자로 비교합니다.</li>
+</ol>
+<hr />
+<h2>이 프로젝트에 추천하는 첫 조합</h2>
+<p><strong>k6 (부하) + Actuator/Prometheus/Grafana (계기판) + JFR 또는 IntelliJ Profiler (원인 분석)</strong></p>
+<p>설치비 없이 시작할 수 있고, 결과를 "p95 320ms → 85ms, 요청당 할당 8MB → 1.5MB"처럼 포트폴리오용 수치로 남기기 좋은 조합입니다.</p>
+<p>원하시면 랭킹 API 하나를 골라 Actuator 추가, Prometheus/Grafana를 docker-compose에 추가, k6 스크립트 작성, JFR 분석까지 실제로 한 번 진행해 볼 수 있습니다. 착수 전에 작업 범위부터 먼저 설명드릴게요.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 15:16</div><div class="bubble"><div class="plain">우선 내 현재 프로젝트 기능 개발된 부분 https://app.notion.com/p/436df332015280568001f8e74fc253be 여기 총 89개 명세에서 이 기능별 성능 테스트 추천(포토폴리오에 적합한 순) 최상/상/중상/상/중하/하 이렇게 6개로 추천 난이도를 xlsx 로 정리해줘.</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 15:16</div><div class="bubble"><div class="md"><p>작업 범위와 순서를 먼저 말씀드립니다.</p>
+<ul>
+<li><strong>범위</strong>: Notion 기능 명세 89개를 읽고, 각 기능을 성능 테스트 추천도 6단계로 분류해 xlsx 한 파일로 정리합니다. 단계 이름에 '상'이 두 번 들어가 있어서 <strong>최상 / 상 / 중상 / 중 / 중하 / 하</strong>로 이해하고 진행할게요.</li>
+<li><strong>순서</strong>: ① Notion 명세 읽기 → ② 실제 백엔드 코드에서 기능별 구현 상태와 쿼리 특성 확인 → ③ 등급과 근거, 추천 테스트 방법 작성 → ④ xlsx 생성 후 다시 열어 검증</li>
+<li><strong>확인 방법</strong>: 생성한 파일을 다시 읽어 89행이 모두 들어갔는지, 등급 분포와 서식이 맞는지 점검합니다.</li>
+</ul></div>
+<div class="md"><p>Notion 명세 89개 중 합동수련방 항목까지 읽는 중이고, 출력 인코딩 오류만 고쳐서 나머지 항목을 이어서 읽겠습니다.</p></div>
+<div class="md"><p>89개 명세를 모두 읽었고, 백엔드 컨트롤러와 스케줄러로 구현 여부도 대조했습니다(시험일정 공공데이터 중계 서버는 실제로 없음). 이제 등급을 매겨 xlsx로 만듭니다.</p></div>
+<div class="md"><p>LibreOffice가 이 PC에 없어서 수식 자동 재계산 검증은 할 수 없었습니다. 대신 파일을 열 때 Excel이 수식을 다시 계산하도록 설정하고, 수식이 가리키는 범위와 기대 결과를 Python으로 직접 대조하겠습니다.</p></div>
+<div class="md"><p>Notion 명세 89개를 성능 테스트 추천 등급 6단계로 나눠 엑셀 파일 하나로 정리했습니다. 단계 이름에 '상'이 두 번 있어서 <strong>최상 / 상 / 중상 / 중 / 중하 / 하</strong>로 이해하고 진행했습니다.</p>
+<p><strong>파일:</strong> <a href="docs/performance/LearningMate_기능별_성능테스트_추천.xlsx">LearningMate_기능별_성능테스트_추천.xlsx</a>
+- <strong>요약 시트:</strong> 등급 기준, 등급별 개수, 영역별 등급 분포, 측정 전에 준비할 것
+- <strong>기능별 추천 시트:</strong> 89행을 추천 순서대로 정렬했습니다. 열은 등급, 명세 코드, 구현 상태, 대상 API, 추천 이유, 예상 병목, 테스트 방법, 핵심 지표입니다. 필터가 걸려 있습니다.</p>
+<p><strong>등급 분포</strong></p>
+<table>
+<thead>
+<tr>
+<th>등급</th>
+<th>개수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>최상</td>
+<td>7</td>
+</tr>
+<tr>
+<td>상</td>
+<td>7</td>
+</tr>
+<tr>
+<td>중상</td>
+<td>14</td>
+</tr>
+<tr>
+<td>중</td>
+<td>10</td>
+</tr>
+<tr>
+<td>중하</td>
+<td>18</td>
+</tr>
+<tr>
+<td>하</td>
+<td>33</td>
+</tr>
+</tbody>
+</table>
+<p><strong>최상 7개</strong>
+- <strong>랭킹 조회:</strong> 요청마다 원장을 합산하는 방식과 정각 스냅숏을 읽는 방식을 같은 데이터로 비교할 수 있습니다.
+- <strong>랭킹 매시 집계:</strong> 회원 수가 늘 때 배치 시간이 어떻게 늘어나는지 곡선으로 보여 줄 수 있습니다.
+- <strong>실시간 순공 공유(WebSocket):</strong> 최대 동시 접속자 수를 산정하는 소재로 가장 강력합니다.
+- <strong>순공 통계:</strong> 구간 분할을 Java에서 계산해서 CPU와 메모리 사용이 플레임 그래프에 잘 드러납니다.
+- <strong>퀘스트 진행도 계산:</strong> 인수인계서에도 "쿼리 비용을 측정해야 한다"고 적혀 있는 항목입니다.
+- <strong>퀘스트 보상 받기:</strong> 잠금 대기 시간과 '지급 1회' 정합성을 함께 보여 줄 수 있습니다.
+- <strong>로그인 유지(Spring Session JDBC):</strong> 모든 API에 붙는 공통 비용이라 개선 효과가 전 기능에 퍼집니다.</p>
+<p><strong>등급을 정한 기준과 코드에서 확인한 것</strong>
+- 등급은 측정 결과가 아니라 제 판단입니다. 데이터 양이나 동시 요청 수에 따라 성능이 크게 달라지고, 개선 전후를 숫자로 비교하기 좋은 기능일수록 높게 매겼습니다.
+- 구현 상태는 Notion 표기를 따랐습니다. 백엔드 컨트롤러와 스케줄러 목록으로 대조한 결과, 시험일정 공공데이터 중계는 서버 쪽 처리 코드가 실제로 없습니다.
+- 명세에서 삭제된 5개와 화면 쪽에만 있는 기능은 '하'로 두었습니다.</p>
+<p><strong>측정 전에 알아 두실 점</strong>
+- 백엔드에 Actuator가 아직 없어서, 측정하려면 의존성 추가가 먼저 필요합니다.
+- k6로 부하를 줄 때는 소셜 로그인을 거칠 수 없습니다. local 프로필 전용인 <code>POST /api/dev/login</code>으로 로그인 쿠키를 받는 방식을 권장합니다.
+- 기존 <code>dev_seed_100.sql</code>의 100명으로는 랭킹·통계 병목이 드러나지 않습니다. 회원 1만 명 수준의 시드 데이터가 따로 필요합니다.</p>
+<p><strong>검증 결과</strong>
+- 89행이 빠짐이나 중복 없이 들어갔고 영역별 개수가 Notion과 일치하는지 스크립트로 확인했습니다.
+- 요약 시트의 수식 70개가 모두 89행 범위를 가리키는 것도 확인했습니다.
+- 다만 이 PC에 LibreOffice가 없어 수식 결과값은 미리 계산하지 못했습니다. Excel에서 파일을 열 때 자동으로 계산되도록 설정해 두었습니다.</p>
+<p><code>work-log/</code>는 건드리지 않았고, 커밋하지 않았습니다.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 15:26</div><div class="bubble"><div class="plain">랭킹 조회부터 진행하는데 한번에 너가 다 세팅하지마. 나도 알고 싶어. 나랑 같이 진행하도록 해.</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 15:27</div><div class="bubble"><div class="md"><p>좋아요. 이번에는 제가 미리 다 만들어 두지 않고, 한 단계씩 같이 갑니다. 각 단계는 <strong>제가 개념을 설명하면 → 직접 해 보시거나 결정하시고 → 제가 확인한 뒤 다음 단계로</strong> 넘어가는 방식입니다. 이 단계에서는 코드를 읽기만 했고, 파일은 하나도 바꾸지 않았습니다.</p>
+<h2>전체 진행 순서 (랭킹 조회 <code>GET /api/rankings/hwasan</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>할 일</th>
+<th>직접 해 보실 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td>요청 한 번이 서버에서 하는 일 이해</td>
+<td>코드 읽고 결과 예측하기 ← <strong>지금</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>목표(SLO) 정하기</td>
+<td>"몇 TPS에서 p95 몇 ms" 정하기</td>
+</tr>
+<tr>
+<td>3</td>
+<td>계측 붙이기 (Actuator)</td>
+<td>의존성 추가, 지표 URL 확인</td>
+</tr>
+<tr>
+<td>4</td>
+<td>테스트 데이터 만들기</td>
+<td>회원 1천/1만 명 시드 넣고 집계 1회 실행</td>
+</tr>
+<tr>
+<td>5</td>
+<td>단건 측정 (EXPLAIN)</td>
+<td>SQL 실행 계획 읽기</td>
+</tr>
+<tr>
+<td>6</td>
+<td>k6 스크립트 작성</td>
+<td>스크립트 직접 작성, 제가 리뷰</td>
+</tr>
+<tr>
+<td>7</td>
+<td>부하 실행과 결과 읽기, JFR 녹화</td>
+<td>p95/p99·TPS 해석</td>
+</tr>
+<tr>
+<td>8</td>
+<td>가설 → 개선 → 재측정</td>
+<td>전후 비교표 만들기</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1단계: 요청 한 번이 서버에서 하는 일</h2>
+<h3>흐름</h3>
+<pre><code>브라우저 GET /api/rankings/hwasan?period=TOTAL
+  │
+  ├─ ① LoginInterceptor: 세션 쿠키로 로그인 확인
+  │      (Spring Session JDBC → 세션 조회·갱신 SQL이 나감)
+  │
+  ├─ ② RankingController.get → RankingQueryService.get
+  │      (읽기 전용 트랜잭션, REPEATABLE_READ)
+  │
+  ├─ ③ rankingDao.recentRuns(...)          ← SQL 1: 최근 집계 2건
+  ├─ ④ rankingDao.findVisibleStandings(...) ← SQL 2: 상위 10명 + 내 앞뒤 2명
+  └─ ⑤ (내가 순위에 없을 때만) userGrowthDao.findById ← SQL 3
+</code></pre>
+<p>핵심은 <strong>조회 API가 원장을 직접 합산하지 않는다는 점</strong>입니다. 매시 정각에 미리 계산해 둔 <code>ranking_snapshots</code> 테이블을 읽기만 합니다. 이게 이 API의 설계 포인트이고, 나중에 성능으로 증명할 대상입니다.</p>
+<h3>가장 중요한 SQL (<a href="backend/src/main/resources/mapper/RankingDao.xml:108">RankingDao.xml:108</a>)</h3>
+<pre><code class="language-sql">SELECT ...
+FROM ranking_snapshots s
+JOIN users u ON u.id = s.user_id
+LEFT JOIN ranking_snapshots mine
+  ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = #{viewer}
+LEFT JOIN ranking_snapshots previous
+  ON previous.hour_slot = #{previousSlot} AND previous.period_type = s.period_type AND previous.user_id = s.user_id
+WHERE s.hour_slot = #{hourSlot} AND s.period_type = #{period}
+  AND (s.display_position &lt;= 10
+       OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2)
+ORDER BY s.display_position
+</code></pre>
+<p>이 테이블에 걸린 인덱스는 다음 두 개입니다 (<a href="backend/src/main/resources/db/migration/V5__hwasan_ranking.sql">V5__hwasan_ranking.sql</a>).
+- <code>PRIMARY KEY (hour_slot, period_type, user_id)</code>
+- <code>UNIQUE (hour_slot, period_type, display_position)</code></p>
+<hr />
+<h2>1단계 과제: 측정 전에 예측해 보기</h2>
+<p>성능 테스트에서 가장 좋은 습관은 <strong>측정 전에 결과를 예측해 적어 두는 것</strong>입니다. 예측이 틀렸을 때 가장 많이 배웁니다. 아래 세 가지에 답해 주세요. 틀려도 괜찮습니다.</p>
+<p><strong>Q1.</strong> 이 API를 한 번 호출하면 DB에 SQL이 총 몇 번 나갈까요? 세션 관련 SQL도 포함해서 대략 생각해 보세요.</p>
+<p><strong>Q2.</strong> 화면에는 최대 15줄(상위 10 + 내 주변 5)만 나갑니다. 그럼 회원이 <strong>10만 명</strong>일 때 MySQL은 <code>ranking_snapshots</code>에서 몇 행을 읽을까요?
+- (a) 약 15행
+- (b) 약 10만 행
+- 힌트: <code>WHERE</code>의 <code>OR</code> 조건과 위 두 인덱스를 함께 보세요. <code>mine.display_position</code>은 조인해야만 알 수 있는 값입니다.</p>
+<p><strong>Q3.</strong> 회원이 1천 명 → 10만 명으로 100배 늘면, 이 API의 응답 시간은 어떻게 변할 것 같나요?
+- (a) 거의 그대로
+- (b) 조금 느려짐
+- (c) 크게 느려짐</p>
+<p>답을 보내 주시면 정답은 바로 알려 드리지 않고, 5단계 EXPLAIN에서 실제 숫자로 같이 확인하겠습니다. 그다음 2단계(목표 정하기)로 넘어갈게요.</p>
+<p>참고로 "하나씩 같이 진행하기"는 메모리에 저장해 두었습니다. 다음 세션에서도 이 방식으로 진행합니다.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 16:19</div><div class="bubble"><div class="plain">Q1. SQL 2번?
+Q2. 15행만 읽어야 하는거 아니야?
+Q3. 100만명까지 키워보자. 큰 차이 없을거 같은데.</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 16:19</div><div class="bubble"><div class="md"><p>예측 기록해 둘게요. 정답은 약속대로 5단계에서 실제 숫자로 확인합니다.</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>내 예측</th>
+<th>확인 시점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1. 요청 1번에 나가는 SQL 수</td>
+<td>2번</td>
+<td>3단계 (SQL 로그)</td>
+</tr>
+<tr>
+<td>Q2. 회원 10만 명일 때 읽는 행 수</td>
+<td>15행</td>
+<td>5단계 (EXPLAIN)</td>
+</tr>
+<tr>
+<td>Q3. 회원 100배 증가 시 응답 시간</td>
+<td>큰 차이 없음</td>
+<td>7단계 (k6)</td>
+</tr>
+</tbody>
+</table>
+<p>힌트만 하나 드리면, Q1은 랭킹 코드만 보면 2번이 맞습니다. 다만 이 요청은 로그인 확인부터 거친다는 걸 기억해 두세요.</p>
+<p>참고로 <code>RankingQueryService.java</code>의 삼항 연산자에 괄호가 추가된 변경이 보였습니다. 동작은 같아서 테스트에는 영향이 없습니다.</p>
+<h2>회원 100만 명까지 키우기: 좋습니다. 대신 알고 가실 점</h2>
+<p>측정 단계는 <strong>1천 → 1만 → 10만 → 100만</strong>으로 잡겠습니다. 같은 조건에서 숫자가 어떻게 변하는지 곡선을 그리는 게 포트폴리오에서 가장 설득력 있습니다.</p>
+<p>100만 명이면 조회 API보다 먼저 부딪힐 것들이 있습니다.
+- <strong>집계 한 번에 쌓이는 행:</strong> 누적(TOTAL)과 주간(WEEK) 두 기간을 저장하니 집계 1회에 약 <strong>200만 행</strong>이 생깁니다. 조회 테스트에는 직전 집계까지 2회분, 약 400만 행이면 충분합니다.
+- <strong>보관 기간 함정:</strong> 스냅숏은 7일 보관이라 운영에서는 168회 × 200만 = <strong>3억 행 이상</strong>이 쌓입니다. 이건 랭킹 집계 쪽(추천표 2번) 주제라서 메모만 해 두겠습니다.
+- <strong>집계 시간:</strong> 100만 명을 정각 집계로 계산하는 데 걸리는 시간 자체가 측정 대상입니다. 4단계에서 데이터를 넣을 때 같이 재 보겠습니다.</p>
+<hr />
+<h2>2단계: 목표(SLO) 정하기</h2>
+<p>목표 없이 측정하면 "평균 80ms 나왔어요"로 끝나고, 그게 좋은 건지 판단할 수 없습니다. 그래서 <strong>얼마나 많은 요청을, 얼마나 빠르게</strong> 처리해야 하는지 먼저 정합니다.</p>
+<h3>① 목표 TPS 계산법</h3>
+<pre><code>피크 TPS = DAU × 1인당 하루 랭킹 조회 수 × 피크 1시간 비중 ÷ 3600초
+</code></pre>
+<p><strong>연습 예시</strong> (다른 숫자로 계산해 본 것입니다)
+- 회원 10만 명, DAU 20% = 2만 명
+- 1인당 하루 3번 조회
+- 하루 트래픽의 20%가 피크 1시간에 몰린다고 가정</p>
+<p>→ 2만 × 3 × 0.2 ÷ 3600 ≈ <strong>3.3 TPS</strong></p>
+<p>여기에 여유분(보통 <strong>3~5배</strong>)을 곱해 목표로 잡습니다.</p>
+<p><strong>우리 서비스만의 특징:</strong> 랭킹은 <strong>매시 정각에 갱신</strong>되고 화면에도 "매시 정각 갱신"이라고 표시됩니다. 사용자는 정각 직후에 새로고침할 가능성이 큽니다. 피크 1시간 평균보다 <strong>정각 직후 몇 분에 몰리는 스파이크</strong>를 따로 고려할지 생각해 보세요.</p>
+<h3>② 응답 시간 목표</h3>
+<p>흔히 쓰는 기준은 다음과 같습니다.
+- <strong>p95 &lt; 200ms:</strong> 100명 중 95명이 체감상 즉시로 느낌
+- <strong>p99 &lt; 500ms:</strong> 가장 운 나쁜 1%도 0.5초 안에 응답
+- <strong>에러율 &lt; 1%</strong></p>
+<hr />
+<h2>2단계 과제: 아래 빈칸을 채워 주세요</h2>
+<pre><code>회원 수:                       1,000,000명
+DAU 비율:                      ___ %
+1인당 하루 랭킹 조회 수:          ___ 회
+피크 1시간 비중:                 ___ %
+여유 배수:                      ___ 배
+→ 목표 TPS:                     ___ (직접 계산해 보세요)
+
+정각 스파이크를 따로 볼까요?      예 / 아니오
+응답 목표:   p95 &lt; ___ ms,  p99 &lt; ___ ms,  에러율 &lt; ___ %
+</code></pre>
+<p>정답이 있는 문제가 아니라 <strong>가정을 세우고 근거를 말할 수 있으면</strong> 됩니다. 면접에서 "목표 TPS는 어떻게 정했나요?"라는 질문에 바로 이 계산으로 답하게 됩니다. 채워서 보내 주시면 계산을 같이 검토하고 3단계(Actuator 붙이기)로 넘어갈게요.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 16:45</div><div class="bubble"><div class="plain">DAU 10%, 하루 3회, 피크 20%, 여유 3배로 할게</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 16:45</div><div class="bubble"><div class="md"><h2>2단계 결과: 목표 TPS 계산</h2>
+<pre><code>회원 1,000,000명
+× DAU 10%            = 100,000명
+× 하루 3회           = 300,000회/일
+× 피크 1시간 20%     =  60,000회/피크시간
+÷ 3,600초            ≈  16.7 TPS
+× 여유 3배           ≈  50 TPS  ← 목표
+</code></pre>
+<p>계산이 맞습니다. 이제 면접에서 "목표 TPS는 어떻게 정했나요?"라고 물으면 이 다섯 줄로 답하면 됩니다.</p>
+<p><strong>응답 목표는 비어 있어서 일반 기준으로 채웠습니다.</strong> p95 &lt; 200ms, p99 &lt; 500ms, 에러율 &lt; 1%입니다. 바꾸고 싶으면 말씀해 주세요.</p>
+<p><strong>정각 스파이크도 하나 제안합니다.</strong> 피크 시간 6만 회 중 절반이 정각 직후 5분에 몰린다고 가정하면 다음과 같습니다.</p>
+<pre><code>30,000회 ÷ 300초 = 100 TPS
+</code></pre>
+<p>기본 측정은 <strong>50 TPS</strong>로 하고, 추가로 <strong>100 TPS 스파이크</strong>도 버티는지 보는 구성을 추천합니다.</p>
+<h3>리틀의 법칙으로 미리 짚어 볼 점</h3>
+<p>50 TPS에 응답이 0.2초라면, 동시에 처리 중인 요청은 <code>50 × 0.2 = 10개</code>입니다. 그런데 HikariCP의 기본 DB 커넥션 수도 <strong>10개</strong>입니다. 이 숫자가 맞닿아 있다는 걸 기억해 두세요. 7단계에서 다시 나옵니다.</p>
+<hr />
+<h2>3단계: 계측 붙이기 (Actuator)</h2>
+<h3>왜 필요한가</h3>
+<p>k6는 <strong>밖에서 본</strong> 응답 시간만 알려 줍니다. 서버 <strong>안에서</strong> 이 API가 몇 ms 걸렸는지, CPU와 힙은 어땠는지, DB 커넥션이 모자랐는지는 서버가 직접 내보내야 알 수 있습니다. 그 역할을 Actuator와 Micrometer가 합니다.</p>
+<h3>이번 단계는 직접 해 보세요</h3>
+<p><strong>① 의존성 추가</strong> — <a href="backend/pom.xml">backend/pom.xml</a>의 <code>&lt;dependencies&gt;</code> 안에 추가합니다.</p>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-actuator&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;io.micrometer&lt;/groupId&gt;
+    &lt;artifactId&gt;micrometer-registry-prometheus&lt;/artifactId&gt;
+&lt;/dependency&gt;
+</code></pre>
+<p>버전은 Spring Boot가 관리하므로 적지 않습니다.</p>
+<p><strong>② 설정 추가</strong> — <code>backend/src/main/resources/application-local.yml</code>에 넣습니다.</p>
+<pre><code class="language-yaml">management:
+  server:
+    port: 8081            # API(8080)와 다른 포트로 분리
+    address: 127.0.0.1    # 내 PC에서만 접근 가능
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        &quot;[http.server.requests]&quot;: true   # p95·p99 계산용 히스토그램
+
+logging:
+  level:
+    com.wuxiamate.ranking.dao: DEBUG                 # MyBatis SQL 출력
+    org.springframework.jdbc.core.JdbcTemplate: DEBUG # 세션 JDBC SQL 출력
+</code></pre>
+<p>이 설정에는 세 가지 이유가 있습니다.
+- <strong>local 파일에만 넣는 이유:</strong> Actuator를 운영에서 외부에 열면 내부 정보가 노출됩니다. 포트와 주소를 분리하는 것 자체가 면접 포인트입니다.
+- <strong>로그인 인터셉터와의 관계:</strong> <a href="backend/src/main/java/com/wuxiamate/global/config/WebConfig.java:28">WebConfig.java:28</a>을 보면 인터셉터는 <code>/api/**</code>에만 걸립니다. 그래서 <code>/actuator/**</code>는 로그인 없이 열립니다. 대신 127.0.0.1로 막아 둔 겁니다.
+- <strong><code>"[http.server.requests]"</code>처럼 대괄호를 쓰는 이유:</strong> 키 안에 점(.)이 들어 있어서 YAML이 중첩 키로 오해하지 않게 하기 위해서입니다.</p>
+<p><strong>③ 확인</strong> — 서버를 local 프로필로 실행한 뒤 PowerShell에서 하나씩 실행합니다.</p>
+<pre><code class="language-powershell">curl.exe http://127.0.0.1:8081/actuator/health
+</code></pre>
+<p>브라우저에서 로그인한 상태로 랭킹 화면을 한 번 연 다음:</p>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8081/actuator/metrics/http.server.requests?tag=uri:/api/rankings/hwasan&quot;
+</code></pre>
+<h3>확인 후 알려 주실 것</h3>
+<ol>
+<li><code>health</code>가 <code>UP</code>으로 나오는지</li>
+<li>두 번째 결과의 <code>COUNT</code>, <code>TOTAL_TIME</code>, <code>MAX</code> 값</li>
+<li><strong>Q1 채점:</strong> 랭킹 화면을 한 번 열었을 때 서버 콘솔에 찍힌 SQL을 세어 보세요. <code>ranking.dao</code> 쪽 SQL과 <code>JdbcTemplate</code> 쪽 SQL을 나눠서 세면 됩니다. 2번이라고 예측하셨죠.</li>
+</ol>
+<p>참고로 Spring Boot 4.2와 이 조합을 제가 직접 실행해 보지는 않았습니다. 만약 <code>/actuator/prometheus</code>가 404이거나 서버가 안 뜨면 에러 메시지를 그대로 보내 주세요. 원인 찾기도 같이 하겠습니다.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 17:08</div><div class="bubble"><details class="paste"><summary>붙여넣은 내용 (10줄)</summary><pre>Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Users\SSAFY&gt; curl.exe http://127.0.0.1:8081/actuator/health
+curl: (7) Failed to connect to 127.0.0.1:8081 after 1 ms: Could not connect to server
+PS C:\Users\SSAFY&gt; curl.exe http://127.0.0.1:8081/actuator/health
+{&quot;groups&quot;:[&quot;liveness&quot;,&quot;readiness&quot;],&quot;status&quot;:&quot;UP&quot;}
+PS C:\Users\SSAFY&gt; curl.exe &quot;http://127.0.0.1:8081/actuator/metrics/http.server.requests?tag=uri:/api/rankings/hwasan&quot;
+{&quot;availableTags&quot;:[{&quot;tag&quot;:&quot;exception&quot;,&quot;values&quot;:[&quot;none&quot;]},{&quot;tag&quot;:&quot;method&quot;,&quot;values&quot;:[&quot;GET&quot;]},{&quot;tag&quot;:&quot;error&quot;,&quot;values&quot;:[&quot;none&quot;]},{&quot;tag&quot;:&quot;outcome&quot;,&quot;values&quot;:[&quot;SUCCESS&quot;]},{&quot;tag&quot;:&quot;status&quot;,&quot;values&quot;:[&quot;200&quot;]}],&quot;baseUnit&quot;:&quot;seconds&quot;,&quot;measurements&quot;:[{&quot;statistic&quot;:&quot;COUNT&quot;,&quot;value&quot;:1.0},{&quot;statistic&quot;:&quot;TOTAL_TIME&quot;,&quot;value&quot;:0.0799586},{&quot;statistic&quot;:&quot;MAX&quot;,&quot;value&quot;:0.0799586}],&quot;name&quot;:&quot;http.server.requests&quot;}
+PS C:\Users\SSAFY&gt;</pre></details></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 17:09</div><div class="bubble"><div class="md"><p>3단계가 잘 붙었습니다. 결과를 같이 읽어 볼게요.</p>
+<h2>결과 해석</h2>
+<p><strong>첫 번째 <code>curl</code> 실패</strong>는 서버가 아직 다 뜨지 않았을 때 요청해서 생긴 것으로 보입니다. 바로 뒤 요청이 <code>UP</code>이니 문제없습니다.</p>
+<p><strong>metrics 결과</strong>
+| 항목 | 값 | 의미 |
+|---|---|---|
+| <code>COUNT</code> | 1 | 랭킹 API가 1번 호출됨 |
+| <code>TOTAL_TIME</code> | 0.0799초 | 지금까지 걸린 시간 합계 |
+| <code>MAX</code> | 0.0799초 | 가장 느렸던 1건 |
+| 평균 | 80ms | TOTAL_TIME ÷ COUNT |</p>
+<p>여기서 짚을 점이 두 가지 있습니다.</p>
+<p><strong>① 이 80ms는 아직 성능 수치가 아닙니다.</strong> 서버를 띄우고 처음 들어온 요청이라 다음 비용이 모두 섞여 있습니다.
+- JIT 컴파일 전의 느린 코드 실행
+- MyBatis 매퍼의 첫 사용 준비
+- 첫 DB 커넥션 사용</p>
+<p>같은 화면을 10번쯤 새로고침한 뒤 다시 조회해 보세요. <code>MAX</code>는 80ms 근처에 그대로 남고, <code>TOTAL_TIME ÷ COUNT</code>(평균)는 내려갈 겁니다. <strong>부하 테스트에 워밍업 구간을 넣는 이유</strong>를 직접 확인하는 실험입니다.</p>
+<p><strong>② 여기에는 p95·p99가 없습니다.</strong> <code>/actuator/metrics</code>는 개수, 합계, 최댓값만 보여 줍니다. 백분위는 <code>/actuator/prometheus</code>가 내보내는 <strong>히스토그램 버킷</strong>으로 계산합니다. 버킷은 "10ms 이하 몇 건, 25ms 이하 몇 건…"처럼 구간별로 센 숫자입니다. 아래 명령으로 실제로 나오는지 확인해 보세요.</p>
+<pre><code class="language-powershell">curl.exe -s http://127.0.0.1:8081/actuator/prometheus | findstr &quot;rankings/hwasan&quot; | findstr &quot;_bucket&quot;
+</code></pre>
+<p><code>le="0.01"</code>, <code>le="0.025"</code> 같은 줄이 여러 개 나오면 성공입니다. <code>le</code>는 "이하(less than or equal)"라는 뜻입니다.</p>
+<hr />
+<h2>3단계 남은 숙제: Q1 채점</h2>
+<p>서버 콘솔에서 랭킹 화면을 한 번 열었을 때 찍힌 SQL을 세어 주세요. 둘을 구분하는 방법은 이렇습니다.</p>
+<table>
+<thead>
+<tr>
+<th>출처</th>
+<th>로그에서 찾을 부분</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>랭킹 코드 (MyBatis)</td>
+<td><code>RankingDao.recentRuns</code>, <code>RankingDao.findVisibleStandings</code> 옆의 <code>==&gt;  Preparing:</code></td>
+</tr>
+<tr>
+<td>세션 (Spring Session JDBC)</td>
+<td><code>JdbcTemplate</code> 로그의 <code>SPRING_SESSION</code>이 들어간 SQL</td>
+</tr>
+</tbody>
+</table>
+<p>브라우저는 화면 하나를 열 때 다른 API도 같이 부릅니다. 그래서 <strong>랭킹 요청 1건과 관련된 줄만</strong> 세는 게 요령입니다. 헷갈리면 해당 구간 로그를 통째로 붙여 주세요. 같이 세 보겠습니다.</p>
+<p><strong>알려 주실 것</strong>
+1. <code>prometheus</code> 명령에서 <code>_bucket</code> 줄이 나왔는지
+2. 랭킹 SQL 개수와 세션 SQL 개수 (Q1 예측: 2번)</p>
+<p>이 두 가지가 확인되면 4단계(회원 100만 명 테스트 데이터 만들기)로 넘어갑니다.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 17:32</div><div class="bubble"><details class="paste"><summary>붙여넣은 내용 (224줄)</summary><pre>2026-12-21T17:27:52.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:27:52.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:27:52.433+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:27:52.433+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:27:52.434+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:27:52.434+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:27:52.435+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:27:52.436+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:27:52.440+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:27:52.440+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-2] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:28:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:28:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:28:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), locked_at = UTC_TIMESTAMP(3), locked_by = ? WHERE name = ? AND lock_until &lt;= UTC_TIMESTAMP(3)]
+2026-12-21T17:28:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [DELETE FROM SPRING_SESSION
+WHERE EXPIRY_TIME &lt; ?
+]
+2026-12-21T17:28:00.016+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:28:00.016+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = IF (TIMESTAMPADD(MICROSECOND, ?, locked_at) &gt; UTC_TIMESTAMP(3) , TIMESTAMPADD(MICROSECOND, ?, locked_at), UTC_TIMESTAMP(3)) WHERE name = ? AND locked_by = ?]
+2026-12-21T17:28:52.414+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:28:52.415+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:28:52.421+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:28:52.421+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:28:52.422+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:28:52.422+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:28:52.423+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:28:52.424+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:28:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:28:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-3] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:29:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:29:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [DELETE FROM SPRING_SESSION
+WHERE EXPIRY_TIME &lt; ?
+]
+2026-12-21T17:29:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:29:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), locked_at = UTC_TIMESTAMP(3), locked_by = ? WHERE name = ? AND lock_until &lt;= UTC_TIMESTAMP(3)]
+2026-12-21T17:29:00.014+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:29:00.014+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = IF (TIMESTAMPADD(MICROSECOND, ?, locked_at) &gt; UTC_TIMESTAMP(3) , TIMESTAMPADD(MICROSECOND, ?, locked_at), UTC_TIMESTAMP(3)) WHERE name = ? AND locked_by = ?]
+2026-12-21T17:29:52.413+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:29:52.414+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:29:52.419+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:29:52.419+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:29:52.420+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:29:52.421+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:29:52.421+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:29:52.425+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:29:52.431+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:29:52.431+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-4] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:30:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:30:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:30:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [DELETE FROM SPRING_SESSION
+WHERE EXPIRY_TIME &lt; ?
+]
+2026-12-21T17:30:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), locked_at = UTC_TIMESTAMP(3), locked_by = ? WHERE name = ? AND lock_until &lt;= UTC_TIMESTAMP(3)]
+2026-12-21T17:30:00.014+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:30:00.014+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = IF (TIMESTAMPADD(MICROSECOND, ?, locked_at) &gt; UTC_TIMESTAMP(3) , TIMESTAMPADD(MICROSECOND, ?, locked_at), UTC_TIMESTAMP(3)) WHERE name = ? AND locked_by = ?]
+2026-12-21T17:30:52.422+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:30:52.422+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:30:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:30:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:30:52.428+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:30:52.428+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:30:52.429+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:30:52.430+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:30:52.434+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:30:52.434+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-5] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:31:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:31:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:31:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [DELETE FROM SPRING_SESSION
+WHERE EXPIRY_TIME &lt; ?
+]
+2026-12-21T17:31:00.004+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), locked_at = UTC_TIMESTAMP(3), locked_by = ? WHERE name = ? AND lock_until &lt;= UTC_TIMESTAMP(3)]
+2026-12-21T17:31:00.011+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:31:00.011+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = IF (TIMESTAMPADD(MICROSECOND, ?, locked_at) &gt; UTC_TIMESTAMP(3) , TIMESTAMPADD(MICROSECOND, ?, locked_at), UTC_TIMESTAMP(3)) WHERE name = ? AND locked_by = ?]
+2026-12-21T17:31:52.420+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:31:52.420+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:31:52.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:31:52.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:31:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:31:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:31:52.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:31:52.429+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:31:52.432+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:31:52.432+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-6] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:32:00.003+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:32:00.003+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = TIMESTAMPADD(MICROSECOND, ?, UTC_TIMESTAMP(3)), locked_at = UTC_TIMESTAMP(3), locked_by = ? WHERE name = ? AND lock_until &lt;= UTC_TIMESTAMP(3)]
+2026-12-21T17:32:00.003+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:32:00.003+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [pring-session-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [DELETE FROM SPRING_SESSION
+WHERE EXPIRY_TIME &lt; ?
+]
+2026-12-21T17:32:00.014+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:32:00.015+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [   scheduling-1] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE shedlock SET lock_until = IF (TIMESTAMPADD(MICROSECOND, ?, locked_at) &gt; UTC_TIMESTAMP(3) , TIMESTAMPADD(MICROSECOND, ?, locked_at), UTC_TIMESTAMP(3)) WHERE name = ? AND locked_by = ?]
+2026-12-21T17:32:00.613+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-7] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:32:00.613+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-7] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:32:00.626+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-7] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:32:00.626+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-7] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+2026-12-21T17:32:26.420+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL query
+2026-12-21T17:32:26.420+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+FROM SPRING_SESSION S
+LEFT JOIN SPRING_SESSION_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+WHERE S.SESSION_ID = ?
+]
+2026-12-21T17:32:26.425+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt;  Preparing: SELECT hour_slot, captured_at, week_start, member_count FROM ranking_snapshot_runs ORDER BY hour_slot DESC LIMIT 2
+2026-12-21T17:32:26.425+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.ranking.dao.RankingDao.recentRuns    : ==&gt; Parameters: 
+2026-12-21T17:32:26.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.ranking.dao.RankingDao.recentRuns    : &lt;==      Total: 2
+2026-12-21T17:32:26.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt;  Preparing: SELECT s.user_id, s.display_position, s.ranking, previous.ranking AS previous_rank, u.nickname, s.score, s.total_inner_power, s.realm_code, s.week_focus_seconds FROM ranking_snapshots s JOIN users u ON u.id = s.user_id LEFT JOIN ranking_snapshots mine ON mine.hour_slot = s.hour_slot AND mine.period_type = s.period_type AND mine.user_id = ? LEFT JOIN ranking_snapshots previous ON previous.hour_slot = ? AND previous.period_type = s.period_type AND previous.user_id = s.user_id WHERE s.hour_slot = ? AND s.period_type = ? AND u.sect_code = &#x27;HWASAN&#x27; AND u.status = &#x27;ACTIVE&#x27; AND u.role = &#x27;USER&#x27; AND (s.display_position &lt;= 10 OR s.display_position BETWEEN mine.display_position - 2 AND mine.display_position + 2) ORDER BY s.display_position
+2026-12-21T17:32:26.426+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.r.d.RankingDao.findVisibleStandings  : ==&gt; Parameters: 0194d000-0000-7000-8000-000000000002(String), 2026-12-21T07:00(LocalDateTime), 2026-12-21T08:00(LocalDateTime), TOTAL(String)
+2026-12-21T17:32:26.427+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] c.w.r.d.RankingDao.findVisibleStandings  : &lt;==      Total: 15
+2026-12-21T17:32:26.431+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL update
+2026-12-21T17:32:26.431+09:00 DEBUG 38588 --- [wuxiaㄱ-mate] [nio-8080-exec-8] o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [UPDATE SPRING_SESSION
+SET SESSION_ID = ?, LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
+WHERE PRIMARY_ID = ?
+]
+PS C:\Users\SSAFY&gt; curl.exe -s http://127.0.0.1:8081/actuator/prometheus | findstr &quot;rankings/hwasan&quot; | findstr &quot;_bucket&quot;
+
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.001&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.001048576&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.001398101&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.001747626&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.002097151&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.002446676&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.002796201&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.003145726&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.003495251&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.003844776&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.004194304&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.005592405&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.006990506&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.008388607&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.009786708&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.011184809&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.01258291&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.013981011&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.015379112&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.016777216&quot;} 0
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.022369621&quot;} 5
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.027962026&quot;} 15
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.033554431&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.039146836&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.044739241&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.050331646&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.055924051&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.061516456&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.067108864&quot;} 19
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.089478485&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.111848106&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.134217727&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.156587348&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.178956969&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.20132659&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.223696211&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.246065832&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.268435456&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.357913941&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.447392426&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.536870911&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.626349396&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.715827881&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.805306366&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.894784851&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;0.984263336&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;1.073741824&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;1.431655765&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;1.789569706&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;2.147483647&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;2.505397588&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;2.863311529&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;3.22122547&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;3.579139411&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;3.937053352&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;4.294967296&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;5.726623061&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;7.158278826&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;8.589934591&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;10.021590356&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;11.453246121&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;12.884901886&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;14.316557651&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;15.748213416&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;17.179869184&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;22.906492245&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;28.633115306&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;30.0&quot;} 20
+http_server_requests_seconds_bucket{error=&quot;none&quot;,exception=&quot;none&quot;,method=&quot;GET&quot;,outcome=&quot;SUCCESS&quot;,status=&quot;200&quot;,uri=&quot;/api/rankings/hwasan&quot;,le=&quot;+Inf&quot;} 20</pre></details></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 17:33</div><div class="bubble"><div class="md"><p>두 가지 모두 확인됐습니다. 로그에서 예측과 다른 점이 꽤 나왔어요.</p>
+<h2>Q1 채점: 예측 2번 → 실제 4번</h2>
+<p>랭킹 요청 한 건(<code>nio-8080-exec-6</code>, 17:31:52)을 따라가 보면 이렇습니다.</p>
+<table>
+<thead>
+<tr>
+<th>순서</th>
+<th>시각</th>
+<th>SQL</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>.420</td>
+<td><code>SELECT ... FROM SPRING_SESSION ...</code></td>
+<td>세션 조회</td>
+</tr>
+<tr>
+<td>2</td>
+<td>.426</td>
+<td><code>recentRuns</code></td>
+<td>랭킹</td>
+</tr>
+<tr>
+<td>3</td>
+<td>.427</td>
+<td><code>findVisibleStandings</code> (15행)</td>
+<td>랭킹</td>
+</tr>
+<tr>
+<td>4</td>
+<td>.432</td>
+<td><code>UPDATE SPRING_SESSION SET LAST_ACCESS_TIME ...</code></td>
+<td>세션 갱신</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SQL의 절반이 로그인 유지 비용</strong>입니다. 그리고 이 2번은 랭킹뿐 아니라 <strong>로그인이 필요한 모든 API</strong>에 붙습니다. 17:32:00.613의 <code>exec-7</code> 요청을 보면 랭킹 SQL 없이 세션 SQL 2개만 있죠. 이건 다른 API 요청입니다. 추천표에서 "로그인 유지"를 최상으로 둔 이유를 직접 확인하신 겁니다.</p>
+<p>참고로 매분 00초에 찍히는 SQL은 요청과 무관한 <strong>백그라운드 작업</strong>입니다.
+- <code>DELETE FROM SPRING_SESSION WHERE EXPIRY_TIME &lt; ?</code>: 만료된 세션 정리
+- <code>UPDATE shedlock ...</code>: 매분 도는 수련 자동 종료 작업의 중복 실행 방지 잠금</p>
+<p>부하 테스트 중에도 계속 돌아가는 배경 소음이라고 기억해 두면 됩니다.</p>
+<h2>히스토그램 읽기</h2>
+<p>20건의 누적 개수만 뽑으면 이렇습니다.</p>
+<table>
+<thead>
+<tr>
+<th>버킷 (<code>le</code> = 이하)</th>
+<th>누적 건수</th>
+<th>해석</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≤ 16.8ms</td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>≤ 22.4ms</td>
+<td>5</td>
+<td></td>
+</tr>
+<tr>
+<td>≤ 28.0ms</td>
+<td>15</td>
+<td>10번째 요청이 여기 → <strong>p50 ≈ 22~28ms</strong></td>
+</tr>
+<tr>
+<td>≤ 33.6ms</td>
+<td>19</td>
+<td>19번째 요청이 여기 → <strong>p95 ≈ 28~34ms</strong></td>
+</tr>
+<tr>
+<td>≤ 89.5ms</td>
+<td>20</td>
+<td>마지막 1건 = 첫 요청(80ms)</td>
+</tr>
+</tbody>
+</table>
+<p>여기서 배울 점이 세 가지 있습니다.
+1. <strong>버킷은 정확한 값이 아니라 범위를 알려 줍니다.</strong> 그래서 "p95 ≈ 28~34ms"처럼 구간으로 읽습니다.
+2. <strong>20건으로는 p99를 믿을 수 없습니다.</strong> 20건의 99번째 백분위는 사실상 가장 느린 1건, 즉 워밍업 전 첫 요청입니다. 부하 테스트로 수천 건을 모으는 이유입니다.
+3. <strong>SQL은 빠른데 응답은 25ms입니다.</strong> 로그를 보면 첫 SQL부터 마지막 SQL까지 약 12ms이고, 랭킹 SQL 자체는 1~2ms입니다. 나머지 시간은 어디서 쓰였을까요? 세션 SELECT(.420)와 <code>recentRuns</code>(.426) 사이의 <strong>6ms 공백</strong>도 눈여겨보세요. 7단계 JFR에서 답을 찾겠습니다.</p>
+<h2>로그에서 찾은 중요한 사실: 화면이 60초마다 조회합니다</h2>
+<p>요청이 17:27:52, 28:52, 29:52, 30:52처럼 <strong>정확히 60초 간격</strong>으로 들어왔습니다. 코드를 확인해 보니 <a href="frontend/src/components/panels/RankingPanel.vue:53">RankingPanel.vue:53</a>에 이렇게 되어 있습니다.</p>
+<pre><code class="language-js">const refreshTimer = window.setInterval(refresh, 60_000)
+</code></pre>
+<p>그러면 2단계의 "하루 3회" 가정이 흔들립니다. 랭킹 탭을 한 번 열고 평균 5분 머문다고 해 볼게요.</p>
+<pre><code>3회 방문 × 5번 조회 = 하루 15회
+100,000 × 15 × 0.2 ÷ 3600 ≈ 83 TPS → 여유 3배 ≈ 250 TPS
+</code></pre>
+<p>목표가 <strong>50 → 250 TPS로 5배</strong> 커집니다. "측정 전에 실제 클라이언트가 어떻게 호출하는지부터 확인해야 한다"는 걸 보여 주는 좋은 사례이고, 포트폴리오에 그대로 쓸 만한 발견입니다.</p>
+<p>그런데 랭킹 데이터는 <strong>1시간에 한 번만</strong> 바뀝니다. 60초마다 조회하면 한 시간 60번 중 59번은 같은 결과를 받습니다. 개선 아이디어로 메모해 두고, 8단계에서 같이 다루겠습니다.</p>
+<p><strong>생각해 볼 질문:</strong> 평균 체류 시간을 몇 분으로 가정할지 정해 주세요. 그리고 직접 확인해 볼 것도 두 가지 있습니다.
+- 다른 사이드탭으로 옮기면 60초 조회가 멈추나요?
+- 브라우저 탭을 숨겨 두면 어떻게 되나요?</p>
+<hr />
+<h2>4단계 전에 고칠 것 2가지</h2>
+<p><code>git diff</code>를 보니 설정이 제가 안내한 <code>application-local.yml</code>이 아니라 <strong><code>application.yml</code></strong>에 들어가 있습니다.</p>
+<p><strong>① 측정 설정을 <code>application-local.yml</code>로 옮겨 주세요.</strong>
+- <code>application.yml</code>은 깃에 올라가고 <strong>운영 환경에도 적용</strong>됩니다. Actuator 노출과 SQL DEBUG 로그가 운영 서버에서도 켜질 수 있습니다.
+- <code>application-local.yml</code>은 gitignore 대상이라 내 PC에만 적용됩니다.</p>
+<p><strong>② 앱 이름에 오타가 들어갔습니다.</strong></p>
+<pre><code class="language-yaml">name: wuxiaㄱ-mate   →   name: wuxia-mate
+</code></pre>
+<p>로그의 <code>[wuxiaㄱ-mate]</code>가 이것 때문입니다. 한글 자판 상태에서 눌린 것 같아요.</p>
+<p><strong>하나 더 미리 알아 둘 점:</strong> 지금 켜 둔 SQL DEBUG 로그는 개수를 세는 용도로는 좋습니다. 하지만 <strong>부하 테스트를 할 때는 꺼야 합니다.</strong> 초당 수백 줄씩 로그를 쓰는 비용이 측정값에 섞이기 때문입니다. 7단계 전에 같이 끄겠습니다.</p>
+<h2>다음에 보내 주실 것</h2>
+<ol>
+<li>두 가지를 고친 뒤 <code>git diff --stat</code> 결과에서 <code>application.yml</code>이 사라졌는지</li>
+<li>평균 체류 시간 가정과 목표 TPS를 다시 계산한 값</li>
+<li>(선택) 60초 조회가 탭 이동이나 숨김 때 멈추는지 확인한 결과</li>
+</ol>
+<p>이게 정리되면 4단계(회원 100만 명 테스트 데이터 만들기)로 넘어가겠습니다.</p></div></div></div>
+<div class="row user"><div class="meta">나 · 12-21 17:39</div><div class="bubble"><div class="plain">나 이제 집가야해서 현재 이 채팅 세션의 모든 내용의 질문, 답변을 &quot;그대로&quot; html 채팅창 만들어서 docs에 저장해줘.</div></div></div>
+<div class="row assistant"><div class="meta">Claude · 12-21 17:39</div><div class="bubble"><div class="md"><p>작업 범위와 순서를 먼저 말씀드립니다.</p>
+<ul>
+<li><strong>범위:</strong> 이 세션에서 오간 질문과 답변을 원문 그대로 담은 채팅창 형태의 HTML 한 개를 <code>docs/</code> 아래에 저장합니다.</li>
+<li><strong>순서:</strong> ① 세션 대화 기록 원본 가져오기 → ② 사용자와 저의 메시지만 골라 HTML로 변환 → ③ 브라우저로 열어 확인</li>
+<li><strong>확인 방법:</strong> 메시지 개수와 첫·마지막 메시지가 원본과 같은지 대조합니다.</li>
+</ul></div>
+<div class="md"><p>대화 원본을 세션 기록 파일에서 찾았고, 이제 HTML로 변환하는 스크립트를 작성하고 있습니다.</p></div></div></div>
+<footer>
+  세션 기록 파일의 질문과 답변 원문을 그대로 옮겼습니다. 도구 실행 과정과 내부 추론은 제외했고,
+  붙여넣은 로그의 터미널 색상 코드만 지웠습니다. 이 파일을 만든 마지막 답변은 기록 시점 이후라 포함되지 않습니다.
+</footer>
+</main>
+</body>
+</html>

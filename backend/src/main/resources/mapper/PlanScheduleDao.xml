@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.plan.dao.PlanScheduleDao">
+	<resultMap id="training" type="com.wuxiamate.plan.dto.PlanTrainingSummary">
+		<constructor>
+			<idArg column="plan_id" javaType="java.util.UUID"/>
+			<arg column="actual_focus_seconds" javaType="_long"/>
+			<arg column="active" javaType="_boolean"/>
+		</constructor>
+	</resultMap>
+
+	<resultMap id="unplanned" type="com.wuxiamate.plan.dto.response.PlanScheduleResponse$UnplannedSession">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="title" javaType="string"/>
+			<arg column="started_at" javaType="java.time.Instant"/>
+			<arg column="ended_at" javaType="java.time.Instant"/>
+			<arg column="focus_seconds" javaType="_int"/>
+			<arg column="deleted_plan_title" javaType="string"/>
+		</constructor>
+	</resultMap>
+
+	<select id="summarizeTraining" resultMap="training">
+		SELECT p.id AS plan_id,
+			SUM(CASE WHEN f.status = 'ENDED' THEN f.focus_seconds ELSE 0 END) AS actual_focus_seconds,
+			MAX(f.status = 'ACTIVE') AS active
+		FROM plans p
+		JOIN focus_sessions f ON f.plan_id = p.id AND f.user_id = p.user_id AND f.status IN ('ACTIVE', 'ENDED')
+		WHERE p.user_id = #{userId} AND p.deleted_at IS NULL
+			AND p.starts_at &lt; #{to} AND p.ends_at &gt; #{from}
+		GROUP BY p.id
+	</select>
+
+	<select id="findUnplanned" resultMap="unplanned">
+		SELECT f.id, f.title, f.started_at, f.ended_at, f.focus_seconds, p.title AS deleted_plan_title
+		FROM focus_sessions f
+		LEFT JOIN plans p ON p.id = f.plan_id AND p.user_id = f.user_id
+		WHERE f.user_id = #{userId} AND f.status = 'ENDED'
+			AND (f.plan_id IS NULL OR p.deleted_at IS NOT NULL)
+			AND f.started_at &lt; #{to} AND f.ended_at &gt; #{from}
+		ORDER BY f.started_at, f.id
+	</select>
+</mapper>

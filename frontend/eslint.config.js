@@ -11,12 +11,29 @@ export default defineConfig([
     files: ['**/*.{vue,js,mjs,jsx}'],
   },
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/dist-ssr/**',
+    '**/coverage/**',
+    '**/test-results/**',
+    '**/playwright-report/**',
+  ]),
 
   {
     languageOptions: {
       globals: {
         ...globals.browser,
+      },
+    },
+  },
+
+  // 설정 파일은 Node에서 돌아요.
+  {
+    name: 'app/node-files',
+    files: ['*.config.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
       },
     },
   },

@@ -1,0 +1,9 @@
+/* 공통 스타일을 먼저 불러오고 앱 화면 크기에 맞춘 규칙을 마지막에 적용한다. */
+@import './training-yard.css';
+@import './side-references.css';
+@import './side-tabs.css';
+/* 가입 약관 동의·정책 페이지 (시안 밖 추가 화면) */
+@import './gate-terms.css';
+@import './yard-features.css';
+
+@import './mobile.css';

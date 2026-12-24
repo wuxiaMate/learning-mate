@@ -1,0 +1,437 @@
+/* 가입 약관 동의, 약관 보기 창, 정책 공개 페이지 */
+
+/* 밝은 바탕 화면: 문서 전체의 어두운 color-scheme 대신 밝은 기본 컨트롤(체크박스·스크롤바) 사용 */
+.gate-login,
+.policy-page { color-scheme: light; }
+
+/* 가입 단계 표시 */
+.gate-login .signup-step {
+  margin: 0 0 6px;
+  color: var(--cinnabar);
+  font: 700 13px/1.4 var(--sans);
+}
+
+/* 최근 사용 로그인: 버튼 오른쪽 위 꼬리표 (버튼 격자 밖에 띄움) */
+.gate-login .providers button { position: relative; }
+.gate-login .recent-badge {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.5 var(--sans);
+}
+
+/* 무호 사용 가능 여부 (빈 상태에서도 높이 유지 → 입력 중 아래 버튼이 흔들리지 않음) */
+.gate-login .nickname-check { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .nickname-check.available { color: #2f6b45; font-weight: 700; }
+.gate-login .nickname-check.taken { color: var(--cinnabar); font-weight: 700; }
+
+/* 화면에는 안 보이고 스크린리더만 읽는 글자 */
+.gate-login .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.gate-login .inline-link { margin-left: 4px; color: var(--ink); font-size: 13px; text-underline-offset: .25em; }
+
+/* 문파 정하기: 고를 수 있는 문파 + 잠긴 문파 */
+.gate-login .sect-form { display: grid; gap: 12px; margin-top: 20px; }
+.gate-login .sect-options { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.gate-login .sect-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 88%);
+  cursor: pointer;
+}
+.gate-login .sect-option input { position: absolute; opacity: 0; pointer-events: none; }
+.gate-login .sect-option.selected { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); }
+.gate-login .sect-option:has(input:focus-visible) { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.gate-login .sect-seal {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--cinnabar);
+  color: var(--paper);
+  font: 700 19px/1 var(--serif);
+}
+.gate-login .sect-text { display: grid; gap: 2px; }
+.gate-login .sect-text strong { font: 700 16px/1.3 var(--serif); }
+.gate-login .sect-text small { color: var(--muted); font-size: 11px; letter-spacing: .1em; }
+.gate-login .sect-text span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.gate-login .sect-option.locked { cursor: not-allowed; background: rgb(226 233 237 / 80%); }
+.gate-login .sect-option.locked .sect-seal { background: #8b9aa6; }
+.gate-login .sect-option.locked .sect-text { opacity: .7; }
+.gate-login .sect-lock {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.5 var(--sans);
+}
+.gate-login .sect-form .submit {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+  text-align: center;
+}
+.gate-login .sect-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+
+/* 직업 정하기: 한 줄 3개 선택지 */
+.gate-login .occupation-form { display: grid; gap: 12px; margin-top: 20px; }
+.gate-login .occupation-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gate-login .occupation-options label { position: relative; cursor: pointer; }
+.gate-login .occupation-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.gate-login .occupation-options span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 88%);
+  font: 700 13px/1.35 var(--sans);
+  text-align: center;
+  word-break: keep-all;
+}
+.gate-login .occupation-options input:checked + span { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); color: var(--cinnabar); }
+.gate-login .occupation-options input:focus-visible + span { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.gate-login .occupation-form .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .occupation-form .submit {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+  text-align: center;
+}
+.gate-login .occupation-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+
+/* 계정 복구: 복구 / 새로 시작, 새로 시작 확인 */
+.gate-login .recovery-actions { display: grid; gap: 9px; margin-top: 20px; }
+.gate-login .recovery-actions .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .recovery-actions .warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgb(150 58 51 / 8%);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.gate-login .recovery-actions button { grid-template-columns: minmax(0, 1fr); text-align: center; }
+.gate-login .recovery-actions .primary,
+.gate-login .recovery-actions .danger {
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+}
+.gate-login .recovery-actions .primary:hover,
+.gate-login .recovery-actions .danger:hover { border-color: #792f21; background: #ad4b3e; }
+
+/* 약관 동의 폼 */
+.gate-login .terms-form { display: grid; gap: 10px; margin-top: 20px; }
+
+.gate-login .terms-form input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--cinnabar);
+  cursor: pointer;
+}
+.gate-login .terms-form input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+
+.gate-login .terms-all {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 92%);
+  cursor: pointer;
+}
+.gate-login .terms-all strong { display: block; font: 700 15px/1.4 var(--serif); }
+.gate-login .terms-all small { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+.gate-login .terms-items {
+  margin: 0;
+  padding: 2px 10px 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 82%);
+  list-style: none;
+}
+.gate-login .terms-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 6px;
+  padding: 8px 0;
+}
+.gate-login .terms-items li + li { border-top: 1px solid rgb(161 181 194 / 45%); }
+.gate-login .terms-items label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.gate-login .terms-items em { margin-right: 2px; font-style: normal; font-weight: 700; }
+.gate-login .terms-items em.required { color: var(--cinnabar); }
+.gate-login .terms-items em.optional { color: var(--muted); }
+.gate-login .terms-summary {
+  grid-column: 1 / -1;
+  margin: 4px 0 0 30px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.gate-login .terms-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* 정문 공통 버튼(큰 3칸 버튼) 스타일 덮어쓰기 */
+.gate-login .terms-view {
+  display: inline-block;
+  width: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+  font: 600 13px/1.2 var(--sans);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.gate-login .terms-view:hover { border-color: var(--line); background: #fff; }
+
+.gate-login .terms-form .submit,
+.gate-login .terms-retry {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.gate-login .terms-form .submit {
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+}
+.gate-login .terms-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+/* 필수 미체크로 비활성: 기다림(wait) 대신 누를 수 없음 표시 */
+.gate-login .terms-form .submit:disabled,
+.gate-login .terms-form .submit:disabled:hover {
+  border-color: #792f21;
+  background: var(--cinnabar);
+  cursor: not-allowed;
+  opacity: .5;
+}
+.gate-login .terms-retry { margin-top: 10px; }
+
+/* 정문 아래 정책 링크 */
+.gate-login .gate-policies { display: flex; gap: 14px; margin-top: 22px; font-size: 13px; }
+.gate-login .gate-policies a { color: var(--muted); text-underline-offset: .3em; }
+.gate-login .gate-policies strong { color: var(--ink); }
+
+/* 약관 보기 창 */
+.terms-dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(24 46 66 / 55%);
+}
+.gate-login .terms-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(418px, 100%);
+  max-height: min(720px, calc(100svh - 32px));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 18px 48px rgb(15 30 45 / 35%);
+  color: var(--ink);
+}
+.gate-login .terms-dialog header { padding: 20px 24px 12px; border-bottom: 1px solid var(--line); }
+.gate-login .terms-dialog h2 { margin: 0; font: 700 22px/1.3 var(--serif); }
+.gate-login .terms-dialog header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gate-login .terms-dialog-body { overflow-y: auto; padding: 4px 24px 16px; }
+.gate-login .terms-dialog-body:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: -2px; }
+.gate-login .terms-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--line);
+}
+.gate-login .terms-dialog-close {
+  display: inline-block;
+  width: auto;
+  min-width: 96px;
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  text-align: center;
+}
+.gate-login .terms-dialog-close:hover { border-color: #792f21; background: #ad4b3e; }
+
+/* 약관 본문 */
+.terms-document {
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.terms-document h2,
+.terms-document h3 { margin: 22px 0 6px; font: 700 16px/1.4 var(--serif); }
+.terms-document p { margin: 6px 0; }
+.terms-document ul { margin: 6px 0; padding-left: 20px; }
+.terms-document li + li { margin-top: 4px; }
+
+/* 정책 공개 페이지 */
+.policy-page {
+  --paper: #edf4f5;
+  --ink: #182e42;
+  --muted: #364b5d;
+  --cinnabar: #963a33;
+  --line: #a1b5c2;
+  --serif: 'Yeossi Hyangyak', Batang, serif;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: calc(20px + var(--safe-top)) 12px calc(20px + var(--safe-bottom));
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Yeossi Hyangyak', 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+}
+.policy-page article {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(250 253 255 / 92%);
+}
+.policy-page .policy-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font: 600 17px/1.2 var(--serif);
+  text-decoration: none;
+}
+.policy-page .seal {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--cinnabar);
+  box-shadow: inset 0 0 0 2px var(--paper);
+  color: var(--paper);
+  font: 700 17px/1 var(--serif);
+}
+.policy-page h1 { margin: 24px 0 4px; font: 700 clamp(28px, 4vw, 40px)/1.2 var(--serif); letter-spacing: -0.04em; }
+.policy-page .policy-date { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.policy-page .terms-document { font-size: 15px; }
+.policy-page .policy-error { color: var(--cinnabar); font-weight: 700; }
+.policy-page .policy-links {
+  display: flex;
+  gap: 16px;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.policy-page .policy-links a { color: var(--ink); text-underline-offset: .3em; }
+
+
+/* 화산 정문은 위에 풍경을 남기고 아래에서 가입 절차가 이어진다. */
+.app-frame .gate-login {
+  grid-template-columns:minmax(0,1fr);
+  min-height:100dvh;
+  align-items:end;
+  padding:calc(14dvh + var(--safe-top)) 0 0;
+  --ink:#30251d;
+  --muted:#624f40;
+  --paper:#fff5e7;
+  --line:#cbb594;
+}
+.gate-login .scene img{object-position:45% center}
+.gate-login .scene::after{background:linear-gradient(transparent,#20282266)}
+.gate-login .login {
+  grid-column:1;
+  padding:24px 6cqw calc(20px + var(--safe-bottom));
+  border-top:2px solid #e0be83;
+  border-radius:22px 22px 0 0;
+  box-shadow:0 -4px 28px #281e1e55;
+  background:linear-gradient(#fff7ebd9,#fff2e1c2),url('../yard/scroll-fabric.png') center/cover;
+}
+.gate-login h1{margin:16px 0 8px;font-size:clamp(28px,8cqw,36px);letter-spacing:-.04em}
+.gate-login .gate-policies,.policy-page .policy-links{flex-wrap:wrap;gap:8px 16px}
+.gate-login .signup input{font-size:16px}
+.gate-login .providers button{min-height:50px}
+.gate-login .sect-options{min-width:0}
+.gate-login .terms-dialog{min-width:0;max-height:calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom))}
+.gate-login .terms-dialog-body{padding:4px 16px 16px}
+
+/* 로그인 화면: 하얀 배경 위 그림(제목 글씨 + 주인공과 소백)과 소셜 버튼.
+   그림 높이를 화면 높이에 맞춰 작은 휴대폰에서도 버튼까지 한 화면에 표시 */
+.app-frame .gate-login.poster {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:calc(20px + var(--safe-top)) 0 0;
+  background:#fff;
+  --ink:#182e42;
+  --muted:#364b5d;
+  --paper:#fff;
+  --line:#a1b5c2;
+  --poster-height:clamp(230px,calc(100dvh - 324px - var(--safe-top) - var(--safe-bottom)),560px);
+}
+.gate-login.poster .poster-art {
+  display:block;
+  flex:none;
+  width:100%;
+  height:var(--poster-height);
+  padding:0 1.5cqw;
+  object-fit:contain;
+}
+.gate-login.poster .login {
+  width:100%;
+  padding-top:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:none;
+}
+.gate-login.poster .providers{margin-top:24px}
+.gate-login.poster .providers button{background:#fff}
+.gate-login.poster .feedback{text-align:center;text-wrap:balance}
+.gate-login.poster .gate-policies{justify-content:center;margin-top:12px}

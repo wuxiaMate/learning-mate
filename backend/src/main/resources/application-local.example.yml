@@ -1,0 +1,30 @@
+# application-local.yml 양식 (git 커밋 대상)
+#
+# 사용법: 같은 폴더에 application-local.yml로 복사 후 값 입력
+#   - application-local.yml은 .gitignore 대상
+#   - 이 example 파일에 실제 비밀값 입력 금지
+
+spring:
+  # 저장소 루트의 .env를 설정값으로 불러온다 (실행 위치가 루트이든 backend이든 동작)
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:${MYSQL_PORT:3306}/wuxiamate}
+    username: ${DB_USERNAME:wuxiamate}
+    password: ${DB_PASSWORD:wuxiamate}
+
+oauth:
+  kakao:
+    client-id: ""
+    client-secret: ""
+  google:
+    client-id: ""
+    client-secret: ""
+  naver:
+    client-id: ""
+    client-secret: ""
+
+# 학습 에이전트 Python 서버 내부 토큰 (.env의 STUDY_AGENT_INTERNAL_TOKEN과 같은 값, 32자 이상)
+STUDY_AGENT_INTERNAL_TOKEN:
