@@ -20,7 +20,7 @@ defineProps({
     </div>
     <section class="login" aria-labelledby="login-title">
       <div v-if="!poster" class="brand">
-        <span class="seal" aria-hidden="true">修</span>LearningMate
+        <span class="seal" aria-hidden="true">修</span>화산열공
       </div>
       <h1 id="login-title" :class="{ 'sr-only': poster }">{{ title }}</h1>
       <slot />

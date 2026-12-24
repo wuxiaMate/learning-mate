@@ -39,7 +39,7 @@ watch(() => route.params.doc, load, { immediate: true })
   <main class="policy-page">
     <article>
       <RouterLink class="policy-brand" :to="{ name: 'login' }">
-        <span class="seal" aria-hidden="true">修</span>LearningMate
+        <span class="seal" aria-hidden="true">修</span>화산열공
       </RouterLink>
 
       <template v-if="policy">
