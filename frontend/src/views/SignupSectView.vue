@@ -1,10 +1,10 @@
 <script setup>
 /**
- * 문파 정하기 — 가입 3단계 /signup/sect
+ * 문파 정하기 — 가입 4단계 /signup/sect
  * - 지금은 화산파만 고를 수 있고, 다른 문파는 잠금으로 표시 (선택 불가)
- * - [가입하고 입장]: 2단계에서 정한 무호 + 문파로 계정 생성 후 연무장
+ * - [가입하고 입장]: 2단계 무호 + 3단계 직업 + 문파로 계정 생성 후 연무장
  *   - 서버가 설정·성장(내공 0, 삼류)·하루 목표(120분)를 함께 만듦
- * - 무호가 없으면(새로고침 등) 2단계로 되돌림
+ * - 무호가 없으면(새로고침 등) 2단계로, 직업이 없으면 3단계로 되돌림
  * - 가입 중 무호가 겹치면 2단계로, 약관 동의가 없거나 약관이 바뀌면 1단계로 사유와 함께 이동
  */
 import { onMounted, ref } from 'vue'
@@ -51,14 +51,15 @@ const sect = ref('HWASAN')
 const busy = ref(false)
 const error = ref('')
 
-/** 무호 없이 들어오면(새로고침·주소 직접 입력) 무호 단계로 */
+/** 무호나 직업 없이 들어오면(새로고침·주소 직접 입력) 해당 단계로 */
 onMounted(() => {
   if (!signupStore.nickname) router.replace({ name: 'signup-profile' })
+  else if (!signupStore.occupation) router.replace({ name: 'signup-occupation' })
 })
 
 /**
  * [가입하고 입장]
- * 1. 무호·문파로 가입 요청 → 성공하면 가입 단계 값 비우고 연무장으로
+ * 1. 무호·직업·문파로 가입 요청 → 성공하면 가입 단계 값 비우고 연무장으로
  * 2. 무호 중복·약관 문제면 해당 단계로 사유와 함께 이동
  * 3. 그 밖의 오류는 이 화면에 안내 (가입 대기 만료 등)
  */
@@ -67,7 +68,7 @@ async function submit() {
   error.value = ''
   busy.value = true
   try {
-    await signup(signupStore.nickname, sect.value)
+    await signup(signupStore.nickname, signupStore.occupation, sect.value)
     signupStore.$reset()
     await router.replace({ name: 'yard' })
   } catch (e) {
@@ -85,7 +86,7 @@ async function submit() {
 
 <template>
   <GateLayout title="문파를 정하다">
-    <p class="signup-step">가입 3 / 3 · 문파 정하기</p>
+    <p class="signup-step">가입 4 / 4 · 문파 정하기</p>
     <p class="intro">
       <strong>{{ signupStore.nickname }}</strong> 님이 입문할 문파를 골라 주세요.
       <RouterLink class="inline-link" :to="{ name: 'signup-profile' }">무호 바꾸기</RouterLink>

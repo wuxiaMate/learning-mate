@@ -1,0 +1,6 @@
+# 이미지에 필요한 파일만 빌드에 보낸다 (.env.venv, 캐시, 비밀값 제외).
+*
+!requirements.txt
+!catalog.json
+!policy.py
+!server.py

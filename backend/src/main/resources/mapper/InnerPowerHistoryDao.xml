@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.growth.dao.InnerPowerHistoryDao">
+	<resultMap id="row" type="com.wuxiamate.growth.dao.InnerPowerHistoryDao$Row">
+		<constructor>
+			<idArg column="id" javaType="java.util.UUID"/>
+			<arg column="type" javaType="com.wuxiamate.growth.dto.response.InnerPowerHistory$Type"/>
+			<arg column="amount" javaType="_int"/>
+			<arg column="occurred_at" javaType="java.time.Instant"/>
+			<arg column="memo" javaType="string"/>
+			<arg column="session_id" javaType="java.util.UUID"/>
+			<arg column="kind" javaType="com.wuxiamate.focus.enums.SessionKind"/>
+			<arg column="title" javaType="string"/>
+			<arg column="base_minutes" javaType="java.lang.Integer"/>
+			<arg column="multiplier" javaType="java.math.BigDecimal"/>
+			<arg column="goal_reached" javaType="_boolean"/>
+			<arg column="penalized" javaType="_boolean"/>
+			<arg column="event_code" javaType="com.wuxiamate.growth.enums.SolarTerm"/>
+			<arg column="event_multiplier" javaType="java.math.BigDecimal"/>
+			<arg column="reason_code" javaType="com.wuxiamate.growth.dto.SessionReward$Reason"/>
+			<arg column="quest_code" javaType="string"/>
+			<arg column="catalog_version" javaType="string"/>
+			<arg column="adjusted" javaType="_boolean"/>
+		</constructor>
+	</resultMap>
+
+	<sql id="rewardColumns">
+		r.session_id, s.kind, s.title, r.base_minutes, r.multiplier, COALESCE(r.goal_reached, FALSE) AS goal_reached,
+		COALESCE(r.penalized, FALSE) AS penalized, r.event_code, r.event_multiplier, r.reason_code
+	</sql>
+
+	<!-- 두 조회에 같은 기준과 개수를 먼저 적용해 전체 내역을 합치지 않음 -->
+	<select id="find" resultMap="row">
+		(SELECT l.id, l.entry_type AS type, l.amount, l.created_at AS occurred_at, l.memo, <include refid="rewardColumns"/>,
+		        q.quest_code, q.catalog_version,
+		        l.entry_type = 'SESSION_REWARD' AND EXISTS(SELECT 1 FROM inner_power_ledger a
+		            WHERE a.session_reward_id = l.session_reward_id AND a.entry_type = 'REWARD_ADJUST') AS adjusted
+		 FROM inner_power_ledger l
+		 LEFT JOIN session_rewards r ON r.id = l.session_reward_id
+		 LEFT JOIN focus_sessions s ON s.id = r.session_id
+		 LEFT JOIN quest_claims q ON q.id = l.quest_claim_id
+		 WHERE l.user_id = #{userId}
+		<if test="beforeAt != null">
+		   AND (l.created_at &lt; #{beforeAt} OR (l.created_at = #{beforeAt} AND l.id &lt; #{beforeId}))
+		</if>
+		 ORDER BY l.created_at DESC, l.id DESC LIMIT #{limit})
+		UNION ALL
+		(SELECT r.id, 'NOT_ELIGIBLE' AS type, 0 AS amount, s.ended_at AS occurred_at, NULL AS memo,
+		        <include refid="rewardColumns"/>, NULL AS quest_code, NULL AS catalog_version, FALSE AS adjusted
+		 FROM session_rewards r
+		 JOIN focus_sessions s ON s.id = r.session_id
+		 WHERE r.user_id = #{userId} AND r.status = 'NOT_ELIGIBLE' AND s.status = 'ENDED'
+		   AND NOT EXISTS(SELECT 1 FROM inner_power_ledger l WHERE l.session_reward_id = r.id)
+		<if test="beforeAt != null">
+		   AND (s.ended_at &lt; #{beforeAt} OR (s.ended_at = #{beforeAt} AND r.id &lt; #{beforeId}))
+		</if>
+		 ORDER BY s.ended_at DESC, r.id DESC LIMIT #{limit})
+		ORDER BY occurred_at DESC, id DESC LIMIT #{limit}
+	</select>
+</mapper>

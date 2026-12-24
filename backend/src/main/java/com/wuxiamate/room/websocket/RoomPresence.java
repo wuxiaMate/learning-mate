@@ -91,7 +91,7 @@ public class RoomPresence {
 
 	/** 1. 같은 방의 이전 참여가 재접속 기한을 넘긴 경우에만 종료 */
 	public synchronized void expireBeforeJoining(UUID roomId, UUID userId) {
-		roomDao.findActiveParticipation(userId).filter(entry -> roomId.equals(entry.roomId()))
+		roomDao.findActiveParticipation(roomId, userId)
 				.map(entry -> connections.get(entry.id())).filter(connection -> connection.deadline() != null)
 				.ifPresent(connection -> {
 					Instant now = now();

@@ -41,6 +41,9 @@ public class User extends BaseTimeEntity {
 
 	private Sect sect;
 
+	/** 직업 입력 이전에 가입한 회원은 null, 다음 접속 때 입력 */
+	private Occupation occupation;
+
 	private Role role;
 
 	private Status status;
@@ -55,25 +58,26 @@ public class User extends BaseTimeEntity {
 
 	/**
 	 * 새 사용자 초기화
-	 * 1. 무호, 소속 문파, 권한 저장
+	 * 1. 무호, 소속 문파, 직업, 권한 저장
 	 * 2. 활성 상태로 초기화
 	 */
-	private User(String nickname, Sect sect, Role role, Instant now) {
+	private User(String nickname, Sect sect, Occupation occupation, Role role, Instant now) {
 		super(now);
 		this.id = UuidV7.next();
 		this.updatedAt = now;
 		this.nickname = nickname;
 		this.sect = sect;
+		this.occupation = occupation;
 		this.role = role;
 		this.status = Status.ACTIVE;
 	}
 
 	/**
 	 * 신규 가입 사용자 생성
-	 * 1. 선택한 무호와 문파로 일반 사용자 생성
+	 * 1. 선택한 무호·문파·직업으로 일반 사용자 생성
 	 */
-	public static User signUp(String nickname, Sect sect, Instant now) {
-		return new User(nickname, sect, Role.USER, now);
+	public static User signUp(String nickname, Sect sect, Occupation occupation, Instant now) {
+		return new User(nickname, sect, occupation, Role.USER, now);
 	}
 
 	/**
@@ -81,11 +85,11 @@ public class User extends BaseTimeEntity {
 	 * 1. 지정한 무호와 화산파 소속으로 관리자 생성
 	 */
 	public static User devAdmin(String nickname, Instant now) {
-		return new User(nickname, Sect.HWASAN, Role.ADMIN, now);
+		return new User(nickname, Sect.HWASAN, Occupation.OTHER, Role.ADMIN, now);
 	}
 
 	// ------------------------------------------------------------
-	// 2. 무호 변경
+	// 2. 무호·직업 변경
 	// ------------------------------------------------------------
 
 	/**
@@ -94,6 +98,14 @@ public class User extends BaseTimeEntity {
 	 */
 	public void changeNickname(String nickname) {
 		this.nickname = nickname;
+	}
+
+	/**
+	 * 사용자 직업 입력 또는 변경
+	 * 1. 선택한 직업을 엔티티에 반영
+	 */
+	public void changeOccupation(Occupation occupation) {
+		this.occupation = occupation;
 	}
 
 	// ------------------------------------------------------------

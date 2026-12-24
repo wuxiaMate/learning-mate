@@ -36,6 +36,10 @@ public class SessionEventService {
 	private static final long MAX_FUTURE_SECONDS = 60;
 	private static final Set<EventReason> UNKNOWN_REASONS =
 			Set.of(EventReason.LOW_LIGHT, EventReason.OCCLUDED, EventReason.CAMERA_LOST, EventReason.OTHER);
+	// 연결 공백(CONNECTION_GAP)은 서버만 기록하므로 요청에서는 받지 않는다.
+	private static final Set<EventReason> PAUSE_REASONS = Set.of(EventReason.OFFLINE, EventReason.HIDDEN,
+			EventReason.PHONE_USE, EventReason.HEAD_DOWN, EventReason.EYES_CLOSED,
+			EventReason.FACE_HIDDEN);
 
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;
@@ -129,8 +133,7 @@ public class SessionEventService {
 	private void validate(Event event, Instant occurredAt, Instant lastOccurred, Instant now) {
 		boolean reasonValid = switch (event.type()) {
 			case UNKNOWN -> event.reason() != null && UNKNOWN_REASONS.contains(event.reason());
-			case PAUSE -> event.reason() == null || event.reason() == EventReason.OFFLINE
-					|| event.reason() == EventReason.HIDDEN;
+			case PAUSE -> event.reason() == null || PAUSE_REASONS.contains(event.reason());
 			case START, END -> false;
 			default -> event.reason() == null;
 		};

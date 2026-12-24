@@ -2,7 +2,6 @@
 # 비밀값(DB 비밀번호, OAuth client-secret) 작성 금지
 #   - 로컬: application-local.yml (gitignore됨, application-local.example.yml을 복사해서 사용)
 #   - 배포: 환경변수
-
 spring:
   application:
     name: wuxia-mate
@@ -26,6 +25,12 @@ spring:
       # Spring Session 테이블은 Flyway 마이그레이션으로 관리
       initialize-schema: never
       table-name: SPRING_SESSION
+
+  task:
+    scheduling:
+      pool:
+        # 공부법 조사처럼 오래 걸리는 작업이 매분 도는 수련 자동 종료를 막지 않게 함
+        size: 2
 
 mybatis:
   mapper-locations: classpath*:/mapper/*.xml
@@ -75,9 +80,11 @@ spring:
     activate:
       on-profile: local
 
-# 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
 server:
+  # 폰 테스트용 터널(https)로 들어온 요청을 https로 인식 → 없으면 출처가 달라 보여 WebSocket 연결 거부
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:
+        # 로컬 개발 서버는 http → Secure 쿠키를 쓰면 브라우저가 쿠키를 보내지 않아 로그인 불가
         secure: false

@@ -20,8 +20,8 @@ npm run build   # 배포용 빌드 → dist/
 
 ### 개발용 계정 입장 버튼
 
-`npm run dev`로 정문(`/login`)을 열면 **테스트 계정 A로 입장**, **테스트 계정 B로 입장** 버튼이 보여요.
-local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 두 테스트 계정과 `admin` 계정을 준비해요.
+`npm run dev`로 정문(`/login`)을 열면 **테스트 계정 A로 입장**, **테스트 계정 B로 입장**, **테스트 계정 C로 입장** 버튼이 보여요.
+local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 세 테스트 계정과 `admin` 계정을 준비해요.
 각 버튼은 선택한 무호로 `POST /api/dev/login`을 호출해서 연무장으로 들어가요.
 
 **admin 계정으로 입장** 버튼도 표시하려면 Git에서 제외되는 `frontend/.env.development.local`에 다음 값을 추가하고 개발 서버를 다시 켜요.
@@ -39,7 +39,8 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | --- | --- | --- |
 | 화산 정문 (소셜 로그인) | `/login` | `src/views/LoginView.vue` |
 | 소셜 로그인 콜백 | `/auth/callback/:provider` | `src/views/OAuthCallbackView.vue` |
-| 약관 동의 · 무호 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 약관 동의 · 무호 · 직업 · 문파 | `/signup/terms` · `/signup/profile` · `/signup/occupation` · `/signup/sect` | `src/views/Signup*View.vue` |
+| 기존 회원 직업 입력 | `/account/occupation` | `src/views/SignupOccupationView.vue` |
 | 계정 복구 | `/account/recovery` | `src/views/AccountRecoveryView.vue` |
 | 약관 · 개인정보 | `/policies/terms` · `/policies/privacy` | `src/views/PolicyView.vue` |
 | 화산문파 수련장 (연무장) | `/` | `src/views/YardView.vue` |
@@ -51,14 +52,14 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | 수련 선택 | `components/yard/TrainingChoice.vue` |
 | 현황 · 계획 · 시험 | `components/yard/PlanBoard.vue` |
 | 학습 에이전트 | `components/panels/StudyAgentPanel.vue` |
-| 성장 · 퀘스트 · 랭킹 · 영웅담 | `components/panels/{Growth,Quest,Ranking,HeroStory}Panel.vue` |
+| 성장 · 퀘스트 · 랭킹 · 영웅담 | `components/panels/{Growth,Quest,Ranking,HeroStory,StoryEpisode}Panel.vue` |
 | 폐관 수련 · 운기 조식 준비 (보상 안내 → 수련 환경·카메라 → 배치 안내) | `components/panels/PreparePanel.vue` |
 | 수련 일정 (주간표 + 선택한 날, 계획 추가·수정·삭제, 겹침 안내) | `components/panels/SchedulePanel.vue`, `ScheduleEditor.vue` |
 | 과목 관리 | `components/panels/TaxonomyPanel.vue`, `TaxonomyEditPanel.vue` |
 | 수련록 · 기록 찾기 | `components/panels/RecordsPanel.vue`, `RecordSession.vue` |
 | 수련 상세 (기록 수정, 구간, 이벤트, 타임랩스) | `components/panels/RecordDetailPanel.vue`, `RoundDetail.vue` |
 | 순공 통계 (주간 막대, 월간 잔디, 기간 선택) | `components/panels/StatsPanel.vue` |
-| 문파 (방 목록, 방 만들기, 초대, 영상 공유, 수련방) | `components/panels/Together*.vue` |
+| 문파 (방 목록, 방 만들기, 초대, 참여한 방, 수련방) | `components/panels/Together*.vue` |
 | 설정 (순공 기준, 자리 이탈, 화면, 내 계정·로그아웃) | `components/panels/SettingsPanel.vue` |
 | 출관 확인, 진행 중인 수련 복구 | `components/panels/EndPanel.vue`, `RecoveryPanel.vue` |
 | v0.4 화면 예시 (카메라 판정, 기록 저장, 수련방 연결) | `components/panels/ReferencePanel.vue`, `lib/references.js` |
@@ -73,38 +74,8 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | `stores/journal.js` | 계획, 수련 기록, 시험, 과목·태그, 설정, 수련 현황 계산 |
 | `stores/training.js` | 진행 중인 폐관 수련·운기 조식 (타이머, 일시정지, 목표 달성, 복구, 내공 보상) |
 | `stores/yard.js` | 패널 열기와 이전 화면 복귀, 현황판, 일정·통계·수련록 보기 상태 |
-| `stores/rooms.js` | 문파 수련방, 초대 코드, 영상 공유 |
-
-## 테스트
-
-```sh
-npm run test:unit   # Vitest: 스토어·날짜 계산·로그인 화면
-npm run test:e2e    # Playwright: 설치된 Chrome과 가짜 카메라로 모든 흐름 확인 (/api는 테스트가 응답)
-npm test            # 둘 다
-```
-
-모바일 검사는 다음과 같이 실행합니다. PowerShell에서는 환경 변수를 먼저 설정한 뒤 Playwright를 실행하고 검사 후 해당 변수를 해제합니다. WebKit의 카메라 API가 없는 환경에서는 미지원 안내와 개발 서버의 카메라 없이 테스트 경로를 사용합니다.
-
-```sh
-E2E_MOBILE=1 npx playwright test
-npx playwright install webkit
-E2E_BROWSER=webkit npx playwright test auth.spec.js exams.spec.js mobile.spec.js quests.spec.js records.spec.js rooms.spec.js schedule.spec.js settings.spec.js stats.spec.js subjects.spec.js yard.spec.js
-WIREFRAME_DIR=test-results/mobile npx playwright test wireframe
-VUE_COMPARE_DIR=test-results/vue npx playwright test visual-compare
-```
-
-필요할 때만 켜는 확인도 있어요.
-
-```sh
-# 실제 Spring 백엔드(local 프로필)와 DB를 띄운 뒤 인증 흐름 확인
-BACKEND_E2E=1 npx playwright test backend-integration
-
-# 시안 폴더와 화면을 같은 시각·같은 기록으로 찍어 test-results/compare/에 나란히 저장
-PROTOTYPE_DIR=<PC-수련장-최종본-v3 폴더> npx playwright test visual-compare
-
-# 배포용 빌드로 확인하려면 npm run build && npx vite preview --port 4173 후
-E2E_BASE_URL=http://localhost:4173 npx playwright test
-```
+| `stores/rooms.js` | 문파 수련방, 초대 코드, 입장한 방 |
+| `stores/roomConnections.js` | 입장한 방마다 유지하는 실시간 연결과 재접속 |
 
 ## 폴더
 
@@ -120,5 +91,4 @@ src/
 ├─ router/       주소 ↔ 화면 연결, 로그인 확인 가드
 ├─ stores/       Pinia 스토어
 └─ views/        화면(페이지)
-e2e/             Playwright 테스트
 ```

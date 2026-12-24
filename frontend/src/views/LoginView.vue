@@ -22,6 +22,10 @@ const loginMessages = new Map([
   ['oauth-failed', '소셜 로그인에 실패했어요. 다시 시도해 주세요.'],
   ['login-required', '로그인이 필요해요.'],
   ['session-check-failed', '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.'],
+  [
+    'withdrawn',
+    '탈퇴 신청이 완료됐어요. 30일 이내 같은 소셜 계정으로 다시 연결하면 복구할 수 있어요.',
+  ],
   ['logged-out', '로그아웃했어요.'],
 ])
 
@@ -35,8 +39,9 @@ const route = useRoute()
 const reason = route.query.reason
 const loadingProvider = ref(null)
 const recentProvider = ref(null)
-const error = ref(reason === 'logged-out' ? '' : (loginMessages.get(reason) ?? ''))
-const notice = ref(reason === 'logged-out' ? loginMessages.get(reason) : '')
+const completed = reason === 'logged-out' || reason === 'withdrawn'
+const error = ref(completed ? '' : (loginMessages.get(reason) ?? ''))
+const notice = ref(completed ? loginMessages.get(reason) : '')
 const buttons = ref([])
 
 const feedback = computed(() => {
@@ -45,7 +50,7 @@ const feedback = computed(() => {
     const provider = PROVIDERS.find((item) => item.id === loadingProvider.value)
     return provider.label.replace('로 계속하기', '') + ' 로그인 화면으로 이동하고 있어요.'
   }
-  return notice.value || '처음 로그인하면 약관에 동의하고 무호를 정한 뒤 수련을 시작해요.'
+  return notice.value || '처음 로그인하면 약관에 동의하고 무호와 직업을 정한 뒤 수련을 시작해요.'
 })
 
 function onPageShow(event) {
@@ -96,8 +101,7 @@ async function login(provider) {
 </script>
 
 <template>
-  <GateLayout>
-    <p class="intro">소셜 계정으로 로그인하고 수련을 시작하세요.</p>
+  <GateLayout title="화산열공" poster>
     <div class="providers">
       <button
         v-for="provider in PROVIDERS"

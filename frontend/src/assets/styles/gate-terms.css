@@ -98,6 +98,36 @@
 }
 .gate-login .sect-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
 
+/* 직업 정하기: 한 줄 3개 선택지 */
+.gate-login .occupation-form { display: grid; gap: 12px; margin-top: 20px; }
+.gate-login .occupation-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gate-login .occupation-options label { position: relative; cursor: pointer; }
+.gate-login .occupation-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.gate-login .occupation-options span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgb(250 253 255 / 88%);
+  font: 700 13px/1.35 var(--sans);
+  text-align: center;
+  word-break: keep-all;
+}
+.gate-login .occupation-options input:checked + span { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); color: var(--cinnabar); }
+.gate-login .occupation-options input:focus-visible + span { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.gate-login .occupation-form .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.gate-login .occupation-form .submit {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: #792f21;
+  background: var(--cinnabar);
+  color: #fff7e6;
+  font: 700 16px/1.4 var(--serif);
+  text-align: center;
+}
+.gate-login .occupation-form .submit:hover { border-color: #792f21; background: #ad4b3e; }
+
 /* 계정 복구: 복구 / 새로 시작, 새로 시작 확인 */
 .gate-login .recovery-actions { display: grid; gap: 9px; margin-top: 20px; }
 .gate-login .recovery-actions .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -369,3 +399,39 @@
 .gate-login .sect-options{min-width:0}
 .gate-login .terms-dialog{min-width:0;max-height:calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom))}
 .gate-login .terms-dialog-body{padding:4px 16px 16px}
+
+/* 로그인 화면: 하얀 배경 위 그림(제목 글씨 + 주인공과 소백)과 소셜 버튼.
+   그림 높이를 화면 높이에 맞춰 작은 휴대폰에서도 버튼까지 한 화면에 표시 */
+.app-frame .gate-login.poster {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:calc(20px + var(--safe-top)) 0 0;
+  background:#fff;
+  --ink:#182e42;
+  --muted:#364b5d;
+  --paper:#fff;
+  --line:#a1b5c2;
+  --poster-height:clamp(230px,calc(100dvh - 324px - var(--safe-top) - var(--safe-bottom)),560px);
+}
+.gate-login.poster .poster-art {
+  display:block;
+  flex:none;
+  width:100%;
+  height:var(--poster-height);
+  padding:0 1.5cqw;
+  object-fit:contain;
+}
+.gate-login.poster .login {
+  width:100%;
+  padding-top:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:none;
+}
+.gate-login.poster .providers{margin-top:24px}
+.gate-login.poster .providers button{background:#fff}
+.gate-login.poster .feedback{text-align:center;text-wrap:balance}
+.gate-login.poster .gate-policies{justify-content:center;margin-top:12px}

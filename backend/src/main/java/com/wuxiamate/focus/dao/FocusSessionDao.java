@@ -22,6 +22,13 @@ public interface FocusSessionDao {
 	List<AutoEndCandidate> findAutoEndCandidates(@Param("cutoff") Instant cutoff,
 			@Param("afterId") UUID afterId, @Param("limit") int limit);
 
+	record RecalculationTarget(UUID id, UUID userId) {
+	}
+
+	/** 1. 계산 버전이 현재와 다른 종료 수련을 수련 ID 순으로 조회 */
+	List<RecalculationTarget> findOutdatedCalculations(@Param("calcVersion") int calcVersion,
+			@Param("afterId") UUID afterId, @Param("limit") int limit);
+
 	Optional<FocusSession> findOwnedForUpdate(@Param("userId") UUID userId, @Param("sessionId") UUID sessionId);
 
 	void updateEventState(@Param("sessionId") UUID sessionId, @Param("state") SessionState state,

@@ -5,7 +5,6 @@ import { errorCode, errorMessage } from '@/api/errors'
 import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
 import { useAuthStore } from './auth'
 import { useJournalStore } from './journal'
-import { useRoomsStore } from './rooms'
 import { useTrainingStore } from './training'
 
 /**
@@ -16,6 +15,7 @@ import { useTrainingStore } from './training'
 // 두루마리로 여는 화면과 제목
 export const PANEL_TITLES = {
   training: '수련 선택',
+  planner: '계획',
   schedule: '수련 일정',
   'schedule-day': '하루 일정',
   stats: '순공 통계',
@@ -26,6 +26,7 @@ export const PANEL_TITLES = {
   'recovery-other-ended': '다른 기기 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
+  library: '자료실',
   records: '수련록',
   'record-search': '기록 찾기',
   'record-detail': '수련 상세',
@@ -34,6 +35,7 @@ export const PANEL_TITLES = {
   'together-join': '입장 준비',
   'together-room': '합동 수련방',
   'together-notice': '방 소개와 공지',
+  'together-ranking': '방 순위',
   ranking: '화산파 랭킹',
   settings: '설정',
   end: '출관할까요?',
@@ -44,7 +46,14 @@ export const PANEL_TITLES = {
   growth: '무인 성장',
   quests: '퀘스트',
   story: '영웅담',
+  'story-episode': '영웅담',
   'study-agent': '학습 에이전트',
+  'study-plan-edit': '새 계획 만들기',
+  'study-note': '비법 노트',
+  'study-materials': '학습 자료',
+  'material-files': '모아 둔 자료',
+  'material-exam': '학습 자료',
+  'material-index': '목차',
 }
 
 // 시안 화면 예시(v0.4)로 여는 경로와 그 안의 장면들
@@ -64,18 +73,28 @@ const OWNERS = {
   'record-detail': 'records',
   'taxonomy-edit': 'taxonomy',
   'exam-edit': 'taxonomy',
+  'story-episode': 'story',
   'together-create': 'together',
   'together-join': 'together',
   'together-room': 'together',
   'together-notice': 'together',
+  'together-ranking': 'together',
   'together-reference': 'together',
   'study-agent': 'schedule',
+  'study-plan-edit': 'schedule',
+  'study-note': 'schedule',
   'schedule-day': 'schedule',
+  'study-materials': 'library',
+  'material-files': 'library',
+  'material-exam': 'schedule',
+  'material-index': 'schedule',
 }
 
 const NAV_GROUP = {
+  planner: 'training',
   schedule: 'training',
   taxonomy: 'training',
+  library: 'records',
   records: 'records',
   'record-search': 'records',
   stats: 'stats',
@@ -123,10 +142,6 @@ export const useYardStore = defineStore('yard', () => {
    * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
-    if (name === 'together' && !options.directory && !sessionStorage.getItem('room-invite')) {
-      const current = useRoomsStore().joinedRoom
-      if (current) return showPanel('together-room', { key: current })
-    }
     if (name === 'prepare' || name === 'breathing') {
       if (useAuthStore().user?.id) return checkTraining(name, options)
       if (useTrainingStore().session) return showPanel('recovery')
@@ -222,15 +237,22 @@ export const useYardStore = defineStore('yard', () => {
   const canGoBack = computed(() => trail.value.length > 0)
   const children = {
     training: ['prepare', 'breathing'],
-    schedule: ['schedule-day', 'taxonomy', 'study-agent', 'prepare'],
+    planner: ['schedule', 'study-agent'],
+    schedule: ['schedule-day', 'taxonomy', 'prepare'],
     'schedule-day': ['prepare'],
     taxonomy: ['taxonomy-edit', 'exam-edit'],
+    library: ['records', 'study-materials'],
+    'study-agent': ['material-exam', 'study-plan-edit'],
+    'study-note': ['material-exam'],
+    'material-index': ['study-note'],
+    'material-exam': ['material-index'],
+    'study-materials': ['material-files'],
     records: ['record-search', 'record-detail', 'record-edit'],
     'record-search': ['record-detail', 'record-edit'],
     growth: ['story'],
-    story: ['prepare'],
-    together: ['together-create', 'together-join'],
-    'together-room': ['together-notice', 'together-join', 'prepare'],
+    story: ['story-episode'],
+    together: ['together-create', 'together-join', 'together-room'],
+    'together-room': ['together-notice', 'together-ranking', 'together-join', 'training'],
   }
 
   function backPanel() {
@@ -249,11 +271,14 @@ export const useYardStore = defineStore('yard', () => {
       if (parent.view) recordView.value = parent.view
       if (RECORD_PANELS.has(name)) options = { ...options, origin: name }
     } else if (children[panel.name]?.includes(name)) {
-      const parentOptions = name === 'exam-edit' ? { tab: 'exams' } : panel.options
+      const parentOptions =
+        name === 'exam-edit' && panel.name === 'taxonomy' ? { tab: 'exams' } : panel.options
       trail.value.push({ name: panel.name, options: parentOptions, view: recordView.value })
     } else if (
       name !== panel.name &&
-      !(name === 'together-join' && panel.name === 'together-create')
+      !(name === 'together-join' && panel.name === 'together-create') &&
+      // 새 계획을 만든 뒤에는 입력 화면이 아니라 계획 목록으로 돌아간다.
+      !(name === 'study-note' && panel.name === 'study-plan-edit')
     ) {
       trail.value = []
     }

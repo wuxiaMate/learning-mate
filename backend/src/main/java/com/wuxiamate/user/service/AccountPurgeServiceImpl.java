@@ -83,6 +83,7 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	 * 2. 남은 하위 데이터와 사용자를 외래 키 순서대로 삭제
 	 */
 	private void deleteLocked(UUID userId) {
+		userDao.deleteLoginSessions(userId);
 		termsAgreementDao.deleteAllOfUser(userId);
 		dailyGoalDao.deleteAllOfUser(userId);
 		settingsDao.deleteAllOfUser(userId);

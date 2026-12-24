@@ -52,9 +52,9 @@ public class RoomAdmission {
 	}
 
 	/**
-	 * 1. 사용자와 방을 잠그고 동일 입장은 복원, 다른 방이면 ROOM_ALREADY_PRESENT
+	 * 1. 사용자와 방을 잠그고 이 방에 이미 입장했으면 그 참여를 복원
 	 * 2. 신규 멤버는 정원과 암호 검사, 초과 시 ROOM_FULL
-	 * 3. 영상 동의 및 별명 확인 후 멤버십 저장 또는 갱신
+	 * 3. 별명 확인 후 멤버십 저장 또는 갱신
 	 * 4. 새 참여와 활동 저장 후 입장 정보 반환
 	 */
 	@Transactional
@@ -63,19 +63,13 @@ public class RoomAdmission {
 				.filter(account -> account.getStatus() == User.Status.ACTIVE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		var room = open(roomDao.lockRoom(roomId).orElseThrow(RoomAdmission::notFound));
-		var active = roomDao.findActiveParticipation(userId);
+		var active = roomDao.findActiveParticipation(roomId, userId);
 		if (active.isPresent()) {
-			var participation = active.get();
-			if (!roomId.equals(participation.roomId())) {
-				throw new BusinessException(ErrorCode.ROOM_ALREADY_PRESENT);
-			}
 			var saved = entry(room, userId);
 			if (saved.member() == null) {
 				throw new BusinessException(ErrorCode.ROOM_ALREADY_PRESENT);
 			}
-			var display = participation.videoConsentedAt() != null && Boolean.TRUE.equals(request.videoAgreed())
-					? saved.member().displayMode() : RoomSeatChoice.Mode.PET;
-			return new RoomEntry.Participation(participation.id(), saved, display);
+			return new RoomEntry.Participation(active.get().id(), saved, RoomSeatChoice.Mode.PET);
 		}
 
 		var member = roomDao.findMember(roomId, userId).orElse(null);
@@ -115,15 +109,15 @@ public class RoomAdmission {
 
 	/**
 	 * 1. 사용자·방과 멤버십 확인 후 버전 불일치 시 CONCURRENT_MODIFICATION
-	 * 2. 별명과 영상 동의 확인 후 좌석 및 현 참여 동의 시각 갱신
+	 * 2. 별명 확인 후 좌석 설정 갱신
 	 */
 	@Transactional
 	public RoomEntry.Participation updateSeat(UUID roomId, UUID userId, RoomSeatUpdateRequest request) {
 		userDao.findByIdForUpdate(userId).filter(user -> user.getStatus() == User.Status.ACTIVE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
 		var room = open(roomDao.lockRoom(roomId).orElseThrow(RoomAdmission::notFound));
-		var participation = roomDao.findActiveParticipation(userId)
-				.filter(active -> roomId.equals(active.roomId()) && request.participationId().equals(active.id()))
+		var participation = roomDao.findActiveParticipation(roomId, userId)
+				.filter(active -> request.participationId().equals(active.id()))
 				.orElseThrow(RoomAdmission::notFound);
 		var member = roomDao.findMember(roomId, userId).orElseThrow(RoomAdmission::notFound);
 		if (request.version() != member.version()) throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);

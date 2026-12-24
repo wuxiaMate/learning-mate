@@ -27,7 +27,7 @@ public interface RoomDao {
 
 	/** 1. 검색어와 분류 등 조회 조건에 맞는 공개 방 요약 목록 반환 */
 	List<RoomSummary> list(@Param("viewerId") UUID viewerId, @Param("category") RoomCategory category,
-			@Param("query") String query);
+			@Param("query") String query, @Param("joined") boolean joined);
 
 	/** 1. 방의 기존 초대 코드를 새 코드와 만료 시각으로 교체 */
 	void saveInvite(@Param("roomId") UUID roomId, @Param("code") String code, @Param("expiresAt") Instant expiresAt);
@@ -78,6 +78,13 @@ public interface RoomDao {
 	/** 1. 수련별 경과 계산에 필요한 상태 이벤트 조회 */
 	List<SessionEvent> listLiveEvents(UUID roomId);
 
+	/** 1. 앱 접속 여부를 대조할 멤버별 회원 식별자 조회 */
+	List<MemberUser> listMemberUsers(UUID roomId);
+
+	/** 방 멤버와 회원 계정의 연결 */
+	record MemberUser(UUID memberId, UUID userId) {
+	}
+
 	/** 입장자의 진행 중인 수련 정보 */
 	record LiveSession(UUID memberId, UUID sessionId, Instant lastSeenAt) {
 	}
@@ -122,13 +129,9 @@ public interface RoomDao {
 	// 5. 연결 상태와 활동 이력
 	// ------------------------------------------------------------
 
-	/** 1. 방과 참여·회원 식별자가 일치하는 연결 좌석 조회 */
-	Optional<SocketSeat> findSocketSeat(@Param("roomId") UUID roomId,
+	/** 1. 방과 참여·회원 식별자가 일치하는 연결 좌석의 멤버 식별자 조회 */
+	Optional<UUID> findSocketMemberId(@Param("roomId") UUID roomId,
 			@Param("userId") UUID userId, @Param("participationId") UUID participationId);
-
-	/** 소켓 연결 자격과 영상 허용 상태 */
-	record SocketSeat(UUID memberId, boolean cameraAllowed) {
-	}
 
 	/** 1. 기준 시각보다 오래된 미종료 입장 조회 */
 	List<EntryRef> findEntriesOlderThan(@Param("cutoff") Instant cutoff);
@@ -163,8 +166,11 @@ public interface RoomDao {
 	/** 1. 해당 방에서 유효한 회원 멤버십 조회 */
 	Optional<RoomEntry.Member> findMember(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
 
-	/** 1. 회원의 미종료 참여 여부와 방 식별자 조회 */
-	Optional<ActiveParticipation> findActiveParticipation(UUID userId);
+	/** 1. 해당 방에서 끝나지 않은 회원의 참여 조회 */
+	Optional<ActiveParticipation> findActiveParticipation(@Param("roomId") UUID roomId, @Param("userId") UUID userId);
+
+	/** 1. 회원이 지금 입장해 있는 방 식별자를 입장 순으로 조회 */
+	List<UUID> findPresentRoomIds(UUID userId);
 
 	/** 1. 방의 현재 멤버 수 집계 */
 	int countMembers(UUID roomId);

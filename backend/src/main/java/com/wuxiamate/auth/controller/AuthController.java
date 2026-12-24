@@ -127,8 +127,8 @@ public class AuthController {
 	}
 
 	/**
-	 * POST /signup: 가입 완료, 무호·문파로 계정 생성 후 로그인
-	 * 1. 무호·문파 + 세션의 소셜 계정 정보·약관 동의로 계정 생성
+	 * POST /signup: 가입 완료, 무호·직업·문파로 계정 생성 후 로그인
+	 * 1. 무호·직업·문파 + 세션의 소셜 계정 정보·약관 동의로 계정 생성
 	 *    - 설정·성장(내공 0, 삼류)·하루 목표(120분)도 함께 생성
 	 * 2. 201 Created, data는 로그인한 사용자 정보
 	 *    - 무호 중복 409 NICKNAME_TAKEN, 약관 미동의 400 등 예외는 서비스에서 결정
@@ -140,7 +140,8 @@ public class AuthController {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)
 				.cacheControl(CacheControl.noStore())
-				.body(ApiResponse.ok(authService.signup(body.nickname(), body.sect(), request)));
+				.body(ApiResponse.ok(
+						authService.signup(body.nickname(), body.occupation(), body.sect(), request)));
 	}
 
 	// ------------------------------------------------------------

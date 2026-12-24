@@ -17,6 +17,7 @@ import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.room.service.RoomAdministration;
 import com.wuxiamate.user.dao.SocialAccountDao;
 import com.wuxiamate.user.dao.UserDao;
+import com.wuxiamate.user.dto.Occupation;
 import com.wuxiamate.user.dto.SocialAccount;
 import com.wuxiamate.user.dto.User;
 import com.wuxiamate.user.dto.response.UserResponse;
@@ -24,7 +25,7 @@ import com.wuxiamate.user.dto.response.UserResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 사용자 조회와 무호 변경 처리
+ * 사용자 조회와 무호·직업 변경 처리
  * - 조회는 읽기 전용 트랜잭션 사용
  */
 @Service
@@ -84,6 +85,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public UserResponse getUserByNickname(String nickname) {
 		User user = userDao.findByNickname(nickname)
+				.filter(account -> account.getStatus() == User.Status.ACTIVE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		return toResponse(user);
 	}
@@ -147,8 +149,30 @@ public class UserServiceImpl implements UserService {
 		return toResponse(user);
 	}
 
+	// ------------------------------------------------------------
+	// 4. 직업 입력 및 변경
+	// ------------------------------------------------------------
+
 	/**
-	 * 사용자 조회와 무호 변경에 사용하는 응답 생성
+	 * 로그인 사용자 직업 저장 (이전 회원의 첫 입력, 설정의 변경)
+	 * 1. 사용자 ID로 사용자 조회 (없으면 404 USER_NOT_FOUND)
+	 * 2. 값이 달라졌을 때만 저장
+	 * 3. 저장된 직업을 포함한 사용자 응답 반환
+	 */
+	@Transactional
+	@Override
+	public UserResponse changeOccupation(UUID userId, Occupation occupation) {
+		User user = userDao.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		if (user.getOccupation() != occupation) {
+			user.changeOccupation(occupation);
+			userDao.updateOccupation(user, appTime.now());
+		}
+		return toResponse(user);
+	}
+
+	/**
+	 * 사용자 조회와 무호·직업 변경에 사용하는 응답 생성
 	 * 1. 사용자 ID로 연결된 소셜 계정 조회
 	 * 2. 소셜 로그인 제공자 목록과 사용자 정보로 응답 생성
 	 */

@@ -9,17 +9,21 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import com.wuxiamate.global.exception.BusinessException;
-import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.room.dao.RoomDao;
 import com.wuxiamate.room.dao.RoomDao.RoomRow;
 
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
 /** 사용자의 실제 방 권한과 앱의 이동 목록을 소백 내부 서비스 경계에서 검사한다. */
+@Slf4j
 @Component
 public class GuideClient {
 
@@ -39,13 +43,16 @@ public class GuideClient {
 			"unknown", "out_of_scope", "blocked");
 
 	private final RoomDao rooms;
+	private final JsonMapper jsonMapper;
 	private final RestClient worker;
 	private final boolean configured;
 
 	/** 내부 서비스 요청은 짧게 연결하고, 리디렉션을 따라 인증 정보를 보내지 않는다. */
-	public GuideClient(RoomDao rooms, @Value("${SOBAEK_WORKER_URL:http://127.0.0.1:8096}") String endpoint,
+	public GuideClient(RoomDao rooms, JsonMapper jsonMapper,
+			@Value("${SOBAEK_WORKER_URL:http://127.0.0.1:8096}") String endpoint,
 			@Value("${SOBAEK_INTERNAL_TOKEN:}") String token) {
 		this.rooms = rooms;
+		this.jsonMapper = jsonMapper;
 		configured = token.length() >= 32;
 		var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 		var factory = new JdkClientHttpRequestFactory(client);
@@ -54,10 +61,14 @@ public class GuideClient {
 				.defaultHeader("Authorization", "Bearer " + token).build();
 	}
 
-	/** 방 ID는 조회에만 사용한다. 가입과 방장 여부는 로그인 사용자 기준으로 다시 읽는다. */
+	/**
+	 * 소백 서버가 꺼져 있거나 제때 올바른 답을 주지 못하면 낱말 안내로 대신 답변
+	 * 방 ID는 조회에만 사용한다. 가입과 방장 여부는 로그인 사용자 기준으로 다시 읽는다.
+	 * 본문은 JSON 바이트로 직렬화해 Content-Length와 함께 보낸다 (소백 서버가 chunked 본문을 받지 않음).
+	 */
 	public Answer ask(UUID userId, GuideController.Prompt prompt) {
 		if (!configured) {
-			throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+			return KeywordGuide.answer(prompt.question());
 		}
 		RoomRow room = verifiedRoom(userId, prompt.roomId());
 		var state = new HashMap<String, Object>();
@@ -72,17 +83,20 @@ public class GuideClient {
 			state.put("owner", userId.equals(room.hostId()));
 		}
 		try {
-			var result = worker.post().uri("/guide").body(
-					new WorkerPrompt(prompt.question().strip(), prompt.previousQuestion(), state))
-					.retrieve().body(WorkerReply.class);
+			byte[] body = jsonMapper.writeValueAsBytes(
+					new WorkerPrompt(prompt.question().strip(), prompt.previousQuestion(), state));
+			var result = worker.post().uri("/guide").contentType(MediaType.APPLICATION_JSON)
+					.contentLength(body.length).body(body).retrieve().body(WorkerReply.class);
 			if (result == null || result.type() == null || !REPLIES.contains(result.type())
 					|| result.text() == null || result.text().isBlank() || result.text().length() > 600) {
-				throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+				log.warn("소백 답변 형식 오류, 낱말 안내로 대체");
+				return KeywordGuide.answer(prompt.question());
 			}
 			var navigation = "guide".equals(result.type()) ? destination(result.destination(), room) : null;
 			return new Answer(result.type(), result.text(), navigation);
-		} catch (RestClientException exception) {
-			throw new BusinessException(ErrorCode.SOBAEK_UNAVAILABLE);
+		} catch (RestClientException | JacksonException exception) {
+			log.warn("소백 응답 실패, 낱말 안내로 대체 ({})", exception.getClass().getSimpleName());
+			return KeywordGuide.answer(prompt.question());
 		}
 	}
 
@@ -90,11 +104,10 @@ public class GuideClient {
 	private RoomRow verifiedRoom(UUID userId, UUID requestedRoom) {
 		UUID roomId = requestedRoom;
 		if (roomId == null) {
-			roomId = rooms.findActiveParticipation(userId).map(RoomDao.ActiveParticipation::roomId).orElse(null);
-			if (roomId == null) {
-				var ids = rooms.findActiveRoomIds(userId);
-				if (ids.size() == 1) roomId = ids.getFirst();
-			}
+			// 여러 방에 들어가 있으면 특정할 수 없으므로 한 곳일 때만 사용한다.
+			var ids = rooms.findPresentRoomIds(userId);
+			if (ids.isEmpty()) ids = rooms.findActiveRoomIds(userId);
+			if (ids.size() == 1) roomId = ids.getFirst();
 		}
 		if (roomId == null || rooms.findMember(roomId, userId).isEmpty()) return null;
 		return rooms.findRoom(roomId).filter(room -> "OPEN".equals(room.status())).orElse(null);

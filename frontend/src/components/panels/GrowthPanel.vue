@@ -1,7 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { errorMessage } from '@/api/errors'
 import { PANEL_PROPS } from '@/lib/panel'
-import { REALMS, TIERS, realmImage, realmMotions } from '@/lib/growth'
+import { REALMS, TIERS, realmClip, realmImage, realmMotion } from '@/lib/growth'
+import MotionFigure from '@/components/yard/MotionFigure.vue'
+import InnerPowerHistory from './InnerPowerHistory.vue'
 import { useGrowthStore } from '@/stores/growth'
 import { useAuthStore } from '@/stores/auth'
 import { useYardStore } from '@/stores/yard'
@@ -12,10 +15,17 @@ const yard = useYardStore()
 const nickname = computed(() => auth.user?.nickname || '청연')
 const growth = useGrowthStore()
 const stage = computed(() => growth.stage)
-const motions = computed(() => realmMotions(stage.value))
-const learned = computed(() => motions.value.filter((motion) => motion.learned))
-const playing = ref(null)
-const turn = ref(0)
+const motion = computed(() => realmMotion(stage.value))
+// 고른 외형과 그 외형의 동작. 성장 단계·익히는 동작 안내는 현재 경지를 그대로 쓴다.
+const look = computed(() => growth.look)
+const lookMotion = computed(() => realmMotion(look.value))
+const looks = computed(() => REALMS.slice(0, stage.value.index + 1))
+const savingLook = ref('')
+const lookError = ref('')
+const figure = ref(null)
+// 동작 이름 말풍선을 누를 때마다 처음부터 다시 띄우기 위한 회차
+const played = ref(0)
+const historyOpen = ref(false)
 const span = computed(
   () => (stage.value.next?.at ?? stage.value.power) - REALMS[stage.value.index].required,
 )
@@ -23,15 +33,37 @@ const progress = computed(() => stage.value.power - REALMS[stage.value.index].re
 
 /**
  * 동작 재생
- * 1. 동작을 고르지 않으면(얼굴 누르기) 익힌 동작을 차례로 선택
- * 2. 같은 동작을 다시 눌러도 애니메이션이 처음부터 재생되도록 회차 증가
+ * 1. 익히지 않았거나 이미 재생 중이면 무시
+ * 2. 재생을 시작하면 동작 이름 표시
  */
-function play(motion) {
-  const target = motion ?? learned.value[turn.value % learned.value.length]
-  if (!target?.learned) return
-  if (!motion) turn.value += 1
-  playing.value = { ...target, run: (playing.value?.run ?? 0) + 1 }
+async function play() {
+  if (await figure.value?.play()) played.value += 1
 }
+
+/**
+ * 외형 고르기
+ * 1. 이미 고른 외형이거나 저장 중이면 무시
+ * 2. 서버에 저장하고 초상·연무장·랭킹에 쓰는 외형 변경
+ * 3. 실패하면 기존 외형을 유지하고 오류 문구 표시
+ */
+async function chooseLook(code) {
+  if (savingLook.value || code === look.value.realm.code) return
+  savingLook.value = code
+  lookError.value = ''
+  try {
+    await growth.changeAppearance(code)
+  } catch (cause) {
+    lookError.value = errorMessage(cause, '외형을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.')
+  } finally {
+    savingLook.value = ''
+  }
+}
+
+// 외형이 바뀌면 이전 외형의 동작 이름을 남기지 않는다.
+watch(
+  () => look.value.realm.code,
+  () => (played.value = 0),
+)
 
 /**
  * 1. 현재 경지와 비교해 통과·현재·잠금 상태 구분
@@ -60,22 +92,27 @@ function tierReached(index, tier) {
         class="growth-figure"
         type="button"
         data-growth-face
-        :aria-label="`얼굴을 눌러 동작 보기 (익힌 동작 ${learned.length}개)`"
-        @click="play()"
+        :disabled="!lookMotion.learned"
+        :aria-label="
+          lookMotion.learned
+            ? `${lookMotion.name} 동작 보기`
+            : `${lookMotion.label}가 되면 동작을 볼 수 있어요`
+        "
+        @click="play"
       >
         <span class="growth-aura" aria-hidden="true"></span>
-        <!-- 동작을 다시 재생해도 현재 경지의 전신 이미지를 사용한다. -->
-        <img
-          :key="playing?.run ?? 0"
-          :data-realm="stage.realm.code"
-          :src="realmImage(stage.realm)"
-          alt=""
-          :class="playing ? `motion-${playing.kind}` : 'motion-idle'"
+        <MotionFigure
+          ref="figure"
+          :key="look.realm.code"
+          :data-realm="look.realm.code"
+          :still="realmImage(look.realm)"
+          :idle="realmClip(look.realm, 'idle')"
+          :action="lookMotion.learned ? lookMotion.clip : null"
         />
-        <span v-if="playing" :key="'bubble' + playing.run" class="growth-motion-bubble">
-          {{ playing.name }}
-        </span>
-        <span class="growth-face-hint">얼굴을 누르면 동작</span>
+        <span v-if="played" :key="played" class="growth-motion-bubble">{{ lookMotion.name }}</span>
+        <span class="growth-face-hint">{{
+          lookMotion.learned ? '누르면 동작' : `${lookMotion.label}가 되면 동작`
+        }}</span>
       </button>
       <div class="growth-current">
         <p class="growth-name">{{ nickname }}</p>
@@ -91,7 +128,37 @@ function tierReached(index, tier) {
           >
           <template v-else>최고 단계</template>
         </p>
+        <p class="growth-next">
+          입문 {{ growth.summary.joinedDays }}일째 · 연속 수련 {{ growth.summary.streakDays }}일
+        </p>
       </div>
+    </section>
+
+    <section class="growth-looks" aria-labelledby="growth-looks-title">
+      <h3 id="growth-looks-title">외형 고르기</h3>
+      <p class="side-note">
+        {{
+          looks.length > 1
+            ? '지금까지 오른 경지의 외형을 고를 수 있어요. 랭킹에도 이 모습으로 나와요.'
+            : '이류에 오르면 이전 경지의 외형도 고를 수 있어요.'
+        }}
+      </p>
+      <ul>
+        <li v-for="realm in looks" :key="realm.code">
+          <button
+            type="button"
+            :data-look="realm.code"
+            :aria-pressed="realm.code === look.realm.code"
+            :disabled="Boolean(savingLook)"
+            @click="chooseLook(realm.code)"
+          >
+            <img :src="realmImage(realm)" alt="" />
+            <strong>{{ realm.name }}</strong>
+            <small v-if="realm.code === stage.realm.code">현재 경지</small>
+          </button>
+        </li>
+      </ul>
+      <p v-if="lookError" class="hint" role="alert">{{ lookError }}</p>
     </section>
 
     <section class="growth-track" aria-labelledby="growth-track-title">
@@ -123,16 +190,13 @@ function tierReached(index, tier) {
     <section class="growth-motions" aria-labelledby="growth-motion-title">
       <h3 id="growth-motion-title">{{ stage.realm.name }}에서 익히는 동작</h3>
       <ul>
-        <li v-for="motion in motions" :key="motion.name" :class="{ locked: !motion.learned }">
+        <li :class="{ locked: !motion.learned }">
           <span class="growth-motion-step">{{ motion.label }}</span>
           <strong>{{ motion.name }}</strong>
-          <button
-            v-if="motion.learned"
-            class="side-text-button"
-            type="button"
-            :data-motion="motion.kind"
-            @click="play(motion)"
+          <small v-if="motion.learned && look.realm.code !== stage.realm.code"
+            >{{ stage.realm.name }} 외형에서 볼 수 있어요</small
           >
+          <button v-else-if="motion.learned" class="side-text-button" type="button" @click="play">
             ▶ 보기
           </button>
           <small v-else>내공 {{ motion.at.toLocaleString() }}에 습득</small>
@@ -155,5 +219,32 @@ function tierReached(index, tier) {
         영웅담 보기
       </button>
     </section>
+
+    <section class="growth-history" aria-labelledby="growth-history-title">
+      <div class="growth-history-head">
+        <h3 id="growth-history-title">내공 획득 내역</h3>
+        <button
+          class="side-text-button"
+          type="button"
+          data-growth-history
+          :aria-expanded="historyOpen"
+          @click="historyOpen = !historyOpen"
+        >
+          {{ historyOpen ? '접기' : '펼치기' }}
+        </button>
+      </div>
+      <InnerPowerHistory v-if="historyOpen" />
+    </section>
   </div>
 </template>
+
+<style scoped>
+.growth-history {
+  grid-column: 1 / -1;
+}
+.growth-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+</style>

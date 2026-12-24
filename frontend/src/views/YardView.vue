@@ -3,35 +3,43 @@
 // 기능은 정중앙 두루마리에서 열고, 폐관 수련·운기 조식 중에는 고른 장소를 브라우저 가득 띄워요.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
+import { useRoomGate } from '@/lib/roomGate'
 import { useYardBack } from '@/lib/yardBack'
-import { staticPlaces } from '@/lib/assets'
-import { realmImage } from '@/lib/growth'
+import { homeScenes } from '@/lib/assets'
+import { realmImage, realmClip, realmMotion } from '@/lib/growth'
 import { useGrowthStore } from '@/stores/growth'
-import { SERVICE_TIME_ZONE } from '@/lib/dates'
 import { resolveEnvironment } from '@/lib/setup'
 import { useAuthStore } from '@/stores/auth'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
+import { useRoomsStore } from '@/stores/rooms'
 import { useSubjectStore } from '@/stores/subjects'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
+import MotionFigure from '@/components/yard/MotionFigure.vue'
 import PlanBoard from '@/components/yard/PlanBoard.vue'
+import RoomGate from '@/components/yard/RoomGate.vue'
 import ScrollPanel from '@/components/yard/ScrollPanel.vue'
 import SessionBar from '@/components/yard/SessionBar.vue'
 import SpiritPet from '@/components/yard/SpiritPet.vue'
+import TimedScene from '@/components/yard/TimedScene.vue'
 import YardNavigation from '@/components/yard/YardNavigation.vue'
 
 const auth = useAuthStore()
 // 초상과 같은 성장 정보를 구독해 보상 수령 직후 중앙 무인도 함께 교체한다.
 const growth = useGrowthStore()
+const heroMotion = computed(() => realmMotion(growth.look))
+const hero = ref(null)
 const exams = useExamStore()
 const journal = useJournalStore()
+const rooms = useRoomsStore()
 const subjects = useSubjectStore()
 const training = useTrainingStore()
 const yard = useYardStore()
 useYardBack(yard, training)
+const { phase: gatePhase, gateClass, gateTime, enter } = useRoomGate(yard, training)
 
 // 기록과 진행 중인 수련은 로그인한 사용자마다 따로 저장해요.
 const owner = String(auth.user?.id ?? '')
@@ -41,6 +49,12 @@ if (!training.session) training.restore(owner)
 const BOARD_STORAGE_KEY = 'yard-board-visible'
 
 const yardElement = ref(null)
+const yardTop = ref(null)
+const yardTopHeight = ref(0)
+// 상단 바는 문구 줄 수에 따라 높이가 달라져 수련 현황판이 실제 높이를 따라가게 한다.
+const yardTopObserver = new ResizeObserver(([entry]) => {
+  yardTopHeight.value = entry.target.offsetHeight
+})
 const boardVisible = ref(readBoardVisible())
 const navigation = ref(null)
 const sessionBar = ref(null)
@@ -55,18 +69,6 @@ const environment = computed(() => {
     session.target === null ? 'breathing' : 'prepare',
     session.environment,
   )
-})
-const staticPlace = computed(() =>
-  training.sceneActive && environment.value && staticPlaces[environment.value.place]
-    ? environment.value.place
-    : null,
-)
-const landscapeActive = computed(
-  () => training.sceneActive && Boolean(environment.value) && !staticPlace.value,
-)
-const skyTime = computed(() => {
-  const value = environment.value?.skyTime ?? 'cycle'
-  return training.breathing && value === 'target' ? 'cycle' : value
 })
 const hideIncense = computed(
   () => training.sceneActive && Boolean(environment.value) && !environment.value.incense,
@@ -100,11 +102,6 @@ function toggleBoard() {
   } catch {
     return
   }
-}
-
-function goalProgress() {
-  const session = training.session
-  return session?.target ? training.currentElapsed() / session.target : 0
 }
 
 // 수련 풍경을 띄우는 동안만 배경음을 들려줘요.
@@ -200,6 +197,8 @@ onMounted(() => {
   if (owner) void subjects.refresh()
   if (owner) void exams.refresh()
   if (owner) void journal.refreshDailyGoals()
+  // 새로고침해도 입장해 있던 방의 자리가 끊기지 않게 한다. 실패하면 방을 열 때 다시 입장한다.
+  if (owner) rooms.restoreEntries().catch(() => {})
   if (owner && sessionStorage.getItem('room-invite')) yard.openPanel('together')
   else if (owner && !training.sceneActive) void yard.checkTraining()
   focusDayTimer = window.setInterval(journal.syncFocusDay, 60_000)
@@ -209,11 +208,15 @@ onMounted(() => {
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
+  yardTopObserver.observe(yardTop.value)
   yardElement.value?.focus({ preventScroll: true })
 })
 
+// 로그인 만료나 약관 재동의로 떠나도 열린 창 상태가 남지 않게 초기화한다.
 onBeforeUnmount(() => {
+  yardTopObserver.disconnect()
   yard.cancelTrainingLookup()
+  yard.reset()
   window.clearInterval(focusDayTimer)
   window.clearInterval(sessionHeartbeat)
   document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -230,49 +233,25 @@ onBeforeUnmount(() => {
   <main
     ref="yardElement"
     class="yard"
-    :class="{
-      'focus-mode': training.sceneActive,
-      'hide-incense': hideIncense,
-      'timer-view': training.sceneActive && training.focusView,
-    }"
+    :class="[
+      gateClass,
+      {
+        'focus-mode': training.sceneActive,
+        'hide-incense': hideIncense,
+        'timer-view': training.sceneActive && training.focusView,
+      },
+    ]"
+    :style="{ '--gate-time': gateTime, '--yard-top-height': `${yardTopHeight}px` }"
     @mousedown.capture="focusTrigger"
     :aria-label="yardLabel"
     tabindex="-1"
   >
-    <div v-show="!training.sceneActive" class="world" aria-hidden="true">
-      <div class="land"></div>
-      <div class="floor"></div>
-      <div class="plum"></div>
-      <div class="shadow"></div>
-      <!-- 경지별 체격과 발 위치를 맞추도록 현재 경지를 전신 그림에 전달한다. -->
-      <img
-        v-if="growth.summary"
-        class="hero"
-        :data-realm="growth.stage.realm.code"
-        :src="realmImage(growth.stage.realm)"
-        alt=""
-      />
+    <div v-if="!training.sceneActive" class="world" aria-hidden="true">
+      <TimedScene class="home-scene" :scenes="homeScenes" />
     </div>
-    <img
-      v-for="(src, place) in staticPlaces"
-      :key="place"
-      class="focus-landscape static-landscape"
-      :data-static-place="place"
-      :src="src"
-      alt=""
-      :hidden="staticPlace !== place"
-    />
-    <FocusLandscape
-      :active="landscapeActive"
-      :place="environment?.place ?? 'plum'"
-      :sky-time="skyTime"
-      :timezone="SERVICE_TIME_ZONE"
-      :progress="goalProgress"
-    />
+    <FocusLandscape v-else-if="environment" :place="environment.place" />
 
-    <SpiritPet v-if="!training.sceneActive" />
-
-    <header class="yard-top" :hidden="training.sceneActive">
+    <header ref="yardTop" class="yard-top" :hidden="training.sceneActive">
       <CharacterStatus />
       <button
         class="yard-settings yard-board-toggle"
@@ -294,18 +273,33 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
+    <!-- 무인과 소백이 같은 장면을 쓰고, 대화창은 두 캐릭터의 발아래에 놓인다. -->
+    <SpiritPet v-if="!training.sceneActive">
+      <RoomGate @enter="enter" />
+      <div class="shadow" aria-hidden="true"></div>
+      <div v-if="growth.summary" class="hero" :data-realm="growth.look.realm.code">
+        <MotionFigure
+          ref="hero"
+          :key="growth.look.realm.code"
+          :still="realmImage(growth.look.realm)"
+          :idle="realmClip(growth.look.realm, 'idle')"
+          :action="heroMotion.learned ? heroMotion.clip : null"
+        />
+        <!-- 익힌 동작이 있을 때만 몸 부분을 누를 수 있게 해 옆의 소백과 간판을 가리지 않는다. -->
+        <button
+          v-if="heroMotion.learned"
+          class="hero-touch"
+          type="button"
+          :aria-label="`${heroMotion.name} 동작 보기`"
+          @click="hero?.play()"
+        ></button>
+      </div>
+    </SpiritPet>
+
     <div v-if="!training.sceneActive && boardVisible" id="yard-home-board" class="yard-home-board">
       <PlanBoard />
     </div>
 
-    <button
-      v-if="!training.sceneActive"
-      type="button"
-      class="room-sign"
-      @click="yard.openPanel('together')"
-    >
-      합동 수련방
-    </button>
     <YardNavigation v-if="!training.sceneActive" ref="navigation" />
 
     <footer class="yard-bottom yard-dock">
@@ -324,7 +318,8 @@ onBeforeUnmount(() => {
         {{ yard.recoveryError }}
       </p>
     </footer>
+    <div v-if="gatePhase" class="gate-veil" aria-hidden="true"></div>
   </main>
 
-  <ScrollPanel @closed="onPanelClosed" />
+  <ScrollPanel :class="{ 'from-gate': gatePhase === 'inside' }" @closed="onPanelClosed" />
 </template>

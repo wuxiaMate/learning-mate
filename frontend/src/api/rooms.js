@@ -9,9 +9,13 @@ export const ROOM_CATEGORY_LABELS = {
   SELF_GROWTH: '자기계발',
 }
 
-export async function listRooms(category, signal, query = '') {
+export async function listRooms({ category = '', query = '', joined = false } = {}, signal) {
   const response = await client.get('/rooms', {
-    params: { category: category || undefined, q: query.trim() || undefined },
+    params: {
+      category: category || undefined,
+      q: query.trim() || undefined,
+      joined: joined || undefined,
+    },
     signal,
   })
   return response.data.data
@@ -35,6 +39,12 @@ export async function transferRoomHost(id, memberId, version, signal) {
 
 export async function listRoomActivities(id, beforeId, signal) {
   const response = await client.get(`/rooms/${id}/activities`, { params: { beforeId }, signal })
+  return response.data.data
+}
+
+/** 1. 방 멤버끼리 다시 매긴 누적·주간 내공 순위표를 요청하고 데이터 반환 */
+export async function getRoomRanking(id, period, signal) {
+  const response = await client.get(`/rooms/${id}/rankings`, { params: { period }, signal })
   return response.data.data
 }
 

@@ -17,6 +17,10 @@
         <include refid="directoryColumns"/>
         FROM study_rooms r
         WHERE r.status = 'OPEN'
+        <if test="joined">
+            AND EXISTS (SELECT 1 FROM room_members mine
+                        WHERE mine.active_room_id = r.id AND mine.user_id = #{viewerId})
+        </if>
         <if test="category != null">
             AND r.category = #{category}
         </if>
@@ -89,6 +93,7 @@
         ORDER BY e.session_id, e.seq
     </select>
 
+    <!-- 자리 비움은 수련을 끝내지 않고 멈춘 경우만 해당, 오늘 수련을 마치고 방에 남아 있으면 대기로 구분 -->
     <select id="listSeats" resultType="com.wuxiamate.room.dto.response.RoomSnapshot$Seat">
         SELECT m.id, m.nickname, m.status_message, m.user_id = r.host_id AS host, m.user_id = #{viewerId} AS me,
                CASE WHEN p.video_consented_at IS NOT NULL THEN m.display_mode ELSE 'PET' END AS display_mode,
@@ -96,7 +101,7 @@
                CASE
                    WHEN p.id IS NULL THEN 'OFFLINE'
                    WHEN active.current_state = 'FOCUS' THEN 'STUDYING'
-                   WHEN active.id IS NOT NULL OR history.focus_seconds > 0 THEN 'AWAY'
+                   WHEN active.id IS NOT NULL THEN 'AWAY'
                    ELSE 'IDLE'
                END AS state,
                m.version
@@ -118,6 +123,10 @@
         ) history ON history.user_id = m.user_id
         WHERE m.active_room_id = #{roomId}
         ORDER BY FIELD(state, 'STUDYING', 'AWAY', 'IDLE', 'OFFLINE'), today_seconds DESC, m.id
+    </select>
+
+    <select id="listMemberUsers" resultType="com.wuxiamate.room.dao.RoomDao$MemberUser">
+        SELECT id AS member_id, user_id FROM room_members WHERE active_room_id = #{roomId}
     </select>
 
     <select id="findLatestNotice" resultType="string">
@@ -181,9 +190,8 @@
         UPDATE room_notice_replies SET deleted_at = #{now} WHERE id = #{id}
     </update>
 
-    <select id="findSocketSeat" resultType="com.wuxiamate.room.dao.RoomDao$SocketSeat">
-        SELECT m.id AS member_id,
-               m.display_mode = 'CAMERA' AND p.video_consented_at IS NOT NULL AS camera_allowed
+    <select id="findSocketMemberId" resultType="java.util.UUID">
+        SELECT m.id
         FROM room_participations p
         JOIN room_members m ON m.id = p.member_id AND m.active_room_id = p.room_id AND m.user_id = p.user_id
         JOIN study_rooms r ON r.id = p.room_id AND r.status = 'OPEN'
@@ -246,7 +254,11 @@
 
     <select id="findActiveParticipation" resultType="com.wuxiamate.room.dao.RoomDao$ActiveParticipation">
         SELECT id, room_id, video_consented_at
-        FROM room_participations WHERE present_user_id = #{userId}
+        FROM room_participations WHERE present_user_id = #{userId} AND room_id = #{roomId}
+    </select>
+
+    <select id="findPresentRoomIds" resultType="java.util.UUID">
+        SELECT room_id FROM room_participations WHERE present_user_id = #{userId} ORDER BY joined_at, id
     </select>
 
     <select id="countMembers" resultType="int">

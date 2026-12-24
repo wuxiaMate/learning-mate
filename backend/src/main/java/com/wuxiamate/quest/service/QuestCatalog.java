@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -95,6 +96,13 @@ public class QuestCatalog {
 			Assert.isTrue(quest.metric() != null && quest.metric().name().startsWith("today") == daily, "지표 오류");
 		}
 		Assert.isTrue(pool.drawCount() > 0 && eligible(pool, 1).size() >= pool.drawCount(), "후보 부족");
+	}
+
+	/** 1. 버전과 코드가 일치하는 퀘스트 이름 반환, 목록에서 빠진 코드는 '퀘스트'로 표시 */
+	public String title(String version, String code) {
+		return versions.values().stream().filter(catalog -> catalog.version().equals(version))
+				.flatMap(catalog -> Stream.concat(catalog.daily().quests().stream(), catalog.weekly().quests().stream()))
+				.filter(quest -> quest.id().equals(code)).map(Quest::title).findFirst().orElse("퀘스트");
 	}
 
 	/** 1. 가입 첫 주에 달성할 수 없는 일수 지표만 제외하고 나머지 순서 유지 */

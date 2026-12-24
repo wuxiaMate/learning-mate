@@ -9,7 +9,7 @@ const props = defineProps({
 })
 
 // LocalDataSeeder가 만드는 무호로 테스트 계정을 조회해요.
-const accounts = ['테스트 계정 A', '테스트 계정 B'].map((nickname) => ({
+const accounts = ['테스트 계정 A', '테스트 계정 B', '테스트 계정 C'].map((nickname) => ({
   nickname,
   destination: `${nickname}로`,
 }))
@@ -63,32 +63,56 @@ async function enter({ nickname, destination }) {
 </template>
 
 <style scoped>
+/* 로그인 그림의 제목 왼쪽 빈 곳에 겹쳐 배치 → 그림·소셜 버튼 자리는 그대로 유지
+   제목 왼쪽 끝 = 가운데에서 그림 폭(높이의 0.705배)의 23%만큼 떨어진 곳 */
 .dev-login {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--line);
-}
-
-.dev-login button {
-  grid-template-columns: minmax(0, 1fr);
-  border-style: dashed;
+  position: absolute;
+  top: calc(24px + var(--safe-top));
+  left: 10px;
+  width: calc(50cqw - min(97cqw, var(--poster-height) * 0.705) * 0.23 - 18px);
 }
 
 .dev-login-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 8px;
+  gap: 6px;
+}
+
+.dev-login button {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 44px;
+  padding: 4px;
+  border-style: dashed;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .dev-login p {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
 }
 
+/* 긴 오류 문구는 그림 위에서도 읽히도록 흰 상자로 표시 */
 .dev-login p.error {
+  width: min(220px, 60cqw);
+  padding: 8px 10px;
+  border: 1px solid var(--cinnabar);
+  border-radius: 7px;
+  background: #fff;
   color: var(--cinnabar);
+  font-size: 13px;
   font-weight: 700;
+  text-align: left;
+}
+
+/* 버튼이 빠진 만큼 그림이 가운데로 내려오지 않도록 옮기기 전 시작 위치 유지 */
+:global(.app-frame .gate-login.poster:has(.dev-login)) {
+  justify-content: flex-start;
+  padding-top: calc(max(20px, (100dvh - 983.4px) / 2) + var(--safe-top));
 }
 </style>

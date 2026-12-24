@@ -13,13 +13,13 @@ import {
 } from '@/api/rooms'
 import { PANEL_PROPS } from '@/lib/panel'
 import { COMMON_NICKNAME_RULES, ROOM_NOTICE_MAX, useRoomsStore } from '@/stores/rooms'
-import { useRoomMediaStore } from '@/stores/roomMedia'
+import { useRoomConnectionsStore } from '@/stores/roomConnections'
 import { useYardStore } from '@/stores/yard'
 
 const props = defineProps(PANEL_PROPS)
 const rooms = useRoomsStore()
 const yard = useYardStore()
-const media = useRoomMediaStore()
+const connections = useRoomConnectionsStore()
 
 const room = computed(() => rooms.getRoom(props.itemKey))
 const serverRoom = computed(() => room.value?.directoryOnly)
@@ -34,7 +34,7 @@ watch(
   [
     () => (serverRoom.value ? room.value.id : null),
     retry,
-    () => (room.value?.id === media.roomId ? media.rosterRevision : 0),
+    () => connections.statusOf(props.itemKey).rosterRevision,
   ],
   async ([id], [lastId] = [], onCleanup) => {
     if (id !== lastId) board.value = null

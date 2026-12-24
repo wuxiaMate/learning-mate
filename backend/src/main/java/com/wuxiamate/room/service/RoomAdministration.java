@@ -221,11 +221,11 @@ public class RoomAdministration {
 	}
 
 	/**
-	 * 1. 현재 방과 요청 참여가 일치하지 않으면 무시
+	 * 1. 이 방의 참여가 없거나 요청한 참여와 다르면 무시
 	 * 2. 참여 종료가 반영된 경우에만 활동 기록 추가
 	 */
 	private void endPresence(UUID roomId, UUID userId, UUID expectedParticipationId, String reason, Instant now) {
-		roomDao.findActiveParticipation(userId).filter(active -> roomId.equals(active.roomId()))
+		roomDao.findActiveParticipation(roomId, userId)
 				.filter(active -> expectedParticipationId == null || expectedParticipationId.equals(active.id()))
 				.ifPresent(active -> {
 					if (roomDao.endParticipation(active.id(), reason, now) == 1) {

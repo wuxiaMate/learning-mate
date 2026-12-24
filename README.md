@@ -7,9 +7,60 @@
 | 과정 | SSAFY 16기 관통 프로젝트 — 프로젝트 기획 |
 | 팀 | wuxiaMate (김정호, 이상민) |
 | 문서 | 기획서 v0.1 초안 (2026-12-08) |
-| 산출물 | [WBS·간트차트](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) · [기능명세서 v1.2](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) · [ERD v0.7](docs/backend/00-erd.md) · [화면 설계 (Wireframe v0.5)](Wireframe/v0.5/index.html) · [추가 기능 제안서](<docs/project plan/WuxiaMate_추가기능_제안서.pptx>) |
+| 산출물 | [WBS·간트차트](docs/PLAN/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) · [유스케이스](docs/PLAN/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
+
+## 저장소 구성과 빠른 시작
+
+`develop_v2` 브랜치는 실행과 제출에 필요한 파일만 남긴 정리본입니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
+
+```
+.
+├─ backend/            Spring Boot 백엔드 (Java 21, MyBatis, Flyway)
+│  ├─ src/main/        API·도메인 코드, db/migration, MyBatis 매퍼
+│  └─ sobaek/          소백(영물 길잡이) Python 안내 서비스
+├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
+├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
+├─ docs/
+│  ├─ PLAN/            기능명세서(v1.2), WBS·간트차트, 유스케이스
+│  ├─ ERD/             ERD 문서와 관계도 (html)
+│  └─ SQL/             개발 데이터 dev_seed_100.sql
+├─ Wireframe/          현재 화면 캡처 77장과 목차(index.html)
+├─ docker-compose.yml  로컬 MySQL 8.4, 소백, 카메라 AI 판정 서버
+└─ .env.example        로컬 실행 환경 변수 양식
+```
+
+| 준비물 | 버전 |
+| --- | --- |
+| JDK | 21 (`JAVA_HOME` 지정) |
+| Node.js | 22.18 이상 또는 24.12 이상 |
+| Docker | Docker Compose 포함 |
+| Python | 3.12 (AI 서비스를 쓸 때만) |
+
+```powershell
+# 1) 환경 변수: 양식을 복사한 뒤 비밀번호 등을 채운다
+Copy-Item .env.example .env
+Copy-Item backend/src/main/resources/application-local.example.yml backend/src/main/resources/application-local.yml
+
+# 2) MySQL (저장소 루트)
+docker compose up -d --wait mysql
+
+# 3) 백엔드 → http://localhost:8080
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+
+# 4) 프론트 (새 PowerShell 창) → http://localhost:5173
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
+
+Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [새 Windows PC에서 통합 테스트 실행하기](docs/windows-local-test.md)를 참고합니다.
 
 ## 목차
+
+- [저장소 구성과 빠른 시작](#저장소-구성과-빠른-시작)
 
 1. [프로젝트 개요](#1-프로젝트-개요)
 2. [대상 사용자와 페르소나](#2-대상-사용자와-페르소나)
@@ -40,7 +91,7 @@
 | 개인정보 보호 | 카메라 프레임·얼굴 이미지는 서버로 보내지 않고 판정 결과(상태·신뢰도)만 전송 |
 | 습관 형성 | 수련 결과에 따라 내공 보상, 경지 상승, 문파 랭킹으로 꾸준함에 보상 |
 | 하나의 학습 흐름 | 계획 → 수련(입관·출관) → 수련록 → 순공 통계를 한 서비스 안에서 연결 |
-| 함께 공부 | 합동 수련방에서 초대 코드로 모여 서로의 상태와 영상을 공유 |
+| 함께 공부 | 합동 수련방에서 초대 코드로 모여 서로의 접속·수련 상태를 확인 |
 
 ### 1.3 세계관 용어
 
@@ -74,7 +125,8 @@
 1. 화산 정문에서 Google·카카오·네이버 중 하나로 로그인
 2. 약관 동의 (필수: 이용약관·개인정보 수집·이용·만 14세 이상)
 3. 무호 입력 → 사용 가능 여부 즉시 확인
-4. 문파 선택(화산파) → 경지 삼류·내공 0으로 연무장 입장
+4. 직업 선택 (대학생·직장인·취준생 등 15개)
+5. 문파 선택(화산파) → 경지 삼류·내공 0으로 연무장 입장
 
 ### 시나리오 2 — 폐관 수련 (핵심)
 
@@ -95,9 +147,10 @@
 ```mermaid
 flowchart LR
     gate[화산 정문<br/>로그인] --> cb[로그인 콜백]
-    cb -->|처음 온 사용자| terms[약관 동의] --> nick[무호 정하기] --> sect[문파 정하기] --> yard
+    cb -->|처음 온 사용자| terms[약관 동의] --> nick[무호 정하기] --> job[직업 정하기] --> sect[문파 정하기] --> yard
     cb -->|탈퇴 30일 이내| recover[계정 복구] --> yard
     cb -->|기존 사용자| yard[연무장]
+    cb -->|직업이 없는 기존 사용자| job2[직업 입력] --> yard
 
     yard --> prep[수련 준비<br/>카메라 점검] --> session[수련 중]
     session --> endc[출관 확인] --> result[출관 결과]
@@ -117,9 +170,9 @@ flowchart LR
 
 ## 4. 요구사항
 
-- 상세 명세: [기능명세서 v1.2](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) — 요구사항 46개, 화면 40개, 기능 159개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
+- 상세 명세: [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 168개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
 - 우선순위: 개발 단계 기준 — **필수** = 1단계(공통 기반·개인 수련), **추가** = 2단계(개인 학습), **심화** = 3단계(그룹·보상)
-- 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 [검증 결과](work-log/2026-12-13-퀘스트-구현-계획/README.md) 반영.
+- 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 검증 결과 반영.
 
 ### 4.1 기능 요구사항
 
@@ -131,10 +184,10 @@ flowchart LR
 | RQ-AC-001 | 계정 | 소셜 로그인 | Google·카카오·네이버 로그인과 결과 처리 | 필수 | 4/4 |
 | RQ-AC-002 | 계정 | 개발용 관리자 | local·dev 전용 바로 입장 | 필수 | 1/1 |
 | RQ-AC-003 | 계정 | 약관 동의 | 가입 동의, 만 14세 제한, 약관 개정 재동의 | 필수 | 2/3 |
-| RQ-AC-004 | 계정 | 무호·문파 | 가입 시 무호(닉네임)와 문파 정하기 | 필수 | 2/2 |
+| RQ-AC-004 | 계정 | 무호·직업·문파 | 가입 시 무호(닉네임)·직업·문파 정하기, 기존 회원 직업 입력 | 필수 | 4/4 |
 | RQ-AC-005 | 계정 | 로그인 유지 | 30일 로그인 유지, 소셜 계정마다 다른 계정 | 필수 | 1/1 |
 | RQ-AC-006 | 계정 | 탈퇴·복구 | 탈퇴, 30일 안 복구, 새로 시작, 영구 삭제 | 필수 | 1/3 |
-| RQ-SE-001 | 설정 | 계정·목표 설정 | 무호 변경, 하루 목표 순공, 마케팅 동의, 로그아웃 | 필수 | 4/4 |
+| RQ-SE-001 | 설정 | 계정·목표 설정 | 무호·직업 변경, 하루 목표 순공, 마케팅 동의, 로그아웃 | 필수 | 5/5 |
 | RQ-YD-001 | 연무장 | 연무장 현황 | 수련 시작 진입, 기능 메뉴 | 필수 | 0/2 |
 | RQ-TX-001 | 과목 | 과목 관리 | 과목 등록·수정·삭제, 수련 준비에서 즉석 추가 | 필수 | 0/4 |
 | RQ-TR-001 | 수련 | 입관 | 수련 준비, 마지막 수련 환경, 카메라 점검·선택, 세션 시작 | 필수 | 0/5 |
@@ -157,13 +210,13 @@ flowchart LR
 | RQ-GR-002 | 성장 | 경지·캐릭터 | 경지 상승, 캐릭터 상태, 오늘 얻은 내공 | 심화 | 1/3 |
 | RQ-GR-003 | 성장 | 내공 내역 | 수련별 내공과 사유, 수련록 내공 표시 | 심화 | 0/2 |
 | RQ-ST-002 | 랭킹 | 화산파 랭킹 | 화산파 안 개인 순위(누적·이번 주), 내 순위 카드, 매시 집계, 부정 의심 확인 (문파 대 문파 삭제) | 심화 | 0/4 |
-| RQ-RM-001 | 합동 수련 | 방 찾기·입장 | 방 목록·카테고리, 방 만들기(비밀번호·하루 목표·최대 30명), 입장 준비(닉네임 규칙·상태 메시지·카메라 또는 영물) | 심화 | 0/4 |
+| RQ-RM-001 | 합동 수련 | 방 찾기·입장 | 방 찾기·참여한 방 목록, 방 만들기(비밀번호·하루 목표·최대 30명), 입장 준비(닉네임 규칙·상태 메시지), 여러 방 동시 입장 | 심화 | 0/4 |
 | RQ-RM-002 | 합동 수련 | 방장·방 운영 | 방 설정 변경, 방장 넘기기·미접속 위임, 나가기·그만두기·닫힘, 탈퇴 시 방 정리 (초대 코드 삭제) | 심화 | 0/5 |
 | RQ-RM-003 | 합동 수련 | 방 기록 | 방 활동 목록과 로그 보관 | 심화 | 0/2 |
-| RQ-RM-004 | 합동 수련 | 실시간 연결 | 수련방 자리 배치, 내 자리 설정, 영상 연결(WebRTC), 끊김·재접속 | 심화 | 0/4 |
+| RQ-RM-004 | 합동 수련 | 실시간 연결 | 수련방 자리 배치, 내 자리 설정, 앱 접속 상태, 수련 중 방 보기, 끊김·재접속 | 심화 | 0/4 |
 | RQ-RM-005 | 합동 수련 | 공지와 답변 | 방 소개, 방장 공지, 멤버 답변 | 추가 기능 | 0/3 |
 | RQ-GR-004 | 성장 | 무인 성장 | 경지 1~8 × 3단계, 외관 변화, 익힌 동작 재생, 다음 경지 실루엣 | 추가 기능 | 0/4 |
-| RQ-GR-005 | 성장 | 영웅담 | 툰컷 영웅담 7장, 성장 단계로 다음 장 열기 | 추가 기능 | 2/2 |
+| RQ-GR-005 | 성장 | 영웅담 | 세로 스크롤 웹툰 영웅담 1·2화, 내공으로 다음 화 열기 (조건 미정) | 추가 기능 | 2/2 |
 | RQ-GR-006 | 성장 | 절기 수련 이벤트 | 수련 현황 날짜·절기 표시, 절기 날 내공 1.5배, 24절기 공공데이터 | 추가 기능 | 0/3 |
 | RQ-QT-001 | 퀘스트 | 일일·주간 퀘스트 | 일일 7개 중 4개, 주간 40개 중 15개, 진행도, 보상 받기 | 추가 기능 | 6/6 |
 | RQ-AI-001 | 도우미 | 영물 길잡이 | 연무장 영물에게 질문, 말풍선 답변·바로가기, LLM 답변 생성 | 추가 기능 | 0/4 |
@@ -202,7 +255,7 @@ flowchart LR
         subgraph AC[계정]
             uc1((소셜 로그인))
             uc2((약관 동의·재동의))
-            uc3((무호·문파 정하기))
+            uc3((무호·직업·문파 정하기))
             uc4((회원 탈퇴·계정 복구))
         end
         subgraph TR[수련]
@@ -223,7 +276,7 @@ flowchart LR
             uc15((내공·경지 확인))
             uc16((문파 랭킹 보기))
             uc17((수련방 만들기·입장))
-            uc18((함께 수련·영상 공유))
+            uc18((함께 수련·상태 공유))
             uc19((방장 위임·방 설정))
         end
         subgraph OP[운영]
@@ -257,11 +310,11 @@ flowchart LR
 
 ## 6. 화면 설계
 
-- 화면 설계 파일: [Wireframe/v0.5](Wireframe/v0.5/index.html) (실행 화면 75장, [추가] 묶음 08~16은 추가 기능) · 이전 시안 [v0.4](Wireframe/v0.4/index.html)
+- 화면 설계 파일: [Wireframe](Wireframe/index.html) (실행 화면 77장, [추가] 묶음 08~16은 추가 기능)
 
 | 묶음 | 화면 (화면 ID) | 와이어프레임 |
 | --- | --- | --- |
-| 입구 | 화산 정문·로그인 (AC-100), 약관 동의 (AC-110), 무호·문파 정하기 (AC-120), 계정 복구 (AC-130) | 01-입구와-연무장 |
+| 입구 | 화산 정문·로그인 (AC-100), 약관 동의 (AC-110), 무호·직업·문파 정하기 (AC-120), 계정 복구 (AC-130) | 01-입구와-연무장 |
 | 연무장 | 연무장 메인 (YD-100) | 01-입구와-연무장 |
 | 수련 | 수련 준비 (TR-100), 수련 중 (TR-110), 출관 확인 (TR-110-P01), 출관 결과 (TR-120), 수련 이어하기 (TR-130) | 02-폐관-수련, 03-운기-조식 |
 | 일정·과목 | 수련 일정 (SC-100), 계획 편집 (SC-110), 과목 관리 (TX-100), 과목·시험 편집 (TX-110) | 04-수련-현황과-일정 |
@@ -286,18 +339,16 @@ flowchart LR
     subgraph Server[Spring Boot]
         api[REST API<br/>계정·수련·계획·기록·통계]
         job[정기 작업<br/>자동 종료·재판정·계정 정리]
-        sig[실시간 연결<br/>WebSocket 시그널링]
+        sig[실시간 연결<br/>WebSocket 상태 공유]
     end
     db[(MySQL 8.4)]
     oauth[소셜 로그인<br/>Google·카카오·네이버]
-    peer[다른 참여자 브라우저]
 
     vue -- "판정 결과·이벤트만 (영상 없음)" --> api
     api -- MyBatis --> db
     job --> db
     vue -- OAuth --> oauth
     vue <-- 참여자 상태 --> sig
-    vue <-. "WebRTC 영상 P2P" .-> peer
 ```
 
 | 구분 | 기술 | 비고 |
@@ -306,15 +357,14 @@ flowchart LR
 | Back-End | Spring Boot 4.2, Java 21, MyBatis | Spring Session JDBC 로그인 유지(30일), SQL은 XML 매퍼에서 관리 |
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
 | 카메라 AI | 브라우저 얼굴 검출 모델 (MediaPipe 후보) | 프레임 서버 전송 없음 |
-| 실시간 | WebSocket, WebRTC | 합동 수련방 (3단계) |
-| 테스트 | Vitest, Playwright, JUnit | 백엔드 DB 통합 테스트는 MySQL 8.4, E2E는 Playwright |
-| 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 실시간 | WebSocket | 합동 수련방 (3단계) |
+| 협업 | Git (main·develop_v2·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-- 설계 문서: [ERD](docs/backend/00-erd.md), [인증 명세](docs/backend/01-auth.md), [수련 세션 명세](docs/backend/02-focus-session.md)
+- 설계 문서: [ERD](docs/ERD/00-erd.html), [ERD 관계도](docs/ERD/00-erd-map.html)
 
 ### 백엔드 로컬 실행
 
-JDK 21과 Docker를 준비한 후 저장소 루트에서 MySQL을 띄우고 백엔드를 실행합니다.
+JDK 21과 Docker를 준비한 후 저장소 루트에서 MySQL을 띄우고 백엔드를 실행합니다. 루트의 [.env.example](.env.example)을 `.env`로 복사해 값을 채우면 Docker Compose, Spring, Python 서비스가 같은 값을 읽습니다.
 
 ```powershell
 $env:DB_PASSWORD = 'wuxiamate'
@@ -327,21 +377,29 @@ macOS·Linux에서는 저장소 루트에서 `export DB_PASSWORD=wuxiamate` 후 
 
 MySQL은 새 볼륨을 사용합니다. 이전 PostgreSQL 볼륨은 기존 데이터의 원본으로 보관하며, MySQL로 넘어갈 데이터는 별도로 이관해야 합니다.
 
-### 백엔드 테스트
+### 개발 데이터 넣기
 
-테스트 전용 MySQL을 포트 `3307`에서 실행한 뒤 `backend` 디렉터리에서 Maven 검증을 실행합니다. 테스트 DB는 개발 DB와 별도로 생성합니다.
+사용자 100명이 몇 주 동안 사용한 상태의 개발 데이터를 넣을 수 있습니다. 실행하면 Flyway 이력을 뺀 기존 데이터가 지워지므로 로컬 개발 DB에서만 실행합니다.
 
 ```powershell
-docker run -d --rm --name wuxiamate-mysql-test -p 127.0.0.1:3307:3306 -e MYSQL_DATABASE=wuxiamate_test -e MYSQL_USER=wuxiamate -e MYSQL_PASSWORD=wuxiamate -e MYSQL_ROOT_PASSWORD=wuxiamate-root mysql:8.4
-docker exec wuxiamate-mysql-test mysql --protocol=TCP -h 127.0.0.1 -uwuxiamate -pwuxiamate wuxiamate_test -e "SELECT 1"
-
-$env:TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3307/wuxiamate_test'
-$env:TEST_DB_USERNAME = 'wuxiamate'
-$env:TEST_DB_PASSWORD = 'wuxiamate'
-.\mvnw.cmd clean verify
+docker compose cp docs/SQL/dev_seed_100.sql mysql:/tmp/dev_seed_100.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/dev_seed_100.sql'
 ```
 
-위 `SELECT 1`이 성공하면 Maven을 실행합니다. macOS·Linux에서는 테스트 환경 변수를 `export`하고 `./mvnw clean verify`를 실행합니다. 반복 검증이 끝난 뒤 테스트 컨테이너는 `docker stop wuxiamate-mysql-test`로 정리할 수 있습니다.
+### AI 서비스 실행 (선택)
+
+카메라 AI와 영물 길잡이는 저장소 루트에서 Docker로 실행합니다.
+
+| 서비스 | 하는 일 | 실행 |
+| --- | --- | --- |
+| 수련 카메라 AI 판정 | 브라우저가 보낸 화면에서 재실, 휴대폰 사용, 집중 상태를 판정 | `docker compose up -d --build --wait camera-ai` |
+| 소백 (영물 길잡이) | 연무장 영물 질문 답변 | `docker compose up -d --build --wait sobaek` ([안내](backend/sobaek/README.md)) |
+
+개인 수련에서 카메라를 켜면 AI 판정이 함께 동작합니다. 판정 서버가 꺼져 있으면 AI 판정 없이 시간만 잽니다. 자세한 내용은 [수련 카메라 기능과 검증 범위](tools/phone-use/README.md)를 참고합니다.
+
+### 자동 백업과 스테이징 분리
+
+매일 백업, 매달 복원 확인, 스테이징 DB·계정 만들기는 [운영 DB 백업과 스테이징 분리](tools/db/README.md)를 참고합니다. 잔액과 원장 등은 [정합성 점검 SQL](docs/SQL/integrity_checks.sql), 부정 의심 수련은 [확인 SQL](docs/SQL/suspicious_sessions.sql)로 확인합니다.
 
 ### 로컬 DB 백업·복원
 
@@ -370,7 +428,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql 
 
 ## 8. 개발 일정 (WBS·간트차트)
 
-- 파일: [LearningMate_WBS_간트차트.xlsx](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
+- 파일: [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
 - 목표: **12/10(목) 기획 산출물 제출**, **12/11(금) 기능명세서 남은 기능 95개 구현 완료**, **12/17(목) 추가 기능 구현 완료** (4단계, 일정 초안)
 - 현재: 기능 117개(삭제 3 제외) 중 22개 구현 완료 (공통·계정·설정 중심)
 
@@ -449,10 +507,10 @@ gantt
 | 번호 | 산출물 | 위치 | 상태 |
 | --- | --- | --- | --- |
 | 1 | README.md (기획서) | 이 문서 | 초안 |
-| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](<docs/project plan/LearningMate_WBS_간트차트.xlsx>) — WBS 시트 | 작성 |
+| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
 | 3 | 간트 차트 | 같은 파일 — 간트차트 시트 | 작성 |
-| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) | 초안 |
-| 5 | 화면 설계 파일 | [Wireframe/v0.5](Wireframe/v0.5/index.html) | 실행 화면 75장 |
-| 참고 | 기능명세서 | [LearningMate_기능명세서_v1.2.xlsx](<docs/project plan/LearningMate_기능명세서_v1.2.xlsx>) | v1.2 |
-| 참고 | DB 스키마 (ERD) | [00-erd.md](docs/backend/00-erd.md) · [V5 초안](docs/backend/sql/V5__additional_features.draft.sql) | v0.7 |
-| 참고 | 추가 기능 제안서 | [WuxiaMate_추가기능_제안서.pptx](<docs/project plan/WuxiaMate_추가기능_제안서.pptx>) | 10장 |
+| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/PLAN/LearningMate_유스케이스.html) | 초안 |
+| 5 | 화면 설계 파일 | [Wireframe](Wireframe/index.html) | 실행 화면 77장 |
+| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/PLAN/LearningMate_기능명세서.xlsx) | v1.2 |
+| 참고 | DB 스키마 (ERD) | [00-erd.html](docs/ERD/00-erd.html) · [00-erd-map.html](docs/ERD/00-erd-map.html) | |
+| 참고 | 개발 데이터 | [dev_seed_100.sql](docs/SQL/dev_seed_100.sql) | 사용자 100명 |

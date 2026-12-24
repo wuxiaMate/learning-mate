@@ -50,67 +50,222 @@ button:active:not(:disabled) {
   z-index: -1;
   pointer-events: none;
 }
-.world,
-.land,
-.floor,
-.plum {
+.world {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
-.land,
-.floor {
-  background: url(../yard/training-yard.png) no-repeat calc(50% + 7.5cqh) top/142.15cqh 80cqh;
-  transform: scaleX(-1);
+/*
+ * 배경 그림(9:16)과 그 위의 무인·소백이 함께 쓰는 자리.
+ * 상단 바와 하단 메뉴 사이를 채우고, 세로로 긴 화면에서는 오른쪽 방석이 남도록 왼쪽을 더 자른다.
+ */
+.world,
+.spirit-pet {
+  --yard-nav-height: calc(22.6cqw + var(--safe-bottom) + 1px);
+  --scene-width: max(
+    100cqw,
+    (100cqh - 19.8cqw - var(--safe-top) - var(--yard-nav-height)) * 9 / 16
+  );
+  --scene-left: calc((100cqw - var(--scene-width)) * 0.85);
+  --pet-width: min(26cqw, 12.6cqh);
+  /* 세로가 짧으면 소백과 간판이 상단 바에 가리지 않을 만큼 그림을 메뉴 뒤로 내린다. */
+  --scene-bottom: calc(
+    var(--yard-nav-height) -
+      clamp(
+        0px,
+        var(--yard-nav-height) + var(--scene-width) * 0.459 + var(--pet-width) + 140px - 100cqh,
+        var(--scene-width) * 0.3
+      )
+  );
+  /* 원형 돌판의 무인 발 자리와 방석 윗면의 소백 발 자리 */
+  --hero-foot: calc(var(--scene-bottom) + var(--scene-width) * 0.347);
+  --pet-foot: calc(var(--scene-bottom) + var(--scene-width) * 0.459);
+  --mat-center: calc(var(--scene-left) + var(--scene-width) * 0.8556);
 }
-.floor {
-  background-size: 142.15cqh 155cqh;
-  background-position-y: -55cqh;
-  mask-image: linear-gradient(transparent 58%, black 61%);
+.home-scene {
+  position: absolute;
+  bottom: var(--scene-bottom);
+  left: var(--scene-left);
+  width: var(--scene-width);
+  aspect-ratio: 9 / 16;
 }
-.plum {
-  background: url(../yard/training-yard.png) no-repeat -10.1cqh 5.7cqh/108cqh auto;
-  mask-image: radial-gradient(ellipse 48% 19% at 0 6%, black 65%, transparent 96%);
+.pet-stage {
+  position: absolute;
+  inset: 0;
+  /* 방석 위 소백의 투명 여백이 화면 밖으로 나가 가로 스크롤이 생기지 않게 한다. */
+  overflow: clip;
+  pointer-events: none;
 }
-.world .hero {
+.pet-stage .hero {
   /* 정사각형 전신 그림의 발을 바닥 그림자 중앙에 맞춘다. */
   position: absolute;
   height: calc(min(34cqh, 78cqw) * var(--realm-size));
-  bottom: 19%;
-  left: 47%;
+  aspect-ratio: 1;
+  bottom: var(--hero-foot);
+  left: 50%;
   /* 발끝 아래 투명 여백을 제외해 체격이 바뀌어도 바닥에 붙인다. */
   translate: 0 calc(3% + var(--foot-gap));
   transform: translateX(-50%);
   filter: drop-shadow(1px 3px 1px #402e291f);
 }
+.hero-touch {
+  position: absolute;
+  inset: 4% 32% 3% 24%;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
 .shadow {
   position: absolute;
   width: 49%;
   height: 3.8%;
-  bottom: 18.7%;
-  left: 22%;
+  bottom: calc(var(--hero-foot) - 1.9%);
+  left: 25.5%;
   background: radial-gradient(ellipse, #36283691, transparent 68%);
   transform: rotate(-5deg);
 }
+/* 배경 그림 속 전각의 테두리와 누를 수 있는 영역 */
+.room-gate {
+  position: absolute;
+  left: calc(var(--scene-left) + var(--scene-width) * 0.5185);
+  bottom: calc(var(--scene-bottom) + var(--scene-width) * 0.6296);
+  width: calc(var(--scene-width) * 0.4815);
+  aspect-ratio: 520 / 560;
+  overflow: visible;
+  pointer-events: none;
+}
+.room-gate-area {
+  fill: transparent;
+  cursor: pointer;
+  pointer-events: fill;
+  -webkit-tap-highlight-color: transparent;
+}
+.room-gate-line {
+  fill: none;
+  stroke: #fff3bf;
+  stroke-width: 7;
+  stroke-linejoin: round;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 2px #ff8a00) drop-shadow(0 0 7px #ffb020)
+    drop-shadow(0 0 18px #ff9a1f);
+  transition:
+    stroke-width 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+.room-entrance:active .room-gate-line,
+.gate-near .room-gate-line {
+  stroke-width: 11;
+  opacity: 1;
+  animation: none;
+}
+@media (hover: hover) {
+  .room-entrance:hover .room-gate-line {
+    stroke-width: 11;
+    opacity: 1;
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-gate-line {
+    animation: gate-glow 2.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes gate-glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 처마 밑 가로 현판. 처마가 상단 바에 가리면 바로 아래로 내려온다. */
 .yard .room-sign {
   position: absolute;
-  right: 9%;
-  min-height: 44px;
-  top: 41.2%;
-  font-size: 4.25cqw;
-  font-weight: bold;
-  letter-spacing: 0.03em;
-  color: #ffe7ae;
-  text-shadow: 1px 1px 2px #1b0d08;
-  background: linear-gradient(#60372c, #362226);
-  border: 1px solid #311b17;
-  padding: 2cqw 3.7cqw;
-  border-radius: 5px;
+  left: min(
+    var(--scene-left) + var(--scene-width) * 0.875,
+    100cqw - var(--scene-width) * 0.118
+  );
+  bottom: min(
+    var(--scene-bottom) + var(--scene-width) * 0.853,
+    100cqh - 19.8cqw - var(--safe-top) - 40px
+  );
+  /* 처마 기울기에 맞춘다. */
+  transform: translateX(-50%) rotate(-1.8deg);
+  padding: 0.26em 0.72em;
+  border: 0;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 0.36em 50%, #e9bd74 0.1em, transparent 0.13em),
+    radial-gradient(circle at calc(100% - 0.36em) 50%, #e9bd74 0.1em, transparent 0.13em),
+    repeating-linear-gradient(transparent 0 3px, #0000001f 3px 4px),
+    linear-gradient(#22120c, #4a2a1b 45%, #331c12);
   box-shadow:
-    0 3px 5px #23191866,
-    inset 0 0 0 2px #dfa864,
-    inset 0 0 0 4px #40231c;
-  outline: 1px solid #ffdd9c;
+    inset 0 0 0 1px #14090599,
+    inset 0 0 0 2px #a97b3f,
+    0 4px 5px #0b0503a6;
+  color: #f6d692;
+  font-size: calc(var(--scene-width) * 0.036);
+  font-weight: bold;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 1px #140905;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.yard .room-sign::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+.yard .room-sign:focus-visible {
+  outline: 2px solid #ffe19c;
+  outline-offset: 2px;
+}
+/* 전각 드나들기: 배경과 인물을 문 쪽으로 함께 확대하고 어둡게 덮는다. */
+.world,
+.pet-stage {
+  transform-origin: 100% calc(100% - var(--scene-bottom) - var(--scene-width) * 0.741);
+}
+.gate-near :is(.world, .pet-stage) {
+  transform: scale(2.4);
+}
+.gate-moving :is(.world, .pet-stage) {
+  transition: transform var(--gate-time) cubic-bezier(0.35, 0.2, 0.3, 1);
+}
+.gate-moving.gate-near :is(.world, .pet-stage) {
+  transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0.6);
+}
+.gate-veil {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  background: #1a0f0b;
+}
+.gate-moving .gate-veil {
+  animation: gate-veil var(--gate-time) cubic-bezier(0.7, 0, 0.9, 0.5) reverse both;
+}
+.gate-moving.gate-near .gate-veil {
+  animation: gate-veil-in var(--gate-time) ease-in both;
+}
+@keyframes gate-veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes gate-veil-in {
+  from,
+  25% {
+    opacity: 0;
+  }
+}
+#yard-panel.from-gate[open] {
+  animation: gate-panel 0.26s ease-out;
+}
+@keyframes gate-panel {
+  from {
+    opacity: 0;
+  }
 }
 .yard-top,
 .yard-navigation {
@@ -123,6 +278,8 @@ button:active:not(:disabled) {
   text-shadow: 0 2px 2px #0c1928;
 }
 .yard-top {
+  /* 세로가 짧을 때 뒤로 들어온 전각이 상단 버튼을 가로채지 않게 한다. */
+  z-index: 2;
   top: 0;
   padding: calc(2.9cqw + env(safe-area-inset-top)) 3.4cqw 2.9cqw;
   gap: 2.7cqw;
@@ -347,37 +504,17 @@ button:active:not(:disabled) {
 .training-actions img {
   display: block;
 }
-.yard .spirit-pet {
-  left: calc(45% + min(10cqw, 5cqh));
-  width: min(26cqw, 12.6cqh);
-  bottom: 18%;
-}
-.pet-body img {
-  transform: scaleX(-1);
+.yard .pet-body {
+  /* 꼬리까지 포함한 소백의 가운데를 방석 가운데에 맞춘다. */
+  left: calc(var(--mat-center) - 0.415 * var(--pet-width));
+  width: var(--pet-width);
+  bottom: var(--pet-foot);
 }
 .pet-name {
   display: none;
 }
-.spirit-pet.talking {
-  z-index: 4;
-  bottom: max(23%, calc(24cqw + 70px + var(--safe-bottom)));
-}
-.spirit-pet .pet-bubble {
-  max-width: 82cqw;
-  width: 300px;
-  left: auto;
-  right: -5cqw;
-  max-height: 40cqh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.spirit-pet .pet-ask {
-  top: 100%;
-  width: 86cqw;
-  left: calc(-38cqw - min(10cqw, 5cqh));
-  transform: none;
-  translate: none;
-  min-height: 44px;
+.yard:is(.gate-near, .gate-moving) {
+  overflow: hidden;
 }
 .pet-ask input {
   font-size: 16px;
@@ -408,12 +545,9 @@ button:active:not(:disabled) {
   }
 }
 @container (aspect-ratio > 3/4) {
-  .yard .spirit-pet,
-  .world .hero {
-    bottom: 29%;
-  }
-  .shadow {
-    bottom: 28%;
+  .world,
+  .spirit-pet {
+    --yard-nav-height: 67px;
   }
   .yard-navigation {
     padding-block: 6px;
@@ -428,30 +562,11 @@ button:active:not(:disabled) {
   .yard-navigation [data-open='training'] span {
     width: 48px;
   }
-  .yard .spirit-pet.talking {
-    bottom: calc(130px + var(--safe-bottom));
-  }
-  .spirit-pet .pet-bubble {
-    max-height: calc(100cqh - 190px - var(--safe-bottom));
-    right: -16cqw;
-  }
   .yard-top {
     padding-block: calc(8px + var(--safe-top)) 8px;
   }
   .yard-portrait {
     width: 48px;
-  }
-  .land,
-  .floor {
-    background-size: max(116cqw, 142.15cqh) 80cqh;
-  }
-  .floor {
-    background-size: max(116cqw, 142.15cqh) 155cqh;
-  }
-
-  .yard .room-sign {
-    top: 38%;
-    font-size: 14px;
   }
 }
 body:has(dialog[open]) {
@@ -516,9 +631,15 @@ dialog[open] {
 .close-button {
   grid-column: 3;
 }
-.close-button img {
+.close-button svg {
   width: 18px;
-  filter: grayscale(1) brightness(3.4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.panel-heading .close-button:hover {
+  color: inherit;
 }
 .panel-back {
   grid-column: 1;
@@ -563,7 +684,7 @@ body dialog:not(#yard-panel) {
   max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training']) {
+#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'], [data-panel='library'], [data-panel='planner']) {
   width: min(405px, 90%);
   height: fit-content;
   max-height: calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom));
@@ -575,47 +696,46 @@ body dialog:not(#yard-panel) {
     0 12px 30px #08132180,
     0 0 0 1px #ffeac0;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'])
+#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'], [data-panel='library'], [data-panel='planner'])
   .panel-heading {
   padding: 9px 6px 2px;
   background: none;
   color: #402820;
   border: none;
 }
-#yard-panel:is([data-panel='end'], [data-panel^='recovery'], [data-panel='training'])
-  .close-button
-  img {
-  filter: sepia(0.75) brightness(0.52);
-}
-#yard-panel[data-panel='training'] {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) {
   margin-bottom: calc(var(--safe-bottom) + min(17dvh, 154px));
   background:
     linear-gradient(#fffcf266, #ffe5b254),
     url('../yard/scroll-fabric.png') center/cover;
 }
-#yard-panel[data-panel='training']::backdrop {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner'])::backdrop {
   background: linear-gradient(#0b1c282b, #0b162454 45%, #08142087);
 }
-#yard-panel[data-panel='training'] .close-button {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .close-button {
   grid-column: 1;
 }
-#yard-panel[data-panel='training'] .panel-heading h2 {
+/* 수련방에서 열면 왼쪽에 뒤로 가기가 있으므로 X는 오른쪽에 둔다. */
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-back ~ .close-button {
+  grid-column: 3;
+}
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2 {
   display: flex;
   gap: 3cqw;
   justify-content: center;
   font-size: 6.8cqw;
 }
-#yard-panel[data-panel='training'] .panel-heading h2::before,
-#yard-panel[data-panel='training'] .panel-heading h2::after {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::before,
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::after {
   content: '';
   height: 1px;
   flex: 1;
   background: linear-gradient(90deg, transparent, #ad7434);
 }
-#yard-panel[data-panel='training'] .panel-heading h2::after {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-heading h2::after {
   transform: scaleX(-1);
 }
-#yard-panel[data-panel='training'] .panel-content {
+#yard-panel:is([data-panel='training'], [data-panel='library'], [data-panel='planner']) .panel-content {
   padding: 2.5cqw 5cqw 6cqw;
 }
 .training-actions {
@@ -841,7 +961,8 @@ dialog.panel:not(#yard-panel) .panel-content {
 .yard .yard-home-board {
   position: absolute;
   z-index: 2;
-  top: calc(var(--safe-top) + var(--yard-top-height, 78px) + 8px);
+  /* 절기 표시가 창 위로 나와도 상단 바와 떨어져 보일 만큼 띄운다. */
+  top: calc(var(--yard-top-height) + 22px);
   left: 3.4cqw;
   right: 3.4cqw;
   display: flex;
@@ -875,7 +996,7 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .planner-tools {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.25fr;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 .planner-tools button {
@@ -983,7 +1104,8 @@ dialog.panel:not(#yard-panel) .panel-content {
   inset-inline: 0;
   min-height: 3px;
   border-radius: 0;
-  background: var(--schedule-accent, #6f8f4e);
+  /* 종이 배경에서 튀지 않도록 계획 색을 크림색과 섞는다. */
+  background: color-mix(in srgb, var(--schedule-accent, #6f8f4e) 65%, #fff6e3);
   box-shadow: inset 0 0 0 1px rgb(40 20 10 / 14%);
 }
 .week-board-block.week-board-unplanned {
@@ -1146,23 +1268,11 @@ dialog.panel:not(#yard-panel) .panel-content {
 .agent-scroll {
   padding-inline: 12px;
 }
-.agent-curriculum li {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 10px;
-  padding-block: 10px;
+.agent-steps .agent-step-name {
+  font-size: 12px;
 }
-.agent-curriculum time {
-  grid-column: 1;
-}
-.agent-curriculum .agent-tag {
-  grid-column: 2;
-}
-.agent-curriculum strong {
-  grid-column: 1/-1;
-  line-height: 1.45;
-}
-.agent-curriculum small {
-  grid-column: 1/-1;
+.side-data .agent-target-results button {
+  min-height: 44px;
 }
 .agent-materials .agent-tag {
   flex: none;
@@ -1208,51 +1318,6 @@ dialog.panel:not(#yard-panel) .panel-content {
   gap: 10px;
 }
 
-.story-cuts {
-  grid-template-columns: 1fr;
-  grid-template-rows: auto;
-}
-.story-cut {
-  display: grid;
-  align-items: start;
-  min-height: 176px;
-  padding: 14px;
-}
-.story-cut.wide {
-  min-height: 218px;
-}
-.story-cut .story-bubble,
-.story-cut .story-narration {
-  position: relative;
-  inset: auto;
-  max-width: 65%;
-  padding: 10px 14px;
-}
-.story-cut .story-bubble {
-  justify-self: end;
-  border-radius: 18px;
-}
-.story-heading {
-  flex-wrap: wrap;
-}
-.story-nav {
-  gap: 6px;
-}
-.story-nav .story-dots {
-  gap: 4px;
-}
-.story-nav .quiet-button,
-.story-nav .primary {
-  padding-inline: 8px;
-}
-.panel .schedule-agent-button {
-  position: static;
-  margin: 0;
-  float: none;
-}
-.planner-tools .schedule-agent-button {
-  width: 100%;
-}
 #yard-panel:is([data-panel='prepare'], [data-panel='breathing']) .prepare-intro::before {
   content: '';
   display: block;
@@ -1312,11 +1377,6 @@ dialog.panel:not(#yard-panel) .panel-content {
 }
 .ranking-podium li {
   padding-inline: 2px;
-}
-.ranking-podium img {
-  position: relative;
-  left: 50%;
-  translate: -50%;
 }
 .podium-rank {
   width: 24px;

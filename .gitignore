@@ -24,6 +24,52 @@ bin/
 logs/
 *.log
 
+# ---------- Python (소백 · phone-use) ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+# 학습 에이전트가 수집한 글 원문 (판단용으로 서버에만 둔다)
+backend/study-agent/data/
+
+# ---------- 작업 기록 ----------
+# 작업 기록 폴더는 어떤 위치에 있어도 절대 올리지 않아요.
+work-log/
+**/work-log/
+
+# ---------- 테스트 코드 ----------
+# 테스트 코드와 테스트 전용 설정은 저장소에 올리지 않아요. (AGENTS.md "테스트 코드" 참고)
+# 새 테스트 도구나 테스트 폴더를 쓰기 시작하면 여기에 패턴을 먼저 추가해요.
+# 백엔드 (JUnit · Spring 테스트)
+**/src/test/
+application-test.yml
+application-test.properties
+# 프론트 (Vitest · Playwright)
+**/__tests__/
+**/__mocks__/
+*.spec.js
+*.spec.ts
+*.test.js
+*.test.ts
+frontend/e2e/
+frontend/src/test-setup.js
+vitest.config.*
+playwright.config.*
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+# Python (unittest · pytest)
+test_*.py
+*_test.py
+tests/
+.pytest_cache/
+
+# ---------- DB 백업 ----------
+# 회원 데이터가 들어 있는 덤프 (tools/db)
+/backups/
+
 # ---------- IDE ----------
 .idea/
 *.iml

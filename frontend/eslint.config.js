@@ -27,10 +27,10 @@ export default defineConfig([
     },
   },
 
-  // 테스트 도구와 설정 파일은 Node에서 돌아요.
+  // 설정 파일은 Node에서 돌아요.
   {
     name: 'app/node-files',
-    files: ['e2e/**/*.js', '*.config.js', 'src/test-setup.js'],
+    files: ['*.config.js'],
     languageOptions: {
       globals: {
         ...globals.node,

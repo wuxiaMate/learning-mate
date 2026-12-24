@@ -5,8 +5,13 @@
 #   - 이 example 파일에 실제 비밀값 입력 금지
 
 spring:
+  # 저장소 루트의 .env를 설정값으로 불러온다 (실행 위치가 루트이든 backend이든 동작)
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/wuxiamate}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:${MYSQL_PORT:3306}/wuxiamate}
     username: ${DB_USERNAME:wuxiamate}
     password: ${DB_PASSWORD:wuxiamate}
 
@@ -20,3 +25,6 @@ oauth:
   naver:
     client-id: ""
     client-secret: ""
+
+# 학습 에이전트 Python 서버 내부 토큰 (.env의 STUDY_AGENT_INTERNAL_TOKEN과 같은 값, 32자 이상)
+STUDY_AGENT_INTERNAL_TOKEN:

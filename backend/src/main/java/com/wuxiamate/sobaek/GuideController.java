@@ -24,11 +24,17 @@ import lombok.RequiredArgsConstructor;
 public class GuideController {
 
 	private final GuideClient guide;
+	private final GuideLimiter guideLimiter;
 
-	/** 현재 발화와 선택적 직전 발화를 받아 개인 화면의 답변을 캐시 없이 반환한다. */
+	/**
+	 * 소백에게 묻기
+	 * 1. 로그인 사용자당 1분 10회까지 허용, 넘으면 429 TOO_MANY_REQUESTS
+	 * 2. 현재 발화와 선택적 직전 발화로 받은 개인 화면의 답변을 캐시 없이 반환
+	 */
 	@PostMapping("/guide")
 	public ResponseEntity<ApiResponse<GuideClient.Answer>> ask(
 			@LoginUser UUID userId, @Valid @RequestBody Prompt prompt) {
+		guideLimiter.consume(userId);
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
 				.body(ApiResponse.ok(guide.ask(userId, prompt)));
 	}

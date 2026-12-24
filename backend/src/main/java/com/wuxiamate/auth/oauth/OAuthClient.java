@@ -68,7 +68,52 @@ public class OAuthClient {
 
 	public OAuthProfile fetchProfile(OAuthProvider provider, String code, String state) {
 		// 인가 코드 → 액세스 토큰 교환 후 Bearer 토큰으로 프로필 API 호출
+		return profile(provider, exchangeCode(provider, code, state));
+	}
+
+	public String withdrawalUrl(OAuthProvider provider, String state) {
+		return authorizeUrl(provider, state) + switch (provider) {
+			case GOOGLE -> "&prompt=select_account";
+			case KAKAO -> "&prompt=login";
+			case NAVER -> "&auth_type=reauthenticate";
+		};
+	}
+
+	// 탈퇴 요청에서 받은 일회성 코드로만 처리한다. 토큰은 DB나 로그인 세션에 남기지 않는다.
+	public void verifyAndUnlink(OAuthProvider provider, String code, String state, String expectedId) {
 		String token = exchangeCode(provider, code, state);
+		if (!profile(provider, token).providerUserId().equals(expectedId)) {
+			throw new BusinessException(ErrorCode.WITHDRAWAL_ACCOUNT_MISMATCH);
+		}
+		try {
+			if (provider == OAuthProvider.KAKAO) {
+				var result = client.post().uri("https://kapi.kakao.com/v1/user/unlink")
+						.headers(headers -> headers.setBearerAuth(token))
+						.contentType(MediaType.APPLICATION_FORM_URLENCODED).retrieve().body(JsonNode.class);
+				if (result == null || !result.path("id").isIntegralNumber()
+						|| !expectedId.equals(result.path("id").asString())) {
+					throw new BusinessException(ErrorCode.UNLINK_FAILED);
+				}
+				return;
+			}
+			var form = new LinkedMultiValueMap<String, String>();
+			form.add("token", token);
+			String endpoint = "https://oauth2.googleapis.com/revoke";
+			if (provider == OAuthProvider.NAVER) {
+				endpoint = "https://nid.naver.com/oauth2.0/revoke";
+				form.add("client_id", clientId(provider));
+				form.add("client_secret", environment.getRequiredProperty("oauth.naver.client-secret"));
+				form.add("token_type_hint", "access_token");
+			}
+			var response = client.post().uri(endpoint).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+					.body(form).retrieve().toBodilessEntity();
+			if (response.getStatusCode().value() != 200) throw new BusinessException(ErrorCode.UNLINK_FAILED);
+		} catch (RestClientException failure) {
+			throw new BusinessException(ErrorCode.UNLINK_FAILED);
+		}
+	}
+
+	private OAuthProfile profile(OAuthProvider provider, String token) {
 		JsonNode profile;
 
 		try {

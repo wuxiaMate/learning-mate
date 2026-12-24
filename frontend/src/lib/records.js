@@ -16,7 +16,14 @@ export function trainingRecord(row) {
     duration: row.focusSeconds * 1000,
     target: row.targetSeconds == null ? null : row.targetSeconds * 1000,
     focusRate: row.focusRate,
-    ...(row.reward == null ? {} : { reward: row.reward, penalized: row.penalized }),
+    ...(row.reward == null
+      ? {}
+      : {
+          reward: row.reward,
+          penalized: row.penalized,
+          goalReached: row.goalReached,
+          solarTerm: row.solarTerm,
+        }),
     awaySeconds: row.awaySeconds,
     unknownSeconds: row.unknownSeconds,
     pausedSeconds: row.pausedSeconds,
@@ -32,6 +39,21 @@ export const STATE_LABELS = {
   PAUSED: '일시정지',
 }
 
+// 카메라 AI가 일시정지한 이유
+export const PAUSE_REASONS = {
+  PHONE_USE: '휴대폰 사용',
+  HEAD_DOWN: '엎드림',
+  EYES_CLOSED: '눈 감음',
+  FACE_HIDDEN: '얼굴 안 보임',
+}
+
+// 카메라로 집중 여부를 알 수 없는 이유
+export const UNKNOWN_REASONS = {
+  LOW_LIGHT: '화면이 어두움',
+  OCCLUDED: '카메라가 가려짐',
+  OTHER: '화면을 읽지 못함',
+}
+
 const EVENT_LABELS = {
   START: '수련 시작',
   FOCUS: '수련 재개',
@@ -40,6 +62,13 @@ const EVENT_LABELS = {
   PAUSE: '일시정지',
   GOAL_REACHED: '목표 달성',
   END: '수련 종료',
+}
+
+export function eventLabel(type, reason) {
+  if (type === 'PAUSE' && reason in PAUSE_REASONS) return PAUSE_REASONS[reason] + '으로 일시정지'
+  if (type === 'UNKNOWN' && reason in UNKNOWN_REASONS)
+    return `판정 불가 (${UNKNOWN_REASONS[reason]})`
+  return EVENT_LABELS[type] ?? type
 }
 
 export function trainingRecordDetail(data, local) {
@@ -54,7 +83,7 @@ export function trainingRecordDetail(data, local) {
     const state = segments.find(({ from, to }) => from <= time && time < to)?.state
     return {
       time,
-      label: EVENT_LABELS[event.type] ?? event.type,
+      label: eventLabel(event.type, event.reason),
       state: STATE_LABELS[state] ?? '—',
       duration: event.type === 'GOAL_REACHED' || !Number.isFinite(after) ? 0 : after - time,
     }
