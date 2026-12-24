@@ -11,7 +11,7 @@
 
 ## 저장소 구성과 빠른 시작
 
-`develop_v2` 브랜치는 실행과 제출에 필요한 파일만 남긴 정리본입니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
+이 저장소에는 실행과 제출에 필요한 파일만 둡니다. 배포 가능한 버전은 `main`, 개발 통합은 `develop` 브랜치에서 관리합니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
 
 ```
 .
@@ -358,7 +358,7 @@ flowchart LR
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
 | 카메라 AI | 브라우저 얼굴 검출 모델 (MediaPipe 후보) | 프레임 서버 전송 없음 |
 | 실시간 | WebSocket | 합동 수련방 (3단계) |
-| 협업 | Git (main·develop_v2·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 - 설계 문서: [ERD](docs/ERD/00-erd.html), [ERD 관계도](docs/ERD/00-erd-map.html)
 
