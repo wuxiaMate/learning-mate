@@ -1,27 +1,16 @@
 <script setup>
-// 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 장소, 배경음, 과목, 집중 시간) → 카메라 배치 안내
+// 폐관 수련·운기 조식 준비: 보상 안내 → 수련 환경(카메라, 배경음, 과목, 집중 시간) → 카메라 배치 안내
 // 카메라가 연결되어야 다음 단계로 넘어가고 수련을 시작할 수 있어요. (시안 training-setup.js)
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { errorCode, errorMessage } from '@/api/errors'
 import { clearSessionStart, prepareSessionStart, startFocusSession } from '@/api/sessions'
 import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
-import { usePlansForDate } from '@/composables/usePlansForDate'
-import { placeImages } from '@/lib/assets'
 import { createCameraJudge } from '@/lib/cameraAi'
 import { PANEL_PROPS } from '@/lib/panel'
-import { planTimeLabel, scheduleDate } from '@/lib/plans'
-import {
-  PLACE_NAMES,
-  PLACE_ORDER,
-  PLACES_BY_MODE,
-  SOUNDS,
-  resolveEnvironment,
-  validMinutes,
-} from '@/lib/setup'
+import { SOUNDS, resolveEnvironment, validMinutes } from '@/lib/setup'
 import { UNKNOWN_REASONS } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
-import { useExamStore } from '@/stores/exams'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
@@ -31,15 +20,12 @@ const props = defineProps(PANEL_PROPS)
 const auth = useAuthStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
-const exams = useExamStore()
 const yard = useYardStore()
 
 const kind = props.name === 'breathing' ? 'breathing' : 'prepare'
 const breathing = kind === 'breathing'
-const plan = shallowRef(typeof props.plan === 'object' ? props.plan : journal.getPlan(props.plan))
 const previous = journal.settings.trainingSetup?.[kind]
 const initial = resolveEnvironment(journal.settings, kind)
-const places = PLACE_ORDER.filter((place) => PLACES_BY_MODE[kind].includes(place))
 
 const formElement = ref(null)
 const preview = ref(null)
@@ -50,55 +36,17 @@ const startError = ref('')
 const STEPS = ['intro', 'environment', 'guide']
 const configuring = computed(() => STEPS[step.value] === 'environment')
 const defaultName = breathing ? '운기 조식' : '폐관 수련'
-const defaultSubject = ref(previous?.subject || (previous?.subjectId === null ? FREE_TRAINING : ''))
-const defaultMinutes = ref(validMinutes(previous?.minutes) ?? 50)
 const sessionKind = breathing ? 'BREATHING' : 'SECLUSION'
 const tracks = ['NONE', 'RAIN', 'WIND']
 let setupVersion = null
-const planDate = plan.value?.date ?? scheduleDate()
-const queryDate = computed(() => (configuring.value ? planDate : null))
-const {
-  plans,
-  loading: plansLoading,
-  error: plansError,
-  refresh: refreshPlans,
-} = usePlansForDate(queryDate)
-const planOptions = computed(() => {
-  const selected = plan.value
-  return selected && !plans.value.some(({ id }) => id === selected.id)
-    ? [selected, ...plans.value]
-    : plans.value
-})
 
 const form = reactive({
-  place: initial.place,
   sound: initial.sound,
   volume: initial.volume,
-  incense: initial.incense,
-  name: plan.value?.name ?? defaultName,
-  subject: plan.value ? plan.value.subject || FREE_TRAINING : defaultSubject.value,
-  exam: plan.value?.exam ?? '',
-  minutes: plan.value?.minutes ?? defaultMinutes.value,
+  name: defaultName,
+  subject: previous?.subject || (previous?.subjectId === null ? FREE_TRAINING : ''),
+  minutes: validMinutes(previous?.minutes) ?? 50,
 })
-
-const availableExams = computed(() =>
-  exams.items.filter(({ examDate }) => examDate >= journal.focusToday()),
-)
-const linkedExam = computed(() => {
-  const selected = plan.value
-  if (!selected?.exam || availableExams.value.some(({ id }) => id === selected.exam)) return null
-  return { id: selected.exam, name: journal.examName(selected.exam, selected.examName) }
-})
-
-function selectPlan(id) {
-  plan.value = planOptions.value.find((option) => option.id === id)
-  const selected = plan.value
-  form.name = selected?.name ?? defaultName
-  form.subject = selected ? selected.subject || FREE_TRAINING : defaultSubject.value
-  form.exam = selected?.exam ?? ''
-  form.minutes = selected?.minutes ?? defaultMinutes.value
-  subjectError.value = ''
-}
 
 /* ---------- 카메라 ---------- */
 
@@ -121,14 +69,11 @@ async function restoreServerSetup() {
     if (!active) return
     setupVersion = version
     if (!setup || step.value !== 0) return
-    defaultSubject.value = setup.subjectId ? (subjectName ?? '') : FREE_TRAINING
-    defaultMinutes.value = validMinutes(setup.minutes) ?? 50
     Object.assign(form, {
-      place: setup.place.toLowerCase(),
       sound: SOUNDS[tracks.indexOf(setup.track)] ?? initial.sound,
       volume: setup.volume,
-      incense: setup.incense,
-      ...(!plan.value && { subject: defaultSubject.value, minutes: defaultMinutes.value }),
+      subject: setup.subjectId ? (subjectName ?? '') : FREE_TRAINING,
+      minutes: validMinutes(setup.minutes) ?? 50,
     })
   } catch {
     // 서버 설정을 읽지 못하면 이 기기에 남긴 수련 환경을 표시해요.
@@ -149,7 +94,7 @@ async function rememberServerSetup(owner, duration, linked, selected) {
       track: tracks[SOUNDS.indexOf(selected.sound)],
       volume: selected.volume,
       skyTime: 'CLOCK',
-      incense: selected.incense,
+      incense: true,
     })
   } catch (cause) {
     if (auth.user?.id === owner)
@@ -380,21 +325,17 @@ async function submit() {
 
     if (!active || auth.user?.id !== owner || (!cameraSkipped.value && !hasLiveCamera())) return
     const selected = {
-      place: form.place,
+      place: initial.place,
       sound: form.sound,
       volume: Number(form.volume),
-      incense: form.incense,
     }
     const name = form.name.trim() || defaultName
-    const selectedPlan = plan.value
     const request = prepareSessionStart(owner, {
       title: name,
       kind: sessionKind,
       targetSeconds: duration === null ? null : duration * 60,
       placeCode: selected.place.toUpperCase(),
       subjectId: linked.subjectId,
-      examId: form.exam || null,
-      ...(selectedPlan?.startsAt ? { planId: selectedPlan.id } : {}),
     })
 
     let session
@@ -428,13 +369,6 @@ async function submit() {
       {
         name: session.title,
         ...linked,
-        tag: selectedPlan?.tag,
-        exam: form.exam,
-        examName: journal.examName(
-          form.exam,
-          linkedExam.value?.id === form.exam ? linkedExam.value.name : undefined,
-        ),
-        planId: session.planId ?? selectedPlan?.id,
         target: session.targetSeconds === null ? null : session.targetSeconds * 1000,
         environment: selected,
         mode: cameraSkipped.value ? 'dev-no-camera' : 'camera-connected',
@@ -466,8 +400,6 @@ onBeforeUnmount(() => {
     class="panel-form prepare-form"
     @submit.prevent="submit"
   >
-    <p id="selected-task" class="task-name" :hidden="!plan">{{ plan?.name ?? '' }}</p>
-
     <section class="prepare-step prepare-intro" data-setup-step="intro" :hidden="step !== 0">
       <h3 tabindex="-1" data-autofocus>수련 보상</h3>
       <p data-setup-seclusion :hidden="breathing">
@@ -487,47 +419,15 @@ onBeforeUnmount(() => {
     >
       <h3 tabindex="-1">수련 환경</h3>
       <label class="schedule-field">
-        연결할 계획 (선택)
-        <select
-          :value="plan?.id ?? ''"
+        수련 이름
+        <input
+          v-model="form.name"
+          type="text"
+          name="title"
+          maxlength="100"
           :disabled="!configuring || starting"
-          @change="selectPlan($event.target.value)"
-        >
-          <option value="">연결 안 함</option>
-          <option v-for="option in planOptions" :key="option.id" :value="option.id">
-            {{ option.name }} ({{
-              option.startsAt ? planTimeLabel(option.startsAt, option.endsAt) : option.time
-            }})
-          </option>
-        </select>
+        />
       </label>
-      <p v-if="configuring && plansLoading" class="hint" role="status">계획을 불러오는 중이에요.</p>
-      <div v-if="configuring && plansError">
-        <p class="hint" role="alert">{{ plansError }}</p>
-        <button class="quiet-button" type="button" @click="refreshPlans">계획 다시 불러오기</button>
-      </div>
-      <div class="prepare-environment-row">
-        <label class="schedule-field">
-          수련 이름
-          <input
-            v-model="form.name"
-            type="text"
-            name="title"
-            maxlength="100"
-            :disabled="!configuring || starting"
-          />
-        </label>
-        <label class="schedule-field">
-          준비하는 시험 (선택)
-          <select v-model="form.exam" name="exam" :disabled="!configuring || starting">
-            <option value="">선택 안 함</option>
-            <option v-for="exam in availableExams" :key="exam.id" :value="exam.id">
-              {{ exam.name }}
-            </option>
-            <option v-if="linkedExam" :value="linkedExam.id">{{ linkedExam.name }}</option>
-          </select>
-        </label>
-      </div>
       <fieldset class="field prepare-camera">
         <legend>
           연결 카메라
@@ -588,19 +488,6 @@ onBeforeUnmount(() => {
         <p v-if="personMessage" class="hint" role="status" data-person-check>{{ personMessage }}</p>
       </fieldset>
 
-      <fieldset class="field">
-        <legend>수련 장소</legend>
-        <div class="prepare-places">
-          <label v-for="place in places" :key="place">
-            <img :data-setup-place="place" :src="placeImages[place]" alt="" />
-            <span
-              ><input v-model="form.place" type="radio" name="place" :value="place" />
-              {{ PLACE_NAMES[place] }}</span
-            >
-          </label>
-        </div>
-      </fieldset>
-
       <div class="prepare-environment-row">
         <label class="schedule-field"
           >배경음
@@ -629,9 +516,6 @@ onBeforeUnmount(() => {
         @update:model-value="subjectError = ''"
       />
       <p v-if="subjectError" class="hint" role="alert">{{ subjectError }}</p>
-      <label class="prepare-incense" :hidden="breathing"
-        >일주향 표시<input v-model="form.incense" type="checkbox" name="incense"
-      /></label>
       <div class="prepare-line" :hidden="breathing">
         <label class="prepare-label" for="minutes">집중 시간</label>
         <div class="prepare-time">

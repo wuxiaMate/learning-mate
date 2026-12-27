@@ -932,9 +932,6 @@ body dialog:not(#yard-panel) {
 .prepare-intro h3 {
   font-size: 21px;
 }
-.prepare-places label {
-  min-height: 44px;
-}
 .prepare-step h3 {
   margin: 0 0 12px;
 }

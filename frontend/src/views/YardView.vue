@@ -1,6 +1,6 @@
 <script setup>
 // 화산문파 수련장 (연무장). 풍경과 무인을 가운데 두고 조작은 가장자리로 모았어요.
-// 기능은 정중앙 두루마리에서 열고, 폐관 수련·운기 조식 중에는 고른 장소를 브라우저 가득 띄워요.
+// 기능은 정중앙 두루마리에서 열고, 폐관 수련·운기 조식 중에는 수련 풍경을 브라우저 가득 띄워요.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playTrainingAmbience } from '@/lib/ambience'
 import { useRoomGate } from '@/lib/roomGate'
@@ -70,9 +70,6 @@ const environment = computed(() => {
     session.environment,
   )
 })
-const hideIncense = computed(
-  () => training.sceneActive && Boolean(environment.value) && !environment.value.incense,
-)
 const yardLabel = computed(() =>
   training.sceneActive ? (training.breathing ? '운기 조식' : '폐관 수련') : '화산문파 수련장',
 )
@@ -237,7 +234,6 @@ onBeforeUnmount(() => {
       gateClass,
       {
         'focus-mode': training.sceneActive,
-        'hide-incense': hideIncense,
         'timer-view': training.sceneActive && training.focusView,
       },
     ]"
