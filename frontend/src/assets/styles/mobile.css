@@ -28,6 +28,19 @@ body {
 button {
   touch-action: manipulation;
 }
+/*
+ * 손가락으로 쓰는 기기에서는 초점 테두리를 숨긴다.
+ * 창을 열고 닫을 때 옮기는 초점까지 사파리가 테두리로 표시하기 때문이다.
+ * 선택 상태를 테두리로 보여주는 잔디 칸과 계획 블록은 제외한다.
+ */
+@media (pointer: coarse) {
+  :focus-visible:not(.stats-cell[aria-pressed='true'], .curriculum-block.open),
+  .sect-option:has(input:focus-visible),
+  .occupation-options input:focus-visible + span,
+  .stats-day-column:focus-visible .stats-day-plot {
+    outline: none !important;
+  }
+}
 button:active:not(:disabled) {
   filter: brightness(0.91);
 }
@@ -653,7 +666,7 @@ dialog[open] {
   gap: 16px;
   min-height: 0;
   padding: 16px 4cqw calc(24px + var(--safe-bottom));
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .panel-content :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
@@ -891,6 +904,7 @@ body dialog:not(#yard-panel) {
   flex-direction: column;
 }
 .prepare-step {
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 0 auto;
 }
 .prepare-intro,
@@ -1321,6 +1335,9 @@ dialog.panel:not(#yard-panel) .panel-content {
 #yard-panel:is([data-panel='prepare'], [data-panel='breathing']) .prepare-intro::before {
   content: '';
   display: block;
+  /* 폭과 정렬을 정해 두지 않으면 사파리가 아래 여백까지 높이로 계산해 그림이 화면보다 넓어진다. */
+  width: 100%;
+  align-self: start;
   aspect-ratio: 1.6;
   border-radius: 10px;
   margin-bottom: 24px;

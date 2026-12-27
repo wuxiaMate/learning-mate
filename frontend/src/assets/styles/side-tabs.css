@@ -50,7 +50,12 @@
 .stats-date-nav { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); white-space: nowrap; }
 .stats-date-nav button { padding: 3px 8px; color: var(--gold); }
 .stats-date-nav button:disabled { opacity: .35; cursor: default; }
-.stats-range { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding-bottom: 13px; }
+.stats-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 8px; padding-bottom: 13px; }
+/* 좁은 폰에서는 날짜가 잘리지 않게 조회 버튼을 다음 줄로 내린다. */
+@container (width < 360px) {
+  .stats-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-range button { grid-column: 1 / -1; justify-self: end; }
+}
 
 .stats-trend, .stats-breakdown { border-top: 1px solid var(--line); padding-top: 11px; }
 .stats-chart-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
