@@ -7,7 +7,7 @@
 | 과정 | SSAFY 16기 관통 프로젝트 — 프로젝트 기획 |
 | 팀 | wuxiaMate (김정호, 이상민) |
 | 문서 | 기획서 v0.1 초안 (2026-12-08) |
-| 산출물 | [WBS·간트차트](docs/PLAN/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) · [유스케이스](docs/PLAN/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
+| 산출물 | [WBS·간트차트](docs/WBS/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/SPEC/LearningMate_기능명세서.xlsx) · [유스케이스](docs/SPEC/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
 
 ## 저장소 구성과 빠른 시작
 
@@ -21,7 +21,9 @@
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
 ├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
 ├─ docs/
-│  ├─ PLAN/            기능명세서(v1.2), WBS·간트차트, 유스케이스
+│  ├─ SPEC/            기능명세서(v1.2), 유스케이스
+│  ├─ WBS/             WBS·간트차트
+│  ├─ AGENT/           학습 에이전트 개발 문서, 정보처리기사 분석 자료, 화면·문제지 샘플
 │  ├─ ERD/             ERD 문서와 관계도 (html)
 │  └─ SQL/             개발 데이터 dev_seed_100.sql
 ├─ Wireframe/          현재 화면 캡처 77장과 목차(index.html)
@@ -56,7 +58,7 @@ npm run dev
 
 자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
 
-Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [새 Windows PC에서 통합 테스트 실행하기](docs/windows-local-test.md)를 참고합니다.
+Windows에서는 Docker Desktop을 켠 뒤 [start-all.cmd](start-all.cmd)로 전체를 한 번에 실행할 수 있습니다. 폰에서 확인할 때는 이어서 [start-phone.cmd](start-phone.cmd)를 실행합니다(PC와 폰에 Tailscale 필요). 빠진 준비물은 실행 창에 표시됩니다.
 
 ## 목차
 
@@ -170,7 +172,7 @@ flowchart LR
 
 ## 4. 요구사항
 
-- 상세 명세: [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 168개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
+- 상세 명세: [기능명세서 v1.2](docs/SPEC/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 168개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
 - 우선순위: 개발 단계 기준 — **필수** = 1단계(공통 기반·개인 수련), **추가** = 2단계(개인 학습), **심화** = 3단계(그룹·보상)
 - 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 검증 결과 반영.
 
@@ -428,7 +430,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql 
 
 ## 8. 개발 일정 (WBS·간트차트)
 
-- 파일: [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
+- 파일: [LearningMate_WBS_간트차트.xlsx](docs/WBS/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
 - 목표: **12/10(목) 기획 산출물 제출**, **12/11(금) 기능명세서 남은 기능 95개 구현 완료**, **12/17(목) 추가 기능 구현 완료** (4단계, 일정 초안)
 - 현재: 기능 117개(삭제 3 제외) 중 22개 구현 완료 (공통·계정·설정 중심)
 
@@ -507,10 +509,10 @@ gantt
 | 번호 | 산출물 | 위치 | 상태 |
 | --- | --- | --- | --- |
 | 1 | README.md (기획서) | 이 문서 | 초안 |
-| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
+| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/WBS/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
 | 3 | 간트 차트 | 같은 파일 — 간트차트 시트 | 작성 |
-| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/PLAN/LearningMate_유스케이스.html) | 초안 |
+| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/SPEC/LearningMate_유스케이스.html) | 초안 |
 | 5 | 화면 설계 파일 | [Wireframe](Wireframe/index.html) | 실행 화면 77장 |
-| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/PLAN/LearningMate_기능명세서.xlsx) | v1.2 |
+| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/SPEC/LearningMate_기능명세서.xlsx) | v1.2 |
 | 참고 | DB 스키마 (ERD) | [00-erd.html](docs/ERD/00-erd.html) · [00-erd-map.html](docs/ERD/00-erd-map.html) | |
 | 참고 | 개발 데이터 | [dev_seed_100.sql](docs/SQL/dev_seed_100.sql) | 사용자 100명 |
