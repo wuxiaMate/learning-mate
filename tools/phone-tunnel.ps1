@@ -27,10 +27,10 @@ if (!$status.CertDomains) { Stop-Launch 'Tailscale 관리 화면의 DNS 메뉴�
 $url = "https://$($status.Self.DNSName.TrimEnd('.'))"
 
 if (!(Test-Path -LiteralPath $vite) -or !(Test-Url 'http://localhost:8080/api/terms')) {
-    Stop-Launch 'LearningMate가 실행 중이 아닙니다. start-all.cmd를 먼저 실행해 주세요.'
+    Stop-Launch 'LearningMate가 실행 중이 아닙니다. hawsanMate.cmd를 먼저 실행해 주세요.'
 }
 if (Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue) {
-    Stop-Launch '4173 포트를 이미 쓰고 있습니다. 먼저 켠 start-phone 창이 있으면 닫아 주세요.'
+    Stop-Launch '4173 포트를 이미 쓰고 있습니다. hawsanMate.cmd를 다시 실행해 주세요.'
 }
 
 Write-Host "`n폰용 화면을 만드는 중입니다." -ForegroundColor Cyan
@@ -51,7 +51,7 @@ try {
 
     Write-Host "`n폰에서 열 주소: $url" -ForegroundColor Green
     Write-Host '폰의 Tailscale을 켠 상태에서 여세요. 처음 열 때는 인증서를 만드느라 조금 걸릴 수 있습니다.'
-    Write-Host '이 창을 닫거나 Ctrl+C를 누르면 접속이 끊깁니다. 실패한 요청은 아래에 표시됩니다.'
+    Write-Host '이 창을 닫으면 PC 서버와 폰 접속이 모두 꺼집니다. 실패한 요청은 아래에 표시됩니다.'
     # --bg 없이 실행해 이 창과 함께 끝나게 한다. 출력에 같은 주소가 다시 나오므로 숨기고 오류만 표시한다.
     & $tailscale serve --https=443 $phoneUrl | Out-Null
     if ($LASTEXITCODE -ne 0) { Stop-Launch 'Tailscale 주소를 열지 못했습니다. 위 메시지를 확인해 주세요.' }
