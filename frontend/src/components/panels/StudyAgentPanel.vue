@@ -9,7 +9,7 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 학습 에이전트에서 추가한 시험의 계획 목록. 학습 자료가 없는 시험은 날짜만 보여 준다. */
+/** 학습 도우미에서 추가한 시험의 계획 목록. 학습 자료가 없는 시험은 날짜만 보여 준다. */
 const auth = useAuthStore()
 const exams = useExamStore()
 const journal = useJournalStore()
@@ -95,7 +95,7 @@ onMounted(() => {
         <div v-if="asking === exam.id" class="schedule-delete study-plan-ask" role="group">
           <p>
             {{ exam.name }} 준비를 포기할까요?<br />
-            <small>내 시험에서 삭제돼요. 연결된 계획과 수련록은 남아요.</small>
+            <small>내 시험에서 삭제돼요. 수련록은 남아요.</small>
           </p>
           <p v-if="error" role="alert">{{ error }}</p>
           <button

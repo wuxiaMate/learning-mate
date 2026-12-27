@@ -6,7 +6,7 @@ import { useStudyUnits } from '@/composables/useStudyUnits'
 import { PANEL_PROPS } from '@/lib/panel'
 import { examStage, studyFileName } from '@/lib/studyMaterial'
 
-/** 자료실에 모아 둔 시험의 자료. 열린 단원의 자료와 내가 만든 추가 자료를 단원별로 다시 받는다. */
+/** 학습 자료 화면에 모아 둔 시험의 자료. 열린 단원의 자료와 내가 만든 추가 자료를 단원별로 다시 받는다. */
 const props = defineProps({ ...PANEL_PROPS, exam: { type: Object, required: true } })
 
 const stage = examStage(props.exam.name)
@@ -105,7 +105,7 @@ onBeforeUnmount(() => controller.abort())
         </ul>
       </section>
       <p v-if="locked" class="agent-target-note">
-        학습 에이전트에서 다음 단계를 열면 그 단원의 자료도 여기에 모여요.
+        학습 도우미에서 다음 단계를 열면 그 단원의 자료도 여기에 모여요.
       </p>
     </template>
   </div>
