@@ -13,6 +13,7 @@ public final class InputLimits {
     public static final int SUBJECT_NAME_MAX = 40;
     public static final int EXAM_NAME_MAX = 40;
     public static final int PLAN_TITLE_MAX = 100;
+    public static final int EVENT_TITLE_MAX = 100;
     public static final int SESSION_TITLE_MAX = 100;
     public static final int ROOM_NAME_MAX = 40;
 

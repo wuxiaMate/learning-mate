@@ -70,6 +70,8 @@ TRUNCATE TABLE study_plan_progress;
 TRUNCATE TABLE study_curriculum_saves;
 TRUNCATE TABLE plans;
 TRUNCATE TABLE plan_series;
+TRUNCATE TABLE calendar_events;
+TRUNCATE TABLE calendar_event_series;
 TRUNCATE TABLE exam_subjects;
 TRUNCATE TABLE exams;
 TRUNCATE TABLE subjects;

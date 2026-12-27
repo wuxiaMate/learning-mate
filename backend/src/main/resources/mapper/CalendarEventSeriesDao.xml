@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.calendar.dao.CalendarEventSeriesDao">
+	<insert id="insert">
+		INSERT INTO calendar_event_series (id, user_id, repeat_type, weekdays, ends_on, created_at, updated_at)
+		VALUES (#{id}, #{userId}, #{repeatType}, #{weekdaysJson,jdbcType=VARCHAR}, #{endsOn}, #{now}, #{now})
+	</insert>
+
+	<update id="updateEndsOn">
+		UPDATE calendar_event_series SET ends_on = #{endsOn}, updated_at = #{now}
+		WHERE id = #{id} AND user_id = #{userId}
+	</update>
+
+	<delete id="deleteIfEmpty">
+		DELETE FROM calendar_event_series
+		WHERE id = #{id} AND user_id = #{userId}
+			AND NOT EXISTS (SELECT 1 FROM calendar_events e WHERE e.series_id = #{id})
+	</delete>
+
+	<delete id="deleteAllOfUser">
+		DELETE FROM calendar_event_series WHERE user_id = #{userId}
+	</delete>
+</mapper>
