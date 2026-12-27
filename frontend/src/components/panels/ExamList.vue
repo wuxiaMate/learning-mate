@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import QualificationSearchDialog from '@/components/panels/QualificationSearchDialog.vue'
 import { daysBetween } from '@/lib/dates'
+import { PANEL_PROPS } from '@/lib/panel'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
 
+defineProps(PANEL_PROPS)
 const exams = useExamStore()
 const journal = useJournalStore()
 const subjects = useSubjectStore()
@@ -56,60 +58,64 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="side-section-heading">
-    <button class="side-text-button" type="button" @click="yard.openPanel('exam-edit')">
-      + 시험 추가
-    </button>
-    <button
-      class="side-text-button"
-      type="button"
-      data-open="qualification-search"
-      @click="searching = true"
-    >
-      ⌕ 시험 정보 찾기
-    </button>
-  </div>
-  <p v-if="notice" class="hint" role="status">{{ notice }}</p>
-  <QualificationSearchDialog v-if="searching" @close="searching = false" @added="onAdded" />
-  <p v-if="exams.loading && !exams.items.length" class="journal-empty" role="status">
-    시험을 불러오는 중이에요.
-  </p>
-  <div v-else-if="exams.error">
-    <p class="hint" role="alert">{{ exams.error }}</p>
-    <button class="side-text-button" type="button" @click="exams.refresh()">다시 불러오기</button>
-  </div>
-  <template v-else>
-    <component
-      :is="group.past ? 'details' : 'section'"
-      v-for="group in groups"
-      :key="group.title"
-      class="exam-group"
-    >
-      <component :is="group.past ? 'summary' : 'h3'" class="exam-group-title">
-        {{ group.title }}
+  <section class="side-data side-list-section">
+    <div class="side-section-heading">
+      <button class="side-text-button" type="button" @click="yard.openPanel('exam-edit')">
+        + 시험 추가
+      </button>
+      <button
+        class="side-text-button"
+        type="button"
+        data-open="qualification-search"
+        @click="searching = true"
+      >
+        ⌕ 시험 정보 찾기
+      </button>
+    </div>
+    <p v-if="notice" class="hint" role="status">{{ notice }}</p>
+    <QualificationSearchDialog v-if="searching" @close="searching = false" @added="onAdded" />
+    <p v-if="exams.loading && !exams.items.length" class="journal-empty" role="status">
+      시험을 불러오는 중이에요.
+    </p>
+    <div v-else-if="exams.error">
+      <p class="hint" role="alert">{{ exams.error }}</p>
+      <button class="side-text-button" type="button" @click="exams.refresh()">다시 불러오기</button>
+    </div>
+    <template v-else>
+      <component
+        :is="group.past ? 'details' : 'section'"
+        v-for="group in groups"
+        :key="group.title"
+        class="exam-group"
+      >
+        <component :is="group.past ? 'summary' : 'h3'" class="exam-group-title">
+          {{ group.title }}
+        </component>
+        <p v-if="!group.items.length" class="journal-empty">{{ group.title }}이 없어요.</p>
+        <ul v-else class="side-list">
+          <li v-for="exam in group.items" :key="exam.id" class="side-list-row">
+            <div class="exam-list-item">
+              <strong>{{ exam.name }}</strong>
+              <small>
+                <time :datetime="exam.examDate">{{ exam.examDate }}</time>
+                <span v-if="!group.past" class="exam-countdown">{{
+                  countdown(exam.examDate)
+                }}</span>
+              </small>
+              <small>{{ linkedNames(exam) }}</small>
+            </div>
+            <button
+              class="side-text-button"
+              type="button"
+              @click="yard.openPanel('exam-edit', { exam })"
+            >
+              수정
+            </button>
+          </li>
+        </ul>
       </component>
-      <p v-if="!group.items.length" class="journal-empty">{{ group.title }}이 없어요.</p>
-      <ul v-else class="side-list">
-        <li v-for="exam in group.items" :key="exam.id" class="side-list-row">
-          <div class="exam-list-item">
-            <strong>{{ exam.name }}</strong>
-            <small>
-              <time :datetime="exam.examDate">{{ exam.examDate }}</time>
-              <span v-if="!group.past" class="exam-countdown">{{ countdown(exam.examDate) }}</span>
-            </small>
-            <small>{{ linkedNames(exam) }}</small>
-          </div>
-          <button
-            class="side-text-button"
-            type="button"
-            @click="yard.openPanel('exam-edit', { exam })"
-          >
-            수정
-          </button>
-        </li>
-      </ul>
-    </component>
-  </template>
+    </template>
+  </section>
 </template>
 
 <style scoped>

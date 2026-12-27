@@ -13,15 +13,6 @@ export const FREQUENCY = {
   base: '최근 기출에는 드물지만 출제 범위예요',
 }
 
-/**
- * 계획에 맞는 학습 자료의 단원 번호
- * 1. 개념 계획의 단원(s2-0 등)만 해당, 복습·이어 하기·직접 만든 계획은 ''
- * 2. 모의고사의 s2-0은 과목 전체를 뜻하므로 제외
- */
-export function materialKey({ stage, studyMode, unitKey }) {
-  return stage && studyMode === '개념' && /^[a-z]+\d+-\d+$/.test(unitKey ?? '') ? unitKey : ''
-}
-
 // 학습 자료와 비법 노트를 준비한 종목 (정보처리기사)
 export const STUDY_CODE = '1320'
 

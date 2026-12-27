@@ -1,6 +1,5 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { scheduleDate } from '@/lib/plans'
 import { errorCode, errorMessage } from '@/api/errors'
 import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
 import { useAuthStore } from './auth'
@@ -8,16 +7,14 @@ import { useJournalStore } from './journal'
 import { useTrainingStore } from './training'
 
 /**
- * 연무장 화면 상태: 패널, 하단 탐색, 일정의 수련 현황판,
- * 그리고 일정·통계·수련록이 다시 열려도 이어지는 보기 상태를 담아요.
+ * 연무장 화면 상태: 패널, 하단 탐색, 수련 현황판,
+ * 그리고 통계·수련록이 다시 열려도 이어지는 보기 상태를 담아요.
  */
 
 // 두루마리로 여는 화면과 제목
 export const PANEL_TITLES = {
   training: '수련 선택',
-  planner: '계획',
-  schedule: '수련 일정',
-  'schedule-day': '하루 일정',
+  journal: '기록',
   stats: '순공 통계',
   recovery: '진행 중인 수련 복구',
   'recovery-other-device': '진행 중인 수련',
@@ -26,7 +23,6 @@ export const PANEL_TITLES = {
   'recovery-other-ended': '다른 기기 수련 결과',
   prepare: '폐관 수련',
   breathing: '운기 조식',
-  library: '자료실',
   records: '수련록',
   'record-detail': '수련 상세',
   together: '문파',
@@ -41,12 +37,13 @@ export const PANEL_TITLES = {
   'record-edit': '수련 기록 정리',
   taxonomy: '과목 관리',
   'taxonomy-edit': '과목 추가',
+  exams: '시험 일정',
   'exam-edit': '시험 추가',
   growth: '무인 성장',
   quests: '퀘스트',
   story: '영웅담',
   'story-episode': '영웅담',
-  'study-agent': '학습 에이전트',
+  'study-agent': '학습 도우미',
   'study-plan-edit': '새 계획 만들기',
   'study-note': '비법 노트',
   'study-materials': '학습 자료',
@@ -65,11 +62,15 @@ export const REFERENCE_ROUTES = {
 
 // 하위 화면이 속한 시작 메뉴
 const OWNERS = {
-  'record-history': 'records',
-  'record-edit': 'records',
-  'record-detail': 'records',
-  'taxonomy-edit': 'taxonomy',
-  'exam-edit': 'taxonomy',
+  records: 'journal',
+  stats: 'journal',
+  'record-history': 'journal',
+  'record-edit': 'journal',
+  'record-detail': 'journal',
+  taxonomy: 'settings',
+  'taxonomy-edit': 'settings',
+  exams: 'study-agent',
+  'exam-edit': 'study-agent',
   'story-episode': 'story',
   'together-create': 'together',
   'together-join': 'together',
@@ -77,24 +78,11 @@ const OWNERS = {
   'together-notice': 'together',
   'together-ranking': 'together',
   'together-reference': 'together',
-  'study-agent': 'schedule',
-  'study-plan-edit': 'schedule',
-  'study-note': 'schedule',
-  'schedule-day': 'schedule',
-  'study-materials': 'library',
-  'material-files': 'library',
-  'material-exam': 'schedule',
-  'material-index': 'schedule',
-}
-
-const NAV_GROUP = {
-  planner: 'training',
-  schedule: 'training',
-  taxonomy: 'training',
-  library: 'records',
-  records: 'records',
-  'record-search': 'records',
-  stats: 'stats',
+  'study-plan-edit': 'study-agent',
+  'study-note': 'study-agent',
+  'material-exam': 'study-agent',
+  'material-index': 'study-agent',
+  'material-files': 'study-materials',
 }
 
 export function isReferencePanel(name) {
@@ -103,10 +91,8 @@ export function isReferencePanel(name) {
 
 export const useYardStore = defineStore('yard', () => {
   const panel = reactive({ open: false, name: '', options: {}, key: 0 })
-  const navGroup = ref('training')
   const navCurrent = ref('')
   const boardIndex = ref(0)
-  const schedule = reactive({ selectedDate: scheduleDate() })
   const stats = reactive({
     period: 'week',
     date: undefined,
@@ -121,13 +107,6 @@ export const useYardStore = defineStore('yard', () => {
   const autoEndedSession = ref(null)
   let lookupGeneration = 0
 
-  function setCurrent(route, origin) {
-    const own =
-      OWNERS[route] === 'records' && origin === 'record-search' ? origin : OWNERS[route] || route
-    navCurrent.value = own
-    if (NAV_GROUP[own]) navGroup.value = NAV_GROUP[own]
-  }
-
   function isKnown(name) {
     return Boolean(PANEL_TITLES[name] || REFERENCE_ROUTES[name])
   }
@@ -136,7 +115,7 @@ export const useYardStore = defineStore('yard', () => {
    * 두루마리에서 요청한 화면 열기
    * 1. 진행 중 수련이 있고 새 수련을 요청하면 복구 화면으로 전환
    * 2. 등록된 화면일 때 수련록 보기 상태와 화면별 옵션 설정
-   * 3. 편집 과목·시험과 선택한 탭을 화면에 전달하고 탐색 위치 갱신
+   * 3. 편집 과목·시험을 화면에 전달하고 탐색 위치 갱신
    */
   function openPanel(name, options = {}) {
     if (name === 'prepare' || name === 'breathing') {
@@ -234,12 +213,11 @@ export const useYardStore = defineStore('yard', () => {
   const canGoBack = computed(() => trail.value.length > 0)
   const children = {
     training: ['prepare', 'breathing'],
-    planner: ['schedule', 'study-agent'],
-    schedule: ['schedule-day', 'taxonomy', 'prepare'],
-    'schedule-day': ['prepare'],
-    taxonomy: ['taxonomy-edit', 'exam-edit'],
-    library: ['records', 'study-materials'],
-    'study-agent': ['material-exam', 'study-plan-edit'],
+    journal: ['records', 'stats'],
+    settings: ['taxonomy'],
+    taxonomy: ['taxonomy-edit'],
+    exams: ['exam-edit'],
+    'study-agent': ['material-exam', 'study-plan-edit', 'exams'],
     'study-note': ['material-exam'],
     'material-index': ['study-note'],
     'material-exam': ['material-index'],
@@ -267,9 +245,7 @@ export const useYardStore = defineStore('yard', () => {
       if (parent.view) recordView.value = parent.view
       if (name === 'records') options = { ...options, origin: name }
     } else if (children[panel.name]?.includes(name)) {
-      const parentOptions =
-        name === 'exam-edit' && panel.name === 'taxonomy' ? { tab: 'exams' } : panel.options
-      trail.value.push({ name: panel.name, options: parentOptions, view: recordView.value })
+      trail.value.push({ name: panel.name, options: panel.options, view: recordView.value })
     } else if (
       name !== panel.name &&
       !(name === 'together-join' && panel.name === 'together-create') &&
@@ -278,7 +254,7 @@ export const useYardStore = defineStore('yard', () => {
     ) {
       trail.value = []
     }
-    const { key, record, origin, subject, exam, date, tab } = options
+    const { key, record, origin, subject, exam, date } = options
     if (name === 'records' && (!recordView.value || origin !== name)) {
       recordView.value = {
         date: date ?? journal.focusToday(),
@@ -293,11 +269,10 @@ export const useYardStore = defineStore('yard', () => {
       origin,
       ...(subject === undefined ? {} : { subject }),
       ...(exam === undefined ? {} : { exam }),
-      ...(tab === undefined ? {} : { tab }),
     }
     panel.key += 1
     panel.open = true
-    setCurrent(name, origin)
+    navCurrent.value = OWNERS[name] ?? name
   }
 
   function closePanel() {
@@ -355,9 +330,7 @@ export const useYardStore = defineStore('yard', () => {
     panel.open = false
     panel.name = ''
     navCurrent.value = ''
-    navGroup.value = 'training'
     boardIndex.value = 0
-    schedule.selectedDate = scheduleDate()
     Object.assign(stats, {
       period: 'week',
       date: undefined,
@@ -370,10 +343,8 @@ export const useYardStore = defineStore('yard', () => {
 
   return {
     panel,
-    navGroup,
     navCurrent,
     boardIndex,
-    schedule,
     stats,
     recordView,
     openPanel,
@@ -389,7 +360,6 @@ export const useYardStore = defineStore('yard', () => {
     startSession,
     finishSession,
     resumeSession,
-    setCurrent,
     reset,
   }
 })

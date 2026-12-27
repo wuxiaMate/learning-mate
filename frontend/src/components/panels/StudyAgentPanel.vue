@@ -67,6 +67,7 @@ onMounted(() => {
 
 <template>
   <div class="agent-layout side-data">
+    <button class="quiet-button" type="button" @click="yard.openPanel('exams')">시험 일정</button>
     <p v-if="exams.loading && !exams.studyItems.length" class="journal-empty" role="status">
       계획을 불러오는 중이에요.
     </p>

@@ -217,6 +217,15 @@ async function logout() {
       </button>
     </div>
   </form>
+  <section class="settings-group" aria-labelledby="settings-subject-title">
+    <h3 id="settings-subject-title">과목</h3>
+    <div class="settings-row">
+      <span>내 과목</span>
+      <button class="side-text-button" type="button" @click="yard.openPanel('taxonomy')">
+        과목 관리 ›
+      </button>
+    </div>
+  </section>
   <TimelapseSetting />
   <section class="settings-group settings-account" aria-labelledby="settings-account-title">
     <h3 id="settings-account-title">내 계정</h3>

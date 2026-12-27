@@ -31,13 +31,13 @@ const deleteButton = ref(null)
 onMounted(subjects.refresh)
 
 function openList() {
-  yard.openPanel('taxonomy', { tab: 'exams' })
+  yard.openPanel('exams')
 }
 
 /**
  * 시험 등록·수정 또는 숨김 삭제 요청
  * 1. 필수 입력과 이름 길이 검증
- * 2. 같은 계정의 목록을 갱신하고 시험 탭으로 복귀
+ * 2. 같은 계정의 목록을 갱신하고 시험 일정으로 복귀
  * 3. 오류 발생 시 입력을 보존하고 안내
  */
 async function apply(remove = false) {
@@ -153,7 +153,7 @@ async function cancelDelete() {
       </button>
     </div>
     <div v-if="confirming" class="schedule-delete">
-      <p>연결된 계획과 수련록에는 시험 이름이 남아요.</p>
+      <p>수련록에는 시험 이름이 남아요.</p>
       <button
         ref="continueButton"
         class="quiet-button"

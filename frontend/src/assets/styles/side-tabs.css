@@ -27,13 +27,6 @@
 .overview-totals dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; }
 .panel:has(.side-data, .reference-content) .panel-content { scrollbar-width: thin; }
 .side-data .journal-period button[aria-pressed="true"] { border-bottom: 2px solid var(--gold); }
-.side-data .journal-date-nav strong { flex: 0 1 auto; min-width: 145px; }
-.side-data .journal-date-nav { justify-content: center; margin-block: 5px 9px; }
-.journal-schedule-status { margin: 8px 0 0; }
-.journal-schedule-status:empty { display: none; }
-.journal-editor-title { margin: 0; color: var(--gold); font-size: 16px; }
-.journal-editor :is(input, select) { width: 100%; min-width: 0; }
-.journal-editor .schedule-plan-identity { grid-template-columns: minmax(0, 1fr) 94px; }
 /* 위: 기간 탭과 이동 버튼 한 줄, 아래: 기간과 합계. 합계는 넓은 줄을 혼자 써서 줄바꿈하지 않는다. */
 .stats-overview {
   display: grid;

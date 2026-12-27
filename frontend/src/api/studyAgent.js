@@ -91,9 +91,3 @@ export async function createStudyExtra(body) {
   const response = await client.post('/study-agent/extras', body)
   return response.data.data
 }
-
-/** 담은 계획의 할 일과 강의 (에이전트로 담지 않은 계획은 null) */
-export async function getStudyPlanGuide(planId, signal) {
-  const response = await client.get('/study-agent/plans/' + planId, { signal })
-  return response.data.data
-}
