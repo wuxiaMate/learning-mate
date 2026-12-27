@@ -16,6 +16,7 @@ import { useRoomsStore } from '@/stores/rooms'
 import { useSubjectStore } from '@/stores/subjects'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import AlarmPrompt from '@/components/yard/AlarmPrompt.vue'
 import CharacterStatus from '@/components/yard/CharacterStatus.vue'
 import FocusLandscape from '@/components/yard/FocusLandscape.vue'
 import MotionFigure from '@/components/yard/MotionFigure.vue'
@@ -317,5 +318,6 @@ onBeforeUnmount(() => {
     <div v-if="gatePhase" class="gate-veil" aria-hidden="true"></div>
   </main>
 
+  <AlarmPrompt />
   <ScrollPanel :class="{ 'from-gate': gatePhase === 'inside' }" @closed="onPanelClosed" />
 </template>
