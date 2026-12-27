@@ -37,7 +37,7 @@ if (props.restoring && props.open) {
     detailQuery.loading,
     () => {
       if (!props.open || !detailButton.value) return
-      const scroller = detailButton.value.closest('.panel-content')
+      const scroller = detailButton.value.closest('.calendar-sheet-body')
       if (scroller && yard.recordView?.scrollTop != null)
         scroller.scrollTop = yard.recordView.scrollTop
       detailButton.value.scrollIntoView({ block: 'nearest' })
@@ -55,7 +55,7 @@ const events = computed(() => recordEvents(detail.value))
 const note = computed(() => rewardNote(detail.value).trim())
 
 function openDetail() {
-  const scroller = detailButton.value.closest('.panel-content')
+  const scroller = detailButton.value.closest('.calendar-sheet-body')
   if (yard.recordView) yard.recordView.scrollTop = scroller?.scrollTop
   yard.openPanel('record-detail', { record: String(props.index), origin: props.origin })
 }

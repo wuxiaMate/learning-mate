@@ -28,7 +28,6 @@ export const PANEL_TITLES = {
   breathing: '운기 조식',
   library: '자료실',
   records: '수련록',
-  'record-search': '기록 찾기',
   'record-detail': '수련 상세',
   together: '문파',
   'together-create': '방 만들기',
@@ -63,8 +62,6 @@ export const REFERENCE_ROUTES = {
   'together-reference': ['32', '33'],
   'recovery-example': ['04'],
 }
-
-export const RECORD_PANELS = new Set(['records', 'record-search'])
 
 // 하위 화면이 속한 시작 메뉴
 const OWNERS = {
@@ -247,8 +244,7 @@ export const useYardStore = defineStore('yard', () => {
     'material-index': ['study-note'],
     'material-exam': ['material-index'],
     'study-materials': ['material-files'],
-    records: ['record-search', 'record-detail', 'record-edit'],
-    'record-search': ['record-detail', 'record-edit'],
+    records: ['record-detail', 'record-edit'],
     growth: ['story'],
     story: ['story-episode'],
     together: ['together-create', 'together-join', 'together-room'],
@@ -269,7 +265,7 @@ export const useYardStore = defineStore('yard', () => {
     else if (index >= 0) {
       const [parent] = trail.value.splice(index)
       if (parent.view) recordView.value = parent.view
-      if (RECORD_PANELS.has(name)) options = { ...options, origin: name }
+      if (name === 'records') options = { ...options, origin: name }
     } else if (children[panel.name]?.includes(name)) {
       const parentOptions =
         name === 'exam-edit' && panel.name === 'taxonomy' ? { tab: 'exams' } : panel.options
@@ -282,25 +278,16 @@ export const useYardStore = defineStore('yard', () => {
     ) {
       trail.value = []
     }
-    const { plan, recordDate, key, record, origin, subject, exam, tab } = options
-    if (RECORD_PANELS.has(name)) {
-      const current = recordView.value
-      if (current?.name !== name || origin !== name) {
-        recordView.value = {
-          name,
-          date: recordDate || journal.focusToday(),
-          monthAll: false,
-          filters: {},
-          searching: name === 'record-search',
-          expanded: record === undefined ? undefined : String(record),
-          searchDay: undefined,
-        }
+    const { key, record, origin, subject, exam, date, tab } = options
+    if (name === 'records' && (!recordView.value || origin !== name)) {
+      recordView.value = {
+        date: date ?? journal.focusToday(),
+        open: Boolean(date),
+        expanded: undefined,
       }
     }
     panel.name = name
     panel.options = {
-      plan,
-      recordDate,
       key,
       record,
       origin,

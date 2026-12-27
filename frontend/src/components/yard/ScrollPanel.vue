@@ -60,7 +60,6 @@ const PANELS = {
   'exam-edit': ExamEditPanel,
   library: MenuChoicePanel,
   records: RecordsPanel,
-  'record-search': RecordsPanel,
   'record-detail': RecordDetailPanel,
   'record-edit': RecordEditPanel,
   stats: StatsPanel,

@@ -1207,43 +1207,7 @@ dialog.panel:not(#yard-panel) .panel-content {
 .record-filters {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.record-filters > * {
-  grid-column: auto;
-}
 /* 월간 달력: 칸마다 선을 그어 날짜 구역을 나눈다. */
-.record-month-grid {
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.record-month-grid > * {
-  border-top: 1px solid var(--line);
-  border-inline-start: 1px solid var(--line);
-}
-.record-month-grid > :nth-child(-n + 7) {
-  border-top: 0;
-}
-.record-month-grid > :nth-child(7n + 1) {
-  border-inline-start: 0;
-}
-.record-month-grid .record-month-weekday {
-  padding-block: 6px;
-  background: #e9d8bdb3;
-}
-.record-month-grid .record-month-day {
-  min-height: 44px;
-  border-radius: 0;
-}
-.record-month .record-month-nav {
-  grid-template-columns: 44px 1fr 44px;
-}
-.record-month-nav button {
-  min-height: 44px;
-}
-#yard-panel .record-days {
-  grid-column: 1;
-}
 .record-detail-body video,
 .panel-content video {
   max-width: 100%;
@@ -1368,6 +1332,13 @@ dialog.panel:not(#yard-panel) .panel-content {
   overflow: auto;
 }
 
+#yard-panel[data-panel='records'] > .panel-content {
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  align-content: stretch;
+  padding: 0;
+  overflow: hidden;
+}
 #yard-panel[data-panel='ranking'] > .panel-content {
   grid-auto-rows: auto;
   align-content: stretch;

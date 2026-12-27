@@ -7,6 +7,7 @@ export const NICKNAME_MAX = 12
 export const SUBJECT_NAME_MAX = 40
 export const EXAM_NAME_MAX = 40
 export const PLAN_TITLE_MAX = 100
+export const EVENT_TITLE_MAX = 100
 export const SESSION_TITLE_MAX = 100
 export const ROOM_NAME_MAX = 40
 

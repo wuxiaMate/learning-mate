@@ -347,9 +347,9 @@ input:not([type='radio']):not([type='checkbox']) {
   color: var(--paper);
 }
 
-/* 아이폰 날짜 칸은 기본 모양이면 지정한 폭보다 커져 옆 칸과 겹치므로 기본 모양을 끈다. */
-input[type='date'] { max-width: 100%; appearance: none; }
-input[type='date']::-webkit-date-and-time-value { text-align: start; }
+/* 아이폰 날짜·시각 칸은 기본 모양이면 지정한 폭보다 커져 옆 칸과 겹치므로 기본 모양을 끈다. */
+input:is([type='date'], [type='time']) { max-width: 100%; appearance: none; }
+input:is([type='date'], [type='time'])::-webkit-date-and-time-value { text-align: start; }
 
 .inline-input, .input-action { display: flex; align-items: center; gap: 9px; }
 .inline-input input { max-width: 110px; }
