@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.wuxiamate.calendar.dto.CalendarEvent;
 import com.wuxiamate.calendar.dto.CalendarEventWrite;
+import com.wuxiamate.calendar.dto.EventAlarm;
 
 /** 달력 일정의 조회와 변경 */
 @Mapper
@@ -30,12 +31,18 @@ public interface CalendarEventDao {
 	void insertAll(@Param("userId") UUID userId, @Param("events") List<CalendarEventWrite> events,
 			@Param("now") Instant now);
 
-	/** 1. 조회 버전이 맞는 일정 갱신 및 버전 증가 */
+	/** 1. 조회 버전이 맞는 일정 갱신 및 버전 증가, 시작 시각이 바뀌면 알림 기록 초기화 */
 	int update(@Param("userId") UUID userId, @Param("event") CalendarEventWrite event,
 			@Param("detached") boolean detached, @Param("version") int version, @Param("now") Instant now);
 
 	/** 1. 따로 고친 일정을 새 반복으로 이동 */
 	void moveToSeries(@Param("userId") UUID userId, @Param("ids") List<UUID> ids, @Param("seriesId") UUID seriesId);
+
+	/** 1. 지금부터 기준 시각 사이에 시작하고 아직 알리지 않은 사용 중 계정의 일정 조회 */
+	List<EventAlarm> findDueAlarms(@Param("now") Instant now, @Param("until") Instant until);
+
+	/** 1. 알린 시각 기록, 그사이 시작 시각이 바뀐 일정은 제외 */
+	void markAlarmSent(@Param("alarm") EventAlarm alarm, @Param("now") Instant now);
 
 	/** 1. 지정한 일정 삭제 */
 	int deleteAll(@Param("userId") UUID userId, @Param("ids") List<UUID> ids);
