@@ -25,7 +25,6 @@ import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
 import com.wuxiamate.growth.service.SessionRewardService;
 import com.wuxiamate.user.dao.UserDao;
-import com.wuxiamate.plan.service.PlanShiftService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,7 +38,6 @@ public class SessionEndService {
 	private final SessionEventDao sessionEventDao;
 	private final SessionResultService sessionResultService;
 	private final SessionRewardService sessionRewardService;
-	private final PlanShiftService planShiftService;
 	private final AppTime appTime;
 	private final ApplicationEventPublisher focusEvents;
 
@@ -154,12 +152,10 @@ public class SessionEndService {
 		// 초로 내린 구간 경계가 실제 1초 미만 수련을 1초로 만들지 않게 한다.
 		SessionStatus status = endedAt.isBefore(session.getStartedAt().plusSeconds(1))
 				? SessionStatus.DISCARDED : SessionStatus.ENDED;
-		int pushed = 0;
 		if (status == SessionStatus.ENDED) {
 			sessionResultService.saveResult(sessionId, endedAt);
-			pushed = planShiftService.shift(session, endedAt, now);
 		}
-		focusSessionDao.markEnded(sessionId, status, endedAt, endReason, pushed, appTime.now());
+		focusSessionDao.markEnded(sessionId, status, endedAt, endReason, appTime.now());
 		focusEvents.publishEvent(new FocusStateChanged(session.getUserId()));
 	}
 

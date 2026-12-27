@@ -1,5 +1,5 @@
 <script setup>
-// 한 회차의 상세: 기록 수정, 계획·실제 순공과 내공, 수련 구간, 이벤트 기록, 타임랩스
+// 한 회차의 상세: 기록 수정, 목표·실제 순공과 내공, 수련 구간, 이벤트 기록, 타임랩스
 import { computed, nextTick, ref } from 'vue'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
 import { hasTimeline, recordEvents } from '@/lib/records'
@@ -58,7 +58,7 @@ const metrics = computed(() => {
   const record = props.record
   const goals = Number.isFinite(record.target) && record.target > 0
   return [
-    ...(goals ? [['계획 순공', formatDuration(record.target)]] : []),
+    ...(goals ? [['목표 순공', formatDuration(record.target)]] : []),
     ['실제 순공', formatDuration(record.duration)],
     ...(goals ? [['달성률', Math.floor((record.duration * 100) / record.target) + '%']] : []),
     ...(Number.isFinite(record.focusRate) ? [['집중률', record.focusRate + '%']] : []),
