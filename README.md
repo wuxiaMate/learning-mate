@@ -89,8 +89,8 @@ Windows에서는 Docker Desktop을 켠 뒤 [start-all.cmd](start-all.cmd)로 전
 
 | 목표 | 내용 |
 | --- | --- |
-| 정확한 순공 측정 | 브라우저 안 카메라 AI가 집중·자리 비움·판정 불가를 판정, 자리 비움과 일시정지 시간은 순공에서 제외 |
-| 개인정보 보호 | 카메라 프레임·얼굴 이미지는 서버로 보내지 않고 판정 결과(상태·신뢰도)만 전송 |
+| 정확한 순공 측정 | 카메라 AI가 집중·자리 비움·판정 불가를 판정, 자리 비움과 일시정지 시간은 순공에서 제외 |
+| 개인정보 보호 | 카메라 화면은 판정 서버에서 분석한 뒤 바로 버리고, 판정 결과만 수련 기록으로 저장 |
 | 습관 형성 | 수련 결과에 따라 내공 보상, 경지 상승, 문파 랭킹으로 꾸준함에 보상 |
 | 하나의 학습 흐름 | 계획 → 수련(입관·출관) → 수련록 → 순공 통계를 한 서비스 안에서 연결 |
 | 함께 공부 | 합동 수련방에서 초대 코드로 모여 서로의 접속·수련 상태를 확인 |
@@ -231,7 +231,7 @@ flowchart LR
 
 | 번호 | 분류 | 요구사항명 | 요구사항 상세 |
 | --- | --- | --- | --- |
-| NF1 | 개인정보 | 카메라 영상 보호 | 카메라 프레임·얼굴 이미지는 브라우저 안에서만 처리, 서버에는 판정 결과만 저장 |
+| NF1 | 개인정보 | 카메라 영상 보호 | 카메라 화면은 판정 서버로 보내 분석한 뒤 바로 버리고 저장하지 않음, 서버에는 판정 결과만 저장 |
 | NF2 | 정확성 | 순공 계산 | 이벤트 시각·순번 기준 계산, 자리 비움·일시정지·2분 넘는 연결 공백 제외, 계산 버전 저장 |
 | NF3 | 신뢰성 | 멱등 처리 | 입관·이벤트·출관 요청을 다시 보내도 기록 1건, 보상 1건 |
 | NF4 | 보안 | 인증·권한 | 로그인 필요 API 401, 남의 데이터 404, 추측 불가한 UUID |
@@ -333,9 +333,7 @@ flowchart LR
 flowchart LR
     subgraph Browser[브라우저 · PC / 모바일 웹]
         vue[Vue 3 SPA]
-        ai[카메라 AI 판정<br/>브라우저 안 추론]
         idb[(IndexedDB<br/>타임랩스)]
-        vue --- ai
         vue --- idb
     end
     subgraph Server[Spring Boot]
@@ -343,10 +341,12 @@ flowchart LR
         job[정기 작업<br/>자동 종료·재판정·계정 정리]
         sig[실시간 연결<br/>WebSocket 상태 공유]
     end
+    ai[카메라 AI 판정 서버<br/>MediaPipe·YOLO]
     db[(MySQL 8.4)]
     oauth[소셜 로그인<br/>Google·카카오·네이버]
 
-    vue -- "판정 결과·이벤트만 (영상 없음)" --> api
+    vue <-- "카메라 화면 / 판정 결과 (화면 저장 안 함)" --> ai
+    vue -- "판정 결과·이벤트만" --> api
     api -- MyBatis --> db
     job --> db
     vue -- OAuth --> oauth
@@ -358,7 +358,7 @@ flowchart LR
 | Front-End | Vue 3.5, Vite 8, Pinia, Vue Router, axios | PC·모바일 웹 |
 | Back-End | Spring Boot 4.2, Java 21, MyBatis | Spring Session JDBC 로그인 유지(30일), SQL은 XML 매퍼에서 관리 |
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
-| 카메라 AI | 브라우저 얼굴 검출 모델 (MediaPipe 후보) | 프레임 서버 전송 없음 |
+| 카메라 AI | Python 판정 서버 (MediaPipe, YOLOv8n) | WebSocket으로 초당 최대 5장 분석, 화면은 저장하지 않음 |
 | 실시간 | WebSocket | 합동 수련방 (3단계) |
 | 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
