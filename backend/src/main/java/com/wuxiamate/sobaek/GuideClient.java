@@ -27,18 +27,17 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class GuideClient {
 
-	private static final Set<String> PANELS = Set.of("schedule", "study-agent", "stats", "prepare", "breathing",
-			"records", "record-search", "taxonomy-edit", "exam-edit", "together", "together-create", "together-room",
+	private static final Set<String> PANELS = Set.of("study-agent", "stats", "prepare", "breathing",
+			"records", "taxonomy", "taxonomy-edit", "exams", "exam-edit", "together", "together-create", "together-room",
 			"ranking", "settings", "growth", "quests", "story");
 	private static final Map<String, String> SCREEN_CONTEXT = Map.ofEntries(
-			Map.entry("schedule", "수련 일정"), Map.entry("schedule-day", "하루 일정"),
-			Map.entry("exam-edit", "시험 등록"), Map.entry("taxonomy", "과목과 시험"),
+			Map.entry("exam-edit", "시험 등록"), Map.entry("exams", "시험 일정"), Map.entry("taxonomy", "과목 관리"),
 			Map.entry("taxonomy-edit", "과목 등록"), Map.entry("prepare", "폐관 준비"),
 			Map.entry("breathing", "운기 조식"), Map.entry("records", "수련록"),
-			Map.entry("record-search", "기록 찾기"), Map.entry("record-detail", "수련 상세"),
+			Map.entry("record-detail", "수련 상세"),
 			Map.entry("stats", "순공 통계"), Map.entry("settings", "설정"),
 			Map.entry("together", "문파"), Map.entry("together-room", "합동 수련방"),
-			Map.entry("together-notice", "방 소개와 공지"), Map.entry("study-agent", "학습 에이전트"));
+			Map.entry("together-notice", "방 소개와 공지"), Map.entry("study-agent", "학습 도우미"));
 	private static final Set<String> REPLIES = Set.of("guide", "clarify", "greeting", "unsupported",
 			"unknown", "out_of_scope", "blocked");
 
@@ -116,12 +115,10 @@ public class GuideClient {
 	/** 이동 옵션은 등록된 값만 만들고 방 화면에는 DB에서 확인한 ID만 붙인다. */
 	static Destination destination(String value, RoomRow room) {
 		return switch (Objects.toString(value, "")) {
-			case "taxonomy, tab=subjects" -> new Destination("taxonomy", "subjects", false, null);
-			case "taxonomy, tab=exams" -> new Destination("taxonomy", "exams", false, null);
-			case "together, directory=true" -> new Destination("together", null, true, null);
-			case "together-room" -> room == null ? null : new Destination(value, null, false, room.id());
+			case "together, directory=true" -> new Destination("together", true, null);
+			case "together-room" -> room == null ? null : new Destination(value, false, room.id());
 			default -> PANELS.contains(Objects.toString(value, ""))
-					? new Destination(value, null, false, null) : null;
+					? new Destination(value, false, null) : null;
 		};
 	}
 
@@ -134,6 +131,6 @@ public class GuideClient {
 	public record Answer(String type, String text, Destination navigation) {
 	}
 
-	public record Destination(String panel, String tab, boolean directory, UUID roomId) {
+	public record Destination(String panel, boolean directory, UUID roomId) {
 	}
 }
