@@ -111,6 +111,8 @@ if (Test-Url $backendUrl) {
     $env:JAVA_HOME = $java
     # 공공데이터 키는 시험 일정과 24절기에 쓴다.
     $env:DATA_GO_KR_SERVICE_KEY = Get-EnvValue 'DATA_GO_KR_SERVICE_KEY'
+    # 지운 매퍼가 이전 빌드 결과에 남으면 백엔드가 켜지지 않아 매번 새로 복사하게 한다.
+    Remove-Item -LiteralPath (Join-Path $backend 'target\classes\mapper') -Recurse -Force -ErrorAction SilentlyContinue
     # 테스트 컴파일을 건너뛴다. 로컬 테스트 코드가 깨져 있어도 백엔드는 실행되게 한다.
     $backendServer = Start-Server 'backend' '.\mvnw.cmd spring-boot:run -Dmaven.test.skip=true' $backend
 } else {
