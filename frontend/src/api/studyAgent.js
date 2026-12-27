@@ -16,16 +16,6 @@ export async function searchStudyTargets(query, signal) {
   return response.data.data
 }
 
-/**
- * 1주일 커리큘럼 생성
- * - 서버가 에이전트(GMS)로 짜고, 실패하면 기본 커리큘럼으로 대신 짜서 응답
- * - 생성에 수십 초가 걸릴 수 있어 제한시간을 길게 둠
- */
-export async function createStudyCurriculum(body, signal) {
-  const response = await client.post('/study-agent/curricula', body, { signal, timeout: 60000 })
-  return response.data.data
-}
-
 /** 필기(1)·실기(2)의 시험 형식과 합격 기준, 후기로 정리한 공부법·책·강의 */
 export async function getStudyNote(stage, signal) {
   const response = await client.get('/study-agent/notes', { params: { stage }, signal })
@@ -41,19 +31,7 @@ export async function saveStudyResult(id, feedback) {
   await client.put('/study-agent/progress/' + id, feedback)
 }
 
-/** 고친 계획의 시간 배분과 이어 볼 강의 구간을 다시 계산 (AI 미사용, 저장하지 않음) */
-export async function recalculateCurriculum(body) {
-  const response = await client.post('/study-agent/curricula/recalculate', body, { timeout: 15000 })
-  return response.data.data
-}
-
-/** 커리큘럼 전체를 수련 일정에 저장 (겹치면 409 PLAN_OVERLAP, 하나도 저장하지 않음) */
-export async function saveCurriculum(body) {
-  const response = await client.post('/study-agent/curricula/save', body, { timeout: 30000 })
-  return response.data.data
-}
-
-/** 자료실에 보여 줄 과목과 단원 (steps가 0이면 아직 자료가 없는 단원, questions는 기출 유형 문제가 있는지, done은 내가 완료한 부분) */
+/** 학습 자료 화면에 보여 줄 과목과 단원 (steps가 0이면 아직 자료가 없는 단원, questions는 기출 유형 문제가 있는지, done은 내가 완료한 부분) */
 export async function getStudyMaterials(stage, signal) {
   const response = await client.get('/study-agent/materials', { params: { stage }, signal })
   return response.data.data
