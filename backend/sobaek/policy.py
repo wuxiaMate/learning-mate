@@ -14,9 +14,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 HF_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 
-CHAT_MODEL = "gpt-4o-mini"
+CHAT_MODEL = "gpt-6-luna"
 
-GMS_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
 QUERY_INSTRUCTION = (
     "Given a Korean user question, retrieve the LearningMate task guide "
@@ -35,7 +35,7 @@ class Guide:
     condition: str
 
 class NoRedirect(HTTPRedirectHandler):
-    """GMS 인증 헤더가 다른 주소로 넘어가지 않도록 원래 목적지에만 요청한다."""
+    """OpenAI 인증 헤더가 다른 주소로 넘어가지 않도록 원래 목적지에만 요청한다."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         """리디렉션은 HTTP 오류로 반환해 자동 재호출을 막는다."""
@@ -332,10 +332,10 @@ def rewrite_search(q,x,tag,send,search,use_glossary=False):
     return top,trace
 
 def request_body(q,s,ids,extra,structure=None):
-    """GPT-4o mini에만 네이티브 이동 도구를 제공하고 나머지 단계는 JSON을 받는다."""
+    """선택 단계에만 네이티브 이동 도구를 제공하고 나머지 단계는 JSON을 받는다."""
     guides = [[key, G[IDS[key]].title, G[IDS[key]].instructions, G[IDS[key]].condition] for key in ids]
     system, user = extra, [s, q]
-    body = dict(model=CHAT_MODEL, temperature=0, max_tokens=240)
+    body = dict(model=CHAT_MODEL, reasoning_effort="none", temperature=0, max_completion_tokens=240)
     if extra == SELECT:
         system += "\n" + json.dumps(guides, ensure_ascii=False)
         body["tools"] = [{"type": "function", "function": {
@@ -349,7 +349,7 @@ def request_body(q,s,ids,extra,structure=None):
         if guides:
             system += "\n검색 후보 (ID, 제목, 안내, 조건)\n" + json.dumps(guides, ensure_ascii=False)
         if extra.startswith(REWRITE):
-            body["max_tokens"] = 160
+            body["max_completion_tokens"] = 160
         if extra == STRUCTURE:
             user = [q[0], q[-1]] if isinstance(q, list) else [q]
         if extra == PERMISSION and structure is not None:

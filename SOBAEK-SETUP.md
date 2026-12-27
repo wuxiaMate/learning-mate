@@ -7,7 +7,7 @@ Windows PowerShell에서 연무장을 열고 소백에게 질문하기까지의 
 - JDK 21과 `JAVA_HOME`
 - Node.js 22.18 이상인 22.x 또는 24.12 이상
 - Docker Desktop과 Docker Compose
-- 발급받은 SSAFY GMS API 키
+- 발급받은 OpenAI API 키
 
 새 PC에서 필요한 브랜치를 체크아웃한 뒤 저장소 루트에서 시작합니다. 처음 실행할 때는 Docker 이미지, Maven·npm 패키지와 Qwen 모델을 내려받을 수 있도록 네트워크 연결이 필요합니다.
 
@@ -26,7 +26,7 @@ if (!(Test-Path -LiteralPath backend/src/main/resources/application-local.yml)) 
 
 루트 `.env`에 다음 두 값을 따옴표나 인라인 주석 없이 넣습니다. Spring과 소백 컨테이너가 같은 파일을 읽습니다.
 
-- `GMS_API_KEY`: 발급받은 GMS 키
+- `OPENAI_API_KEY`: 발급받은 OpenAI API 키 (`sk-`로 시작)
 - `SOBAEK_INTERNAL_TOKEN`: 32자 이상 무작위 문자열. PowerShell에서 `[guid]::NewGuid().ToString('N')`을 실행해 만듭니다.
 
 `MYSQL_PORT`에는 비어 있는 포트를 지정합니다. 예시 파일의 기본값은 `13306`입니다. `DB_PASSWORD`는 새 MySQL과 Spring이 공통으로 읽습니다. `.env`와 `application-local.yml`은 Git에서 제외됩니다.
@@ -84,7 +84,7 @@ npm.cmd run dev
 | --- | --- |
 | Spring이 MySQL에 연결하지 못함 | `docker compose ps mysql`에서 컨테이너 상태를 확인합니다. `.env`의 `MYSQL_PORT`와 `DB_PASSWORD`가 실행 중인 DB와 일치해야 합니다. 기존 DB 볼륨은 최초 생성 때 설정한 비밀번호를 사용합니다. |
 | 소백이 `Healthy`가 되지 않음 | `docker compose logs sobaek`에서 키·토큰 누락이나 Hugging Face 모델 다운로드 오류를 확인합니다. |
-| 소백이 답변할 수 없다는 안내가 뜸 | `docker compose ps sobaek`에서 컨테이너가 `healthy`인지 확인합니다. `.env`의 `SOBAEK_INTERNAL_TOKEN`이나 `GMS_API_KEY`를 바꿨다면 4단계 명령을 다시 실행하고 Spring을 재시작합니다. |
+| 소백이 답변할 수 없다는 안내가 뜸 | `docker compose ps sobaek`에서 컨테이너가 `healthy`인지 확인합니다. `.env`의 `SOBAEK_INTERNAL_TOKEN`이나 `OPENAI_API_KEY`를 바꿨다면 4단계 명령을 다시 실행하고 Spring을 재시작합니다. |
 | 테스트 계정이 보이지 않거나 로그인이 실패함 | `npm.cmd run dev`로 프런트엔드를 실행했는지, Spring에 `local` 프로필이 적용됐는지 확인합니다. Spring을 다른 포트에서 실행했다면 프런트엔드 실행 전에 `LEARNINGMATE_BACKEND` 환경 변수에 해당 주소를 지정합니다. |
 
 테스트를 마치면 각 실행 창에서 `Ctrl+C`를 누릅니다. MySQL과 소백을 중지할 때는 저장소 루트에서 `docker compose stop mysql sobaek`을 실행합니다.

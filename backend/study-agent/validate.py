@@ -1,4 +1,4 @@
-"""Spring 입력 검사와 GMS 출력 검증. 하나라도 어기면 ValueError로 실패를 돌려준다."""
+"""Spring 입력 검사와 OpenAI 출력 검증. 하나라도 어기면 ValueError로 실패를 돌려준다."""
 
 import re
 
@@ -52,7 +52,7 @@ def clean(text):
 
 
 def plan(material, codes, output):
-    """GMS 계획 출력 검증과 정리
+    """OpenAI 계획 출력 검증과 정리
     1. 구간마다 항목 정확히 1개, 구간 ID 집합 일치, 태그는 학습 방식 태그 안
     2. 필수 태그는 구간 수가 허락하는 한 1번 이상
     3. 제목: URL·마크다운 링크·시각 금지, 1~titleMax자 / 설명·목표·메모는 링크 제거 후 길이 확인

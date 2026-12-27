@@ -35,7 +35,7 @@ services:
     init: true
     environment:
       # 루트 .env 값. 비어 있으면 소백 서버가 안내 문구를 남기고 종료한다.
-      GMS_API_KEY: ${GMS_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       SOBAEK_INTERNAL_TOKEN: ${SOBAEK_INTERNAL_TOKEN:-}
     ports:
       - "127.0.0.1:8096:8096"

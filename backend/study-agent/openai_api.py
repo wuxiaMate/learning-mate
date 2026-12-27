@@ -1,15 +1,15 @@
-"""GMS Responses API 호출. 키는 요청 헤더에만 쓰고 오류 문구에 공급자 응답을 넣지 않는다."""
+"""OpenAI Responses API 호출. 키는 요청 헤더에만 쓰고 오류 문구에 공급자 응답을 넣지 않는다."""
 
 import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-RESPONSES_URL = 'https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses'
+RESPONSES_URL = 'https://api.openai.com/v1/responses'
 
 
 class NoRedirect(HTTPRedirectHandler):
-    """GMS 인증 헤더가 다른 주소로 넘어가지 않도록 리디렉션을 따르지 않는다."""
+    """OpenAI 인증 헤더가 다른 주소로 넘어가지 않도록 리디렉션을 따르지 않는다."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         """리디렉션은 HTTP 오류로 돌려 자동 재호출을 막는다."""
@@ -33,7 +33,7 @@ def post_json(url, payload, *, service, key=None, timeout=5):
         raise RuntimeError(f'{service} 응답이 JSON 형식이 아닙니다.') from None
 
 
-class Gms:
+class OpenAi:
     """모델·추론 강도·제한시간을 고정한 Responses API 호출기."""
 
     def __init__(self, key, model, reasoning, timeout):
@@ -58,14 +58,14 @@ class Gms:
         }
         if self.reasoning:
             payload['reasoning'] = {'effort': self.reasoning}
-        response = post_json(RESPONSES_URL, payload, service='GMS', key=self.key, timeout=self.timeout)
+        response = post_json(RESPONSES_URL, payload, service='OpenAI', key=self.key, timeout=self.timeout)
         if response.get('status') not in (None, 'completed'):
-            raise RuntimeError('GMS 응답이 완료되지 않았습니다.')
+            raise RuntimeError('OpenAI 응답이 완료되지 않았습니다.')
         text = output_text(response)
         try:
             data = json.loads(text)
         except (TypeError, ValueError):
-            raise RuntimeError('GMS 출력이 JSON 형식이 아닙니다.') from None
+            raise RuntimeError('OpenAI 출력이 JSON 형식이 아닙니다.') from None
         usage = response.get('usage') or {}
         return data, {'input': usage.get('input_tokens'), 'output': usage.get('output_tokens')}
 
@@ -78,22 +78,22 @@ def output_text(response):
             continue
         for content in item.get('content') or []:
             if content.get('type') == 'refusal':
-                raise RuntimeError('GMS가 응답을 거절했습니다.')
+                raise RuntimeError('OpenAI가 응답을 거절했습니다.')
             if content.get('type') == 'output_text':
                 parts.append(content.get('text', ''))
     if not parts:
-        raise RuntimeError('GMS 출력이 비어 있습니다.')
+        raise RuntimeError('OpenAI 출력이 비어 있습니다.')
     return ''.join(parts)
 
 
 def from_env():
     """1. 키·모델·추론 강도·제한시간을 환경 변수에서 읽음 (키 없으면 실행 중단)"""
-    key = os.environ.get('GMS_API_KEY', '').strip()
+    key = os.environ.get('OPENAI_API_KEY', '').strip()
     if not key:
-        raise SystemExit('GMS_API_KEY가 필요합니다.')
-    return Gms(
+        raise SystemExit('OPENAI_API_KEY가 필요합니다.')
+    return OpenAi(
         key,
         os.environ.get('STUDY_AGENT_MODEL', 'gpt-6-luna').strip(),
         os.environ.get('STUDY_AGENT_REASONING', 'low').strip(),
-        int(os.environ.get('STUDY_AGENT_GMS_TIMEOUT', '35')),
+        int(os.environ.get('STUDY_AGENT_OPENAI_TIMEOUT', '35')),
     )

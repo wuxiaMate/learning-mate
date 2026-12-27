@@ -69,6 +69,10 @@ if (!(Get-Command docker.exe -ErrorAction SilentlyContinue)) { Stop-Launch 'Dock
 & docker.exe info *> $null
 if ($LASTEXITCODE -ne 0) { Stop-Launch 'Docker Desktop이 꺼져 있습니다. 실행한 뒤 다시 시도해 주세요.' }
 
+if (!(Get-EnvValue 'OPENAI_API_KEY')) {
+    Write-Host '  .env에 OPENAI_API_KEY가 없어 소백 답변과 학습 자료 만들기를 쓸 수 없습니다. 나머지 기능은 실행합니다.' -ForegroundColor Yellow
+}
+
 Write-Host "`n[2/5] MySQL 시작" -ForegroundColor Cyan
 & docker.exe compose up -d --wait mysql
 if ($LASTEXITCODE -ne 0) { Stop-Launch 'MySQL을 시작하지 못했습니다. 위 메시지를 확인해 주세요.' }
@@ -91,7 +95,7 @@ if (Get-NetTCPConnection -LocalPort 8097 -State Listen -ErrorAction SilentlyCont
 } else {
     Write-Host '  학습 에이전트를 실행합니다.'
     # 유튜브 키가 없으면 강의 검색만, SerpApi 키가 없으면 공부법 조사만 꺼진다.
-    $agentKeys = 'GMS_API_KEY', 'YOUTUBE_API_KEY', 'SERPAPI_API_KEY'
+    $agentKeys = 'OPENAI_API_KEY', 'YOUTUBE_API_KEY', 'SERPAPI_API_KEY'
     foreach ($key in $agentKeys) { Set-Item "Env:$key" "$(Get-EnvValue $key)" }
     # 로그의 한글이 깨지지 않고 바로 저장되게 한다.
     $env:PYTHONIOENCODING = 'utf-8'

@@ -9,6 +9,9 @@ from threading import BoundedSemaphore
 
 import policy
 
+# 질문 하나에 4~6번 호출하므로 Spring 읽기 제한 28초 안에 끝나게 한다.
+CHAT_TIMEOUT = 8
+
 
 class GuideService:
     """검증한 작업과 목적지를 고정한 다음에만 Luna로 문장을 생성한다."""
@@ -67,7 +70,7 @@ class GuideService:
             'validated_next_panel': destination,
         }
         request = {
-            'model': 'gpt-6-luna', 'reasoning_effort': 'none', 'max_completion_tokens': 380,
+            'model': policy.CHAT_MODEL, 'reasoning_effort': 'none', 'max_completion_tokens': 380,
             'response_format': {'type': 'json_object'},
             'messages': [
                 {'role': 'system', 'content': policy.REPLY},
@@ -81,20 +84,20 @@ class GuideService:
         return policy.answer_text({'raw': raw}, '\n'.join((question, guide.instructions, guide.condition)))
 
 
-def gms_chat(key, request):
-    """키는 GMS 요청에만 보내고 공급자 응답 본문을 공개 오류로 넘기지 않는다."""
-    response = policy.post_json(policy.GMS_URL, request, service='GMS', key=key)
+def openai_chat(key, request):
+    """키는 OpenAI 요청에만 보내고 공급자 응답 본문을 공개 오류로 넘기지 않는다."""
+    response = policy.post_json(policy.OPENAI_URL, request, service='OpenAI', key=key, timeout=CHAT_TIMEOUT)
     try:
         message = response['choices'][0]['message']
         if isinstance(message, dict):
             return message
     except (KeyError, IndexError, TypeError):
         pass
-    raise RuntimeError('GMS 응답 형식을 읽을 수 없습니다.')
+    raise RuntimeError('OpenAI 응답 형식을 읽을 수 없습니다.')
 
 
 class GuideHandler(BaseHTTPRequestHandler):
-    """내부 인증과 크기·동시 실행 제한을 검색 및 GMS 호출 전에 적용한다."""
+    """내부 인증과 크기·동시 실행 제한을 검색 및 OpenAI 호출 전에 적용한다."""
 
     def setup(self):
         """요청을 보내지 않는 연결에 무한정 스레드를 점유당하지 않게 한다."""
@@ -144,10 +147,10 @@ class GuideHandler(BaseHTTPRequestHandler):
 def main():
     """한 프로세스에 Qwen 인덱스 하나를 적재하고 기본값으로 루프백에만 연다."""
     token = os.environ.get('SOBAEK_INTERNAL_TOKEN', '').strip()
-    key = os.environ.get('GMS_API_KEY', '').strip()
+    key = os.environ.get('OPENAI_API_KEY', '').strip()
     if len(token) < 32 or not key:
-        raise SystemExit('SOBAEK_INTERNAL_TOKEN(32자 이상)과 GMS_API_KEY가 필요합니다.')
-    guide = GuideService(policy.make_expanded_search(), lambda request: gms_chat(key, request))
+        raise SystemExit('SOBAEK_INTERNAL_TOKEN(32자 이상)과 OPENAI_API_KEY가 필요합니다.')
+    guide = GuideService(policy.make_expanded_search(), lambda request: openai_chat(key, request))
     address = (os.environ.get('SOBAEK_BIND_HOST', '127.0.0.1'), int(os.environ.get('SOBAEK_PORT', '8096')))
     with ThreadingHTTPServer(address, GuideHandler) as server:
         server.authorization = ('Bearer ' + token).encode()
