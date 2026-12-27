@@ -602,8 +602,6 @@ export const useJournalStore = defineStore('journal', () => {
     const weeklyDuration =
       totalDuration(weekRecords(today)) +
       (activeDate >= weekStart && activeDate <= weekEnd ? active : 0)
-    const plansToday = dayPlans(dateKey())
-    const completed = plansToday.filter((plan) => plan.completed).length
     return {
       duration,
       goal,
@@ -612,7 +610,6 @@ export const useJournalStore = defineStore('journal', () => {
       totals: [
         ['이번 주 누적', formatDuration(weeklyDuration)],
         ['연속 수련', streakDays === null ? '–' : streakDays + '일'],
-        ['오늘 계획', completed + '/' + plansToday.length + ' 완료'],
       ],
     }
   }

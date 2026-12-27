@@ -1,11 +1,11 @@
 <script setup>
-// 일정 첫 화면에서 제목 양쪽 화살표로 수련 현황 → 오늘의 계획 → 다가오는 시험을 오가요.
+// 연무장 현황판에서 제목 양쪽 화살표로 수련 현황 → 오늘의 일정 → 다가오는 시험을 오가요.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { getEvents } from '@/api/events'
 import { getTodayFocus } from '@/api/statistics'
 import { useApiQuery } from '@/composables/useApiQuery'
-import { usePlansForDate } from '@/composables/usePlansForDate'
 import { dayFormatter, daysBetween, formatDuration, localDate, MINUTE } from '@/lib/dates'
-import { planFocusLabel, scheduleDate } from '@/lib/plans'
+import { dayTimes, entriesOn } from '@/lib/events'
 import { SOLAR_TERM_BONUS, solarTermOn } from '@/lib/solarTerms'
 import { useExamStore } from '@/stores/exams'
 import { useGrowthStore } from '@/stores/growth'
@@ -21,7 +21,7 @@ const yard = useYardStore()
 
 const PAGES = [
   { title: '수련 현황', id: 'journal-overview' },
-  { title: '오늘의 계획', id: 'yard-board-today' },
+  { title: '오늘의 일정', id: 'yard-board-today' },
   { title: '다가오는 시험', id: 'yard-board-exams' },
 ]
 
@@ -97,28 +97,27 @@ const progressText = computed(() =>
     : '',
 )
 
-const now = ref(Date.now())
-const planDay = computed(() => (yard.boardIndex === 1 ? scheduleDate(now.value) : null))
-const { plans, loading, error, refresh } = usePlansForDate(planDay)
-const today = computed(() => plans.value.filter((plan) => Date.parse(plan.endsAt) > now.value))
-
-watch(
-  () => yard.boardIndex,
-  (index, _, onCleanup) => {
-    if (index !== 1) return
-    now.value = Date.now()
-    const timer = window.setInterval(() => (now.value = Date.now()), 1000)
-    onCleanup(() => window.clearInterval(timer))
-  },
-  { immediate: true },
+/** 1. 한국 날짜가 바뀌거나 창을 닫을 때 오늘 일정 다시 조회 */
+const eventsQuery = useApiQuery(
+  () => journal.focusToday(),
+  (day, signal) => getEvents(day, day, signal),
+  '일정을 불러오지 못했어요.',
 )
-
+const todayEvents = computed(() => {
+  const day = journal.focusToday()
+  return entriesOn(eventsQuery.data.value ?? [], day).map((event) => ({
+    ...event,
+    time: dayTimes(event, day)[0],
+  }))
+})
+const totals = computed(() => [
+  ...overview.value.totals,
+  ['오늘 일정', eventsQuery.data.value ? todayEvents.value.length + '개' : '–'],
+])
 watch(
   () => yard.panel.open,
   (open) => {
-    if (!open && ['schedule', 'schedule-day'].includes(yard.panel.name) && planDay.value) {
-      refresh()
-    }
+    if (!open) eventsQuery.refresh()
   },
 )
 
@@ -137,11 +136,6 @@ const upcoming = computed(() => {
       }
     })
 })
-
-function preparePlan(plan, trigger) {
-  trigger.focus({ preventScroll: true })
-  yard.openPanel('prepare', { plan })
-}
 
 function adjacent(delta) {
   return PAGES[yard.boardIndex + delta]
@@ -230,7 +224,7 @@ async function turn(step) {
         <span class="status-goal-percent">{{ todayStatus.percent }}%</span>
       </div>
       <dl id="status-totals" class="status-totals">
-        <div v-for="[label, value] in overview.totals" :key="label">
+        <div v-for="[label, value] in totals" :key="label">
           <dt>{{ label }}</dt>
           <dd>{{ value }}</dd>
         </div>
@@ -238,21 +232,22 @@ async function turn(step) {
     </div>
 
     <div id="yard-board-today" class="yard-plan-list" :hidden="yard.boardIndex !== 1">
-      <ul v-if="today.length" class="plan-task-list" :style="{ '--plan-rows': today.length }">
-        <li v-for="plan in today" :key="plan.id">
-          <button class="plan-task" type="button" @click="preparePlan(plan, $event.currentTarget)">
-            <time :datetime="plan.startsAt">{{ plan.date < planDay ? '00:00' : plan.time }}</time>
-            <strong :title="plan.name">{{ plan.name }}</strong>
-            <span>{{ planFocusLabel(plan, journal.planFocusDuration(plan.id)) }}</span>
-          </button>
+      <ul v-if="todayEvents.length" class="plan-task-list">
+        <li v-for="event in todayEvents" :key="event.id" class="yard-event-row">
+          <time>{{ event.time }}</time>
+          <strong :title="event.title">{{ event.title }}</strong>
         </li>
       </ul>
-      <p v-else-if="loading" class="board-empty" role="status">계획을 불러오는 중이에요.</p>
-      <template v-else-if="error">
-        <p class="board-empty" role="alert">{{ error }}</p>
-        <button class="quiet-button" type="button" @click="refresh">다시 불러오기</button>
+      <template v-else-if="eventsQuery.error.value">
+        <p class="board-empty" role="alert">{{ eventsQuery.error.value }}</p>
+        <button class="quiet-button" type="button" @click="eventsQuery.refresh()">
+          다시 불러오기
+        </button>
       </template>
-      <p v-else class="board-empty">오늘 남은 일정이 없어요.</p>
+      <p v-else-if="eventsQuery.loading.value" class="board-empty" role="status">
+        일정을 불러오는 중이에요.
+      </p>
+      <p v-else class="board-empty">오늘 일정이 없어요.</p>
     </div>
 
     <div id="yard-board-exams" class="yard-exam-list" :hidden="yard.boardIndex !== 2">
