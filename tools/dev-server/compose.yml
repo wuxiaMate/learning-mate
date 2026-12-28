@@ -1,0 +1,147 @@
+# develop 전용 개발 서버. dev-server.ps1이 실행한다. (안내: README.md)
+# - 로컬 개발용 docker-compose.yml과 이름, DB, 포트가 모두 다르다.
+# - 밖으로 여는 포트는 web 하나이고, 이 PC에서만 열린다. 팀원은 Tailscale 주소로 들어온다.
+# - CPU는 모두 합쳐 약 4코어까지만 쓴다.
+name: wuxiamate-dev
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_bin
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_DATABASE: wuxiamate
+      MYSQL_USER: wuxiamate
+      MYSQL_PASSWORD: ${DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysql-backup:/backup
+      - ./db-snapshot.sh:/scripts/db-snapshot.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 60s
+    cpus: 0.5
+    mem_limit: 1g
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: ../tools/dev-server/backend.Dockerfile
+    image: wuxiamate-dev-backend:${BACKEND_TAG:?}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # 테스트 계정 입장을 켠다. 비밀번호가 없으므로 이 서버는 공개 주소로 열지 않는다.
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:mysql://mysql:3306/wuxiamate
+      DB_USERNAME: wuxiamate
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8180}
+      SOBAEK_WORKER_URL: http://sobaek:8096
+      SOBAEK_INTERNAL_TOKEN: ${SOBAEK_INTERNAL_TOKEN:?}
+      STUDY_AGENT_WORKER_URL: http://study-agent:8097
+      STUDY_AGENT_INTERNAL_TOKEN: ${STUDY_AGENT_INTERNAL_TOKEN:?}
+      DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      # 소셜 로그인은 각 개발자 콘솔에 개발 서버 주소를 등록한 뒤 값을 넣는다.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:8080/api/terms"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+      start_interval: 2s
+    cpus: 0.75
+    mem_limit: 1g
+
+  web:
+    build:
+      context: ../../frontend
+      dockerfile: ../tools/dev-server/web.Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:?}
+      additional_contexts:
+        server: .
+    image: wuxiamate-dev-web:${APP_VERSION:?}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEV_PORT:-8180}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/version.txt"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    cpus: 0.1
+    mem_limit: 256m
+
+  camera-ai:
+    build: ../phone-use
+    image: wuxiamate-dev-camera-ai:${CAMERA_TAG:?}
+    restart: unless-stopped
+    init: true
+    volumes:
+      - camera-ai-models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
+    cpus: 1.5
+    mem_limit: 3g
+
+  sobaek:
+    build: ../../backend/sobaek
+    image: wuxiamate-dev-sobaek:${SOBAEK_TAG:?}
+    restart: unless-stopped
+    init: true
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      SOBAEK_INTERNAL_TOKEN: ${SOBAEK_INTERNAL_TOKEN:?}
+    volumes:
+      - sobaek-models:/models
+    cpus: 0.75
+    mem_limit: 2g
+
+  study-agent:
+    build:
+      context: ../../backend/study-agent
+      dockerfile: ../../tools/dev-server/study-agent.Dockerfile
+    image: wuxiamate-dev-study-agent:${AGENT_TAG:?}
+    restart: unless-stopped
+    init: true
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      STUDY_AGENT_INTERNAL_TOKEN: ${STUDY_AGENT_INTERNAL_TOKEN:?}
+    volumes:
+      - study-agent-data:/data
+    cpus: 0.4
+    mem_limit: 1g
+
+volumes:
+  mysql-data:
+  mysql-backup:
+  camera-ai-models:
+  sobaek-models:
+  study-agent-data:

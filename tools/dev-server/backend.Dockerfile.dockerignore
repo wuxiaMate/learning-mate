@@ -1,0 +1,6 @@
+# 빌드에 필요한 파일만 보낸다. 개인 설정과 테스트 코드는 이미지에 넣지 않는다.
+*
+!pom.xml
+!src
+src/test
+src/main/resources/application-local.yml
