@@ -1,0 +1,93 @@
+# PR 자동 검사: DB 변경 파일, 백엔드 빌드와 실행, 프론트 코드 검사와 빌드, Python 문법
+name: PR 검사
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+# 같은 PR에 새로 올리면 이전 검사는 취소한다.
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migration:
+    name: DB 변경 파일
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 번호 중복, 순서, 이미 병합된 파일 수정 확인
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: bash .github/scripts/check-migrations.sh "$BASE"
+
+  backend:
+    name: 백엔드 빌드와 실행
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: 빌드
+        working-directory: backend
+        run: sh mvnw -B -ntp package -Dmaven.test.skip=true
+      - name: 빈 DB에서 실행
+        env:
+          DB_PASSWORD: wuxiamate
+        run: |
+          docker compose up -d --wait mysql
+          java -jar backend/target/backend-*.jar > backend.log 2>&1 &
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null http://localhost:8080/api/terms && exit 0
+            kill -0 $! 2>/dev/null || break
+            sleep 2
+          done
+          tail -n 80 backend.log
+          exit 1
+
+  frontend:
+    name: 프론트 검사와 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx oxlint .
+      - run: npx eslint .
+      - run: npm run build
+
+  python:
+    name: Python 문법
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q backend/sobaek backend/study-agent tools/phone-use
