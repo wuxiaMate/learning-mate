@@ -24,7 +24,7 @@ python backend/study-agent/server.py
 
 | 환경 변수 | 설정 위치 | 값 |
 |---|---|---|
-| `GMS_API_KEY` | Python | GMS 인증 키 (소백과 같은 값) |
+| `OPENAI_API_KEY` | Python | OpenAI API 키 (소백과 같은 값) |
 | `YOUTUBE_API_KEY` | Python | YouTube Data API v3 키. 없으면 강의 검색만 끔 |
 | `SERPAPI_API_KEY` | Python | SerpApi 키. 없으면 공부법 조사만 끔 |
 | `STUDY_AGENT_INTERNAL_TOKEN` | Spring, Python | 두 프로세스에 같은 내부 인증 문자열. 32자 이상 |
@@ -33,7 +33,7 @@ python backend/study-agent/server.py
 | `STUDY_AGENT_BIND_HOST`, `STUDY_AGENT_PORT` | Python | 기본 `127.0.0.1`, `8097` |
 | `STUDY_AGENT_MODEL` | Python | 기본 `gpt-6-luna` |
 | `STUDY_AGENT_REASONING` | Python | Responses API 추론 강도. 기본 `low`, 빈 값이면 보내지 않음 |
-| `STUDY_AGENT_GMS_TIMEOUT` | Python | GMS 제한시간(초). 기본 35 (Spring 읽기 제한 40초보다 짧게) |
+| `STUDY_AGENT_OPENAI_TIMEOUT` | Python | OpenAI 제한시간(초). 기본 35 (Spring 읽기 제한 40초보다 짧게) |
 | `STUDY_AGENT_DATA_DIR` | Python | 조사한 글(md)을 둘 폴더. 기본 `backend/study-agent/data` (깃 제외) |
 
 ## 요청

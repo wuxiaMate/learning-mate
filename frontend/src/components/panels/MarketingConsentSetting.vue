@@ -92,25 +92,4 @@ onMounted(loadConsent)
 .marketing-consent {
   margin-top: 12px;
 }
-
-input[role='switch'] {
-  appearance: none;
-  width: 34px;
-  height: 19px;
-  border: 1px solid #ae9271;
-  border-radius: 12px;
-  background: radial-gradient(circle at 8px 50%, #927559 0 5px, transparent 6px), #e9dbc1;
-  cursor: pointer;
-}
-
-input[role='switch']:checked {
-  border-color: #58674f;
-  background:
-    radial-gradient(circle at calc(100% - 8px) 50%, #fff3de 0 5px, transparent 6px), #728268;
-}
-
-input[role='switch']:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
 </style>

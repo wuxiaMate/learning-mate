@@ -83,7 +83,7 @@ async function leave() {
         </label>
       </fieldset>
       <p id="occupation-note" class="note">
-        학습 에이전트가 커리큘럼을 짤 때 참고해요. 설정에서 언제든 바꿀 수 있어요.
+        학습 도우미가 공부법을 안내할 때 참고해요. 설정에서 언제든 바꿀 수 있어요.
       </p>
       <button class="submit" type="submit" :disabled="busy || !occupation">
         {{ existing ? (busy ? '저장하는 중…' : '저장하고 입장') : '다음' }}

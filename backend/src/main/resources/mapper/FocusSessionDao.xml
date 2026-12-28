@@ -8,7 +8,6 @@
 		<result column="client_key" property="clientKey"/>
 		<result column="kind" property="kind"/>
 		<result column="title" property="title"/>
-		<result column="plan_id" property="planId"/>
 		<result column="subject_id" property="subjectId"/>
 		<result column="exam_id" property="examId"/>
 		<result column="target_seconds" property="targetSeconds"/>
@@ -28,20 +27,19 @@
 		<result column="unknown_seconds" property="unknownSeconds"/>
 		<result column="paused_seconds" property="pausedSeconds"/>
 		<result column="away_count" property="awayCount"/>
-		<result column="pushed_plan_count" property="pushedPlanCount"/>
 		<result column="end_reason" property="endReason"/>
 		<result column="created_at" property="createdAt"/>
 		<result column="updated_at" property="updatedAt"/>
 	</resultMap>
 
 	<sql id="columns">
-		id, user_id, round_no, client_key, kind, title, plan_id, subject_id, exam_id, target_seconds, place_code,
+		id, user_id, round_no, client_key, kind, title, subject_id, exam_id, target_seconds, place_code,
 		client_device_id, client_platform, client_app_version, status, current_state, started_at, state_changed_at, last_seen_at,
 		created_at, updated_at
 	</sql>
 
 	<sql id="outcomeColumns">
-		ended_at, end_reason, focus_seconds, away_seconds, unknown_seconds, paused_seconds, away_count, pushed_plan_count
+		ended_at, end_reason, focus_seconds, away_seconds, unknown_seconds, paused_seconds, away_count
 	</sql>
 
 	<resultMap id="autoEndCandidate" type="com.wuxiamate.focus.dao.FocusSessionDao$AutoEndCandidate">
@@ -106,7 +104,7 @@
 
 	<update id="markEnded">
 		UPDATE focus_sessions
-		SET status = #{status}, ended_at = #{endedAt}, end_reason = #{endReason}, pushed_plan_count = #{pushedPlanCount},
+		SET status = #{status}, ended_at = #{endedAt}, end_reason = #{endReason},
 			updated_at = #{updatedAt}, version = version + 1
 		WHERE id = #{sessionId}
 	</update>
@@ -154,7 +152,7 @@
 	<insert id="insert" parameterType="com.wuxiamate.focus.dto.FocusSession">
 		INSERT INTO focus_sessions (<include refid="columns"/>)
 		VALUES (
-			#{id}, #{userId}, #{roundNo}, #{clientKey}, #{kind}, #{title}, #{planId,jdbcType=CHAR},
+			#{id}, #{userId}, #{roundNo}, #{clientKey}, #{kind}, #{title},
 			#{subjectId,jdbcType=CHAR}, #{examId,jdbcType=CHAR},
 			#{targetSeconds,jdbcType=INTEGER}, #{placeCode}, #{clientDeviceId},
 			#{clientPlatform,jdbcType=VARCHAR}, #{clientAppVersion,jdbcType=VARCHAR}, #{status},

@@ -4,7 +4,7 @@ Vue 3 + Vite + Vue Router + Pinia + Axios
 
 휴대폰에서는 화면을 채우고 넓은 창에서는 최대 450px의 세로 화면을 중앙에 표시합니다. 390 × 844를 디자인 기준으로 사용하며 실제 높이는 브라우저와 안전 영역에 맞춥니다. 앱 패키징과 배포는 별도입니다.
 
-홈 하단에는 일정, 기록, 통계, 수련, 퀘스트, 랭킹, 영웅담이 있습니다. 상단 초상은 성장, 톱니바퀴는 설정, 건물 간판은 합동 수련방으로 연결됩니다. 영물을 누르면 질문과 바로가기를 사용할 수 있습니다. [아이콘](src/assets/icons)은 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)의 PNG를 사용합니다. [라이선스](src/assets/icons/LICENSE)를 함께 보관합니다.
+홈 하단에는 기록(수련록·통계), 학습 도우미, 학습 자료, 수련, 퀘스트, 랭킹, 영웅담이 있습니다. 상단 초상은 성장, 톱니바퀴는 설정, 건물 간판은 합동 수련방으로 연결됩니다. 영물을 누르면 질문과 바로가기를 사용할 수 있습니다. [아이콘](src/assets/icons)은 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)의 PNG를 사용합니다. [라이선스](src/assets/icons/LICENSE)를 함께 보관합니다.
 
 ## 실행
 
@@ -50,13 +50,13 @@ VITE_DEV_ADMIN_NICKNAME=admin
 | 화면 | 파일 |
 | --- | --- |
 | 수련 선택 | `components/yard/TrainingChoice.vue` |
-| 현황 · 계획 · 시험 | `components/yard/PlanBoard.vue` |
-| 학습 에이전트 | `components/panels/StudyAgentPanel.vue` |
+| 현황 · 오늘 일정 · 시험 | `components/yard/PlanBoard.vue` |
+| 학습 도우미 · 시험 일정 | `components/panels/StudyAgentPanel.vue`, `ExamList.vue` |
 | 성장 · 퀘스트 · 랭킹 · 영웅담 | `components/panels/{Growth,Quest,Ranking,HeroStory,StoryEpisode}Panel.vue` |
 | 폐관 수련 · 운기 조식 준비 (보상 안내 → 수련 환경·카메라 → 배치 안내) | `components/panels/PreparePanel.vue` |
-| 수련 일정 (주간표 + 선택한 날, 계획 추가·수정·삭제, 겹침 안내) | `components/panels/SchedulePanel.vue`, `ScheduleEditor.vue` |
 | 과목 관리 | `components/panels/TaxonomyPanel.vue`, `TaxonomyEditPanel.vue` |
-| 수련록 · 기록 찾기 | `components/panels/RecordsPanel.vue`, `RecordSession.vue` |
+| 수련록 (월간 달력, 날짜별 일정과 수련 기록, 일정 추가·수정·삭제) | `components/panels/RecordsPanel.vue`, `EventEditor.vue`, `RecordSession.vue`, `lib/events.js` |
+| 일정 10분 전 푸시 알림 (첫 안내, 설정, 서비스 워커) | `components/yard/AlarmPrompt.vue`, `components/panels/AlarmSetting.vue`, `lib/push.js`, `public/sw.js` |
 | 수련 상세 (기록 수정, 구간, 이벤트, 타임랩스) | `components/panels/RecordDetailPanel.vue`, `RoundDetail.vue` |
 | 순공 통계 (주간 막대, 월간 잔디, 기간 선택) | `components/panels/StatsPanel.vue` |
 | 문파 (방 목록, 방 만들기, 초대, 참여한 방, 수련방) | `components/panels/Together*.vue` |
@@ -66,14 +66,14 @@ VITE_DEV_ADMIN_NICKNAME=admin
 
 ## 데이터
 
-계획, 기록, 통계는 서버의 API를 조회합니다. 사용자별 로컬 상태와 IndexedDB 타임랩스는 브라우저에 유지합니다. 학습 에이전트의 추천 초안은 기존과 같이 일괄 등록 API 연동 전입니다.
+일정, 기록, 통계는 서버의 API를 조회합니다. 사용자별 로컬 상태와 IndexedDB 타임랩스는 브라우저에 유지합니다. 푸시 알림은 저장소 루트의 `.env`에 `VAPID_PUBLIC_KEY`와 `VAPID_PRIVATE_KEY`가 있어야 켤 수 있고, 아이폰은 홈 화면에 추가한 앱에서만 받을 수 있습니다.
 
 | 스토어 | 하는 일 |
 | --- | --- |
 | `stores/auth.js` | `/api/auth/me`로 받은 로그인 사용자, 로그아웃 |
-| `stores/journal.js` | 계획, 수련 기록, 시험, 과목·태그, 설정, 수련 현황 계산 |
+| `stores/journal.js` | 수련 기록, 시험, 과목·태그, 설정, 수련 현황 계산 |
 | `stores/training.js` | 진행 중인 폐관 수련·운기 조식 (타이머, 일시정지, 목표 달성, 복구, 내공 보상) |
-| `stores/yard.js` | 패널 열기와 이전 화면 복귀, 현황판, 일정·통계·수련록 보기 상태 |
+| `stores/yard.js` | 패널 열기와 이전 화면 복귀, 현황판, 통계·수련록 보기 상태 |
 | `stores/rooms.js` | 문파 수련방, 초대 코드, 입장한 방 |
 | `stores/roomConnections.js` | 입장한 방마다 유지하는 실시간 연결과 재접속 |
 

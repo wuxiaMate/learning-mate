@@ -15,8 +15,8 @@ import sys
 from threading import BoundedSemaphore
 import time
 
-import gms
 import lectures
+import openai_api
 import paper
 import prompt
 from prompts import extra as extra_prompt
@@ -30,14 +30,14 @@ EXTRA_TIMEOUT = 90
 
 
 class CurriculumService:
-    """재료 → 프롬프트·스키마 → GMS 호출 → 출력 검증 순서를 한 요청에 적용한다."""
+    """재료 → 프롬프트·스키마 → OpenAI 호출 → 출력 검증 순서를 한 요청에 적용한다."""
 
     def __init__(self, client):
         self.client = client
 
     def plan(self, material):
         """1. 재료 검사 (ValueError → 400)
-        2. 요청마다 스키마를 만들어 GMS 한 번 호출 (RuntimeError → 502)
+        2. 요청마다 스키마를 만들어 OpenAI 한 번 호출 (RuntimeError → 502)
         3. 출력 검증·정리 (ValueError → 502), 결과에 모델·프롬프트 버전·토큰 사용량 추가
         """
         validate.check_material(material)
@@ -75,11 +75,11 @@ class ExtraService:
     """오래 걸리는 추가 학습자료를 제한시간이 긴 호출기로 만든다."""
 
     def __init__(self, client):
-        self.client = gms.Gms(client.key, client.model, client.reasoning, EXTRA_TIMEOUT)
+        self.client = openai_api.OpenAi(client.key, client.model, client.reasoning, EXTRA_TIMEOUT)
 
     def write(self, material):
         """1. 질문과 참고 자료 검사 (ValueError → 400)
-        2. GMS 한 번 호출하고 블록 검사 (실패 → 502)
+        2. OpenAI 한 번 호출하고 블록 검사 (실패 → 502)
         """
         extra_prompt.check(material)
         started = time.monotonic()
@@ -102,7 +102,7 @@ def log(message, **fields):
 
 
 class AgentHandler(BaseHTTPRequestHandler):
-    """내부 인증과 크기·동시 실행 제한을 GMS 호출 전에 적용한다."""
+    """내부 인증과 크기·동시 실행 제한을 OpenAI 호출 전에 적용한다."""
 
     def setup(self):
         """요청을 보내지 않는 연결이 스레드를 오래 점유하지 못하게 한다."""
@@ -179,7 +179,7 @@ def routes(client):
 
 
 def main():
-    """1. 내부 토큰(32자 이상)과 GMS 키 확인
+    """1. 내부 토큰(32자 이상)과 OpenAI 키 확인
     2. 기본값으로 루프백 8097에만 열기
     """
     if hasattr(sys.stdout, 'reconfigure'):
@@ -187,7 +187,7 @@ def main():
     token = os.environ.get('STUDY_AGENT_INTERNAL_TOKEN', '').strip()
     if len(token) < 32:
         raise SystemExit('STUDY_AGENT_INTERNAL_TOKEN(32자 이상)이 필요합니다.')
-    client = gms.from_env()
+    client = openai_api.from_env()
     address = (os.environ.get('STUDY_AGENT_BIND_HOST', '127.0.0.1'), int(os.environ.get('STUDY_AGENT_PORT', '8097')))
     with ThreadingHTTPServer(address, AgentHandler) as server:
         server.authorization = ('Bearer ' + token).encode()

@@ -10,11 +10,13 @@ import {
 } from '@/api/sessions'
 import { withdrawAccount } from '@/api/users'
 import { PANEL_PROPS } from '@/lib/panel'
+import { releaseAlarm } from '@/lib/push'
 import { useAuthStore } from '@/stores/auth'
 import { useJournalStore } from '@/stores/journal'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import AlarmSetting from './AlarmSetting.vue'
 import MarketingConsentSetting from './MarketingConsentSetting.vue'
 import NicknameChangeForm from './NicknameChangeForm.vue'
 import OccupationSetting from './OccupationSetting.vue'
@@ -135,8 +137,9 @@ function focusAccountTrigger() {
 /**
  * 확인 버튼으로 로그아웃 실행
  * 1. 현재 세션 종료 요청 (실패 시 확인 창에 오류 표시)
- * 2. 진행 중 수련 일시정지와 화면 상태 정리
- * 3. 정문으로 이동
+ * 2. 다음 사용자에게 알림이 가지 않게 이 기기의 일정 알림 해제
+ * 3. 진행 중 수련 일시정지와 화면 상태 정리
+ * 4. 정문으로 이동
  */
 async function logout() {
   if (signingOut.value) return
@@ -160,6 +163,7 @@ async function logout() {
       } else if (current) {
         await endFocusSession(current.id, new Date().toISOString())
       }
+      await releaseAlarm().catch(() => {})
       await auth.signOut()
     }
   } catch (error) {
@@ -217,6 +221,16 @@ async function logout() {
       </button>
     </div>
   </form>
+  <section class="settings-group" aria-labelledby="settings-subject-title">
+    <h3 id="settings-subject-title">과목</h3>
+    <div class="settings-row">
+      <span>내 과목</span>
+      <button class="side-text-button" type="button" @click="yard.openPanel('taxonomy')">
+        과목 관리 ›
+      </button>
+    </div>
+  </section>
+  <AlarmSetting />
   <TimelapseSetting />
   <section class="settings-group settings-account" aria-labelledby="settings-account-title">
     <h3 id="settings-account-title">내 계정</h3>

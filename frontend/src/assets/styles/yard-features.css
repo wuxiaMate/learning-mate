@@ -452,7 +452,6 @@
 .story-end .story-row .story-unlock { color: #cbbda8; }
 
 /* ---------- 학습 에이전트 ---------- */
-#journal-schedule { position: relative; }
 .agent-layout { display: grid; gap: 12px; }
 .agent-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .agent-steps li {
@@ -531,12 +530,6 @@
 .agent-materials li { display: flex; align-items: center; gap: 10px; padding: 5px 2px; }
 .agent-materials a { color: var(--paper); }
 .agent-actions { justify-content: space-between; }
-
-/* ---------- 수련 일정: 계획 추가·수정 확인 창 ---------- */
-.schedule-editor-dialog { width: min(560px, calc(100vw - 32px)); }
-.schedule-editor-dialog::backdrop { background: rgb(28 21 15 / 42%); }
-.schedule-editor-dialog .panel-heading h2 { font-size: 24px; }
-.schedule-editor-dialog .panel-content { padding-inline: 6px; }
 
 /* ---------- 학습 에이전트: 주간 시간표 칠하기 ---------- */
 .agent-timetable { display: grid; gap: 8px; }

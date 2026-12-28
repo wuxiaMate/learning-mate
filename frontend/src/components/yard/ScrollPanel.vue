@@ -7,10 +7,9 @@ import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { PANEL_TITLES, REFERENCE_ROUTES, isReferencePanel, useYardStore } from '@/stores/yard'
 import TrainingChoice from '@/components/yard/TrainingChoice.vue'
-import SchedulePanel from '@/components/panels/SchedulePanel.vue'
-import ScheduleDayPanel from '@/components/panels/ScheduleDayPanel.vue'
 import TaxonomyPanel from '@/components/panels/TaxonomyPanel.vue'
 import TaxonomyEditPanel from '@/components/panels/TaxonomyEditPanel.vue'
+import ExamList from '@/components/panels/ExamList.vue'
 import ExamEditPanel from '@/components/panels/ExamEditPanel.vue'
 import MenuChoicePanel from '@/components/panels/MenuChoicePanel.vue'
 import RecordsPanel from '@/components/panels/RecordsPanel.vue'
@@ -52,15 +51,12 @@ let returnFocus = null
 
 const PANELS = {
   training: TrainingChoice,
-  planner: MenuChoicePanel,
-  schedule: SchedulePanel,
-  'schedule-day': ScheduleDayPanel,
+  journal: MenuChoicePanel,
   taxonomy: TaxonomyPanel,
   'taxonomy-edit': TaxonomyEditPanel,
+  exams: ExamList,
   'exam-edit': ExamEditPanel,
-  library: MenuChoicePanel,
   records: RecordsPanel,
-  'record-search': RecordsPanel,
   'record-detail': RecordDetailPanel,
   'record-edit': RecordEditPanel,
   stats: StatsPanel,

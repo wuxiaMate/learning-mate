@@ -19,13 +19,12 @@ public record AutoEndedFocusSessionResponse(
 		SessionStatus status,
 		Integer awaySeconds,
 		Integer unknownSeconds,
-		int pushedPlanCount,
 		SessionRewardResponse reward) {
 
 	public static AutoEndedFocusSessionResponse from(FocusSession session, SessionRewardResponse reward) {
 		return new AutoEndedFocusSessionResponse(session.getId(), session.getTitle(), session.getRoundNo(),
 				session.getTargetSeconds(), session.getFocusSeconds(), session.getStartedAt(), session.getEndedAt(),
 				session.getEndReason(), session.getStatus(), session.getAwaySeconds(),
-				session.getUnknownSeconds(), session.getPushedPlanCount(), reward);
+				session.getUnknownSeconds(), reward);
 	}
 }

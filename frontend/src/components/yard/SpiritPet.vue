@@ -124,12 +124,8 @@ async function ask() {
 /** 기존 패널과 제한된 옵션만 이동 버튼으로 표시한다. */
 function registeredNavigation(destination) {
   if (!destination) return null
-  const { panel, tab, directory, roomId } = destination
+  const { panel, directory, roomId } = destination
   if (!Object.hasOwn(PANEL_TITLES, panel)) return null
-  if (panel === 'taxonomy') {
-    if (!['subjects', 'exams'].includes(tab)) return null
-    return { panel, options: { tab }, label: tab === 'subjects' ? '과목 탭' : '시험 탭' }
-  }
   if (panel === 'together-room') {
     if (!roomId) return null
     return { panel, options: { key: roomId }, label: PANEL_TITLES[panel] }

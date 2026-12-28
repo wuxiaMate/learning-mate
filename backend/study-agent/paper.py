@@ -23,7 +23,7 @@ PRINT_SECONDS = 25
 
 STYLE = """
 @page { size: A4; margin: 17mm 16mm 18mm;
-  @bottom-left { content: "LearningMate · __TITLE__"; color: #777; font: 8pt 'Malgun Gothic'; }
+  @bottom-left { content: "화산열공 · __TITLE__"; color: #777; font: 8pt 'Malgun Gothic'; }
   @bottom-right { content: counter(page) " / " counter(pages); color: #777; font: 8pt 'Malgun Gothic'; } }
 * { box-sizing: border-box; }
 body { margin: 0; color: #1d1d1d; font: 10pt/1.65 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;

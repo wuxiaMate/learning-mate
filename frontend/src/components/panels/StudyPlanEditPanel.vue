@@ -11,7 +11,7 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 자격증 → 시험 단계(필기·실기) → 시험 일정을 차례로 골라 학습 에이전트의 시험으로 등록한다. */
+/** 자격증 → 시험 단계(필기·실기) → 시험 일정을 차례로 골라 학습 도우미의 시험으로 등록한다. */
 defineProps(PANEL_PROPS)
 
 const auth = useAuthStore()
@@ -76,7 +76,7 @@ const action = computed(() => {
   return supported.value ? '비법 노트 보기' : '이미 추가한 시험이에요'
 })
 
-/** 1. 학습 에이전트에서 추가한 시험 중 이름이 같고 시험일이 그 회차의 시험 기간 안인 시험 */
+/** 1. 학습 도우미에서 추가한 시험 중 이름이 같고 시험일이 그 회차의 시험 기간 안인 시험 */
 function findSaved(items, { name, start, end }) {
   return items.find(
     (exam) =>

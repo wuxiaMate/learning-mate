@@ -27,13 +27,6 @@
 .overview-totals dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; }
 .panel:has(.side-data, .reference-content) .panel-content { scrollbar-width: thin; }
 .side-data .journal-period button[aria-pressed="true"] { border-bottom: 2px solid var(--gold); }
-.side-data .journal-date-nav strong { flex: 0 1 auto; min-width: 145px; }
-.side-data .journal-date-nav { justify-content: center; margin-block: 5px 9px; }
-.journal-schedule-status { margin: 8px 0 0; }
-.journal-schedule-status:empty { display: none; }
-.journal-editor-title { margin: 0; color: var(--gold); font-size: 16px; }
-.journal-editor :is(input, select) { width: 100%; min-width: 0; }
-.journal-editor .schedule-plan-identity { grid-template-columns: minmax(0, 1fr) 94px; }
 /* 위: 기간 탭과 이동 버튼 한 줄, 아래: 기간과 합계. 합계는 넓은 줄을 혼자 써서 줄바꿈하지 않는다. */
 .stats-overview {
   display: grid;
@@ -50,7 +43,12 @@
 .stats-date-nav { display: inline-flex; align-items: center; gap: 4px; color: var(--soft); white-space: nowrap; }
 .stats-date-nav button { padding: 3px 8px; color: var(--gold); }
 .stats-date-nav button:disabled { opacity: .35; cursor: default; }
-.stats-range { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding-bottom: 13px; }
+.stats-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 8px; padding-bottom: 13px; }
+/* 좁은 폰에서는 날짜가 잘리지 않게 조회 버튼을 다음 줄로 내린다. */
+@container (width < 360px) {
+  .stats-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-range button { grid-column: 1 / -1; justify-self: end; }
+}
 
 .stats-trend, .stats-breakdown { border-top: 1px solid var(--line); padding-top: 11px; }
 .stats-chart-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
@@ -183,6 +181,26 @@
 .settings-number { display: inline-flex; align-items: baseline; gap: 6px; color: var(--soft); }
 .settings-number input[type="number"] { width: 68px; text-align: end; }
 .settings-row button:disabled { opacity: .6; cursor: default; }
+.settings-row input[role='switch'] {
+  appearance: none;
+  width: 34px;
+  height: 19px;
+  border: 1px solid #ae9271;
+  border-radius: 12px;
+  background: radial-gradient(circle at 8px 50%, #927559 0 5px, transparent 6px), #e9dbc1;
+  cursor: pointer;
+}
+
+.settings-row input[role='switch']:checked {
+  border-color: #58674f;
+  background:
+    radial-gradient(circle at calc(100% - 8px) 50%, #fff3de 0 5px, transparent 6px), #728268;
+}
+
+.settings-row input[role='switch']:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .settings-save { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .settings-save .hint { margin: 0 auto 0 0; }
 .settings-save button { min-width: 90px; }
@@ -200,93 +218,9 @@
 }
 .side-list-row strong, .side-list-row small { display: block; }
 .side-list-row small { color: var(--soft); }
-.side-form-line, .record-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.side-form-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .side-form-line.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .exam-history summary { padding-block: 5px; color: var(--soft); cursor: pointer; }
-.record-filters { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.record-video-filter { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-self: start; gap: 6px; cursor: pointer; }
-.record-video-filter input { accent-color: #873a2e; }
-.record-filters .side-inline-links { grid-column: 1 / -1; justify-content: flex-end; }
-.record-filters select { min-width: 0; }
-
-.record-month-step {
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--gold);
-  font-size: 22px;
-}
-.record-month-step:disabled { opacity: .34; cursor: default; }
-.record-month-step:enabled:hover { background: var(--paper-highlight); }
-.record-month-nav { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; text-align: center; }
-.record-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
-.record-month-weekday { padding-block: 3px; color: var(--soft); font-size: 12px; }
-.record-month-day {
-  position: relative;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--soft);
-}
-.record-month-day:hover { background: var(--paper-highlight); }
-.record-month-day[aria-current="date"] { color: var(--gold); font-weight: 700; }
-.record-month-day[aria-pressed="true"] { background: #ead7b8; color: #873a2e; font-weight: 700; }
-.record-month-day[data-has-record]::after {
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--gold);
-  transform: translateX(-50%);
-  content: '';
-}
-.record-month-day[data-has-video]::after {
-  bottom: 3px;
-  width: 0;
-  height: 0;
-  border-radius: 0;
-  border-block: 3px solid transparent;
-  border-inline-start: 5px solid #943e33;
-  background: transparent;
-}
-.record-month-all { margin-top: 4px; }
-.record-month-all[aria-pressed="true"] { box-shadow: inset 0 -1px var(--gold); }
-.record-results { display: grid; align-self: start; gap: 12px; min-width: 0; }
-.record-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 7px 3px 0;
-}
-.record-heading h3, .record-heading p { margin: 0; }
-.record-heading h3 { font-size: 19px; }
-.record-heading p span { margin-inline-end: 5px; color: var(--soft); }
-.record-heading strong { font: 700 30px/1.15 var(--serif); }
-.record-days { display: grid; gap: 16px; }
-.panel[data-panel="record-search"] .record-days { gap: 0; }
-.record-search-day {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px;
-  align-items: center;
-  width: 100%;
-  min-height: 42px;
-  padding: 4px 0 4px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  text-align: start;
-  font-weight: 700;
-}
-.record-search-day:is(:hover, [aria-expanded="true"]) { background: var(--paper-highlight); }
-.record-search-day[aria-expanded="true"] .record-entry-arrow { transform: translateY(2px) rotate(225deg); }
-.record-day h4 { margin: 0 3px; color: var(--soft); font-size: 14px; }
 .record-lines {
   --record-clock: 57px;
   --record-node: 28px;

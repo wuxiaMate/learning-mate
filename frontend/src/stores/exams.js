@@ -9,7 +9,7 @@ export const useExamStore = defineStore('exams', () => {
   const owner = ref()
   const cached = ref([])
   const items = computed(() => (owner.value === auth.user?.id ? cached.value : []))
-  // 학습 에이전트에서 추가한 시험. 과목 관리에서 추가한 시험은 학습 에이전트와 자료실에 나오지 않는다.
+  // 학습 도우미에서 추가한 시험. 과목 관리에서 추가한 시험은 학습 도우미와 학습 자료 화면에 나오지 않는다.
   const studyItems = computed(() => items.value.filter((exam) => exam.studyAgent))
   const loading = ref(false)
   const error = ref('')

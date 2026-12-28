@@ -1,7 +1,6 @@
 package com.wuxiamate.focus.dto.response;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,13 +30,5 @@ public record TrainingRecord(UUID id, int roundNo, String title, String kind, UU
 
 	/** 회차와 수련 구간 및 상태 변경 이력 */
 	public record Detail(TrainingRecord record, List<Segment> segments, List<Event> events) {
-	}
-
-	/** 검색 결과의 날짜 목록과 페이지 정보 */
-	public record Dates(List<Day> days, long totalDays, int page, int size) {
-	}
-
-	/** 날짜별 회차 수와 합산 순공 */
-	public record Day(LocalDate date, int sessionCount, long focusSeconds) {
 	}
 }

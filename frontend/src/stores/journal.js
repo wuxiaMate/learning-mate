@@ -7,46 +7,20 @@ import {
   MINUTE,
   SERVICE_TIME_ZONE,
   dateKey,
-  endMinutes,
   formatDuration,
-  formatTime,
   shiftDate,
   startOfWeek,
-  timeMinutes,
   zonedDateKey,
 } from '@/lib/dates'
 
 /**
- * 수련 일정·수련록·시험·과목·하루 목표
- * - 계획·기록과 수련 환경은 사용자별로 브라우저에 저장
+ * 수련록·시험·과목·하루 목표
+ * - 기록과 수련 환경은 사용자별로 브라우저에 저장
  * - 하루 목표와 날짜별 적용 이력은 서버에서 관리
  */
 export const JOURNAL_STORAGE_KEY = 'learning-mate-pc-journal-v1'
 export const SAMPLE_TIMELAPSE = 'study-example'
 const DEFAULT_DAILY_GOAL_MINUTES = 120
-
-function starterPlans(today) {
-  return [
-    ['morning-db', 'DB 기출 풀이', '데이터베이스', 0, '09:30', 40, 'sql', '기출', true],
-    ['morning-algo', '자료구조 복습', '알고리즘', 0, '11:00', 50, '', '복습', true],
-    ['db', '정규화 개념 정리', '데이터베이스', 0, '14:00', 50, 'sql', '개념'],
-    ['dp', '백준 DP 3문제', '알고리즘', 0, '16:20', 40, '', '실전'],
-    ['rc', '토익 RC 오답', '영어', 0, '20:00', 30, 'toeic', '복습'],
-    ['sql', 'DB 기출 풀이', '데이터베이스', 1, '14:00', 40, 'sql', '기출'],
-    ['practice', '정보처리기사 모의고사', '데이터베이스', 2, '16:00', 60, 'sql', '실전'],
-    ['read', '알고리즘 복습', '알고리즘', 3, '15:00', 45, '', '복습'],
-  ].map(([id, name, subject, offset, time, minutes, exam, tag, completed = false]) => ({
-    id,
-    name,
-    subject,
-    date: shiftDate(today, offset),
-    time,
-    minutes,
-    exam,
-    tag,
-    completed,
-  }))
-}
 
 function starterRecords(today) {
   return [
@@ -91,7 +65,6 @@ function replaceObject(target, value) {
 }
 
 export const useJournalStore = defineStore('journal', () => {
-  const plans = reactive([])
   const records = reactive([])
   const exams = reactive([])
   const serverExams = useExamStore()
@@ -112,7 +85,6 @@ export const useJournalStore = defineStore('journal', () => {
     examOptions.value.filter((exam) => exam.examDate >= focusToday()),
   )
   let goalRequestVersion = 0
-  let nextId = Date.now()
 
   /** 사용자별 저장소에서 읽고, 처음이면 시안의 예시 기록으로 시작해요. */
   function load(owner = '') {
@@ -132,7 +104,6 @@ export const useJournalStore = defineStore('journal', () => {
       // 브라우저 저장소가 막혀 있어도 메모리에서 이어서 써요.
     }
     const today = dateKey()
-    replaceArray(plans, saved?.plans ?? starterPlans(today))
     replaceArray(records, saved?.records ?? starterRecords(focusToday()))
     const sample = records.find(
       (record) =>
@@ -157,10 +128,7 @@ export const useJournalStore = defineStore('journal', () => {
 
   function save() {
     try {
-      localStorage.setItem(
-        storageKey.value,
-        JSON.stringify({ plans, records, exams, groups, settings }),
-      )
+      localStorage.setItem(storageKey.value, JSON.stringify({ records, exams, groups, settings }))
       return true
     } catch {
       return false
@@ -213,45 +181,12 @@ export const useJournalStore = defineStore('journal', () => {
     ])
   }
 
-  /* ---------- 계획 ---------- */
-
-  function dayPlans(date) {
-    return plans.filter((plan) => plan.date === date).sort((a, b) => a.time.localeCompare(b.time))
-  }
-
-  function getPlan(id) {
-    return id ? plans.find((plan) => plan.id === id) : undefined
-  }
-
-  function planFocusDuration(id) {
-    return totalDuration(records.filter((record) => record.planId === id))
-  }
-
-  function planEnd(plan) {
-    return plan.end || formatTime(timeMinutes(plan.time) + plan.minutes)
-  }
-
-  function planStatus(plan, activePlanId) {
-    if (activePlanId && plan.id === activePlanId) return '수련 중'
-    if (plan.completed) return '완료'
-    const now = new Date()
-    const time = now.getHours() * 60 + now.getMinutes()
-    if (
-      plan.date === dateKey(now) &&
-      timeMinutes(plan.time) <= time &&
-      time < endMinutes(planEnd(plan))
-    ) {
-      return '현재 일정'
-    }
-    return '예정'
-  }
-
   function examName(id, savedName) {
     if (id) return examOptions.value.find((exam) => exam.id === id)?.name ?? savedName
   }
 
   /**
-   * 계획·수련록에 연결된 시험 이름 갱신
+   * 수련록에 연결된 시험 이름 갱신
    * 1. 표시 가능한 시험의 바뀐 이름만 반영
    * 2. 저장이 필요한지 반환
    */
@@ -268,7 +203,7 @@ export const useJournalStore = defineStore('journal', () => {
   }
 
   /**
-   * 표시 가능한 서버 시험의 최신 이름을 기존 계획·수련록에 보관
+   * 표시 가능한 서버 시험의 최신 이름을 수련록에 보관
    * 1. 최신 브라우저 저장본에서 이름 필드만 갱신해 다른 탭의 저장 내용을 보존
    * 2. 목록에서 빠진 시험은 보관한 이름 유지
    */
@@ -277,13 +212,10 @@ export const useJournalStore = defineStore('journal', () => {
     (items) => {
       if (!loadedFor.value || !items.length) return
       const names = new Map(items.map(({ id, name }) => [id, name]))
-      updateLinkedExamNames([...plans, ...records], names)
+      updateLinkedExamNames(records, names)
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey.value))
-        if (
-          saved &&
-          updateLinkedExamNames([...(saved.plans ?? []), ...(saved.records ?? [])], names)
-        ) {
+        if (saved && updateLinkedExamNames(saved.records ?? [], names)) {
           localStorage.setItem(storageKey.value, JSON.stringify(saved))
         }
       } catch {
@@ -300,130 +232,6 @@ export const useJournalStore = defineStore('journal', () => {
         groups[key].push({ name, color: key === 'subject' ? '청록' : '' })
       }
     }
-  }
-
-  function findFreeTime(entries, from, minutes) {
-    let free = from
-    for (const entry of entries) {
-      const busy = timeMinutes(entry.time)
-      if (free + minutes <= busy) return free
-      free = Math.max(free, endMinutes(planEnd(entry)))
-    }
-    return free + minutes <= 1440 ? free : null
-  }
-
-  /**
-   * 일정 저장에 필요한 이름, 기간, 겹침 검사
-   * 1. 이름 확인 후 수정 대상 외의 일정과 비교
-   * 2. 시간이 겹치면 비어 있는 시작 시각을 포함해 반환
-   */
-  function validatePlan(data, id = '') {
-    if (!data.name.trim()) return { ok: false, nameError: '할 일을 적어 주세요.' }
-    const others = dayPlans(data.date).filter((entry) => entry.id !== id)
-    const start = timeMinutes(data.time)
-    const end = endMinutes(data.end)
-    const length = end - start
-    const overlaps = others.find(
-      (entry) => start < endMinutes(planEnd(entry)) && end > timeMinutes(entry.time),
-    )
-    if (overlaps || length <= 0 || Number(data.minutes) > length) {
-      const invalidLength = length <= 0 || Number(data.minutes) > length
-      const free = invalidLength
-        ? null
-        : (findFreeTime(others, start, length) ?? findFreeTime(others, 0, length))
-      const message =
-        length <= 0
-          ? '종료 시각은 시작보다 뒤로 잡아 주세요.'
-          : invalidLength
-            ? '목표 순공은 일정 시간 안에서 정해 주세요.'
-            : '‘' +
-              overlaps.name +
-              '’ (' +
-              overlaps.time +
-              '–' +
-              planEnd(overlaps) +
-              ')과 시간이 겹쳐요.'
-      return {
-        ok: false,
-        conflict: { message, suggestion: free === null ? null : formatTime(free) },
-      }
-    }
-    return { ok: true }
-  }
-
-  /**
-   * 계획 저장
-   * 1. 이름과 일정 검증 후 과목 ID와 변경 사항 적용
-   * 2. 브라우저 저장 실패 시 이전 일정과 선택지 복원
-   */
-  function submitPlan(data, id = '') {
-    const validation = validatePlan(data, id)
-    if (!validation.ok) return validation
-
-    const existing = getPlan(id)
-    const plan = {
-      ...existing,
-      ...(Object.hasOwn(data, 'subjectId') ? { subjectId: data.subjectId } : {}),
-      id: existing?.id ?? 'plan-' + ++nextId,
-      name: data.name.trim(),
-      subject: (data.subject ?? '').trim(),
-      date: data.date,
-      time: data.time,
-      end: data.end,
-      minutes: Number(data.minutes),
-      exam: data.exam ?? '',
-      examName: examName(data.exam, existing?.exam === data.exam ? existing?.examName : undefined),
-      completed: existing?.completed ?? false,
-    }
-    const index = plans.findIndex((entry) => entry.id === plan.id)
-    const previous = plans[index]
-    const subjectCount = groups.subject.length
-    const tagCount = groups.tag.length
-    if (index < 0) plans.push(plan)
-    else plans[index] = plan
-    registerGroups(plan)
-    if (!save()) {
-      if (index < 0) plans.pop()
-      else plans[index] = previous
-      groups.subject.length = subjectCount
-      groups.tag.length = tagCount
-      return {
-        ok: false,
-        conflict: { message: '계획을 저장하지 못했어요. 다시 시도해 주세요.', suggestion: null },
-      }
-    }
-    return { ok: true, plan }
-  }
-
-  function removePlan(id) {
-    const index = plans.findIndex((plan) => plan.id === id)
-    if (index < 0) return false
-    const [plan] = plans.splice(index, 1)
-    if (!save()) {
-      plans.splice(index, 0, plan)
-      return false
-    }
-    return true
-  }
-
-  function completePlan(id) {
-    const plan = getPlan(id)
-    if (!plan) return
-    plan.completed = true
-    save()
-  }
-
-  function nextPlan(id) {
-    const plan = getPlan(id)
-    const date = plan?.date || dateKey()
-    const now = new Date()
-    return dayPlans(date).find(
-      (entry) =>
-        !entry.completed &&
-        (plan
-          ? entry.time > plan.time
-          : timeMinutes(entry.time) > now.getHours() * 60 + now.getMinutes()),
-    )
   }
 
   /* ---------- 기록 ---------- */
@@ -498,12 +306,12 @@ export const useJournalStore = defineStore('journal', () => {
 
   /**
    * 서버 과목의 변경을 현재 기기의 연결에 반영
-   * 1. 과목 ID를 가진 계획, 기록, 최근 수련 설정의 표시 갱신
+   * 1. 과목 ID를 가진 기록, 최근 수련 설정의 표시 갱신
    * 2. 변경이 있으면 브라우저에 저장
    */
   function syncSubjectLinks(lookup, findId) {
     let changed = false
-    for (const entry of [...plans, ...records, ...Object.values(settings.trainingSetup ?? {})]) {
+    for (const entry of [...records, ...Object.values(settings.trainingSetup ?? {})]) {
       if (reconcileSubjectLink(entry, lookup, findId)) changed = true
     }
     if (changed) save()
@@ -602,8 +410,6 @@ export const useJournalStore = defineStore('journal', () => {
     const weeklyDuration =
       totalDuration(weekRecords(today)) +
       (activeDate >= weekStart && activeDate <= weekEnd ? active : 0)
-    const plansToday = dayPlans(dateKey())
-    const completed = plansToday.filter((plan) => plan.completed).length
     return {
       duration,
       goal,
@@ -612,13 +418,11 @@ export const useJournalStore = defineStore('journal', () => {
       totals: [
         ['이번 주 누적', formatDuration(weeklyDuration)],
         ['연속 수련', streakDays === null ? '–' : streakDays + '일'],
-        ['오늘 계획', completed + '/' + plansToday.length + ' 완료'],
       ],
     }
   }
 
   return {
-    plans,
     records,
     exams,
     examOptions,
@@ -636,18 +440,7 @@ export const useJournalStore = defineStore('journal', () => {
     totalDuration,
     weekRecords,
     timeBuckets,
-    dayPlans,
-    planFocusDuration,
-    getPlan,
-    planEnd,
-    planStatus,
     examName,
-    findFreeTime,
-    validatePlan,
-    submitPlan,
-    removePlan,
-    completePlan,
-    nextPlan,
     hasTimelapse,
     removeRecordVideo,
     addRecord,

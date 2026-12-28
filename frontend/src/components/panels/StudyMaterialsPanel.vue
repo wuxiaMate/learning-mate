@@ -6,7 +6,7 @@ import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
 import { useYardStore } from '@/stores/yard'
 
-/** 학습 에이전트에서 추가한 시험의 자료 목록. 지난 시험도 남겨 두어 그때의 자료를 다시 받을 수 있다. */
+/** 학습 도우미에서 추가한 시험의 자료 목록. 지난 시험도 남겨 두어 그때의 자료를 다시 받을 수 있다. */
 const exams = useExamStore()
 const journal = useJournalStore()
 const yard = useYardStore()
@@ -42,7 +42,7 @@ onMounted(() => {
         <h3>{{ group.title }}</h3>
         <p v-if="!group.items.length" class="journal-empty">
           {{ group.title }}이 없어요.{{
-            group.upcoming ? ' 학습 에이전트에서 시험을 추가해 주세요.' : ''
+            group.upcoming ? ' 학습 도우미에서 시험을 추가해 주세요.' : ''
           }}
         </p>
         <button

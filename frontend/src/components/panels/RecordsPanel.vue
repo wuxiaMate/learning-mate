@@ -1,558 +1,639 @@
 <script setup>
-// 수련록(월간 달력 + 날짜별 기록)과 기록 찾기(연도·월·조건으로 걸러 날짜별로 묶기)를 함께 그려요.
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+// 수련록: 월간 달력에서 일정과 시험이 많은 날일수록 날짜 아래 원을 진하게 표시하고,
+// 날짜를 누르면 달력을 위로 올리고 그날 일정과 수련 기록을 아래에 펼친다.
+import { computed, onMounted, ref } from 'vue'
+import { getEvents } from '@/api/events'
+import { getRecords } from '@/api/records'
+import { useApiQuery } from '@/composables/useApiQuery'
 import {
-  WEEKDAYS,
-  dateRange,
+  daysBetween,
   formatDuration,
   localDate,
   longDayFormatter,
-  monthBounds,
   monthFormatter,
   shiftMonth,
 } from '@/lib/dates'
-import { getRecordCalendar, getRecords, searchRecordDates, searchRecords } from '@/api/records'
-import { useApiQuery } from '@/composables/useApiQuery'
+import {
+  CALENDAR_WEEKDAYS,
+  EVENT_COLORS,
+  dayTimes,
+  entriesOn,
+  monthWeeks,
+  repeatLabel,
+  shiftTime,
+} from '@/lib/events'
+import { PANEL_PROPS } from '@/lib/panel'
 import { trainingRecord } from '@/lib/records'
 import { listTimelapses } from '@/lib/timelapse'
-import { searchTimelapseDays } from '@/lib/timelapseSearch'
-import { PANEL_PROPS } from '@/lib/panel'
 import { useExamStore } from '@/stores/exams'
 import { useJournalStore } from '@/stores/journal'
-import { useSubjectStore } from '@/stores/subjects'
 import { useYardStore } from '@/stores/yard'
+import EventEditor from './EventEditor.vue'
 import RecordSession from './RecordSession.vue'
 
-const props = defineProps(PANEL_PROPS)
+const DOT_LEVELS = 4
+const SWIPE_DISTANCE = 60
+
+defineProps(PANEL_PROPS)
+const exams = useExamStore()
 const journal = useJournalStore()
 const yard = useYardStore()
-const subjects = useSubjectStore()
-const exams = useExamStore()
+
+const editor = ref(null)
+const status = ref('')
 const videoIds = ref(new Set())
+const view = computed(() => yard.recordView)
+const today = computed(() => journal.focusToday())
+// 수련 상세에서 돌아와 펼쳐 둔 회차를 다시 보여 줄 때만 그 회차로 초점을 옮긴다.
+const restoring = ref(view.value.expanded !== undefined)
+
+// ------------------------------------------------------------
+// 1. 월간 달력
+// ------------------------------------------------------------
+
+const weeks = computed(() => monthWeeks(view.value.date))
+const month = computed(() => view.value.date.slice(0, 7))
+const eventsQuery = useApiQuery(
+  () => weeks.value[0][0] + '/' + weeks.value.at(-1)[6],
+  (range, signal) => getEvents(...range.split('/'), signal),
+  '일정을 불러오지 못했어요.',
+)
+const entries = computed(() => [
+  ...exams.items.map((exam) => ({
+    id: 'exam-' + exam.id,
+    title: exam.name,
+    startDate: exam.examDate,
+    endDate: exam.examDate,
+    exam: true,
+  })),
+  ...(eventsQuery.data.value ?? []),
+])
+const calendar = computed(() =>
+  weeks.value.map((week) =>
+    week.map((day, index) => {
+      const count = entriesOn(entries.value, day).length
+      return {
+        day,
+        number: Number(day.slice(8)),
+        sunday: index === 0,
+        saturday: index === 6,
+        outside: !day.startsWith(month.value),
+        level: Math.min(count, DOT_LEVELS),
+        label: longDayFormatter.format(localDate(day)) + (count ? `, 일정 ${count}개` : ''),
+      }
+    }),
+  ),
+)
+
+function accent(entry) {
+  return entry.exam ? null : { '--event-accent': EVENT_COLORS[entry.colorKey].accent }
+}
+
+/** 1. 달을 옮기면 날짜 목록을 닫고 그 달 1일 선택 (이번 달이면 오늘) */
+function showMonth(day) {
+  const first = shiftMonth(day)
+  const current = first === shiftMonth(today.value)
+  Object.assign(view.value, {
+    date: current ? today.value : first,
+    open: false,
+    expanded: undefined,
+  })
+  status.value = ''
+}
+
+function stepMonth(step) {
+  showMonth(shiftMonth(view.value.date, step))
+}
+
+let touch = null
+function onTouchStart(event) {
+  const [point] = event.touches
+  touch = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
+}
+
+/** 1. 가로로 충분히 민 경우에만 이전 달 또는 다음 달로 이동 */
+function onTouchEnd(event) {
+  if (!touch) return
+  const [point] = event.changedTouches
+  const x = point.clientX - touch.x
+  const y = point.clientY - touch.y
+  touch = null
+  if (Math.abs(x) > SWIPE_DISTANCE && Math.abs(x) > Math.abs(y) * 2) stepMonth(x < 0 ? 1 : -1)
+}
 
 onMounted(async () => {
+  void exams.refresh()
   try {
     videoIds.value = new Set((await listTimelapses()).map(({ id }) => id))
   } catch {
-    // IndexedDB를 사용할 수 없어도 수련록 조회는 계속 제공해요.
+    videoIds.value = new Set()
   }
 })
 
-const view = computed(
-  () =>
-    yard.recordView ?? {
-      date: journal.focusToday(),
-      monthAll: false,
-      filters: {},
-    },
+// ------------------------------------------------------------
+// 2. 고른 날짜의 일정과 수련 기록
+// ------------------------------------------------------------
+
+const dayLabel = computed(
+  () => view.value.date.slice(0, 4) + '년 ' + longDayFormatter.format(localDate(view.value.date)),
 )
-const searching = computed(() => view.value.searching)
-const today = computed(() => journal.focusToday())
-// 다른 화면에서 돌아와 펼쳐 둔 회차를 다시 보여 줄 때만 그 회차로 초점을 옮겨요.
-const restoring = ref(view.value.expanded !== undefined)
-
-const monthGrid = ref(null)
-const monthAllButton = ref(null)
-const resultsDays = ref(null)
-
-/* ---------- 월간 달력 (수련록) ---------- */
-
-const month = computed(() => monthBounds(view.value.date))
-const monthLabel = computed(() => monthFormatter.format(localDate(month.value.from)))
-const nextMonthDisabled = computed(() => month.value.from >= shiftMonth(today.value))
-const calendarQuery = useApiQuery(
-  () => (searching.value ? null : month.value.from.slice(0, 7)),
-  async (key, signal) => ({ key, days: key ? await getRecordCalendar(key, signal) : [] }),
-  '수련 달력을 불러오지 못했어요.',
+const dayEntries = computed(() =>
+  entriesOn(entries.value, view.value.date)
+    .map((entry) => ({ entry, times: dayTimes(entry, view.value.date) }))
+    .sort((a, b) => order(a).localeCompare(order(b))),
 )
-const dateQuery = useApiQuery(
-  () => (!searching.value && !view.value.monthAll ? view.value.date : null),
-  async (key, signal) => ({ key, records: key ? await getRecords(key, signal) : [] }),
+const recordsQuery = useApiQuery(
+  () => (view.value.open && view.value.date <= today.value ? view.value.date : null),
+  async (date, signal) => ({ date, records: date ? await getRecords(date, signal) : [] }),
   '수련 기록을 불러오지 못했어요.',
 )
-const summaries = computed(() =>
-  calendarQuery.data.value?.key === month.value.from.slice(0, 7)
-    ? calendarQuery.data.value.days
+const records = computed(() =>
+  recordsQuery.data.value?.date === view.value.date
+    ? recordsQuery.data.value.records.map(trainingRecord)
     : [],
 )
-const dayRecords = computed(() =>
-  dateQuery.data.value?.key === view.value.date ? dateQuery.data.value.records : [],
+const focusTotal = computed(() =>
+  formatDuration(records.value.reduce((sum, { duration }) => sum + duration, 0)),
 )
+
+function order({ entry, times }) {
+  return entry.exam ? '0' : times.length === 1 ? '1' : '2' + times[0]
+}
+
+function countdown(day) {
+  const days = daysBetween(today.value, day)
+  if (days < 0) return '지난 시험'
+  return days ? `시험 D-${days}` : '시험 D-Day'
+}
+
+/** 1. 고른 날짜를 다시 누르면 목록 닫기, 다른 날짜면 그날 목록 열기 */
+function selectDay(day) {
+  const open = !(view.value.open && view.value.date === day)
+  Object.assign(view.value, { date: day, open, expanded: undefined, scrollTop: undefined })
+  restoring.value = false
+  status.value = ''
+}
+
+function toggleSession(id) {
+  view.value.expanded = view.value.expanded === id ? undefined : id
+  restoring.value = false
+}
+
+// ------------------------------------------------------------
+// 3. 일정 추가와 수정
+// ------------------------------------------------------------
 
 /**
- * 하루 순공 색상 단계
- * 1. 기록이 없으면 단계 없음
- * 2. 순공 30분 미만 1단계, 1시간 미만 2단계, 2시간 미만 3단계
- * 3. 2시간 이상 4단계
+ * 새 일정 열기
+ * 1. 오늘이면 다음 정시, 다른 날이면 오전 9시를 시작 시각으로 사용
+ * 2. 밤 11시 이후라 다음 날로 넘어가면 다음 날 0시로 시작
  */
-function focusLevel(summary) {
-  if (!summary) return null
-  const minutes = summary.focusSeconds / 60
-  if (minutes < 30) return 1
-  if (minutes < 60) return 2
-  return minutes < 120 ? 3 : 4
+function addEvent() {
+  const date = view.value.date
+  const start =
+    date === today.value
+      ? shiftTime({ date, time: String(new Date().getHours()).padStart(2, '0') + ':00' }, 60)
+      : { date, time: '09:00' }
+  editor.value.open(null, start)
 }
 
-const calendar = computed(() => {
-  const { from, to } = month.value
-  const summaryByDate = new Map(summaries.value.map((day) => [day.date, day]))
-  const padding = (localDate(from).getDay() + 6) % 7
-  const days = dateRange(from, localDate(to).getDate()).map((day) => {
-    const summary = summaryByDate.get(day)
-    const note = summary
-      ? ', 수련 ' + summary.sessionCount + '회, 순공 ' + formatDuration(summary.focusSeconds * 1000)
-      : ''
-    return {
-      day,
-      label: String(Number(day.slice(-2))),
-      level: focusLevel(summary),
-      note,
-      aria: longDayFormatter.format(localDate(day)) + note,
-      pressed: !view.value.monthAll && day === view.value.date,
-      current: day === today.value,
-    }
-  })
-  const trailing = (7 - ((padding + days.length) % 7)) % 7
-  return { padding, days, trailing }
-})
-
-function resetExpansion() {
-  view.value.expanded = undefined
-  restoring.value = false
+/** 1. 저장한 날짜로 옮겨 목록을 열고 일정 다시 조회, 삭제했으면 보던 날짜 유지 */
+function onChanged({ date, message }) {
+  Object.assign(view.value, { date: date ?? view.value.date, open: true })
+  status.value = message
+  eventsQuery.refresh()
 }
 
-async function selectDay(day) {
-  view.value.date = day
-  view.value.monthAll = false
-  resetExpansion()
-  await nextTick()
-  monthGrid.value
-    ?.querySelector('[data-record-day][aria-pressed="true"]')
-    ?.focus({ preventScroll: true })
-}
-
-async function stepMonth(step) {
-  view.value.date = shiftMonth(view.value.date, step)
-  view.value.monthAll = true
-  resetExpansion()
-  await nextTick()
-  if (step === 1 && nextMonthDisabled.value) monthAllButton.value?.focus()
-}
-
-function showMonth() {
-  view.value.monthAll = true
-  resetExpansion()
-}
-
-/* ---------- 기록 찾기 ---------- */
-
-function defaultFilters() {
-  const [year, month] = today.value.split('-')
-  return {
-    year: Number(year),
-    month,
-    subject: '',
-    examId: '',
-    kind: '',
-    title: '',
-    sort: 'NEWEST',
-    videoOnly: false,
-  }
-}
-
-const draft = reactive({ ...defaultFilters(), ...view.value.filters })
-const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))
-const selected = computed(() => ({ ...defaultFilters(), ...view.value.filters }))
-const searchParams = computed(() => {
-  if (!searching.value) return null
-  const { year, month, subject, examId, kind, title, sort } = selected.value
-  return {
-    year,
-    month: month || undefined,
-    subjectId: subject && subject !== 'none' ? subject : undefined,
-    withoutSubject: subject === 'none',
-    examId: examId || undefined,
-    kind: kind || undefined,
-    title: title.trim() || undefined,
-    sort: month ? undefined : sort,
-    page: view.value.searchPage ?? 0,
-  }
-})
-const datesKey = computed(() =>
-  searchParams.value
-    ? JSON.stringify({ ...searchParams.value, videoOnly: selected.value.videoOnly })
-    : null,
-)
-const matchesKey = computed(() =>
-  searchParams.value && view.value.searchDay && !selected.value.videoOnly
-    ? JSON.stringify({ ...searchParams.value, date: view.value.searchDay })
-    : null,
-)
-const datesQuery = useApiQuery(
-  datesKey,
-  async (key, signal) => {
-    if (!key) return null
-    const { videoOnly, ...params } = JSON.parse(key)
-    const result = videoOnly
-      ? await searchTimelapseDays(params, signal)
-      : await searchRecordDates(params, signal)
-    return { key, result }
-  },
-  '조건에 맞는 날짜를 불러오지 못했어요.',
-)
-const matchesQuery = useApiQuery(
-  matchesKey,
-  async (key, signal) => (key ? { key, rows: await searchRecords(JSON.parse(key), signal) } : null),
-  '선택한 날짜의 기록을 불러오지 못했어요.',
-)
-const dateResult = computed(() =>
-  datesQuery.data.value?.key === datesKey.value ? datesQuery.data.value.result : null,
-)
-const matches = computed(() =>
-  matchesQuery.data.value?.key === matchesKey.value ? matchesQuery.data.value.rows : [],
-)
-const listError = computed(() =>
-  searching.value
-    ? datesQuery.error.value || matchesQuery.error.value
-    : calendarQuery.error.value || dateQuery.error.value,
-)
-const loading = computed(() =>
-  searching.value
-    ? datesQuery.loading.value || Boolean(matchesKey.value && matchesQuery.loading.value)
-    : calendarQuery.loading.value || Boolean(!view.value.monthAll && dateQuery.loading.value),
-)
-
-function retry() {
-  if (searching.value) {
-    if (datesQuery.error.value) datesQuery.refresh()
-    if (matchesQuery.error.value) matchesQuery.refresh()
-  } else {
-    if (calendarQuery.error.value) calendarQuery.refresh()
-    if (dateQuery.error.value) dateQuery.refresh()
-  }
-}
-
-function search() {
-  view.value.filters = { ...draft }
-  changePage(0)
-}
-
-function changePage(page) {
-  view.value.searchPage = page
-  view.value.searchDay = undefined
-  resetExpansion()
-}
-
-function resetFilters() {
-  Object.assign(draft, defaultFilters())
-  search()
-}
-
-function listRows(rows) {
-  return rows.map(trainingRecord).map((record) => ({ record, index: record.sessionId }))
-}
-
-const results = computed(() => {
-  const { date, monthAll } = view.value
-  if (searching.value) {
-    const days = dateResult.value?.days ?? []
-    return {
-      heading: '찾은 기록 (' + (dateResult.value?.totalDays ?? 0) + '일)',
-      empty: '조건에 맞는 수련 기록이 없어요.',
-      days: days.map((day) => ({
-        ...day,
-        day: day.date,
-        label: longDayFormatter.format(localDate(day.date)),
-        list: day.date === view.value.searchDay ? listRows(day.rows ?? matches.value) : [],
-      })),
-    }
-  }
-  const records = listRows(dayRecords.value)
-  const seconds = monthAll
-    ? summaries.value.reduce((total, day) => total + day.focusSeconds, 0)
-    : records.reduce((total, { record }) => total + record.duration / 1000, 0)
-  return {
-    heading: monthAll
-      ? Number(date.slice(5, 7)) + '월 전체'
-      : date === today.value
-        ? '오늘'
-        : longDayFormatter.format(localDate(date)),
-    empty: monthAll ? '날짜를 선택하면 그날 수련이 표시돼요.' : '이날 남긴 수련 기록이 없어요.',
-    total: formatDuration(seconds * 1000),
-    days: monthAll || !records.length ? [] : [{ day: date, list: records }],
-  }
-})
-
-async function toggleSearchDay(day) {
-  view.value.searchDay = day === view.value.searchDay ? undefined : day
-  resetExpansion()
-  await nextTick()
-  resultsDays.value
-    ?.querySelector('[data-record-search-day="' + day + '"]')
-    ?.focus({ preventScroll: true })
-}
-
-function toggleSession(index) {
-  const key = String(index)
-  view.value.expanded = view.value.expanded === key ? undefined : key
-  restoring.value = false
+function onStale(message) {
+  status.value = message
+  view.value.open = true
+  eventsQuery.refresh()
 }
 </script>
 
 <template>
-  <button
-    v-if="!view.searching"
-    class="quiet-button"
-    type="button"
-    @click="yard.openPanel('record-search')"
+  <section
+    class="calendar"
+    :class="{ 'calendar-split': view.open }"
+    :style="{ '--calendar-weeks': weeks.length }"
   >
-    기록 찾기
-  </button>
-  <nav v-if="!searching" class="record-month" aria-label="수련록 월간 달력">
-    <div class="record-month-nav">
-      <button
-        class="record-month-step"
-        type="button"
-        data-record-month-step="-1"
-        aria-label="이전 달"
-        @click="stepMonth(-1)"
-      >
-        ‹
-      </button>
-      <strong class="record-month-label" aria-live="polite">{{ monthLabel }}</strong>
-      <button
-        class="record-month-step"
-        type="button"
-        data-record-month-step="1"
-        aria-label="다음 달"
-        :disabled="nextMonthDisabled"
-        @click="stepMonth(1)"
-      >
-        ›
-      </button>
-    </div>
-    <div ref="monthGrid" class="record-month-grid">
-      <span v-for="weekday in WEEKDAYS" :key="weekday" class="record-month-weekday">{{
-        weekday
-      }}</span>
-      <span v-for="pad in calendar.padding" :key="'pad-' + pad"></span>
-      <button
-        v-for="cell in calendar.days"
-        :key="cell.day"
-        class="record-month-day"
-        type="button"
-        :data-record-day="cell.day"
-        :data-focus-level="cell.level"
-        :title="cell.note.slice(2) || null"
-        :aria-label="cell.aria"
-        :aria-pressed="String(cell.pressed)"
-        :aria-current="cell.current ? 'date' : null"
-        @click="selectDay(cell.day)"
-      >
-        {{ cell.label }}
-      </button>
-      <span v-for="pad in calendar.trailing" :key="'trail-' + pad"></span>
-    </div>
-    <p class="record-month-legend" aria-hidden="true">
-      적음<span v-for="level in 4" :key="level" :data-focus-level="level"></span>많음
-    </p>
-    <button
-      ref="monthAllButton"
-      class="side-text-button record-month-all"
-      type="button"
-      data-record-month-all
-      :aria-pressed="String(view.monthAll)"
-      @click="showMonth"
-    >
-      이 달 전체
-    </button>
-  </nav>
-
-  <form
-    v-else
-    id="record-filters"
-    class="record-filters"
-    @submit.prevent="search"
-    @reset.prevent="resetFilters"
-  >
-    <label class="schedule-field">
-      연도<input
-        v-model.number="draft.year"
-        name="year"
-        type="number"
-        min="1000"
-        max="9998"
-        required
-      />
-    </label>
-    <label class="schedule-field">
-      월<select v-model="draft.month" name="month">
-        <option value="">전체</option>
-        <option v-for="value in months" :key="value" :value="value">{{ Number(value) }}월</option>
-      </select>
-    </label>
-    <label class="schedule-field">
-      과목<select v-model="draft.subject" name="subject">
-        <option value="">전체</option>
-        <option value="none">과목 없음</option>
-        <option v-for="subject in subjects.items" :key="subject.id" :value="subject.id">
-          {{ subject.name }}
-        </option>
-      </select>
-    </label>
-    <label class="schedule-field">
-      시험<select v-model="draft.examId" name="exam">
-        <option value="">전체</option>
-        <option v-for="exam in exams.items" :key="exam.id" :value="exam.id">{{ exam.name }}</option>
-      </select>
-    </label>
-    <label class="schedule-field">
-      수련 방식<select v-model="draft.kind" name="kind">
-        <option value="">전체</option>
-        <option value="SECLUSION">폐관 수련</option>
-        <option value="BREATHING">운기 조식</option>
-      </select>
-    </label>
-    <label class="schedule-field">
-      수련 이름<input v-model="draft.title" name="title" maxlength="100" />
-    </label>
-    <label class="schedule-field">
-      <span>영상 있음</span>
-      <input v-model="draft.videoOnly" type="checkbox" />
-    </label>
-    <label v-if="!draft.month" class="schedule-field">
-      날짜 정렬<select v-model="draft.sort" name="sort">
-        <option value="NEWEST">최신순</option>
-        <option value="OLDEST">오래된 순</option>
-      </select>
-    </label>
-    <div class="side-inline-links">
-      <button class="side-text-button" type="reset">필터 초기화</button>
-      <button class="side-text-button" type="submit">조회</button>
-    </div>
-  </form>
-
-  <div class="record-results">
-    <div class="record-heading" aria-live="polite" aria-atomic="true">
-      <h3 id="record-day-label">{{ results.heading }}</h3>
-      <p v-if="!searching">
-        <span>순공</span> <strong id="record-total">{{ results.total }}</strong>
-      </p>
-    </div>
-    <div ref="resultsDays" class="record-days">
-      <section v-for="group in results.days" :key="group.day" class="record-day">
-        <button
-          v-if="searching"
-          class="record-search-day"
-          type="button"
-          :data-record-search-day="group.day"
-          :aria-expanded="String(group.day === view.searchDay)"
-          :aria-controls="group.day === view.searchDay ? 'record-search-day-results' : null"
-          @click="toggleSearchDay(group.day)"
-        >
-          {{ group.label }} · {{ group.sessionCount }}회 ·
-          {{ formatDuration(group.focusSeconds * 1000) }}
-          <span class="record-entry-arrow" aria-hidden="true"></span>
-        </button>
-        <ul
-          v-if="!searching || group.day === view.searchDay"
-          :id="searching ? 'record-search-day-results' : null"
-          class="record-lines"
-        >
-          <li v-for="{ record, index } in group.list" :key="index" class="record-line">
-            <RecordSession
-              :record="record"
-              :index="index"
-              :has-device-video="videoIds.has(index) || Boolean(selected.videoOnly && group.rows)"
-              :open="String(index) === view.expanded"
-              :restoring="restoring"
-              :origin="props.name"
-              @toggle="toggleSession"
-            />
-          </li>
-        </ul>
-      </section>
-      <div v-if="listError" class="journal-empty" role="alert">
-        {{ listError }}
-        <button class="side-text-button" type="button" @click="retry">다시 시도</button>
+    <div class="calendar-body">
+      <header class="calendar-heading">
+        <button type="button" aria-label="이전 달" @click="stepMonth(-1)">‹</button>
+        <h3 aria-live="polite">{{ monthFormatter.format(localDate(view.date)) }}</h3>
+        <button type="button" aria-label="다음 달" @click="stepMonth(1)">›</button>
+        <button class="calendar-today" type="button" @click="showMonth(today)">오늘</button>
+      </header>
+      <div class="calendar-weekdays" aria-hidden="true">
+        <span v-for="weekday in CALENDAR_WEEKDAYS" :key="weekday">{{ weekday }}</span>
       </div>
-      <p v-else-if="loading" class="journal-empty" role="status">불러오는 중이에요.</p>
-      <p v-else-if="!results.days.length" class="journal-empty">{{ results.empty }}</p>
+      <p v-if="eventsQuery.error.value" class="hint calendar-error" role="alert">
+        {{ eventsQuery.error.value }}
+        <button class="side-text-button" type="button" @click="eventsQuery.refresh()">
+          다시 불러오기
+        </button>
+      </p>
+      <div
+        class="calendar-weeks"
+        :aria-busy="eventsQuery.loading.value"
+        @touchstart.passive="onTouchStart"
+        @touchend.passive="onTouchEnd"
+      >
+        <div v-for="week in calendar" :key="week[0].day" class="calendar-week">
+          <button
+            v-for="cell in week"
+            :key="cell.day"
+            class="calendar-day"
+            :class="{
+              'calendar-outside': cell.outside,
+              'calendar-sunday': cell.sunday,
+              'calendar-saturday': cell.saturday,
+            }"
+            type="button"
+            :data-day="cell.day"
+            :aria-label="cell.label"
+            :aria-pressed="String(view.open && cell.day === view.date)"
+            :aria-current="cell.day === today ? 'date' : null"
+            @click="selectDay(cell.day)"
+          >
+            <span>{{ cell.number }}</span>
+            <i v-if="cell.level" class="calendar-dot" :data-level="cell.level"></i>
+          </button>
+        </div>
+      </div>
     </div>
-    <nav
-      v-if="searching && !selected.month && dateResult?.totalDays > dateResult?.size"
-      class="side-inline-links"
-      aria-label="검색 결과 페이지"
-    >
-      <button
-        class="side-text-button"
-        type="button"
-        :disabled="dateResult.page === 0"
-        @click="changePage(dateResult.page - 1)"
-      >
-        이전
-      </button>
-      <span
-        >{{ dateResult.page + 1 }} / {{ Math.ceil(dateResult.totalDays / dateResult.size) }}</span
-      >
-      <button
-        class="side-text-button"
-        type="button"
-        :disabled="(dateResult.page + 1) * dateResult.size >= dateResult.totalDays"
-        @click="changePage(dateResult.page + 1)"
-      >
-        다음
-      </button>
-    </nav>
-  </div>
+
+    <Transition name="calendar-sheet">
+      <section v-if="view.open" class="calendar-sheet" aria-labelledby="calendar-day-title">
+        <header>
+          <h3 id="calendar-day-title">{{ dayLabel }}</h3>
+          <button type="button" aria-label="날짜 목록 닫기" @click="view.open = false">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 2 16 16M16 2 2 16" /></svg>
+          </button>
+        </header>
+        <div class="calendar-sheet-body">
+          <p v-if="status" class="hint calendar-status" role="status">{{ status }}</p>
+          <ul class="calendar-list">
+            <li v-for="{ entry, times } in dayEntries" :key="entry.id">
+              <component
+                :is="entry.exam ? 'div' : 'button'"
+                class="calendar-entry"
+                :class="{ 'calendar-exam': entry.exam }"
+                :type="entry.exam ? null : 'button'"
+                :style="accent(entry)"
+                @click="entry.exam || editor.open(entry)"
+              >
+                <span class="calendar-times">
+                  <template v-if="entry.exam">시험</template>
+                  <time v-for="time in entry.exam ? [] : times" v-else :key="time">{{ time }}</time>
+                </span>
+                <span class="calendar-mark" aria-hidden="true"></span>
+                <span class="calendar-title">
+                  <strong>{{ entry.title }}</strong>
+                  <small v-if="entry.exam">{{ countdown(entry.startDate) }}</small>
+                  <small v-else-if="entry.repeat">{{ repeatLabel(entry.repeat) }}</small>
+                </span>
+              </component>
+            </li>
+          </ul>
+          <p v-if="!dayEntries.length" class="journal-empty">
+            {{ eventsQuery.loading.value ? '일정을 불러오는 중이에요.' : '일정이 없어요.' }}
+          </p>
+          <section v-if="view.date <= today" class="calendar-training">
+            <header>
+              <h4>수련 기록</h4>
+              <span v-if="records.length">순공 {{ focusTotal }}</span>
+            </header>
+            <ul v-if="records.length" class="record-lines">
+              <li v-for="record in records" :key="record.sessionId" class="record-line">
+                <RecordSession
+                  :record="record"
+                  :index="record.sessionId"
+                  :has-device-video="videoIds.has(record.sessionId)"
+                  :open="record.sessionId === view.expanded"
+                  :restoring="restoring"
+                  origin="records"
+                  @toggle="toggleSession"
+                />
+              </li>
+            </ul>
+            <div v-else-if="recordsQuery.error.value" class="journal-empty" role="alert">
+              {{ recordsQuery.error.value }}
+              <button class="side-text-button" type="button" @click="recordsQuery.refresh()">
+                다시 시도
+              </button>
+            </div>
+            <p
+              v-else-if="recordsQuery.loading.value"
+              class="journal-empty calendar-loading"
+              role="status"
+            >
+              수련 기록을 불러오는 중이에요.
+            </p>
+            <p v-else class="journal-empty">이날 남긴 수련 기록이 없어요.</p>
+          </section>
+        </div>
+      </section>
+    </Transition>
+    <button class="calendar-add" type="button" aria-label="일정 추가" @click="addEvent">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+    </button>
+    <EventEditor ref="editor" @changed="onChanged" @stale="onStale" />
+  </section>
 </template>
 
 <style scoped>
-.record-month-day[data-focus-level='1'],
-.record-month-legend [data-focus-level='1'] {
-  background: #ecc7a8a6;
+/* 움직이는 동안 칸 크기를 다시 계산하지 않도록 달력과 날짜 목록의 위치만 옮긴다. */
+.calendar {
+  --calendar-head: 52px;
+  --calendar-names: 26px;
+  --calendar-row: clamp(44px, 8cqh, 58px);
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
 }
-.record-month-day[data-focus-level='2'],
-.record-month-legend [data-focus-level='2'] {
-  background: #e2a57ec7;
-}
-.record-month-day[data-focus-level='3'],
-.record-month-legend [data-focus-level='3'] {
-  background: #d07b57e0;
-}
-.record-month-day[data-focus-level='4'],
-.record-month-legend [data-focus-level='4'] {
-  background: #b5503aeb;
-}
-.record-month-day[data-focus-level='3'],
-.record-month-day[data-focus-level='4'] {
-  color: #fff5e5;
-}
-.record-month-day[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px #873a2e;
-}
-.record-month-day[aria-pressed='true']:not([data-focus-level]) {
-  background: #f1e2c999;
-}
-.record-month-legend {
+.calendar-body {
   display: flex;
+  position: absolute;
+  inset: 0 0 auto;
+  flex-direction: column;
+  max-height: 100cqh;
+  transform: translateY(max(0px, 50cqh - 50%));
+}
+.calendar-split .calendar-body {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-body,
+  .calendar-sheet-enter-active,
+  .calendar-sheet-leave-active {
+    transition: transform 0.34s cubic-bezier(0.25, 0.8, 0.3, 1);
+  }
+  .calendar-sheet-enter-from,
+  .calendar-sheet-leave-to {
+    transform: translateY(calc(100% + 20px));
+  }
+  .calendar-training .record-lines {
+    animation: calendar-appear 0.2s ease-out;
+  }
+}
+@keyframes calendar-appear {
+  from {
+    opacity: 0;
+  }
+}
+.calendar button {
+  border: 0;
+  color: inherit;
+  background: none;
+}
+.calendar-heading {
+  display: flex;
+  flex: none;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin: 6px 0 0;
+  gap: 2px;
+  height: var(--calendar-head);
+  padding: 6px 8px 2px;
+}
+.calendar-heading h3 {
+  margin: 0;
+  font: 700 20px/1.3 var(--serif);
+}
+.calendar-heading button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 22px;
+}
+.calendar-heading .calendar-today {
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 15px;
+}
+.calendar-weekdays {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: var(--calendar-names);
   color: var(--soft);
-  font-size: 12px;
+  font-size: 13px;
+  text-align: center;
 }
-.record-month-legend span {
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
+.calendar-weekdays span:first-child,
+.calendar .calendar-sunday {
+  color: #a8382b;
 }
-.record-month-legend span:first-child {
-  margin-inline-start: 2px;
+.calendar-weekdays span:last-child,
+.calendar .calendar-saturday {
+  color: #2f6286;
 }
-.record-month-legend span:last-of-type {
-  margin-inline-end: 2px;
+.calendar-error {
+  position: absolute;
+  inset: var(--calendar-head) 0 auto;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 12px;
+  background: #fff6e3;
+}
+.calendar-weeks {
+  flex: 0 1 calc(var(--calendar-row) * 6);
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: var(--calendar-row);
+}
+.calendar .calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 0 12px;
+  position: relative;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-day span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.calendar .calendar-outside {
+  opacity: 0.38;
+}
+.calendar-day[aria-current='date'] span {
+  border-radius: 50%;
+  background: var(--cinnabar);
+  color: #fff6e4;
+  font-weight: 700;
+}
+.calendar-day[aria-pressed='true'] span {
+  border-radius: 9px;
+  background: #2f6286;
+  color: #fff6e4;
+  font-weight: 700;
+}
+.calendar-dot {
+  position: absolute;
+  top: calc(50% + 13px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.calendar-dot[data-level='1'] {
+  --dot: #a5c3d6;
+}
+.calendar-dot[data-level='2'] {
+  --dot: #6a9dbd;
+}
+.calendar-dot[data-level='3'] {
+  --dot: #2f6f97;
+}
+.calendar-dot[data-level='4'] {
+  --dot: #0f3a57;
+}
+.calendar-sheet {
+  display: flex;
+  position: absolute;
+  inset: min(
+      var(--calendar-head) + var(--calendar-names) + var(--calendar-row) * var(--calendar-weeks) +
+        6px,
+      72cqh
+    )
+    0 0;
+  flex-direction: column;
+  border-top: 1px solid #c59a5f;
+  border-radius: 14px 14px 0 0;
+  background: #fff9ed;
+  box-shadow: 0 -4px 14px #5c3b1a2e;
+}
+.calendar-sheet > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.calendar-sheet h3 {
+  margin: 0;
+  font: 400 17px/1.3 var(--serif);
+}
+.calendar-sheet > header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.calendar svg {
+  width: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.calendar-sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: calc(84px + var(--safe-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.calendar-status {
+  margin: 0;
+  padding: 8px 16px 0;
+}
+.calendar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.calendar .calendar-entry {
+  display: grid;
+  grid-template-columns: 52px 4px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 0 16px 0 12px;
+  border-bottom: 1.5px solid var(--line);
+  text-align: left;
+}
+.calendar-times {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  color: var(--soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-mark {
+  background: color-mix(in srgb, var(--event-accent) 72%, #fff6e3);
+}
+.calendar-exam .calendar-mark {
+  background: var(--cinnabar);
+}
+.calendar-title {
+  display: grid;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.calendar-title strong {
+  font-size: 16px;
+}
+.calendar-title small {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.calendar .journal-empty {
+  margin: 0;
+  padding: 14px 16px;
+}
+/* 기록이 바로 오면 불러오는 문구를 보이지 않게 한다. */
+.calendar-loading {
+  animation: calendar-appear 0.2s 0.4s ease-out backwards;
+}
+.calendar-training > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 16px 6px;
+}
+.calendar-training h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.calendar-training header span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.calendar-training .record-lines {
+  padding-inline: 12px;
+}
+.calendar .calendar-add {
+  position: absolute;
+  right: 18px;
+  bottom: calc(18px + var(--safe-bottom));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid #792f21;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  color: #fff6e4;
+  box-shadow: 0 4px 12px #3b1c1059;
+}
+.calendar .calendar-add svg {
+  width: 24px;
 }
 </style>

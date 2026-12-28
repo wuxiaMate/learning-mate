@@ -1,31 +1,23 @@
 <script setup>
-// 계획·자료실의 첫 화면: 메뉴에 담긴 두 화면 가운데 볼 것을 고른다.
-import quest from '@/assets/icons/hwasan/quest.webp'
+// 기록의 첫 화면: 수련록과 통계 가운데 볼 것을 고른다.
 import record from '@/assets/icons/hwasan/record.webp'
-import schedule from '@/assets/icons/hwasan/schedule.webp'
-import story from '@/assets/icons/hwasan/story.webp'
+import stats from '@/assets/icons/hwasan/stats.webp'
 import { PANEL_PROPS } from '@/lib/panel'
 import { useYardStore } from '@/stores/yard'
 
-const MENUS = {
-  planner: [
-    ['schedule', '일정', '주간 계획표', schedule],
-    ['study-agent', '학습 에이전트', '시험 맞춤 계획', quest],
-  ],
-  library: [
-    ['records', '수련록', '날짜별 수련 기록', record],
-    ['study-materials', '학습 자료', '시험별 단원 자료', story],
-  ],
-}
+const MENU = [
+  ['records', '수련록', '일정과 수련 기록', record],
+  ['stats', '통계', '기간별 순공', stats],
+]
 
-const props = defineProps(PANEL_PROPS)
+defineProps(PANEL_PROPS)
 const yard = useYardStore()
 </script>
 
 <template>
   <div class="training-actions menu-actions">
     <button
-      v-for="[name, label, description, image] in MENUS[props.name]"
+      v-for="[name, label, description, image] in MENU"
       :key="name"
       type="button"
       :data-open="name"

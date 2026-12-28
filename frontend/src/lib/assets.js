@@ -56,7 +56,7 @@ export const plumScenes = {
 // 폐관 수련의 물방울 떨어지는 동굴 풍경
 export const caveScene = { still: caveDrip, film: caveDripFilm, picture: caveDripPicture }
 
-// 수련 장소 선택 그림과 영상이 없는 장소의 풍경
+// 영상이 없는 장소의 풍경
 export const placeImages = {
   chamber,
   waterfall,

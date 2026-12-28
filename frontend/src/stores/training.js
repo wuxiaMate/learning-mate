@@ -369,7 +369,6 @@ export const useTrainingStore = defineStore('training', () => {
     tag = '',
     exam = '',
     examName,
-    planId = '',
     target = null,
     mode = 'manual',
     environment,
@@ -388,7 +387,6 @@ export const useTrainingStore = defineStore('training', () => {
       tag: tag ?? '',
       exam: exam ?? '',
       ...(examName === undefined ? {} : { examName }),
-      planId: planId ?? '',
       target,
       mode,
       environment,
@@ -493,9 +491,7 @@ export const useTrainingStore = defineStore('training', () => {
         // 저장소가 막히면 현재 화면의 출관 결과로만 식별해요.
       }
     }
-    const { name, subject, subjectId, startedAt, tag, exam, target, mode, planId, events } = current
-    const plan = journal.getPlan(planId)
-    const savedExamName = (plan?.exam === exam ? plan?.examName : undefined) ?? current.examName
+    const { name, subject, subjectId, startedAt, tag, exam, target, mode, events } = current
     stopTimer()
     releaseCamera()
     if (current.sessionId && globalThis.indexedDB) {
@@ -533,7 +529,6 @@ export const useTrainingStore = defineStore('training', () => {
         ? {
             sessionId: outcome.id,
             status: outcome.status,
-            pushedPlanCount: outcome.pushedPlanCount ?? 0,
             endedAt: outcome.endedAt,
             endReason: outcome.endReason,
             focusRate,
@@ -547,10 +542,9 @@ export const useTrainingStore = defineStore('training', () => {
       duration,
       tag,
       exam,
-      ...(exam ? { examName: journal.examName(exam, savedExamName) } : {}),
+      ...(exam ? { examName: journal.examName(exam, current.examName) } : {}),
       target,
       mode,
-      planId,
       reward,
       penalized,
       goalReached,
@@ -572,7 +566,6 @@ export const useTrainingStore = defineStore('training', () => {
       entry: index >= 0 ? journal.records[index] : entry,
       sessionId: current.sessionId,
       saved,
-      completed: false,
     }
     save()
     sceneActive.value = false
@@ -584,12 +577,6 @@ export const useTrainingStore = defineStore('training', () => {
     const journal = useJournalStore()
     result.value = { ...result.value, saved: journal.addRecord(result.value.entry) }
     return result.value.saved
-  }
-
-  function markPlanCompleted() {
-    if (!result.value) return
-    useJournalStore().completePlan(result.value.entry.planId)
-    result.value = { ...result.value, completed: true }
   }
 
   /** 새로고침이나 다시 로그인한 뒤 저장해 둔 수련을 일시정지 상태로 되살려요. */
@@ -634,7 +621,6 @@ export const useTrainingStore = defineStore('training', () => {
       session.value = {
         sessionId: remote.id,
         name: remote.title,
-        ...(remote.planId ? { planId: remote.planId } : {}),
         subjectId: remote.subjectId ?? null,
         exam: remote.examId ?? '',
         mode: 'camera-connected',
@@ -713,7 +699,6 @@ export const useTrainingStore = defineStore('training', () => {
     visitYard,
     finish,
     retrySave,
-    markPlanCompleted,
     ending,
     endError,
     finishOnServer,

@@ -7,11 +7,11 @@
 | 과정 | SSAFY 16기 관통 프로젝트 — 프로젝트 기획 |
 | 팀 | wuxiaMate (김정호, 이상민) |
 | 문서 | 기획서 v0.1 초안 (2026-12-08) |
-| 산출물 | [WBS·간트차트](docs/PLAN/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) · [유스케이스](docs/PLAN/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
+| 산출물 | [WBS·간트차트](docs/WBS/LearningMate_WBS_간트차트.xlsx) · [기능명세서 v1.2](docs/SPEC/LearningMate_기능명세서.xlsx) · [유스케이스](docs/SPEC/LearningMate_유스케이스.html) · [ERD](docs/ERD/00-erd.html) · [화면 설계 (Wireframe)](Wireframe/index.html) |
 
 ## 저장소 구성과 빠른 시작
 
-`develop_v2` 브랜치는 실행과 제출에 필요한 파일만 남긴 정리본입니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
+이 저장소에는 실행과 제출에 필요한 파일만 둡니다. 배포 가능한 버전은 `main`, 개발 통합은 `develop` 브랜치에서 관리합니다. 테스트 코드와 작업 기록(`work-log/`)은 저장소에 올리지 않습니다. 규칙은 [AGENTS.md](AGENTS.md)와 [.gitignore](.gitignore)에 있습니다.
 
 ```
 .
@@ -21,7 +21,9 @@
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
 ├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
 ├─ docs/
-│  ├─ PLAN/            기능명세서(v1.2), WBS·간트차트, 유스케이스
+│  ├─ SPEC/            기능명세서(v1.2), 유스케이스
+│  ├─ WBS/             WBS·간트차트
+│  ├─ AGENT/           학습 에이전트 개발 문서, 정보처리기사 분석 자료, 화면·문제지 샘플
 │  ├─ ERD/             ERD 문서와 관계도 (html)
 │  └─ SQL/             개발 데이터 dev_seed_100.sql
 ├─ Wireframe/          현재 화면 캡처 77장과 목차(index.html)
@@ -56,7 +58,7 @@ npm run dev
 
 자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
 
-Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [새 Windows PC에서 통합 테스트 실행하기](docs/windows-local-test.md)를 참고합니다.
+Windows에서는 Docker Desktop을 켠 뒤 [hawsanMate.cmd](hawsanMate.cmd)로 전체와 폰 접속 주소를 한 번에 실행할 수 있습니다(폰 접속은 PC와 폰에 Tailscale 필요). 다시 실행하면 켜져 있던 것을 끄고 재시작합니다. 창을 닫으면 서버와 Docker 컨테이너가 모두 꺼지고, 서버 로그는 `logs` 폴더에 남습니다. 빠진 준비물은 실행 창에 표시됩니다.
 
 ## 목차
 
@@ -87,8 +89,8 @@ Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [�
 
 | 목표 | 내용 |
 | --- | --- |
-| 정확한 순공 측정 | 브라우저 안 카메라 AI가 집중·자리 비움·판정 불가를 판정, 자리 비움과 일시정지 시간은 순공에서 제외 |
-| 개인정보 보호 | 카메라 프레임·얼굴 이미지는 서버로 보내지 않고 판정 결과(상태·신뢰도)만 전송 |
+| 정확한 순공 측정 | 카메라 AI가 집중·자리 비움·판정 불가를 판정, 자리 비움과 일시정지 시간은 순공에서 제외 |
+| 개인정보 보호 | 카메라 화면은 판정 서버에서 분석한 뒤 바로 버리고, 판정 결과만 수련 기록으로 저장 |
 | 습관 형성 | 수련 결과에 따라 내공 보상, 경지 상승, 문파 랭킹으로 꾸준함에 보상 |
 | 하나의 학습 흐름 | 계획 → 수련(입관·출관) → 수련록 → 순공 통계를 한 서비스 안에서 연결 |
 | 함께 공부 | 합동 수련방에서 초대 코드로 모여 서로의 접속·수련 상태를 확인 |
@@ -97,13 +99,13 @@ Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [�
 
 | 용어 | 뜻 |
 | --- | --- |
-| 연무장 | 메인 화면 (캐릭터 상태, 오늘 현황, 오늘 계획, 다가오는 시험) |
+| 연무장 | 메인 화면 (캐릭터 상태, 오늘 현황, 오늘 일정, 다가오는 시험) |
 | 폐관 수련 / 운기 조식 | 목표 시간이 있는 집중 / 목표 없는 집중 |
 | 입관 / 출관 | 수련 시작 / 수련 종료 |
 | 순공 | 실제로 집중한 시간 (자리 비움·일시정지 제외) |
 | 내공 · 경지 | 수련 보상 점수 · 내공에 따른 단계 (삼류부터 시작) |
 | 무호 · 문파 | 닉네임 · 소속 그룹 (현재 화산파) |
-| 수련록 | 수련 기록 (월간 달력, 기록 찾기, 수련 상세) |
+| 수련록 | 일정과 수련 기록을 함께 보는 월간 달력 |
 
 ---
 
@@ -130,7 +132,7 @@ Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [�
 
 ### 시나리오 2 — 폐관 수련 (핵심)
 
-1. 연무장에서 오늘의 계획 확인 → [폐관 수련]
+1. 연무장에서 오늘의 일정 확인 → [폐관 수련]
 2. 수련 준비: 이름·과목·시험·집중 시간·장소·배경음 선택 (마지막 환경으로 미리 채움)
 3. 카메라 점검 → 입관
 4. 수련 중: AI가 집중·자리 비움 판정, 일시정지·재개, 화면 이탈·연결 끊김 시 자동 일시정지
@@ -138,7 +140,7 @@ Windows 배치파일로 실행할 때 필요한 준비와 알려진 문제는 [�
 
 ### 시나리오 3 — 기록과 성장 확인
 
-1. 수련록 월간 달력에서 날짜별 순공 확인 → 수련 상세 (구간 띠, 이벤트 기록)
+1. 수련록 월간 달력에서 날짜를 눌러 일정과 수련 기록 확인 → 수련 상세 (구간 띠, 이벤트 기록)
 2. 순공 통계: 주간·월간 그래프, 잔디 달력, 과목별·시간대별 순공
 3. 문파 대 문파 랭킹, 문파 안 개인 랭킹 확인
 
@@ -157,20 +159,20 @@ flowchart LR
     result --> yard
     yard -.진행 중 수련.-> resume[수련 이어하기] --> session
 
-    yard --> sched[수련 일정] --> plan[계획 편집]
-    yard --> subj[과목 관리<br/>과목·시험 탭]
-    yard --> rec[수련록] --> detail[수련 상세] --> edit[수련록 수정]
-    rec --> search[기록 찾기]
+    yard --> rec[수련록<br/>월간 달력] --> event[일정 추가·수정]
+    yard --> helper[학습 도우미] --> exam[시험 일정]
+    rec --> detail[수련 상세] --> edit[수련록 수정]
     yard --> stats[순공 통계·랭킹]
     yard --> room[문파 합동 수련] --> roomc[방 목록 / 방 만들기] --> consent[입장 준비] --> rm[수련방]
-    yard --> setting[설정] --> logout[로그아웃 / 회원 탈퇴]
+    yard --> setting[설정] --> subj[과목 관리]
+    setting --> logout[로그아웃 / 회원 탈퇴]
 ```
 
 ---
 
 ## 4. 요구사항
 
-- 상세 명세: [기능명세서 v1.2](docs/PLAN/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 168개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
+- 상세 명세: [기능명세서 v1.2](docs/SPEC/LearningMate_기능명세서.xlsx) — 요구사항 46개, 화면 40개, 기능 168개 (삭제 7개 포함). v1.2에서 추가 기능 제안(4단계) 반영
 - 우선순위: 개발 단계 기준 — **필수** = 1단계(공통 기반·개인 수련), **추가** = 2단계(개인 학습), **심화** = 3단계(그룹·보상)
 - 구현: 2026-12-08 기준 구현 완료 수 / 기능 수 (삭제 3개 제외). 수련록 메모·오늘 내공·영웅담·퀘스트는 2026-12-13 검증 결과 반영.
 
@@ -229,7 +231,7 @@ flowchart LR
 
 | 번호 | 분류 | 요구사항명 | 요구사항 상세 |
 | --- | --- | --- | --- |
-| NF1 | 개인정보 | 카메라 영상 보호 | 카메라 프레임·얼굴 이미지는 브라우저 안에서만 처리, 서버에는 판정 결과만 저장 |
+| NF1 | 개인정보 | 카메라 영상 보호 | 카메라 화면은 판정 서버로 보내 분석한 뒤 바로 버리고 저장하지 않음, 서버에는 판정 결과만 저장 |
 | NF2 | 정확성 | 순공 계산 | 이벤트 시각·순번 기준 계산, 자리 비움·일시정지·2분 넘는 연결 공백 제외, 계산 버전 저장 |
 | NF3 | 신뢰성 | 멱등 처리 | 입관·이벤트·출관 요청을 다시 보내도 기록 1건, 보상 1건 |
 | NF4 | 보안 | 인증·권한 | 로그인 필요 API 401, 남의 데이터 404, 추측 불가한 UUID |
@@ -331,9 +333,7 @@ flowchart LR
 flowchart LR
     subgraph Browser[브라우저 · PC / 모바일 웹]
         vue[Vue 3 SPA]
-        ai[카메라 AI 판정<br/>브라우저 안 추론]
         idb[(IndexedDB<br/>타임랩스)]
-        vue --- ai
         vue --- idb
     end
     subgraph Server[Spring Boot]
@@ -341,10 +341,12 @@ flowchart LR
         job[정기 작업<br/>자동 종료·재판정·계정 정리]
         sig[실시간 연결<br/>WebSocket 상태 공유]
     end
+    ai[카메라 AI 판정 서버<br/>MediaPipe·YOLO]
     db[(MySQL 8.4)]
     oauth[소셜 로그인<br/>Google·카카오·네이버]
 
-    vue -- "판정 결과·이벤트만 (영상 없음)" --> api
+    vue <-- "카메라 화면 / 판정 결과 (화면 저장 안 함)" --> ai
+    vue -- "판정 결과·이벤트만" --> api
     api -- MyBatis --> db
     job --> db
     vue -- OAuth --> oauth
@@ -356,9 +358,9 @@ flowchart LR
 | Front-End | Vue 3.5, Vite 8, Pinia, Vue Router, axios | PC·모바일 웹 |
 | Back-End | Spring Boot 4.2, Java 21, MyBatis | Spring Session JDBC 로그인 유지(30일), SQL은 XML 매퍼에서 관리 |
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
-| 카메라 AI | 브라우저 얼굴 검출 모델 (MediaPipe 후보) | 프레임 서버 전송 없음 |
+| 카메라 AI | Python 판정 서버 (MediaPipe, YOLOv8n) | WebSocket으로 초당 최대 5장 분석, 화면은 저장하지 않음 |
 | 실시간 | WebSocket | 합동 수련방 (3단계) |
-| 협업 | Git (main·develop_v2·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 - 설계 문서: [ERD](docs/ERD/00-erd.html), [ERD 관계도](docs/ERD/00-erd-map.html)
 
@@ -428,7 +430,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql 
 
 ## 8. 개발 일정 (WBS·간트차트)
 
-- 파일: [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
+- 파일: [LearningMate_WBS_간트차트.xlsx](docs/WBS/LearningMate_WBS_간트차트.xlsx) — WBS, 간트차트, 요약, 설정, 사용 가이드 시트
 - 목표: **12/10(목) 기획 산출물 제출**, **12/11(금) 기능명세서 남은 기능 95개 구현 완료**, **12/17(목) 추가 기능 구현 완료** (4단계, 일정 초안)
 - 현재: 기능 117개(삭제 3 제외) 중 22개 구현 완료 (공통·계정·설정 중심)
 
@@ -507,10 +509,10 @@ gantt
 | 번호 | 산출물 | 위치 | 상태 |
 | --- | --- | --- | --- |
 | 1 | README.md (기획서) | 이 문서 | 초안 |
-| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/PLAN/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
+| 2 | WBS | [LearningMate_WBS_간트차트.xlsx](docs/WBS/LearningMate_WBS_간트차트.xlsx) — WBS 시트 | 작성 |
 | 3 | 간트 차트 | 같은 파일 — 간트차트 시트 | 작성 |
-| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/PLAN/LearningMate_유스케이스.html) | 초안 |
+| 4 | 유스케이스 다이어그램 | [5장](#5-유스케이스-다이어그램) · [LearningMate_유스케이스.html](docs/SPEC/LearningMate_유스케이스.html) | 초안 |
 | 5 | 화면 설계 파일 | [Wireframe](Wireframe/index.html) | 실행 화면 77장 |
-| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/PLAN/LearningMate_기능명세서.xlsx) | v1.2 |
+| 참고 | 기능명세서 | [LearningMate_기능명세서.xlsx](docs/SPEC/LearningMate_기능명세서.xlsx) | v1.2 |
 | 참고 | DB 스키마 (ERD) | [00-erd.html](docs/ERD/00-erd.html) · [00-erd-map.html](docs/ERD/00-erd-map.html) | |
 | 참고 | 개발 데이터 | [dev_seed_100.sql](docs/SQL/dev_seed_100.sql) | 사용자 100명 |

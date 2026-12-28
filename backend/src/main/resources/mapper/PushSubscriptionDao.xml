@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wuxiamate.push.dao.PushSubscriptionDao">
+	<select id="findByUserId" resultType="com.wuxiamate.push.dto.PushSubscription">
+		SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = #{userId} ORDER BY created_at
+	</select>
+
+	<select id="existsOwned" resultType="boolean">
+		SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE endpoint_hash = SHA2(#{endpoint}, 256) AND user_id = #{userId})
+	</select>
+
+	<insert id="upsert">
+		INSERT INTO push_subscriptions (endpoint_hash, user_id, endpoint, p256dh, auth, created_at)
+		VALUES (SHA2(#{subscription.endpoint}, 256), #{userId}, #{subscription.endpoint}, #{subscription.p256dh},
+			#{subscription.auth}, #{now})
+		ON DUPLICATE KEY UPDATE user_id = #{userId}, p256dh = #{subscription.p256dh}, auth = #{subscription.auth}
+	</insert>
+
+	<delete id="deleteOldest">
+		DELETE FROM push_subscriptions
+		WHERE user_id = #{userId} AND endpoint_hash NOT IN (
+			SELECT endpoint_hash FROM (
+				SELECT endpoint_hash FROM push_subscriptions
+				WHERE user_id = #{userId}
+				ORDER BY created_at DESC, endpoint_hash
+				LIMIT #{keep}
+			) recent
+		)
+	</delete>
+
+	<delete id="deleteOwned">
+		DELETE FROM push_subscriptions WHERE endpoint_hash = SHA2(#{endpoint}, 256) AND user_id = #{userId}
+	</delete>
+
+	<delete id="deleteByEndpoint">
+		DELETE FROM push_subscriptions WHERE endpoint_hash = SHA2(#{endpoint}, 256)
+	</delete>
+</mapper>

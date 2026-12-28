@@ -30,7 +30,6 @@ const route = props.name
 const states = REFERENCE_ROUTES[route]
 const id = states.includes(props.itemKey) ? props.itemKey : states[0]
 const scene = sideReferences[id]
-const recordParent = props.origin === 'record-search' ? 'record-search' : 'records'
 
 const stateLinks = computed(() =>
   states.length > 1 ? states.map((state) => ({ state, label: sideReferences[state].label })) : [],
@@ -125,10 +124,10 @@ function onArticleClick(event) {
       v-if="route === 'record-history'"
       class="side-text-button"
       type="button"
-      :data-open="recordParent"
+      data-open="records"
       @click="yard.openPanel(recordParent, { origin: recordParent })"
     >
-      {{ recordParent === 'record-search' ? '기록 찾기로' : '수련록으로' }}
+      수련록으로
     </button>
     <button
       v-if="route === 'together-reference'"

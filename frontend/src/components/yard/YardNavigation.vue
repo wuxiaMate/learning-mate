@@ -1,9 +1,9 @@
 <script setup>
 import { ref } from 'vue'
 import { useYardStore } from '@/stores/yard'
-import schedule from '@/assets/icons/hwasan/schedule.webp'
 import record from '@/assets/icons/hwasan/record.webp'
-import stats from '@/assets/icons/hwasan/stats.webp'
+import schedule from '@/assets/icons/hwasan/schedule.webp'
+import material from '@/assets/icons/hwasan/material.webp'
 import training from '@/assets/icons/hwasan/training.webp'
 import quest from '@/assets/icons/hwasan/quest.webp'
 import ranking from '@/assets/icons/hwasan/ranking.webp'
@@ -12,9 +12,9 @@ import story from '@/assets/icons/hwasan/story.webp'
 const yard = useYardStore()
 const nav = ref(null)
 const menu = [
-  ['planner', '계획', schedule],
-  ['library', '자료실', record],
-  ['stats', '통계', stats],
+  ['journal', '기록', record],
+  ['study-agent', '학습\n도우미', schedule],
+  ['study-materials', '학습\n자료', material],
   ['training', '수련', training],
   ['quests', '퀘스트', quest],
   ['ranking', '랭킹', ranking],
@@ -24,8 +24,6 @@ function isCurrent(id) {
   if (!yard.panel.open) return false
   const name = yard.panel.name
   if (['training', 'prepare', 'breathing'].includes(name)) return id === 'training'
-  if (['taxonomy', 'schedule'].includes(yard.navCurrent)) return id === 'planner'
-  if (['records', 'record-search'].includes(yard.navCurrent)) return id === 'library'
   return id === yard.navCurrent
 }
 function move(event) {
@@ -53,6 +51,7 @@ defineExpose({
       :key="id"
       type="button"
       :data-open="id"
+      :class="{ 'yard-navigation-two-lines': label.includes('\n') }"
       :aria-current="isCurrent(id) ? 'page' : undefined"
       :aria-expanded="
         id === 'training' ? yard.panel.open && yard.panel.name === 'training' : undefined

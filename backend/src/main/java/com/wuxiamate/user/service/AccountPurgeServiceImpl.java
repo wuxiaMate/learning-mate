@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.wuxiamate.calendar.dao.CalendarEventDao;
+import com.wuxiamate.calendar.dao.CalendarEventSeriesDao;
 import com.wuxiamate.exam.dao.ExamDao;
 import com.wuxiamate.focus.dao.FocusSessionDao;
 import com.wuxiamate.growth.dao.SessionRewardDao;
@@ -42,6 +44,8 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	private final FocusSessionDao focusSessionDao;
 	private final PlanDao planDao;
 	private final PlanSeriesDao planSeriesDao;
+	private final CalendarEventDao calendarEventDao;
+	private final CalendarEventSeriesDao calendarEventSeriesDao;
 	private final ExamDao examDao;
 	private final SubjectDao subjectDao;
 	private final SocialAccountDao socialAccountDao;
@@ -54,8 +58,9 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 	 * 1. 사용자 행을 잠가 계정별 쓰기 작업과 삭제를 직렬화
 	 * 2. 약관 동의 이력, 하루 목표 이력, 설정, 내공 원장, 보상 판정, 성장
 	 * 3. 계획의 밀린 수련 참조 해제 후 수련 세션, 계획, 반복 규칙 삭제
-	 * 4. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
-	 * 5. 사용자
+	 * 4. 달력 일정과 반복 규칙
+	 * 5. 시험과 시험·과목 연결, 과목과 소셜 계정 연결
+	 * 6. 사용자
 	 */
 	@Override
 	public void purge(UUID userId) {
@@ -94,6 +99,8 @@ public class AccountPurgeServiceImpl implements AccountPurgeService {
 		focusSessionDao.deleteAllOfUser(userId);
 		planDao.deleteAllOfUser(userId);
 		planSeriesDao.deleteAllOfUser(userId);
+		calendarEventDao.deleteAllOfUser(userId);
+		calendarEventSeriesDao.deleteAllOfUser(userId);
 		examDao.deleteAllOfUser(userId);
 		subjectDao.deleteAllOfUser(userId);
 		socialAccountDao.deleteAllOfUser(userId);

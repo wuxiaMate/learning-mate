@@ -24,7 +24,6 @@ public record StartFocusSessionRequest(
 		@NotNull OffsetDateTime startedAt,
 		@Pattern(regexp = "PC_WEB|MOBILE_WEB") String clientPlatform,
 		@Size(max = 40) String clientAppVersion,
-		UUID planId,
 		UUID subjectId,
 		UUID examId) {
 }

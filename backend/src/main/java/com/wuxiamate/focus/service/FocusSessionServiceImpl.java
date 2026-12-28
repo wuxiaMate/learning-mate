@@ -22,8 +22,6 @@ import com.wuxiamate.global.exception.BusinessException;
 import com.wuxiamate.global.exception.ConstraintViolations;
 import com.wuxiamate.global.exception.ErrorCode;
 import com.wuxiamate.global.time.AppTime;
-import com.wuxiamate.plan.dao.PlanDao;
-import com.wuxiamate.plan.dto.Plan;
 import com.wuxiamate.subject.dao.SubjectDao;
 import com.wuxiamate.user.dao.UserDao;
 import com.wuxiamate.user.dto.User;
@@ -38,7 +36,6 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	private final UserDao userDao;
 	private final FocusSessionDao focusSessionDao;
 	private final SessionEventDao sessionEventDao;
-	private final PlanDao planDao;
 	private final SubjectDao subjectDao;
 	private final ExamDao examDao;
 	private final AppTime appTime;
@@ -65,7 +62,7 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 	}
 
 	/** 1. 사용자 잠금 후 입관 재시도·진행 중 세션 확인
-	 *  2. 입력과 계획 소유권 검증 (400 VALIDATION_FAILED, 404 PLAN_NOT_FOUND)
+	 *  2. 입력과 과목·시험 소유권 검증 (400 VALIDATION_FAILED, 404 SUBJECT_NOT_FOUND·EXAM_NOT_FOUND)
 	 *  3. 사용자별 회차를 배정하고 세션과 시작 이벤트 저장
 	 */
 	@Transactional
@@ -97,16 +94,12 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 				|| !request.placeCode().supports(request.kind())) {
 			throw new BusinessException(ErrorCode.VALIDATION_FAILED);
 		}
-		UUID planId = request.planId();
-		Plan plan = planId == null ? null : planDao.findVisible(userId, planId)
-				.orElseThrow(() -> new BusinessException(ErrorCode.PLAN_NOT_FOUND));
 		UUID subjectId = request.subjectId();
 		UUID examId = request.examId();
 		if (subjectId != null && subjectDao.findByIdAndUserId(subjectId, userId).isEmpty()) {
 			throw new BusinessException(ErrorCode.SUBJECT_NOT_FOUND);
 		}
-		if (examId != null && (plan == null || !examId.equals(plan.examId()))
-				&& !examDao.existsUpcoming(examId, userId, appTime.dateAt(now))) {
+		if (examId != null && !examDao.existsUpcoming(examId, userId, appTime.dateAt(now))) {
 			throw new BusinessException(ErrorCode.EXAM_NOT_FOUND);
 		}
 
@@ -114,7 +107,7 @@ public class FocusSessionServiceImpl implements FocusSessionService {
 		FocusSession session = FocusSession.start(
 				user, roundNo, request.clientKey(), request.kind(), request.title(), request.targetSeconds(),
 				request.placeCode(), request.clientDeviceId(), request.clientPlatform(), request.clientAppVersion(),
-				startedAt, now, planId, subjectId, examId);
+				startedAt, now, subjectId, examId);
 		try {
 			focusSessionDao.insert(session);
 		} catch (DuplicateKeyException ex) {
