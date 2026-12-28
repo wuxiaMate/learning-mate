@@ -1,0 +1,31 @@
+# 화면 파일을 보내고 API와 카메라 연결을 각 서버로 넘긴다. HTTPS는 Tailscale이 맡는다.
+{
+	admin off
+	servers {
+		# Tailscale이 붙인 https 표시를 믿고 백엔드까지 전달한다.
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			# 백엔드는 접속 주소의 포트까지 비교해 WebSocket을 허용한다.
+			header_up X-Forwarded-Port {port}
+		}
+	}
+	handle /camera-ai {
+		reverse_proxy camera-ai:8090
+	}
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "private, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

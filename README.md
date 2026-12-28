@@ -20,6 +20,7 @@
 │  └─ sobaek/          소백(영물 길잡이) Python 안내 서비스
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
 ├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
+├─ tools/dev-server/   develop 전용 개발 서버와 자동 반영
 ├─ docs/
 │  ├─ SPEC/            기능명세서(v1.2), 유스케이스
 │  ├─ WBS/             WBS·간트차트
@@ -59,6 +60,8 @@ npm run dev
 자세한 실행 방법은 [7장](#7-시스템-구성과-기술-스택)의 백엔드 로컬 실행, 개발 데이터 넣기, AI 서비스 실행을 참고합니다. 프론트 화면과 폴더 설명은 [frontend/README.md](frontend/README.md)에 있습니다.
 
 Windows에서는 Docker Desktop을 켠 뒤 [hawsanMate.cmd](hawsanMate.cmd)로 전체와 폰 접속 주소를 한 번에 실행할 수 있습니다(폰 접속은 PC와 폰에 Tailscale 필요). 다시 실행하면 켜져 있던 것을 끄고 재시작합니다. 창을 닫으면 서버와 Docker 컨테이너가 모두 꺼지고, 서버 로그는 `logs` 폴더에 남습니다. 빠진 준비물은 실행 창에 표시됩니다.
+
+`develop`에 병합된 최신 버전을 팀원과 같은 주소에서 확인하는 개발 서버와 PR 자동 검사는 [tools/dev-server/README.md](tools/dev-server/README.md)에 있습니다.
 
 ## 목차
 
