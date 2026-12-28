@@ -24,23 +24,28 @@ watch(
 </script>
 
 <template>
-  <div v-if="!previewing" class="app-frame"><RouterView /></div>
+  <div v-if="!previewing" class="app-frame">
+    <RouterView />
+    <small v-if="devServerVersion" class="dev-server-version">{{ devServerVersion }}</small>
+  </div>
   <DevicePreview v-if="DevicePreview" @start="previewing = true" />
-  <small v-if="devServerVersion" class="dev-server-version">{{ devServerVersion }}</small>
 </template>
 
 <style scoped>
+/*
+ * 아이폰은 화면 위쪽에 고정(fixed)된 요소가 있으면 상태 표시줄 둘레를 흐리게 만들 수 있어 아래에 absolute로 둔다.
+ * 둥근 모서리와 가운데 홈 막대, 아래 메뉴 글자를 피한 자리다.
+ */
 .dev-server-version {
-  position: fixed;
-  top: env(safe-area-inset-top);
-  left: 50%;
-  z-index: 9999;
-  padding: 1px 6px;
-  border-radius: 0 0 6px 6px;
+  position: absolute;
+  bottom: calc(1px + env(safe-area-inset-bottom, 0px) * 0.15);
+  left: 22px;
+  z-index: 1;
+  padding: 0 2px;
+  border-radius: 4px;
   background: rgb(0 0 0 / 55%);
   color: #fff;
-  font: 10px/1.4 monospace;
-  transform: translateX(-50%);
+  font: 8px/1.3 monospace;
   pointer-events: none;
 }
 </style>
