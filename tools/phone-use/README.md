@@ -61,7 +61,7 @@ docker compose up -d --build --wait camera-ai
 | --- | --- |
 | `presence` | `PRESENT`: 자리에 있음. `NOT_VISIBLE`: 30초 동안 보이지 않음(이미 멈춘 상태였다면 1초). 다시 2초 동안 보이면 복귀. `UNKNOWN`: 확인 전이거나 화면이 어둡거나 가려짐 |
 | `reason` | `presence`가 `UNKNOWN`인 이유. `LOW_LIGHT`: 화면이 어두움. `OCCLUDED`: 밝은데 윤곽이 거의 없음(손·덮개로 가림). `OTHER`: 이미지를 읽지 못함. 확인 전이거나 다시 확인하는 중이면 `null` |
-| `attention` | `HEAD_DOWN`: 엎드린 자세가 1초가량, 사진 3장 이상 이어짐. 얼굴을 묻어도 고개를 들 때까지 유지. `EYES_CLOSED`: 눈 감은 상태를 1초가량 만에 인지하고 10초 지속. `FACE_HIDDEN`: 사람은 있는데 뒤돌거나 가려져 얼굴이 안 보이는 상태가 1초가량 이어짐. `FOCUSED`: 그 밖의 상태. 턱을 괴거나 기대도 눈을 뜨고 있으면 `FOCUSED`. `presence`가 `PRESENT`가 아니면 `UNKNOWN` |
+| `attention` | `HEAD_DOWN`: 엎드린 자세가 1초가량 이어짐. 붐벼서 사진 간격이 1.5초를 넘으면 멈출 상태는 모두 사진 3장을 보고 판단. 얼굴을 묻어도 고개를 들 때까지 유지. `EYES_CLOSED`: 눈 감은 상태를 1초가량 만에 인지하고 10초 지속. `FACE_HIDDEN`: 사람은 있는데 뒤돌거나 가려져 얼굴이 안 보이는 상태가 1초가량 이어짐. `FOCUSED`: 그 밖의 상태. 턱을 괴거나 기대도 눈을 뜨고 있으면 `FOCUSED`. `presence`가 `PRESENT`가 아니면 `UNKNOWN` |
 | `notice` | 인지했지만 아직 멈추지 않은 상태. `reason`(`EYES_CLOSED`, `AWAY`), `seconds`(기준 시간), `remaining`(남은 시간). 없으면 `null`. 기준 시간은 `session_worker.py`의 `HOLD_SECONDS`에서 바꿈 |
 | `awaySeconds` | `NOT_VISIBLE`일 때 자리를 비운 시간(초). 자리를 뜬 시각을 기록하는 데 사용. 그 밖에는 `null` |
 

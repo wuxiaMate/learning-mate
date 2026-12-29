@@ -39,7 +39,9 @@ HEAD_DOWN_RATIO = 0.18
 HIDDEN_HEAD_DOWN_RATIO = 0.43
 ATTENTION_SECONDS = 1
 ATTENTION_RATIO = 0.8
-ATTENTION_SAMPLES = 3  # 붐벼서 사진 간격이 늘어나도 이만큼은 보고 판단. 두 장이면 깜빡임을 눈 감음으로 잘못 본다.
+ATTENTION_SAMPLES = 2
+WIDE_GAP_SECONDS = 1.5  # 붐벼서 사진 간격이 이보다 벌어지면 멈출 상태는 아래 장수만큼 보고 판단
+WIDE_GAP_SAMPLES = 3  # 두 장이면 우연히 찍힌 깜빡임을 눈 감음으로 잘못 본다.
 ATTENTION_GAP_SECONDS = 3
 WINDOW_TITLE = 'LearningMate camera preview'
 
@@ -152,32 +154,47 @@ class AttentionDetector:
         self.last_update = None
 
     def update(self, observed: str | None, now: float) -> str:
-        if self.last_update is not None and now - self.last_update > ATTENTION_GAP_SECONDS:
+        """사진 한 장의 상태를 더해 지금 상태를 정한다.
+
+        1. 3초 넘게 끊겼으면 처음부터 다시 확인
+        2. 사람이 1초 넘게 보이지 않으면 직전 상태를 이어 가지 않음
+        3. 엎드린 채 얼굴을 묻으면 고개를 들 때까지 엎드림으로 봄
+        4. 1초 동안의 사진 가운데 80% 이상이 집중이면 집중, 집중이 아니면 가장 많은 상태로 변경
+        5. 사진 간격이 1.5초를 넘으면 멈출 상태는 3장, 집중으로 돌아올 때는 2장으로 판단
+        """
+        gap = 0 if self.last_update is None else now - self.last_update
+        if gap > ATTENTION_GAP_SECONDS:
             self.reset()
         self.last_update = now
         if observed is None:
-            # 사람이 1초 넘게 보이지 않으면 직전 상태를 이어 가지 않는다.
             if self.samples and now - self.samples[-1][0] > ATTENTION_SECONDS:
                 self.state = 'UNKNOWN'
                 self.samples.clear()
             return self.state
         if observed == 'FACE_HIDDEN' and self.state == 'HEAD_DOWN':
-            observed = 'HEAD_DOWN'  # 엎드린 채 얼굴을 묻으면 고개를 들 때까지 엎드림이다.
+            observed = 'HEAD_DOWN'
         self.samples.append((now, observed))
-        while len(self.samples) > ATTENTION_SAMPLES and now - self.samples[1][0] >= ATTENTION_SECONDS - 1e-6:
+        while len(self.samples) > WIDE_GAP_SAMPLES and now - self.samples[1][0] >= ATTENTION_SECONDS - 1e-6:
             self.samples.popleft()
 
-        states = [state for _, state in self.samples]
-        focused = states.count('FOCUSED')
+        focus_states = self.recent(ATTENTION_SAMPLES, now)
+        pause_states = self.recent(WIDE_GAP_SAMPLES, now) if gap > WIDE_GAP_SECONDS else focus_states
         if self.state == 'UNKNOWN' and observed == 'FOCUSED':
             self.state = 'FOCUSED'
-        elif len(states) >= ATTENTION_SAMPLES and now - self.samples[0][0] >= ATTENTION_SECONDS - 1e-6:
-            # 눈을 깜빡이거나 잠깐 고개를 든 것과 구분하려고 1초 동안의 비율로 바꾼다.
-            if focused >= ATTENTION_RATIO * len(states):
-                self.state = 'FOCUSED'
-            elif len(states) - focused >= ATTENTION_RATIO * len(states):
-                self.state = max(('HEAD_DOWN', 'EYES_CLOSED', 'FACE_HIDDEN'), key=states.count)
+        elif focus_states and focus_states.count('FOCUSED') >= ATTENTION_RATIO * len(focus_states):
+            self.state = 'FOCUSED'
+        elif pause_states and len(pause_states) - pause_states.count('FOCUSED') >= ATTENTION_RATIO * len(pause_states):
+            self.state = max(('HEAD_DOWN', 'EYES_CLOSED', 'FACE_HIDDEN'), key=pause_states.count)
         return self.state
+
+    def recent(self, minimum: int, now: float) -> list[str]:
+        """1초를 채우는 가장 최근 사진들의 상태. 사진이 minimum장보다 적거나 1초를 채우지 못하면 빈 목록"""
+        samples = list(self.samples)
+        while len(samples) > minimum and now - samples[1][0] >= ATTENTION_SECONDS - 1e-6:
+            samples.pop(0)
+        if len(samples) < minimum or now - samples[0][0] < ATTENTION_SECONDS - 1e-6:
+            return []
+        return [state for _, state in samples]
 
 
 def blocked_reason(cv2, frame):
