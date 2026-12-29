@@ -7,6 +7,7 @@ import { rewardReasons } from '@/lib/reward'
 import { useRoomsStore } from '@/stores/rooms'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
+import CameraSetup from './CameraSetup.vue'
 
 const emit = defineEmits(['visit-yard'])
 const rooms = useRoomsStore()
@@ -34,17 +35,16 @@ const HOLD_MESSAGES = {
   LOW_LIGHT: '화면이 어두워 시간을 멈췄어요. 밝아지면 이어져요.',
   OCCLUDED: '카메라가 가려져 시간을 멈췄어요. 치우면 이어져요.',
   OTHER: '카메라 화면을 읽지 못해 시간을 멈췄어요. 다시 보이면 이어져요.',
-  PHONE_USE: '휴대폰을 쓰고 있어 시간을 멈췄어요. 내려놓으면 이어져요.',
+  PHONE_USE: '거치 각도에서 벗어나 시간을 멈췄어요. 원래대로 두면 이어져요.',
   HEAD_DOWN: '엎드려 있어 시간을 멈췄어요. 일어나면 이어져요.',
   EYES_CLOSED: '눈을 감고 있어 시간을 멈췄어요. 눈을 뜨면 이어져요.',
   FACE_HIDDEN: '얼굴이 보이지 않아 시간을 멈췄어요. 얼굴이 보이면 이어져요.',
 }
-// 곧 멈출 상태를 인지했을 때의 안내. 엎드림은 인지하는 즉시 멈춰서 여기에 없어요.
+// 곧 멈출 상태를 인지했을 때의 안내. 엎드림과 얼굴 안 보임은 인지하는 즉시 멈춰서 제외
 const NOTICE_SUBJECTS = {
   AWAY: '자리 비움이',
-  PHONE_USE: '휴대폰 사용이',
+  PHONE_USE: '거치 각도에서 벗어난 상태가',
   EYES_CLOSED: '눈 감음이',
-  FACE_HIDDEN: '얼굴이 보이지 않는 상태가',
 }
 
 const stateLabel = computed(() => {
@@ -57,21 +57,24 @@ const stateLabel = computed(() => {
 const expected = computed(() => training.expectedReward)
 const expectedReasons = computed(() => rewardReasons(expected.value ?? {}).join(' · '))
 
+// 거치 각도는 카메라 판정보다 먼저 안내
+const notice = computed(() => training.lift?.notice ?? training.cameraAi.notice)
+
 // 카메라 AI 안내. 멈춘 수련을 직접 이은 뒤에도 같은 판정이 계속되면 알려 줘요.
 const aiMessage = computed(() => {
-  const { status, usingPhone, attention, notice } = training.cameraAi
+  const { status, attention } = training.cameraAi
   if (training.cameraLost) return ''
+  if (training.hold === 'PHONE_USE') return HOLD_MESSAGES.PHONE_USE
   if (training.hold) {
     if (status === 'failed') return 'AI 판정 연결이 끊겼어요. 이어서 수련을 눌러 주세요.'
     return HOLD_MESSAGES[training.hold]
   }
   if (training.paused) return ''
+  if (notice.value?.reason in NOTICE_SUBJECTS) {
+    return `${NOTICE_SUBJECTS[notice.value.reason]} 인지되었어요. ${notice.value.seconds}초 지속되면 타이머가 멈춰요.`
+  }
   if (status === 'failed') return 'AI 판정에 연결하지 못했어요. 시간은 계속 재고 있어요.'
   if (status === 'checking') return 'AI가 자리를 확인하고 있어요.'
-  if (notice?.reason in NOTICE_SUBJECTS) {
-    return `${NOTICE_SUBJECTS[notice.reason]} 인지되었어요. ${notice.seconds}초 지속되면 타이머가 멈춰요.`
-  }
-  if (usingPhone) return '휴대폰을 쓰고 있는 것 같아요.'
   if (attention === 'HEAD_DOWN') return '엎드려 있는 것 같아요.'
   if (attention === 'EYES_CLOSED') return '눈을 감고 있는 것 같아요.'
   if (attention === 'FACE_HIDDEN') return '얼굴이 보이지 않아요.'
@@ -80,9 +83,9 @@ const aiMessage = computed(() => {
 
 // 멈추기까지 남은 초. 매초 바뀌므로 화면 낭독기에는 위 안내만 읽어 줘요.
 const noticeSeconds = computed(() => {
-  const { notice } = training.cameraAi
-  if (training.paused || training.cameraLost || !(notice?.reason in NOTICE_SUBJECTS)) return null
-  return Math.max(1, Math.ceil(notice.remaining))
+  if (training.paused || training.cameraLost || !(notice.value?.reason in NOTICE_SUBJECTS))
+    return null
+  return Math.max(1, Math.ceil(notice.value.remaining))
 })
 
 // 연결이 끊기거나 수련을 떠나면 미리보기를 접고, 다시 열 때까지 영상을 표시하지 않아요.
@@ -189,6 +192,15 @@ defineExpose({
       >
         {{ previewOpen ? '내 카메라 닫기' : '내 카메라' }}
       </button>
+      <button
+        v-if="training.lift && (!training.paused || training.hold)"
+        type="button"
+        data-action="adjust-phone"
+        :hidden="training.focusView && training.hold !== 'PHONE_USE'"
+        @click="training.openCameraSetup()"
+      >
+        거치 각도 수정
+      </button>
       <button ref="focusToggle" type="button" @click="training.focusView = !training.focusView">
         {{ training.focusView ? '몰입 보기 닫기' : '몰입 보기' }}
       </button>
@@ -222,6 +234,13 @@ defineExpose({
         {{ breathing ? '마치기' : '출관' }}
       </button>
     </div>
+    <CameraSetup
+      v-if="training.settingCamera"
+      :stream="training.cameraStream"
+      cancellable
+      @done="training.closeCameraSetup"
+      @cancel="training.closeCameraSetup()"
+    />
   </section>
 </template>
 

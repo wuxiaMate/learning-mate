@@ -6,8 +6,10 @@ import { errorCode, errorMessage } from '@/api/errors'
 import { clearSessionStart, prepareSessionStart, startFocusSession } from '@/api/sessions'
 import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
+import CameraSetup from '@/components/yard/CameraSetup.vue'
 import { createCameraJudge } from '@/lib/cameraAi'
 import { PANEL_PROPS } from '@/lib/panel'
+import { requestMotionAccess } from '@/lib/phoneLift'
 import { SOUNDS, resolveEnvironment, validMinutes } from '@/lib/setup'
 import { UNKNOWN_REASONS } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
@@ -109,6 +111,8 @@ const connected = computed(() => {
   )
 })
 
+// 시작을 누른 뒤 카메라 거치 화면을 띄우고 있는지
+const settingCamera = ref(false)
 const cameraReady = computed(() => connected.value || cameraSkipped.value)
 
 /* ---------- 사람 확인 ---------- */
@@ -184,6 +188,7 @@ function hasLiveCamera() {
 
 function stopPreview(release = true) {
   cameraRequest += 1
+  settingCamera.value = false
   endPersonCheck()
   if (release) stream.value?.getTracks().forEach((track) => track.stop())
   stream.value = null
@@ -291,6 +296,7 @@ async function showStep(index, focus = true) {
 
 async function submit() {
   if (starting.value) return
+  if (STEPS[step.value] === 'guide') requestMotionAccess()
   if (step.value > 0 && !cameraSkipped.value && !hasLiveCamera()) {
     cameraTick.value += 1
     return
@@ -307,6 +313,13 @@ async function submit() {
     formElement.value?.reportValidity()
     return
   }
+  if (cameraSkipped.value) await start(duration)
+  else settingCamera.value = true
+}
+
+/** 거치 화면에서 완료를 누르면 입관. angle은 그때의 거치 각도, 실패하면 거치 화면을 닫고 이유 표시 */
+async function start(duration, angle = null) {
+  if (starting.value) return
   subjectError.value = ''
   startError.value = ''
   starting.value = true
@@ -376,6 +389,7 @@ async function submit() {
         startedAt: Date.parse(session.startedAt),
       },
       activeCamera,
+      angle,
     )
     clearSessionStart(owner, request)
     void rememberServerSetup(owner, duration, linked, selected)
@@ -384,6 +398,7 @@ async function submit() {
       startError.value = errorMessage(cause, '입관을 확인하지 못했어요. 다시 시도해 주세요.')
   } finally {
     starting.value = false
+    settingCamera.value = false
   }
 }
 
@@ -583,5 +598,12 @@ onBeforeUnmount(() => {
         {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
       </button>
     </div>
+    <CameraSetup
+      v-if="settingCamera && stream"
+      :stream="stream"
+      :busy="starting"
+      @done="(angle) => start(breathing ? null : validMinutes(form.minutes), angle)"
+      @cancel="settingCamera = false"
+    />
   </form>
 </template>

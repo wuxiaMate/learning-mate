@@ -2,6 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { errorCode, errorMessage } from '@/api/errors'
 import { getActiveFocusSession, getAutoEndedFocusSession } from '@/api/sessions'
+import { canLift } from '@/lib/phoneLift'
 import { useAuthStore } from './auth'
 import { useJournalStore } from './journal'
 import { useTrainingStore } from './training'
@@ -282,10 +283,10 @@ export const useYardStore = defineStore('yard', () => {
   }
 
   /** 준비를 마치면 수련 풍경을 띄우고 두루마리와 탐색을 접어요. */
-  function startSession(options, camera) {
+  function startSession(options, camera, phoneAngle) {
     const training = useTrainingStore()
     training.start(options)
-    training.attachCamera(camera)
+    training.attachCamera(camera, phoneAngle)
     closePanel()
   }
 
@@ -321,7 +322,8 @@ export const useYardStore = defineStore('yard', () => {
     }
     closePanel()
     training.sceneActive = true
-    if (current.started === null) training.togglePause()
+    if (camera && canLift()) training.openCameraSetup()
+    else if (current.started === null) training.togglePause()
     return true
   }
 

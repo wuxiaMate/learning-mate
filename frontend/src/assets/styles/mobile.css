@@ -701,7 +701,7 @@ dialog[open] {
 .panel-content :is(form, section, div, fieldset, label, article) {
   min-width: 0;
 }
-body dialog:not(#yard-panel) {
+body dialog:not(#yard-panel, .camera-setup) {
   max-width: min(414px, calc(100% - 24px));
   max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;

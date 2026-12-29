@@ -5,6 +5,7 @@ import { createSessionEventOutbox } from '@/api/sessionEvents'
 import { endFocusSession } from '@/api/sessions'
 import { createCameraJudge } from '@/lib/cameraAi'
 import { SERVICE_TIME_ZONE, zonedDateKey } from '@/lib/dates'
+import { watchPhoneLift } from '@/lib/phoneLift'
 import { eventLabel, PAUSE_REASONS, UNKNOWN_REASONS } from '@/lib/records'
 import { trainingReward } from '@/lib/reward'
 import { reconcileSubjectLink } from '@/lib/subjectLinks'
@@ -28,13 +29,12 @@ const CHECKPOINT_MS = 5000
 const RECOVERY_GAP_MS = 120_000
 
 /** 1. 카메라 AI 판정에서 시간을 멈출 이유 선택, 없으면 null. 다시 확인하는 중이면 이전 판정 불가 이유 유지 */
-function holdReason({ presence, reason, usingPhone, attention }, current) {
+function holdReason({ presence, reason, attention }, current) {
   if (presence === 'NOT_VISIBLE') return 'AWAY'
   if (presence === 'UNKNOWN') {
     if (reason in UNKNOWN_REASONS) return reason
     return current in UNKNOWN_REASONS ? current : 'OTHER'
   }
-  if (usingPhone) return 'PHONE_USE'
   return attention in PAUSE_REASONS ? attention : null
 }
 
@@ -57,9 +57,16 @@ export const useTrainingStore = defineStore('training', () => {
   const cameraStream = shallowRef(null)
   let stopTimelapse
   // 카메라 AI: off(카메라 없음) → checking → on, 연결하지 못하면 failed
-  const cameraAi = ref({ status: 'off', usingPhone: false, attention: 'UNKNOWN', notice: null })
+  const cameraAi = ref({ status: 'off', attention: 'UNKNOWN', notice: null })
   let stopCameraJudge
+  let aiHold = null
   let judgedHold = null
+  // 거치 각도 감지: { notice(곧 멈출 때의 안내) }, 센서가 없으면 null
+  const lift = ref(null)
+  // 카메라 거치 화면이 열려 있는지
+  const settingCamera = ref(false)
+  let phoneLift
+  let lifted = false
   let resumeAfterCamera = false
   const outbox = createSessionEventOutbox()
   let timer = null
@@ -92,7 +99,8 @@ export const useTrainingStore = defineStore('training', () => {
     () => Boolean(session.value) && !breathing.value && elapsed.value >= session.value.target,
   )
 
-  // AI가 시간을 멈춘 이유: AWAY(자리 이탈), LOW_LIGHT·OCCLUDED·OTHER(판정 불가), PHONE_USE, HEAD_DOWN, EYES_CLOSED, FACE_HIDDEN.
+  // AI가 시간을 멈춘 이유: AWAY(자리 이탈), LOW_LIGHT·OCCLUDED·OTHER(판정 불가), HEAD_DOWN, EYES_CLOSED, FACE_HIDDEN.
+  // 수련 중인 폰을 들어 멈췄으면 PHONE_USE
   // 직접 멈췄으면 null이에요.
   const hold = computed(() => session.value?.hold ?? null)
 
@@ -101,6 +109,11 @@ export const useTrainingStore = defineStore('training', () => {
     stopCameraJudge?.()
     stopCameraJudge = undefined
     setCameraAiStatus('off')
+    phoneLift?.stop()
+    phoneLift = undefined
+    lifted = false
+    lift.value = null
+    settingCamera.value = false
     stopTimelapse?.()
     stopTimelapse = undefined
     timelapseMessage.value = ''
@@ -110,22 +123,63 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function setCameraAiStatus(status) {
-    cameraAi.value = { status, usingPhone: false, attention: 'UNKNOWN', notice: null }
+    cameraAi.value = { status, attention: 'UNKNOWN', notice: null }
   }
 
   /**
    * 카메라 AI 판정을 수련에 반영해요.
-   * 1. 자리 이탈, 어둡거나 가려진 화면, 휴대폰 사용, 엎드림, 눈 감음, 얼굴 안 보임이면 시간을 멈추고, 그 상태가 끝나면 이어요.
+   * 1. 자리 이탈, 어둡거나 가려진 화면, 엎드림, 눈 감음, 얼굴 안 보임이면 시간을 멈추고, 그 상태가 끝나면 이어요.
    * 2. 자리 이탈은 확인에 걸린 시간을 빼고 자리를 뜬 시점에 멈춘 것으로 기록해요.
    * 3. 직접 멈춘 수련은 건드리지 않아요. AI가 멈춘 수련을 직접 이으면 판정이 바뀔 때까지 그대로 둬요.
+   * 4. 폰을 드는 동안은 화면이 흔들리므로 판정만 기억하고, 내려놓은 뒤 반영
    */
   function applyJudgment(judgment) {
     const current = session.value
     if (!current || current.pendingEndAt || cameraLost.value) return
     if (current.started === null && !current.hold) return
-    const { usingPhone, attention, notice = null, awaySeconds } = judgment
-    cameraAi.value = { status: 'on', usingPhone, attention, notice }
-    const next = holdReason(judgment, judgedHold)
+    const { attention, notice = null } = judgment
+    const awaySeconds = judgment.awaySeconds ?? 0
+    cameraAi.value = { status: 'on', attention, notice }
+    aiHold = holdReason(judgment, aiHold)
+    if (!lifted && !lift.value?.notice) changeHold(aiHold, awaySeconds)
+  }
+
+  /** 거치 각도에서 1. 벗어난 채 이어지면 휴대폰 사용으로 멈추고 2. 돌아오면 카메라 AI의 마지막 판정으로 복귀 */
+  function applyLift(state) {
+    const current = session.value
+    lift.value = { notice: state.notice }
+    if (!current || current.pendingEndAt || cameraLost.value) return
+    if (current.started === null && !current.hold) return
+    if (state.lifted === lifted) return
+    lifted = state.lifted
+    changeHold(lifted ? 'PHONE_USE' : aiHold)
+  }
+
+  /** 직접 이은 수련의 폰 들기 판정을 처음부터 다시 시작. 카메라 AI 판정은 바뀔 때까지 유지 */
+  function restartLift() {
+    if (judgedHold === 'PHONE_USE') judgedHold = aiHold
+    lifted = false
+    phoneLift?.restart()
+  }
+
+  /** 카메라 거치 화면 열기: 시간을 멈추고 완료나 취소를 누를 때까지 대기 */
+  function openCameraSetup() {
+    const current = session.value
+    if (!current || current.pendingEndAt || cameraLost.value || !cameraStream.value) return
+    if (current.started !== null || current.hold) togglePause(false)
+    settingCamera.value = true
+  }
+
+  /** 카메라 거치 화면을 닫고 수련 재개. angle이 있으면 새 거치 각도로 변경, 취소하면 이전 각도 유지 */
+  function closeCameraSetup(angle = null) {
+    settingCamera.value = false
+    if (angle) phoneLift?.restart(angle)
+    togglePause(true)
+  }
+
+  /** 자동으로 멈출 이유가 바뀌면 시간을 멈추거나 잇고 기록. next가 null이면 재개, 직접 이은 수련은 이유가 바뀔 때까지 유지 */
+  function changeHold(next, awaySeconds = 0) {
+    const current = session.value
     if (next === judgedHold) return
     judgedHold = next
     if (next === null) {
@@ -141,10 +195,7 @@ export const useTrainingStore = defineStore('training', () => {
         next === 'AWAY'
           ? Math.min(
               now,
-              Math.max(
-                now - (awaySeconds ?? 0) * 1000,
-                current.lastEventAt ?? current.startedAt + 1,
-              ),
+              Math.max(now - awaySeconds * 1000, current.lastEventAt ?? current.startedAt + 1),
             )
           : now
       const running = current.started === null ? 0 : performance.now() - current.started
@@ -161,8 +212,8 @@ export const useTrainingStore = defineStore('training', () => {
     void syncSessionEvents()
   }
 
-  /** 준비 단계의 카메라를 수련, 타임랩스, AI 판정에서 함께 사용해요. */
-  function attachCamera(stream) {
+  /** 준비 단계의 카메라를 수련, 타임랩스, AI 판정에서 함께 사용해요. phoneAngle은 거치 화면에서 맞춘 각도, 없으면 폰 들기를 판정하지 않음 */
+  function attachCamera(stream, phoneAngle = null) {
     releaseCamera()
     cameraStream.value = stream ?? null
     if (stream && session.value?.sessionId && timelapseEnabled()) {
@@ -194,6 +245,8 @@ export const useTrainingStore = defineStore('training', () => {
     }
     if (stream && session.value) {
       judgedHold = hold.value
+      aiHold = hold.value === 'PHONE_USE' ? null : hold.value
+      phoneLift = watchPhoneLift(phoneAngle, applyLift)
       setCameraAiStatus('checking')
       stopCameraJudge = createCameraJudge(
         stream,
@@ -404,6 +457,10 @@ export const useTrainingStore = defineStore('training', () => {
   function togglePause(resume = session.value?.started === null) {
     const current = session.value
     if (!current || current.pendingEndAt || cameraLost.value) return
+    if (resume && current.hold === 'PHONE_USE') {
+      openCameraSetup()
+      return
+    }
     if (resume) {
       if (current.sessionId && navigator.onLine === false) {
         eventSyncMessage.value = '인터넷에 연결한 뒤 수련을 이어가 주세요.'
@@ -411,6 +468,7 @@ export const useTrainingStore = defineStore('training', () => {
       }
       current.started = performance.now()
       current.hold = null
+      restartLift()
       eventSyncMessage.value = ''
       current.gapExcluded = false
       current.events.push({ label: '수련 재개', time: Date.now() })
@@ -676,6 +734,10 @@ export const useTrainingStore = defineStore('training', () => {
     session,
     focusView,
     cameraLost,
+    lift,
+    settingCamera,
+    openCameraSetup,
+    closeCameraSetup,
     cameraStream,
     cameraAi,
     hold,
