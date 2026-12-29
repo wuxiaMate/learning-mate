@@ -68,13 +68,13 @@
 <thead><tr><th>사진 간격</th><th>엎드림 인지</th><th>눈 감음 인지</th><th>자리 이탈</th><th>판정</th></tr></thead>
 <tbody>
 <tr><td>0.5초 (평소)</td><td>1초</td><td>1초</td><td>30초</td><td>가능</td></tr>
-<tr><td>1초</td><td>2초</td><td>2초</td><td>30초</td><td>가능</td></tr>
+<tr><td>1초</td><td>1초</td><td>1초</td><td>30초</td><td>가능</td></tr>
 <tr><td>2초 (최대)</td><td>4초</td><td>4초</td><td>30초</td><td>가능</td></tr>
 <tr><td>3.5초</td><td>-</td><td>-</td><td>-</td><td><b>불가</b>. 3초 넘게 끊기면 처음부터 다시 확인</td></tr>
 </tbody>
 </table>
 </div>
-<p>간격이 늘어도 항상 사진 3장 이상을 보고 판단. 2장으로 판단하면 집중하는 사람을 잘못 인지하는 경우가 늘어나므로, 정확도를 지키는 대신 알아채는 시간이 늦어짐</p>
+<p>간격이 1.5초를 넘으면 멈출 상태는 사진 3장, 집중으로 돌아올 때는 2장으로 판단. 2장만 보고 멈추면 집중하는 사람을 잘못 인지하는 경우가 늘어나므로, 대신 알아채는 시간이 늦어짐. 개발 전후 비교는 <a href="camera-structure-v3.html">V3 문서</a> 참고</p>
 
 <h3>CPU 측정</h3>
 <p>Contabo의 CPU가 이 PC(i5-14400F)보다 느릴 때를 가정해, CPU를 2개만 주고 측정</p>
@@ -202,7 +202,8 @@
 <tr><td>붐빌 때의 사진 간격</td><td>0.5초, 1초, 2초</td><td><code>INTERVALS</code></td><td><code>tools/phone-use/capacity.py</code></td></tr>
 <tr><td>간격을 늘리는 때, 줄이는 때</td><td>평균 0.3초 초과, 0.12초 미만 30초</td><td><code>SLOW_SECONDS</code>, <code>EASY_SECONDS</code>, <code>CALM_SECONDS</code></td><td><code>tools/phone-use/capacity.py</code></td></tr>
 <tr><td>평소 사진 간격, 짧은 쪽 크기</td><td>0.5초, 480</td><td><code>FRAME_INTERVAL_MS</code>, <code>FRAME_SHORT_SIDE</code></td><td><code>frontend/src/lib/cameraAi.js</code></td></tr>
-<tr><td>"약 1초" 구간, 같은 상태의 비율, 최소 장수</td><td>1초, 80%, 3장</td><td><code>ATTENTION_SECONDS</code>, <code>ATTENTION_RATIO</code>, <code>ATTENTION_SAMPLES</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
+<tr><td>"약 1초" 구간, 같은 상태의 비율</td><td>1초, 80%</td><td><code>ATTENTION_SECONDS</code>, <code>ATTENTION_RATIO</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
+<tr><td>매우 붐빌 때의 간격과 최소 장수</td><td>1.5초 초과, 3장</td><td><code>WIDE_GAP_SECONDS</code>, <code>WIDE_GAP_SAMPLES</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
 <tr><td>엎드림 높이 (얼굴 보임, 안 보임)</td><td>0.18, 0.43</td><td><code>HEAD_DOWN_RATIO</code>, <code>HIDDEN_HEAD_DOWN_RATIO</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
 <tr><td>눈 감음 (평소, 필기)</td><td>0.10, 0.06</td><td><code>EYES_CLOSED_OPENNESS</code>, <code>BOWED_EYES_CLOSED_OPENNESS</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
 <tr><td>사람이 차지하는 넓이</td><td>4배</td><td><code>PERSON_FACE_AREAS</code></td><td><code>tools/phone-use/phone_use.py</code></td></tr>
