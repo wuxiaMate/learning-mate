@@ -21,6 +21,7 @@
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
 ├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe, Docker)
 ├─ tools/dev-server/   develop 전용 개발 서버와 자동 반영
+├─ tools/prod-server/  실서비스 서버 실행 설정 (HTTPS, 백업, 되돌리기)
 ├─ docs/
 │  ├─ SPEC/            기능명세서(v1.2), 유스케이스
 │  ├─ WBS/             WBS·간트차트

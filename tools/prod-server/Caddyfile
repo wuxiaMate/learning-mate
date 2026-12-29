@@ -1,0 +1,37 @@
+# 화면 파일을 보내고 API와 카메라 연결을 각 서버로 넘긴다. HTTPS 인증서는 자동으로 발급하고 갱신한다.
+{
+	admin off
+}
+
+# 컨테이너 안에서만 쓰는 상태 확인용
+http://127.0.0.1:8000 {
+	respond 200
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			# 백엔드는 접속 주소의 포트까지 비교해 WebSocket을 허용한다.
+			header_up X-Forwarded-Port 443
+		}
+	}
+	handle /camera-ai {
+		reverse_proxy camera-ai:8090
+	}
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

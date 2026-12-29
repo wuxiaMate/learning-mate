@@ -1,0 +1,184 @@
+# 실서비스 서버. server.sh가 실행한다. (안내: README.md)
+# - 기준 서버: CPU 6개, 메모리 12GB
+# - 밖으로 여는 포트는 web의 80, 443뿐이다. DB와 나머지 서버는 컨테이너끼리만 연결된다.
+# - 백업은 코드 폴더 밖(wuxiamate/backups)에 저장해 새 버전을 올려도 남는다.
+name: wuxiamate-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  mysql:
+    <<: *service
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_bin
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_DATABASE: wuxiamate
+      MYSQL_USER: wuxiamate
+      MYSQL_PASSWORD: ${DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 60s
+    mem_limit: 1g
+
+  backend:
+    <<: *service
+    build:
+      context: ../../backend
+      dockerfile: ../tools/dev-server/backend.Dockerfile
+    image: wuxiamate-prod-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # local이 아니어야 비밀번호 없는 테스트 계정 입장이 꺼지고 로그인 쿠키가 HTTPS에서만 전송된다.
+      SPRING_PROFILES_ACTIVE: prod
+      # web이 붙인 https 표시를 믿는다. 없으면 출처가 달라 보여 수련방 연결이 거부된다.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      DB_URL: jdbc:mysql://mysql:3306/wuxiamate
+      DB_USERNAME: wuxiamate
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      APP_BASE_URL: https://${DOMAIN:?}
+      SOBAEK_WORKER_URL: http://sobaek:8096
+      SOBAEK_INTERNAL_TOKEN: ${SOBAEK_INTERNAL_TOKEN:?}
+      STUDY_AGENT_WORKER_URL: http://study-agent:8097
+      STUDY_AGENT_INTERNAL_TOKEN: ${STUDY_AGENT_INTERNAL_TOKEN:?}
+      DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: https://${DOMAIN:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:8080/api/terms"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+      start_interval: 2s
+    mem_limit: 1g
+
+  web:
+    <<: *service
+    build:
+      context: ../../frontend
+      dockerfile: ../tools/prod-server/web.Dockerfile
+      additional_contexts:
+        server: .
+    image: wuxiamate-prod-web
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # HTTPS 인증서. 지우면 다시 발급받아야 하고 발급 횟수 제한에 걸릴 수 있다.
+      - caddy-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    mem_limit: 256m
+
+  camera-ai:
+    <<: *service
+    build: ../phone-use
+    image: wuxiamate-prod-camera-ai
+    init: true
+    environment:
+      CAMERA_AI_BACKEND_URL: http://backend:8080
+      # 켜질 때 준비할 자리 수. 한 자리에 메모리 약 130MB이고, 40자리에서 4.8GB로 측정됨
+      CAMERA_AI_MAX_SEATS: 40
+    volumes:
+      - camera-ai-models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8090), 2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
+    # 카메라 판정이 몰려도 다른 서버가 쓸 CPU를 남긴다.
+    cpus: ${CAMERA_CPUS:-5}
+    mem_limit: 6g
+
+  # 켜질 때 안내 문장을 다시 계산해 몇 분 뒤에 준비된다. 그동안은 기본 안내로 답하므로 기다리지 않는다.
+  sobaek:
+    <<: *service
+    build: ../../backend/sobaek
+    image: wuxiamate-prod-sobaek
+    init: true
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+      SOBAEK_INTERNAL_TOKEN: ${SOBAEK_INTERNAL_TOKEN:?}
+    volumes:
+      - sobaek-models:/models
+    cpus: 1.5
+    mem_limit: 2g
+
+  study-agent:
+    <<: *service
+    build:
+      context: ../../backend/study-agent
+      dockerfile: ../../tools/dev-server/study-agent.Dockerfile
+    image: wuxiamate-prod-study-agent
+    init: true
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      STUDY_AGENT_INTERNAL_TOKEN: ${STUDY_AGENT_INTERNAL_TOKEN:?}
+    volumes:
+      - study-agent-data:/data
+    cpus: 1
+    mem_limit: 1g
+
+  # 매일 03:30 백업, 매달 복원 확인 (안내: tools/db/README.md)
+  # 처음 켤 때 빈 DB를 백업하지 않도록 백엔드가 테이블을 만든 뒤에 시작한다.
+  db-backup:
+    <<: *service
+    image: mysql:8.4
+    init: true
+    depends_on:
+      backend:
+        condition: service_healthy
+    entrypoint: ["bash", "/scripts/backup-loop.sh"]
+    environment:
+      # 한국 시간 (POSIX 표기라 부호가 반대)
+      TZ: KST-9
+      MYSQL_HOST: mysql
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      BACKUP_DATABASES: wuxiamate
+    volumes:
+      - ../db:/scripts:ro
+      - ../../../backups:/backups
+    mem_limit: 256m
+
+volumes:
+  mysql-data:
+  caddy-data:
+  camera-ai-models:
+  sobaek-models:
+  study-agent-data:
