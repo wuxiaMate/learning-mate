@@ -56,7 +56,7 @@ export const useTrainingStore = defineStore('training', () => {
   // 화면에서도 같은 스트림을 사용하도록 브라우저 객체를 그대로 보관해요.
   const cameraStream = shallowRef(null)
   let stopTimelapse
-  // 카메라 AI: off(카메라 없음) → checking → on, 연결하지 못하면 failed
+  // 카메라 AI: off(카메라 없음) → checking → on. 차례를 기다리면 waiting, 연결하지 못하면 failed, 다른 화면에서 쓰면 replaced
   const cameraAi = ref({ status: 'off', attention: 'UNKNOWN', notice: null })
   let stopCameraJudge
   let aiHold = null

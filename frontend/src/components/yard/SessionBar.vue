@@ -47,6 +47,13 @@ const NOTICE_SUBJECTS = {
   EYES_CLOSED: '눈 감음이',
 }
 
+// 판정을 받지 못하는 동안의 안내. 수련과 시간 기록은 계속
+const PENDING_MESSAGES = {
+  waiting: '이용자가 많아 AI 판정 차례를 기다리고 있어요. 시간은 계속 재고 있어요.',
+  failed: 'AI 판정에 연결하지 못했어요. 시간은 계속 재고 있어요.',
+  replaced: '다른 화면에서 카메라를 쓰고 있어 AI 판정을 멈췄어요. 시간은 계속 재고 있어요.',
+}
+
 const stateLabel = computed(() => {
   if (training.cameraLost) return '판정 불가'
   if (training.hold in UNKNOWN_REASONS) return '판정 불가 · ' + UNKNOWN_REASONS[training.hold]
@@ -66,14 +73,14 @@ const aiMessage = computed(() => {
   if (training.cameraLost) return ''
   if (training.hold === 'PHONE_USE') return HOLD_MESSAGES.PHONE_USE
   if (training.hold) {
-    if (status === 'failed') return 'AI 판정 연결이 끊겼어요. 이어서 수련을 눌러 주세요.'
+    if (status in PENDING_MESSAGES) return 'AI 판정 연결이 끊겼어요. 이어서 수련을 눌러 주세요.'
     return HOLD_MESSAGES[training.hold]
   }
   if (training.paused) return ''
   if (notice.value?.reason in NOTICE_SUBJECTS) {
     return `${NOTICE_SUBJECTS[notice.value.reason]} 인지되었어요. ${notice.value.seconds}초 지속되면 타이머가 멈춰요.`
   }
-  if (status === 'failed') return 'AI 판정에 연결하지 못했어요. 시간은 계속 재고 있어요.'
+  if (status in PENDING_MESSAGES) return PENDING_MESSAGES[status]
   if (status === 'checking') return 'AI가 자리를 확인하고 있어요.'
   if (attention === 'HEAD_DOWN') return '엎드려 있는 것 같아요.'
   if (attention === 'EYES_CLOSED') return '눈을 감고 있는 것 같아요.'
