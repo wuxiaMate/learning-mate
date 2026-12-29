@@ -19,7 +19,7 @@ ENV MODEL_CACHE=/models \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-COPY phone_use.py session_worker.py ./
+COPY phone_use.py capacity.py session_worker.py ./
 USER camera
 EXPOSE 8090
 CMD ["python", "session_worker.py"]

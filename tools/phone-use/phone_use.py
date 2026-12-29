@@ -39,6 +39,7 @@ HEAD_DOWN_RATIO = 0.18
 HIDDEN_HEAD_DOWN_RATIO = 0.43
 ATTENTION_SECONDS = 1
 ATTENTION_RATIO = 0.8
+ATTENTION_SAMPLES = 3  # 붐벼서 사진 간격이 늘어나도 이만큼은 보고 판단. 두 장이면 깜빡임을 눈 감음으로 잘못 본다.
 ATTENTION_GAP_SECONDS = 3
 WINDOW_TITLE = 'LearningMate camera preview'
 
@@ -163,14 +164,14 @@ class AttentionDetector:
         if observed == 'FACE_HIDDEN' and self.state == 'HEAD_DOWN':
             observed = 'HEAD_DOWN'  # 엎드린 채 얼굴을 묻으면 고개를 들 때까지 엎드림이다.
         self.samples.append((now, observed))
-        while len(self.samples) > 1 and now - self.samples[1][0] >= ATTENTION_SECONDS - 1e-6:
+        while len(self.samples) > ATTENTION_SAMPLES and now - self.samples[1][0] >= ATTENTION_SECONDS - 1e-6:
             self.samples.popleft()
 
         states = [state for _, state in self.samples]
         focused = states.count('FOCUSED')
         if self.state == 'UNKNOWN' and observed == 'FOCUSED':
             self.state = 'FOCUSED'
-        elif len(states) >= 2 and now - self.samples[0][0] >= ATTENTION_SECONDS - 1e-6:
+        elif len(states) >= ATTENTION_SAMPLES and now - self.samples[0][0] >= ATTENTION_SECONDS - 1e-6:
             # 눈을 깜빡이거나 잠깐 고개를 든 것과 구분하려고 1초 동안의 비율로 바꾼다.
             if focused >= ATTENTION_RATIO * len(states):
                 self.state = 'FOCUSED'
@@ -208,8 +209,10 @@ class FrameAnalyzer:
     def __init__(self, cache, pose_model=None):
         import cv2
         import mediapipe as mp
+        import numpy as np
 
         self.cv2 = cv2
+        self.blank = np.zeros((640, 480, 3), dtype=np.uint8)
         self.mp = mp
         pose_path = pose_model or load_asset(cache, POSE_URL)
         options = mp.tasks.vision.PoseLandmarkerOptions(
@@ -234,6 +237,18 @@ class FrameAnalyzer:
         self.owner = SeatOwner()
         self.attention = AttentionDetector()
         self.last_timestamp = -1
+
+    def forget(self):
+        """다른 사람이 이어서 쓸 수 있게 앞사람의 흔적 삭제.
+
+        1. 기억한 얼굴 크기 삭제
+        2. 빈 화면을 두 번 넣어 MediaPipe가 앞사람의 위치를 따라가지 않게 함
+        3. 집중 상태를 처음으로 되돌림
+        """
+        self.owner = SeatOwner()
+        for _ in range(2):
+            self.analyze(self.blank, 0)
+        self.attention.reset()
 
     def analyze(self, frame, now) -> FrameAnalysis:
         """화면 한 장에서 재실과 집중 상태를 판정한다.
