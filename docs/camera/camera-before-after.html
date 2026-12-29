@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수련 카메라 전후 비교</title>
+<style>
+  :root {
+    --bg: #ffffff; --soft: #f3f5f6; --line: #d5dbde; --ink: #1b2327; --muted: #56636a;
+    --accent: #a8321f; --accent-soft: #fbefec; --ok: #1f6b4a; --ok-soft: #e8f3ed; --blue: #2f6c9c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14191c; --soft: #1e2529; --line: #38434a; --ink: #e7ecee; --muted: #a6b2b8;
+      --accent: #f08a74; --accent-soft: #35211d; --ok: #7fd0a8; --ok-soft: #1a2f26; --blue: #7db8e2;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 16px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.7 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; letter-spacing: -0.02em; }
+  h2 { font-size: 23px; line-height: 1.4; margin: 60px 0 12px; letter-spacing: -0.01em; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { background: var(--soft); padding: 1px 6px; border-radius: 4px; font: 0.88em Consolas, "D2Coding", monospace; }
+  .muted, .note { color: var(--muted); }
+  .note { font-size: 14px; }
+  .answer { background: var(--ok-soft); border-radius: 10px; padding: 20px 24px; margin: 24px 0; }
+  .answer p:last-child { margin: 0; }
+  .open { background: var(--accent-soft); border-radius: 10px; padding: 18px 22px; }
+  .open > :last-child { margin-bottom: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  nav ol { columns: 2; column-gap: 32px; margin: 0; }
+  nav li { margin: 0 0 6px; }
+
+  .table { overflow-x: auto; margin: 0 0 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); overflow-wrap: normal; }
+  thead th { color: var(--muted); font-size: 14px; font-weight: 600; border-bottom-color: var(--ink); white-space: nowrap; }
+  tbody th { font-weight: 600; min-width: 104px; }
+  .good { color: var(--ok); font-weight: 700; }
+  .bad { color: var(--accent); font-weight: 700; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 18px 0; }
+  .pair h3 { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  .pair .after h3 { border-color: var(--ok); }
+  .pair ol { list-style: none; padding: 0; counter-reset: s; }
+  .pair li { position: relative; margin: 0; padding: 0 0 14px 38px; counter-increment: s; }
+  .pair li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--soft); font-size: 13px; font-weight: 700;
+  }
+  .pair li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 31px; bottom: 2px; width: 2px; background: var(--line); }
+  .pair small { display: block; color: var(--muted); font-size: 14px; line-height: 1.55; }
+
+  .log { list-style: none; padding: 0; margin: 18px 0; }
+  .log > li { display: grid; grid-template-columns: 30px 1fr; gap: 0 14px; margin: 0; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .log .n { font-weight: 700; color: var(--blue); font-size: 18px; line-height: 1.5; }
+  .log b { display: block; font-size: 17px; }
+  .log p { margin: 4px 0 0; }
+  .log .so { color: var(--ok); font-weight: 600; }
+
+  @media (max-width: 640px) {
+    main { padding: 28px 18px 56px; }
+    h1 { font-size: 26px; }
+    h2 { font-size: 21px; margin-top: 46px; }
+    th, td { padding: 9px 8px; min-width: 84px; }
+    nav ol { columns: 1; }
+    .pair { grid-template-columns: 1fr; gap: 12px; }
+  }
+  @media print {
+    body { font-size: 12px; }
+    h2 { break-after: avoid; }
+    tr, .log > li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>수련 카메라 전후 비교</h1>
+  <p class="muted">2026-12-28 작업 기준. 전은 <code>develop</code>에 있는 코드, 후는 아직 커밋하지 않은 변경이다. YOLO를 뺀 것은 팀 합의 전이다.</p>
+
+  <div class="answer">
+    <p><strong>카메라로 다른 휴대폰을 찾는 YOLO를 빼고, 휴대폰 사용은 움직임 센서와 앱 이탈로 알아채게 바꿨다.</strong></p>
+    <p>눈 감음, 엎드림, 자리 비움을 맞히는 정확도는 유지됐다. 서버가 받을 수 있는 인원은 4명(안정적으로 판정하는 기준)에서 <strong>60명</strong>으로 늘었다. 대신 <strong>수련 중인 폰이 아닌 다른 휴대폰을 쓰는 것</strong>은 이제 잡지 못한다.</p>
+  </div>
+
+  <div class="table"><table>
+    <thead><tr><th></th><th>전</th><th>후</th></tr></thead>
+    <tbody>
+      <tr><th>1초에 보내는 사진</th><td>최대 5장</td><td>최대 2장</td></tr>
+      <tr><th>20명일 때 답이 오는 시간</th><td class="bad">0.57초</td><td class="good">0.03초</td></tr>
+      <tr><th>혼자 1시간 쓸 때 데이터</th><td>약 1.7GB</td><td class="good">약 0.4GB</td></tr>
+      <tr><th>휴대폰 사용</th><td>카메라와 YOLO로 찾음</td><td>거치 각도에서 벗어나거나 앱을 나가면 멈춤</td></tr>
+    </tbody>
+  </table></div>
+
+  <nav aria-label="목차">
+    <ol>
+      <li><a href="#send">사진 전송과 처리 방식</a></li>
+      <li><a href="#net">통신 방식</a></li>
+      <li><a href="#kinds">분류 종류</a></li>
+      <li><a href="#why">왜 이렇게 바꿨나</a></li>
+      <li><a href="#test">시험 과정</a></li>
+      <li><a href="#result">전후 측정 결과</a></li>
+      <li><a href="#open">팀에서 정할 것과 남은 확인</a></li>
+      <li><a href="#code">코드 위치</a></li>
+      <li><a href="#deploy">배포 플랫폼과 비용</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="send">1. 사진 전송과 처리 방식</h2>
+  <p>영상을 통째로 보내지 않는다. 화면을 사진으로 한 장씩 떠서 보내고, 서버의 답에 따라 수련 시간을 멈추거나 잇는다.</p>
+  <div class="pair">
+    <section>
+      <h3>전</h3>
+      <ol>
+        <li>0.2초마다 확인<small>앞 사진의 답이 없으면 이번에는 넘어감. 답이 조금만 늦어도 간격이 0.4초, 0.6초로 벌어짐</small></li>
+        <li>가로 640 JPEG로 변환<small>1장 약 95KB. 카메라가 480이어도 640으로 키움</small></li>
+        <li>서버의 AI 3개가 차례로 분석<small>YOLO: 사람과 휴대폰<br>MediaPipe: 자세, 얼굴</small></li>
+        <li>최근 결과를 모아 판단<small>휴대폰은 최근 1초에 0.8초 이상 이어져야 인정</small></li>
+      </ol>
+    </section>
+    <section class="after">
+      <h3>후</h3>
+      <ol>
+        <li>0.5초마다 전송<small>답이 늦으면 답을 받은 직후 다음 사진 전송</small></li>
+        <li>짧은 쪽 480 JPEG로 변환<small>1장 약 61KB. 더 작은 화면은 키우지 않음</small></li>
+        <li>서버의 MediaPipe로 자세와 얼굴 분석<small>얼굴이 안 보일 때만 사람이 차지하는 넓이를 추가로 확인</small></li>
+        <li>최근 결과를 모아 판단<small>눈 감음과 엎드림은 1초 동안의 비율로 판단. 전과 같음</small></li>
+      </ol>
+    </section>
+  </div>
+  <p>폰을 들었는지는 사진과 별개다. <strong>기기 안에서 움직임 센서로만</strong> 계산하고 서버로 보내지 않는다.</p>
+
+  <h2 id="net">2. 통신 방식</h2>
+  <p>연결 방식 자체는 바꾸지 않았다. 매번 새로 접속하지 않고 계속 열어 두는 <strong>WebSocket</strong>을 그대로 쓴다.</p>
+  <div class="table"><table>
+    <thead><tr><th></th><th>전</th><th>후</th></tr></thead>
+    <tbody>
+      <tr><th>연결</th><td>WebSocket <code>/camera-ai</code></td><td>같음</td></tr>
+      <tr><th>보내는 것</th><td>JPEG 사진</td><td>같음. 크기만 작아짐</td></tr>
+      <tr><th>받는 것</th><td>재실, 휴대폰 사용, 집중 상태, 안내</td><td>재실, 집중 상태, 안내. 휴대폰 값은 뺌</td></tr>
+      <tr><th>보내는 순서</th><td>답을 받은 뒤 다음 사진</td><td>같음. 사진이 쌓이지 않아 서버가 밀려도 안전</td></tr>
+      <tr><th>다음 사진 시점</th><td>0.2초 단위로만</td><td>0.5초 간격, 늦으면 답을 받은 직후</td></tr>
+      <tr><th>답이 없을 때</th><td>15초 뒤 끊고 5초 뒤 재연결</td><td>같음</td></tr>
+      <tr><th>사진 저장</th><td>하지 않음</td><td>같음</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="kinds">3. 분류 종류</h2>
+  <div class="table"><table>
+    <thead><tr><th>상태</th><th>알아채는 방법: 전</th><th>알아채는 방법: 후</th><th>멈추기까지: 전</th><th>멈추기까지: 후</th></tr></thead>
+    <tbody>
+      <tr><th>눈 감음</th><td>얼굴 좌표</td><td>같음</td><td>10초</td><td>10초</td></tr>
+      <tr><th>엎드림</th><td>코와 어깨의 높이를 사람 상자 너비와 비교</td><td>코와 어깨의 높이를 평소 얼굴 너비와 비교</td><td>바로</td><td>바로</td></tr>
+      <tr><th>얼굴 안 보임</th><td>사람은 있는데 얼굴이 없음</td><td>같음</td><td>10초</td><td><strong>바로</strong></td></tr>
+      <tr><th>자리 비움</th><td>YOLO의 사람 찾기</td><td>얼굴, 없으면 사람이 차지하는 넓이</td><td>30초</td><td>30초</td></tr>
+      <tr><th>휴대폰 사용</th><td>YOLO로 휴대폰을 찾고 손과의 거리와 움직임 확인</td><td><strong>거치 각도에서 15도 넘게 벗어남</strong> (움직임 센서)</td><td>3초</td><td>3초</td></tr>
+      <tr><th>앱을 나감</th><td>화면 전환 감지</td><td>같음</td><td>바로</td><td>바로</td></tr>
+      <tr><th>판정 불가</th><td>어둡거나 카메라가 가려짐</td><td>같음</td><td>2초</td><td>2초</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">"바로"는 상태를 알아채는 약 1초 뒤를 뜻한다. 눈 감음과 휴대폰 사용은 멈추기 전에 남은 시간을 안내한다. 자리 비움은 멈춘 뒤 자리를 뜬 시점부터 순공에서 뺀다.</p>
+
+  <h3>거치 각도는 이렇게 맞춘다</h3>
+  <ol>
+    <li>준비 화면에서 <strong>시작</strong>을 누르면 내 카메라와 <strong>완료</strong>만 있는 화면이 열린다.</li>
+    <li>거치하고 완료를 누르면 그 각도를 기억하고 수련을 시작한다.</li>
+    <li>각도에서 벗어나면 안내하고, 3초 이어지면 멈춘다. 원래대로 두면 자동으로 이어진다.</li>
+    <li><strong>거치 각도 수정</strong>을 누르면 시간을 멈추고 새로 맞춘다.</li>
+  </ol>
+
+  <h2 id="why">4. 왜 이렇게 바꿨나</h2>
+  <h3>YOLO를 뺀 이유</h3>
+  <ul>
+    <li><strong>부담이 거의 다 YOLO였다.</strong> YOLO를 쓰면 20명일 때 CPU 4개를 거의 다 썼고, 빼니 1개 정도만 썼다. CPU를 8개로 늘려도 처리량은 1초에 약 30장으로 그대로였다.</li>
+    <li><strong>폰이 곧 카메라다.</strong> 휴대폰이 한 대인 사람은 다른 것을 하려면 앱을 나가거나 폰을 들어야 한다. 카메라로 찾아야 하는 것은 휴대폰이 두 대이거나 노트북·태블릿으로 수련할 때다.</li>
+    <li><strong>사람이 몰리면 어차피 못 찾았다.</strong> 8명일 때 감지율이 23~82%로 들쭉날쭉했고, 16명부터는 0%였다.</li>
+    <li><strong>라이선스 조건이 까다롭다.</strong> 사용한 YOLO는 AGPL-3.0이라 전체 코드를 같은 조건으로 공개하거나 유료 라이선스를 사야 했다.</li>
+  </ul>
+  <h3>다른 결정의 이유</h3>
+  <div class="table"><table>
+    <thead><tr><th>바꾼 것</th><th>이유</th></tr></thead>
+    <tbody>
+      <tr><th>5장에서 2장으로</th><td>자주 보내야 했던 것은 휴대폰 감지 때문이었다. 나머지 상태는 1초에 2장이면 5장과 비슷했고, 1장이면 엎드림을 8번 중 2번 제대로 잡지 못했다.</td></tr>
+      <tr><th>사진 크기 축소</th><td>480으로 줄여도 감지율이 비슷했고 용량은 약 36% 작았다. 더 작은 WebP는 아이폰 Safari에서 만들 수 없어 JPEG를 유지했다.</td></tr>
+      <tr><th>얼굴 안 보임은 바로 멈춤</th><td>얼굴을 묻고 엎드리면 두 상태가 자주 섞인다. 멈추는 시간을 같게 해 어느 쪽으로 판정해도 결과가 같다.</td></tr>
+      <tr><th>거치 각도를 직접 맞춤</th><td>"가만히 있으면 내려놓은 것"으로 추측하면, 두 손으로 안정되게 든 폰을 놓쳤다. 기준 각도를 정하니 가상 시험 30번을 모두 잡았다.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>검토했지만 고르지 않은 방법</h3>
+  <div class="table"><table>
+    <thead><tr><th>방법</th><th>고르지 않은 이유</th></tr></thead>
+    <tbody>
+      <tr><th>CPU 늘리기</th><td>프로그램 하나로는 CPU를 두 배로 늘려도 처리량이 그대로였다.</td></tr>
+      <tr><th>서버 프로그램 나누기</th><td>2개로 나누면 1초에 약 48장까지 늘지만, 사용자가 늘 때마다 서버도 계속 늘려야 한다.</td></tr>
+      <tr><th>움직일 때만 전송</th><td>공부하는 사람은 계속 움직여, 시험 영상에서 사진이 약 20%만 줄었다.</td></tr>
+      <tr><th>YOLO를 휴대폰에서 실행</th><td>아이패드에서 튕겼다. 아이폰은 완주했지만 AI가 일한 시간의 약 4분의 3을 YOLO가 썼다.</td></tr>
+      <tr><th>눈·자세 판정도 휴대폰에서</th><td>정확도는 대체로 비슷했다. 서버 부담이 충분히 줄어 지금은 필요하지 않다. 인원이 크게 늘면 다시 검토할 수 있다.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="test">5. 시험 과정</h2>
+  <p>직접 찍은 영상 3개(여러 자세 33초, 태블릿 필기 14초, 모든 상태 96초)를 기준으로, 하나를 확인할 때마다 다음 결정을 내렸다.</p>
+  <ol class="log">
+    <li><span class="n">1</span><div><b>몇 명까지 버티는지 측정</b>
+      <p>k6로 가상 사용자 1~20명이 동시에 사진을 보내게 했다. 4명까지 안정적이고, 8명부터 간격이 벌어졌으며, 20명은 답이 0.57초 걸렸다.</p>
+      <p class="so">→ 지금 구조로는 목표인 동시 20명이 불가능</p></div></li>
+    <li><span class="n">2</span><div><b>사진 간격과 휴대폰 감지율 측정</b>
+      <p>실제 영상에서 간격을 바꿔 쟀다. 0.2초는 89~91%, 0.3초는 81~90%, 0.4초는 23~82%, 0.6초는 0%였다.</p>
+      <p class="so">→ 휴대폰 감지 때문에 사진을 자주 보내야 했음</p></div></li>
+    <li><span class="n">3</span><div><b>전송 방식 개선</b>
+      <p>답이 오자마자 보내게 했더니, 간격이 0.26초나 0.35초로 굳을 때 오히려 감지율이 0%였다. 0.1초 단위로 맞추자 8명일 때 81~88%로 안정됐다.</p>
+      <p class="so">→ 8명까지는 해결, 20명은 여전히 불가능</p></div></li>
+    <li><span class="n">4</span><div><b>상태별로 필요한 장수 확인</b>
+      <p>1초에 1장, 2장, 3장, 5장을 비교했다. 휴대폰을 뺀 나머지는 2장이면 충분했다.</p>
+      <p class="so">→ 문제는 휴대폰 감지 하나로 좁혀짐</p></div></li>
+    <li><span class="n">5</span><div><b>휴대폰에서 먼저 판정하는 방식 시험</b>
+      <p>눈과 자세는 브라우저에서도 대체로 비슷하게 맞혔다. 휴대폰을 서버가 가끔만 확인하게 하면, 3초에 1장일 때 12번 중 5번은 멈추기까지 17초 넘게 걸렸다.</p>
+      <p class="so">→ YOLO를 쓰는 한 서버 부담을 크게 줄이기 어려움</p></div></li>
+    <li><span class="n">6</span><div><b>아이폰과 아이패드에서 속도와 배터리 확인</b>
+      <p>아이폰 14 Pro는 10분을 완주했다. YOLO 속도는 끝까지 비슷했고, 눈·자세는 후반에 두 배쯤 느려졌지만 필요한 속도에는 여유가 있었다. 배터리는 80%에서 71%로 줄었고 따뜻해졌다(배터리 성능 약 74%인 기기). 아이패드는 GPU를 쓰면 1분 안에, CPU로는 약 7분 만에 튕겼다.</p>
+      <p class="so">→ YOLO를 휴대폰으로 옮기는 것도 부담</p></div></li>
+    <li><span class="n">7</span><div><b>비슷한 서비스 조사</b>
+      <p>열품타는 AI 없이 다른 앱을 막는다. 하마하마는 카메라로 졸음, 휴대폰 들기, 자리 이탈을 본다고 소개하지만 판정을 어디서 하는지는 밝히지 않았다.</p>
+      <p class="so">→ 휴대폰 사용을 "앱 이탈 + 수련 중인 폰을 드는 것"으로 다시 정함</p></div></li>
+    <li><span class="n">8</span><div><b>YOLO를 빼고 정확도 비교</b>
+      <p>처음에는 외투가 걸린 빈 의자를 사람으로 봤다. 사람이 차지하는 넓이를 확인하게 하니, 엎드린 사람과 빈 의자를 구분했다.</p>
+      <p class="so">→ 정확도를 유지하면서 60명까지 처리</p></div></li>
+    <li><span class="n">9</span><div><b>폰 들기 시험</b>
+      <p>진동, 책상 치기, 터치, 들기 등 12가지 상황을 가상 센서 값으로 30번씩 반복했다. 잘못 멈춘 적은 없었다. 처음과 거의 같은 각도로 들었을 때만 30번 중 1~2번 놓칠 수 있었다. 이후 실제 폰에서도 동작을 확인했다.</p>
+      <p class="so">→ 실제 사용 의견을 반영해 카메라와 완료만 있는 거치 화면으로 정리</p></div></li>
+  </ol>
+  <h3>중간에 바로잡은 것</h3>
+  <ul>
+    <li><strong>가짜 카메라의 밝기:</strong> 크롬이 시험 영상을 하얗게 늘려 감지율이 절반으로 나온 적이 있다. 원본과 같은 밝기로 되돌리고 다시 쟀다.</li>
+    <li><strong>영상 재생 속도:</strong> 한 번은 1.5배속으로 비교해 결과를 버리고 원래 속도로 다시 쟀다.</li>
+  </ul>
+
+  <h2 id="result">6. 전후 측정 결과</h2>
+  <h3>동시 인원과 속도</h3>
+  <div class="table"><table>
+    <thead><tr><th>인원</th><th>답이 오는 시간: 전</th><th>후</th><th>사진 간격: 전</th><th>후</th><th>메모리: 전</th><th>후</th></tr></thead>
+    <tbody>
+      <tr><th>1명</th><td>0.07초</td><td>0.02초</td><td>0.2초</td><td>0.5초</td><td>0.5GB</td><td>0.3GB</td></tr>
+      <tr><th>8명</th><td>0.24초</td><td>0.04초</td><td>0.4초</td><td>0.5초</td><td>2.2GB</td><td>1.2GB</td></tr>
+      <tr><th>20명</th><td class="bad">0.57초</td><td class="good">0.03초</td><td>0.6초</td><td>0.5초</td><td>5.2GB</td><td>3.0GB</td></tr>
+      <tr><th>40명</th><td>재지 않음</td><td>0.08초</td><td>재지 않음</td><td>0.5초</td><td>재지 않음</td><td>4.6GB</td></tr>
+      <tr><th>60명</th><td>재지 않음</td><td class="good">0.09초</td><td>재지 않음</td><td>0.5초</td><td>재지 않음</td><td>7.8GB</td></tr>
+    </tbody>
+  </table></div>
+  <p>CPU는 20명일 때 4개를 거의 다 쓰던 것이 약 1개로 줄었고, 60명일 때 약 3개를 쓴다. 서버 이미지는 2.59GB에서 1.08GB로 작아졌다.</p>
+
+  <h3>정확도</h3>
+  <div class="table"><table>
+    <thead><tr><th>장면</th><th>전</th><th>후</th></tr></thead>
+    <tbody>
+      <tr><th>눈 감음, 집중, 필기</th><td>100%</td><td>100%</td></tr>
+      <tr><th>엎드림</th><td>94~100%</td><td>94~100%</td></tr>
+      <tr><th>자리 비움</th><td>98~100%</td><td>100%</td></tr>
+      <tr><th>다른 휴대폰 사용</th><td>1~4명일 때 약 88%</td><td class="bad">찾지 않음</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">같은 영상을 눈으로 보고 정한 정답과 비교해, 상태가 바뀐 1.5초 뒤부터 맞게 본 시간의 비율. 다른 휴대폰은 폰을 쥔 24초 가운데 알아챈 시간의 비율. 부하는 이 PC(i5-14400F)의 CPU 4개로 제한하고 접속 상한을 풀어 쟀으며, 휴대폰과 서버 사이의 통신 시간은 빠져 있다.</p>
+
+  <h2 id="open">7. 팀에서 정할 것과 남은 확인</h2>
+  <div class="open">
+    <h3 style="margin-top:0">팀에서 정할 것</h3>
+    <ul>
+      <li><strong>YOLO를 빼도 되는지.</strong> 휴대폰이 두 대인 사람과 노트북·태블릿 사용자의 휴대폰 사용은 잡지 못한다. 필요하면 노트북·태블릿에서만 켜는 선택 기능으로 다시 넣을 수 있다.</li>
+      <li><strong>얼굴 안 보임을 바로 멈춰도 되는지.</strong> 고개를 깊이 숙여 필기하거나 잠깐 뒤돌아봐도 멈출 수 있다. 자리에서 일어날 때 얼굴이 먼저 사라지면 자리 비움의 30초를 기다리지 않고 멈출 수도 있다.</li>
+      <li><strong>AI 서버와 연결이 끊겼을 때.</strong> 지금은 전처럼 시간이 계속 흐른다.</li>
+    </ul>
+  </div>
+  <h3>아직 확인하지 않은 것</h3>
+  <ul>
+    <li>한 사람이 찍은 영상 3개로 기준을 맞췄다. 다른 사람, 안경, 조명, 장소에서 확인이 필요하다.</li>
+    <li>실제 휴대폰에서 와이파이와 LTE로 답이 오는 시간</li>
+    <li>안드로이드와 낮은 사양 기기</li>
+    <li>오래 수련할 때의 배터리. 6번 시험은 휴대폰에서 AI를 돌린 것이라 지금 방식과 다르다.</li>
+    <li>서버의 접속 상한은 아직 8명이다. 배포 전에 20명 이상으로 올리고 접속 권한 확인을 넣어야 한다.</li>
+  </ul>
+
+  <h2 id="code">8. 코드 위치</h2>
+  <div class="table"><table>
+    <thead><tr><th>하는 일</th><th>파일</th></tr></thead>
+    <tbody>
+      <tr><td>사진 만들기, 보내기, 재연결</td><td><code>frontend/src/lib/cameraAi.js</code></td></tr>
+      <tr><td>폰 들기 판정</td><td><code>frontend/src/lib/phoneLift.js</code></td></tr>
+      <tr><td>카메라 거치 화면</td><td><code>frontend/src/components/yard/CameraSetup.vue</code></td></tr>
+      <tr><td>판정을 수련 시간에 반영</td><td><code>frontend/src/stores/training.js</code></td></tr>
+      <tr><td>연결 관리, 멈추기까지의 시간</td><td><code>tools/phone-use/session_worker.py</code></td></tr>
+      <tr><td>자세·얼굴·사람 영역 분석</td><td><code>tools/phone-use/phone_use.py</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">측정값의 자세한 조건과 중간 기록은 <a href="camera-flow.html">camera-flow.html</a>에 있다.</p>
+
+  <h2 id="deploy">9. 배포 플랫폼과 비용</h2>
+  <p>인원은 <strong>같은 순간에 카메라를 켜고 수련하는 수</strong>다. 지금 목표는 가입자 100명, 동시 20명, 월 6만 원 아래다.</p>
+  <div class="answer">
+    <p><strong>무료 서버로 먼저 시험하고, 부족하면 월 약 1만 원인 Contabo로 옮기는 것을 추천한다.</strong></p>
+    <p>AWS와 구글 클라우드는 서울에 서버가 있지만, 동시 20명부터 월 6만 원을 넘는다. 새 계정에 주는 크레딧으로 시험할 때 쓰기 좋다. Cloudflare는 화면 파일을 무료로 내보내는 용도로 함께 쓴다.</p>
+  </div>
+
+  <h3>전체 이용자는 얼마로 잡나</h3>
+  <p>가입자의 <strong>10~20%</strong>가 가장 붐비는 시간에 동시에 수련한다고 잡는다.</p>
+  <div class="table"><table>
+    <thead><tr><th>동시 수련</th><th>가입자: 20%로 넉넉하게</th><th>가입자: 10%로 보통</th></tr></thead>
+    <tbody>
+      <tr><th>20명 (목표)</th><td><strong>100명</strong></td><td>200명</td></tr>
+      <tr><th>60명</th><td>300명</td><td>600명</td></tr>
+      <tr><th>100명</th><td>500명</td><td>1,000명</td></tr>
+      <tr><th>200명</th><td>1,000명</td><td>2,000명</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>가정:</strong> 가입자 100명 중 하루 40명이 들어와 2시간씩, 주로 8시간 안에 수련하면 평균 10명이 겹친다. 몰리는 시간을 1.5배로 보면 약 15명이다. 실제 자료가 아니다.</li>
+    <li><strong>출시 초기에는 20%로 잡는다.</strong> 사람이 적을 때는 친구끼리 모이거나 시험 기간에 몰리면 비율이 크게 뛴다.</li>
+    <li><strong>늘릴 시점은 가입자 수가 아니라 동시 인원으로 정한다.</strong> 동시 15명쯤 되면 서버를 늘릴 준비를 한다.</li>
+  </ul>
+
+  <h3>유료 서버로 운영할 때 단계별 추천</h3>
+  <div class="table"><table>
+    <thead><tr><th>동시 인원</th><th>필요한 서버</th><th>추천</th><th>월 비용</th><th>할 일</th></tr></thead>
+    <tbody>
+      <tr><th>20명</th><td>CPU 4개, 메모리 12GB</td><td>Contabo 6 vCPU·12GB</td><td class="good">약 1만 원</td><td>서버 1대에 모두 올림. 접속 상한을 8명에서 올림</td></tr>
+      <tr><th>60명</th><td>CPU 8개, 메모리 24GB</td><td>Contabo 8 vCPU·24GB</td><td class="good">약 1.8만 원</td><td>같은 구성으로 서버만 키움</td></tr>
+      <tr><th>100명</th><td>CPU 12개, 메모리 32GB</td><td>Contabo 12 vCPU·48GB</td><td class="good">약 3.1만 원</td><td>카메라 프로그램을 2개로 나누고 다시 측정</td></tr>
+      <tr><th>200명 이상</th><td>CPU 24개, 메모리 48GB</td><td>Contabo 12 vCPU·48GB 2대부터</td><td class="bad">약 6.2만 원부터</td><td>카메라 서버를 분리해 대수로 늘리거나, 눈·자세 판정을 휴대폰으로 옮김</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">20명과 60명은 잰 값, 100명과 200명은 비례로 계산한 값이 바탕이다. CPU는 이 PC에서 잰 양의 2배에 나머지 기능 몫 2개를 더했고, 메모리는 카메라가 한 사람당 약 0.13GB, 나머지 기능이 모두 합쳐 4~8GB를 쓴다고 가정했다. 실제 서버에서 다시 재야 한다.</p>
+
+  <h3>서버비를 들이지 않는 방법</h3>
+  <div class="table"><table>
+    <thead><tr><th>방법</th><th>사양</th><th>알맞은 용도</th><th>단점</th></tr></thead>
+    <tbody>
+      <tr><th>지금 쓰는 PC</th><td>10코어, 32GB</td><td>개발 서버 (지금 사용 중)</td><td>PC를 끄면 멈춤</td></tr>
+      <tr><th>라즈베리파이 5</th><td>4코어, 8GB</td><td>항상 켜 두는 개발 서버, 동시 5명 안팎의 출시</td><td>집 인터넷·정전·고장에 약함. 20명은 빠듯할 것으로 예상</td></tr>
+      <tr><th>Oracle 무료 서버</th><td>2코어, 12GB</td><td>출시 시험</td><td>20명은 빠듯함. 서버를 못 만들거나, 사용량이 적으면 회수될 수 있음</td></tr>
+      <tr><th>구글·AWS 크레딧</th><td>고를 수 있음</td><td>출시 전 부하 시험</td><td>구글 90일, AWS 최대 6개월</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>파이와 Oracle의 공통 조건:</strong> 둘 다 ARM이라 지금 쓰는 MediaPipe 버전을 설치할 수 없다. 1.x로 올리고 정확도를 다시 확인해야 한다.</li>
+    <li><strong>파이를 쓰려면</strong> SSD, 냉각팬, 정품 전원, 다른 곳에 두는 백업이 필요하다. 외부에 공개할 때는 Cloudflare Tunnel을 쓰면 공유기 포트를 열지 않아도 된다.</li>
+    <li><strong>그래도 20명이 안 되면</strong> 눈·자세 판정을 휴대폰으로 옮겨 카메라 서버의 부담을 없앨 수 있다. 대신 휴대폰 배터리를 더 쓴다.</li>
+    <li><strong>서버가 무료여도 드는 돈:</strong> OpenAI 사용료와 도메인(보통 1년에 1만~2만 원). OpenAI는 사용자가 늘수록 커지므로 한 사람당 하루 사용 횟수를 제한하는 것이 좋다.</li>
+  </ul>
+  <p class="note">파이와 Oracle에서 받을 수 있는 인원은 이 PC에서 잰 값으로 어림한 것이고, 직접 재지 않았다.</p>
+
+  <h3>플랫폼별 월 비용</h3>
+  <div class="table"><table>
+    <thead><tr><th>플랫폼</th><th>20명</th><th>60명</th><th>100명</th><th>200명 이상</th></tr></thead>
+    <tbody>
+      <tr><th>Contabo (도쿄)</th><td class="good">1만 원</td><td class="good">1.8만 원</td><td class="good">3.1만 원</td><td>6.2만 원</td></tr>
+      <tr><th>Vultr (서울)</th><td>10.7만 원</td><td>19.2만 원</td><td>34.1만 원</td><td>85.4만 원</td></tr>
+      <tr><th>AWS (서울)</th><td>11.2만 원</td><td>21.9만 원</td><td>67만 원</td><td>134만 원</td></tr>
+      <tr><th>구글 클라우드 (서울)</th><td>16.7만 원</td><td>33.5만 원</td><td>67만 원</td><td>133.9만 원</td></tr>
+      <tr><th>Oracle 무료</th><td>0원, 시험 필요</td><td>불가</td><td>불가</td><td>불가</td></tr>
+      <tr><th>Cloudflare</th><td colspan="4">화면 파일은 무료. 백엔드·DB·카메라까지 올리는 용도로는 맞지 않음</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">2026-12-28 확인, 1달러 1,334원·1유로 1,427원 기준. Contabo는 24개월 이용 기준으로 표시된 가격이라 짧게 계약하면 더 비쌀 수 있고, 도쿄 추가 요금은 주문 화면에서 확인해야 한다. AWS는 20·60명은 Lightsail, 100명부터는 EC2이며 EC2의 디스크·IP·전송 요금은 빠져 있다. 구글은 비공식 집계 가격이고 60명부터는 20명 가격에 비례해 계산했다. OpenAI 비용과 도메인은 모두 별도다.</p>
+
+  <h3>플랫폼별로 알아 둘 점</h3>
+  <ul>
+    <li><strong>Contabo:</strong> 가장 싸지만 CPU를 다른 고객과 나눠 써서 성능이 일정하지 않을 수 있다. 서버가 일본에 있어 답이 조금 늦다. 계약 전에 20명 부하를 먼저 재야 한다.</li>
+    <li><strong>AWS:</strong> Lightsail은 CPU를 계속 쓸 수 있는 양이 정해져 있다(20명·60명용은 CPU마다 40%). 카메라처럼 쉬지 않고 쓰면 느려질 수 있다. 새 계정은 6개월 동안 최대 200달러의 크레딧을 받는다.</li>
+    <li><strong>구글 클라우드:</strong> 새 계정은 90일 동안 300달러를 받는다. 20명용 서버 1대면 크레딧 안에서 약 두 달 쓸 수 있어, 출시 전 시험용으로 알맞다.</li>
+    <li><strong>Cloudflare:</strong> 컨테이너 기능이 있지만 서버를 계속 켜 두고 DB까지 보관하는 우리 구조와 맞지 않는다.</li>
+  </ul>
+  <h3>추천 순서</h3>
+  <ol>
+    <li><strong>지금:</strong> PC 개발 서버를 그대로 쓴다. 0원이다.</li>
+    <li>이 PC에서 MediaPipe를 1.x로 올려 정확도가 그대로인지 확인한다.</li>
+    <li>라즈베리파이를 개발 서버로 며칠 켜 두고, 안정성과 받을 수 있는 인원을 잰다.</li>
+    <li><strong>출시 전:</strong> Oracle 무료 서버나 구글 크레딧으로 동시 20명을 잰다.</li>
+    <li>무료로 20명이 안 되면 Contabo에서 같은 시험을 하고 옮긴다. 모두 Docker라 옮기기 쉽다.</li>
+  </ol>
+  <p class="note">이 계산은 모두 YOLO를 뺀 기준이다. 다시 넣으면 서버 크기와 비용을 새로 계산해야 한다.</p>
+  <p class="note">요금 출처: <a href="https://contabo.com/en/locations/asia-japan">Contabo 도쿄</a>, <a href="https://api.vultr.com/v2/plans">Vultr 요금 API</a>, <a href="https://aws.amazon.com/lightsail/pricing/">AWS Lightsail</a>, <a href="https://docs.aws.amazon.com/lightsail/latest/userguide/baseline-cpu-performance.html">Lightsail CPU 기준</a>, <a href="https://aws.amazon.com/ec2/pricing/on-demand/">AWS EC2</a>, <a href="https://aws.amazon.com/free/">AWS 크레딧</a>, <a href="https://gcloud-compute.com/e2-standard-4.html">구글 서울 요금(비공식)</a>, <a href="https://docs.cloud.google.com/free/docs/free-cloud-features">구글 크레딧</a>, <a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm">Oracle 무료</a>, <a href="https://developers.cloudflare.com/containers/pricing/">Cloudflare Containers</a></p>
+</main>
+</body>
+</html>
