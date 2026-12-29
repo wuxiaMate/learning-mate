@@ -51,7 +51,7 @@ services:
       start_period: 600s
       start_interval: 3s
 
-  # 수련 카메라 AI 판정 서버 (MediaPipe + YOLO). 켜기: docker compose up -d --build --wait camera-ai
+  # 수련 카메라 AI 판정 서버 (MediaPipe). 켜기: docker compose up -d --build --wait camera-ai
   # 카메라는 브라우저가 열고, 프론트 개발 서버가 /camera-ai 연결을 이 컨테이너로 넘긴다.
   camera-ai:
     profiles: ["camera-ai"]

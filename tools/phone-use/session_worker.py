@@ -1,6 +1,6 @@
-"""수련 카메라 화면을 받아 재실, 휴대폰 사용, 집중 상태를 판정하는 WebSocket 서버.
+"""수련 카메라 화면을 받아 재실과 집중 상태를 판정하는 WebSocket 서버.
 
-브라우저가 JPEG 한 장을 보내면 {"presence": ..., "reason": ..., "usingPhone": ..., "attention": ..., "notice": ..., "awaySeconds": ...}으로 답한다.
+브라우저가 JPEG 한 장을 보내면 {"presence": ..., "reason": ..., "attention": ..., "notice": ..., "awaySeconds": ...}으로 답한다.
 notice는 곧 멈출 상태를 인지했을 때의 이유, 기준 시간, 남은 시간이고, awaySeconds는 자리를 비운 시간이다. 받은 화면은 저장하지 않는다.
 """
 
@@ -31,8 +31,8 @@ FIRST_CHECK_SECONDS = 0.4
 DARK_SECONDS = 2
 SEEN_RATIO = 0.7
 NOTICE_SECONDS = 1
-# 인지한 상태가 이만큼 이어지면 정지로 확정한다. 엎드림은 인지하는 즉시 멈춘다.
-HOLD_SECONDS = {'HEAD_DOWN': 0, 'PHONE_USE': 3, 'EYES_CLOSED': 10, 'FACE_HIDDEN': 10}
+# 인지한 상태가 이만큼 이어지면 정지로 확정한다. 엎드림과 얼굴 안 보임은 인지하는 즉시 멈춘다.
+HOLD_SECONDS = {'HEAD_DOWN': 0, 'EYES_CLOSED': 10, 'FACE_HIDDEN': 0}
 CONNECTIONS = web.AppKey('connections', set)
 
 
@@ -122,7 +122,7 @@ def judge(analyzer, presence, timer, data):
     frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR) if encoded.size else None
     if frame is None:
         return {
-            'presence': 'UNKNOWN', 'reason': 'OTHER', 'usingPhone': False, 'attention': 'UNKNOWN',
+            'presence': 'UNKNOWN', 'reason': 'OTHER', 'attention': 'UNKNOWN',
             'notice': None, 'awaySeconds': None,
         }
     return decide(analyzer, presence, timer, frame, monotonic())
@@ -133,7 +133,7 @@ def decide(analyzer, presence, timer, frame, now):
     result = analyzer.analyze(frame, now)
     seat = presence.update(result.visible, now, result.blocked)
     reason = presence.reason if seat == 'UNKNOWN' else None
-    cause = 'PHONE_USE' if result.using_phone else result.attention if result.attention in HOLD_SECONDS else None
+    cause = result.attention if result.attention in HOLD_SECONDS else None
     held, remaining = timer.update(cause if seat == 'PRESENT' else None, result.attention, now)
     notice = None if remaining is None else {
         'reason': cause, 'seconds': HOLD_SECONDS[cause], 'remaining': round(remaining, 1),
@@ -149,9 +149,9 @@ def decide(analyzer, presence, timer, frame, now):
     if seat != 'PRESENT' or result.attention == 'UNKNOWN' and held is None:
         attention = 'UNKNOWN'
     else:
-        attention = held if held and held != 'PHONE_USE' else 'FOCUSED'
+        attention = held or 'FOCUSED'
     return {
-        'presence': seat, 'reason': reason, 'usingPhone': held == 'PHONE_USE', 'attention': attention,
+        'presence': seat, 'reason': reason, 'attention': attention,
         'notice': notice, 'awaySeconds': round(missing, 1) if seat == 'NOT_VISIBLE' else None,
     }
 
