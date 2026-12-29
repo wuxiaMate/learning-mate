@@ -15,6 +15,24 @@ built=(backend web camera-ai sobaek study-agent)
 # 빌드 시각 같은 부가 정보를 빼서, 바뀌지 않은 서버가 다시 켜지지 않게 한다.
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 
+# 팀 비밀번호가 있으면 사이트 전체를 막고 테스트 계정을 켠다. 비어 있으면 공개하고 테스트 계정을 끈다.
+# 둘을 따로 켤 수 없게 해서, 비밀번호 없는 테스트 계정이 공개 주소에 열리지 않게 한다.
+load_team_mode() {
+    local password
+    password=$(sed -n 's/^TEAM_PASSWORD=//p' "$env_file" 2>/dev/null | tail -n 1 | tr -d '\r' || true)
+    if [ -n "$password" ]; then
+        TEAM_KEY=$(team_key "$password")
+        export TEAM_MODE=on TEAM_KEY TEST_LOGIN=true BACKEND_PROFILES=prod,test-login
+    else
+        export TEAM_MODE=off TEAM_KEY= TEST_LOGIN=false BACKEND_PROFILES=prod
+    fi
+}
+
+# 비밀번호를 그대로 넘기지 않으려고 바꾼 값. team.html과 같은 방식이어야 한다.
+team_key() {
+    printf 'wuxiamate-team:%s' "$1" | sha256sum | cut -d ' ' -f 1
+}
+
 compose() {
     docker compose --env-file "$env_file" --file "$here/compose.yml" "$@"
 }
@@ -32,6 +50,16 @@ check_env() {
     fi
     if ! grep -Eq '^DOMAIN=[A-Za-z0-9.-]+$' "$env_file"; then
         echo "DOMAIN에는 https://와 / 없이 주소만 적습니다. 예: example.com" >&2
+        exit 1
+    fi
+    if ! grep -q '^TEAM_PASSWORD=' "$env_file"; then
+        echo "$env_file 에 TEAM_PASSWORD= 줄을 추가합니다. 값을 적으면 팀 전용, 비워 두면 누구나 가입할 수 있는 공개 상태입니다." >&2
+        exit 1
+    fi
+    if [ "$TEAM_MODE" = off ]; then
+        echo "주의: TEAM_PASSWORD가 비어 있어 누구나 가입할 수 있습니다." >&2
+    elif ! grep -Eq '^TEAM_PASSWORD=[A-Za-z0-9._-]{10,}$' "$env_file"; then
+        echo "TEAM_PASSWORD는 영문, 숫자, . _ - 만 써서 10자 이상으로 적습니다." >&2
         exit 1
     fi
     if ! grep -Eq '^(GOOGLE|KAKAO|NAVER)_CLIENT_ID=.+' "$env_file"; then
@@ -72,6 +100,7 @@ backup() {
     compose run --rm --no-deps -T --entrypoint bash db-backup /scripts/backup.sh wuxiamate
 }
 
+load_team_mode
 case ${1:-} in
 init)
     [ ! -e "$env_file" ] || { echo "이미 있습니다: $env_file" >&2; exit 1; }
@@ -85,6 +114,9 @@ init)
 # ===== 직접 채울 값 =====
 # 서비스 주소. https://와 / 없이 적는다.
 DOMAIN=
+# 팀 비밀번호. 적으면 팀원만 들어오고 테스트 계정이 켜진다. 비우면 누구나 가입할 수 있다.
+# 영문, 숫자, . _ - 만 써서 10자 이상
+TEAM_PASSWORD=
 OPENAI_API_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

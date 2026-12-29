@@ -29,10 +29,11 @@ const loginMessages = new Map([
   ['logged-out', '로그아웃했어요.'],
 ])
 
-// 배포용 빌드에서는 개발용 로그인 컴포넌트를 불러오지 않아요.
-const DevLogin = import.meta.env.DEV
-  ? defineAsyncComponent(() => import('@/components/gate/DevLogin.vue'))
-  : null
+// 공개용 빌드에서는 테스트 계정 입장을 불러오지 않아요. 팀 전용 배포에서만 VITE_TEST_LOGIN을 켜요.
+const DevLogin =
+  import.meta.env.DEV || import.meta.env.VITE_TEST_LOGIN === 'true'
+    ? defineAsyncComponent(() => import('@/components/gate/DevLogin.vue'))
+    : null
 const devAdminNickname = import.meta.env.VITE_DEV_ADMIN_NICKNAME
 
 const route = useRoute()

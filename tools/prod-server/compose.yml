@@ -45,8 +45,9 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      # local이 아니어야 비밀번호 없는 테스트 계정 입장이 꺼지고 로그인 쿠키가 HTTPS에서만 전송된다.
-      SPRING_PROFILES_ACTIVE: prod
+      # local이 아니어야 로그인 쿠키가 HTTPS에서만 전송된다.
+      # 팀 전용일 때는 server.sh가 test-login을 더해 비밀번호 없는 테스트 계정 입장을 켠다.
+      SPRING_PROFILES_ACTIVE: ${BACKEND_PROFILES:?server.sh로 실행}
       # web이 붙인 https 표시를 믿는다. 없으면 출처가 달라 보여 수련방 연결이 거부된다.
       SERVER_FORWARD_HEADERS_STRATEGY: native
       DB_URL: jdbc:mysql://mysql:3306/wuxiamate
@@ -83,9 +84,13 @@ services:
       dockerfile: ../tools/prod-server/web.Dockerfile
       additional_contexts:
         server: .
+      args:
+        TEST_LOGIN: ${TEST_LOGIN:?server.sh로 실행}
     image: wuxiamate-prod-web
     environment:
       DOMAIN: ${DOMAIN:?}
+      TEAM_MODE: ${TEAM_MODE:?server.sh로 실행}
+      TEAM_KEY: ${TEAM_KEY-}
     ports:
       - "80:80"
       - "443:443"

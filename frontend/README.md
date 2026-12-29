@@ -30,8 +30,8 @@ local 프로필로 백엔드를 실행하면 `LocalDataSeeder`가 세 테스트 
 VITE_DEV_ADMIN_NICKNAME=admin
 ```
 
-버튼은 `npm run dev`에서만 보여요. 배포용 빌드(`npm run build`)에는 버튼 코드가 들어가지 않고,
-백엔드도 local 프로필이 아니면 `/api/dev/login` 주소 자체가 없어요.
+버튼은 `npm run dev`와 팀 전용 배포에서만 보여요. 팀 전용 배포는 사이트 전체를 팀 비밀번호로 막은 상태이고, 테스트 계정 A·B·C로만 입장할 수 있어요. ([tools/prod-server](../tools/prod-server/README.md))
+공개 배포용 빌드(`npm run build`)에는 버튼 코드가 들어가지 않고, 백엔드도 local이나 test-login 프로필이 아니면 `/api/dev/login` 주소 자체가 없어요.
 
 ## 화면
 
