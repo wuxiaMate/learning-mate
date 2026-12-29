@@ -194,11 +194,11 @@ usermod -aG docker deploy</pre></div>
 <div class="warn"><b>팀과 먼저 맞출 것.</b> 지금 폴더에는 아직 병합하지 않은 카메라 변경이 들어 있음. 시험은 이대로 하고, 다른 사람에게 주소를 알리기 전에 팀에서 합의한 버전으로 다시 보냄</div>
 
 <h2 id="s7">7. 소셜 로그인 주소 등록</h2>
-<p>실서비스에는 비밀번호 없는 테스트 계정이 없음. 소셜 로그인을 하나 이상 연결해야 들어갈 수 있음. 각 콘솔에 아래 주소를 <b>글자 그대로</b> 추가함 (기존 localhost 주소는 그대로 둠)</p>
+<p>8번에서 팀 비밀번호를 적으면 테스트 계정으로도 들어갈 수 있음. 공개할 때는 테스트 계정이 꺼지므로 소셜 로그인이 하나 이상 필요함. 각 콘솔에 아래 주소를 <b>글자 그대로</b> 추가함 (기존 localhost 주소는 그대로 둠)</p>
 <div class="table"><table>
 <thead><tr><th>콘솔</th><th>등록할 주소</th><th>다른 사람도 쓰게 하려면</th></tr></thead>
 <tbody>
-<tr><th><a href="https://console.cloud.google.com/auth/clients">Google</a></th><td><code data-t="https://{DOMAIN}/auth/callback/google"></code></td><td>대상(Audience) 화면에서 앱 게시</td></tr>
+<tr><th><a href="https://console.cloud.google.com/auth/clients">Google</a></th><td><code data-t="https://{DOMAIN}/auth/callback/google"></code></td><td>대상(Audience) 화면에서 사용자 유형이 외부인지 확인. 지금처럼 이름·이메일·프로필만 요청하면 게시 전에도 누구나 로그인할 수 있음</td></tr>
 <tr><th><a href="https://developers.kakao.com/console/app">Kakao</a></th><td><code data-t="https://{DOMAIN}/auth/callback/kakao"></code></td><td>카카오 로그인 사용 설정이 켜져 있는지 확인</td></tr>
 <tr><th><a href="https://developers.naver.com/apps">Naver</a></th><td><code data-t="https://{DOMAIN}/auth/callback/naver"></code></td><td>개발 중 상태에서는 등록한 테스터만 가능한 것으로 알고 있음. 검수 조건은 콘솔에서 확인</td></tr>
 </tbody></table></div>
@@ -212,6 +212,7 @@ usermod -aG docker deploy</pre></div>
 <thead><tr><th>이름</th><th>넣을 값</th><th>필수</th></tr></thead>
 <tbody>
 <tr><th>DOMAIN</th><td><code data-t="{DOMAIN}"></code> (<code>https://</code>와 <code>/</code> 없이)</td><td>예</td></tr>
+<tr><th>TEAM_PASSWORD</th><td>개발 중 팀원만 들어오게 할 비밀번호. 영문, 숫자, <code>.</code> <code>_</code> <code>-</code>만 써서 10자 이상. 비우면 누구나 가입할 수 있고 테스트 계정이 꺼짐</td><td>개발 중에는 예</td></tr>
 <tr><th>OPENAI_API_KEY</th><td>PC의 <code>.env</code>에 있는 값. 실서비스용 키를 따로 발급하고 월 한도를 걸면 더 안전함</td><td>예</td></tr>
 <tr><th>GOOGLE_, KAKAO_, NAVER_</th><td>PC의 <code>application-local.yml</code>에 있는 client-id와 client-secret. 따옴표는 빼고 적음</td><td>하나 이상</td></tr>
 <tr><th>YOUTUBE_, SERPAPI_, DATA_GO_KR_</th><td>PC의 <code>.env</code>에 있는 값. 비우면 그 기능만 꺼짐</td><td>아니요</td></tr>
@@ -227,7 +228,7 @@ usermod -aG docker deploy</pre></div>
 <h3>휴대폰에서 확인</h3>
 <ol>
 <li><code data-t="https://{DOMAIN}"></code> 접속. 인증서 경고가 없음</li>
-<li>소셜 로그인으로 입장</li>
+<li>팀 비밀번호를 입력하고 테스트 계정이나 소셜 로그인으로 입장</li>
 <li>수련 준비 화면에서 카메라를 켜고 사람 확인까지 진행</li>
 <li>수련을 시작하고 엎드렸을 때 시간이 멈추는지, 고개를 들면 이어지는지 확인</li>
 <li>기록 화면에 방금 수련이 남았는지 확인</li>
@@ -269,6 +270,7 @@ usermod -aG docker deploy</pre></div>
 
 <h2 id="s13">공개하기 전에</h2>
 <p>저녁 8시~자정에 20명, 30명, 40명 동시 접속을 측정함. 통과 기준은 20명일 때 사진 간격 0.5초 유지와 평균 응답 0.3초 이하, 40명일 때 간격 2초 이하. 통과하기 전에는 주소를 널리 알리지 않음</p>
+<p>공개할 때는 <code>TEAM_PASSWORD</code> 값을 비우고 9번 명령을 다시 실행함. 테스트 계정이 남긴 기록도 DB에서 정리함</p>
 
 <p class="muted">참고: <a href="https://docs.docker.com/engine/install/ubuntu/">Docker 설치</a>, <a href="https://contabo.com/en/vps/">Contabo 요금</a>, <a href="https://contabo.com/blog/kb/103000271271-how-do-i-connect-to-my-contabo-server-for-the-first-time/">Contabo 첫 접속</a>, <a href="https://support.google.com/cloud/answer/15549945">Google 앱 게시</a>, <a href="https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite">카카오 로그인 설정</a></p>
 </main>
