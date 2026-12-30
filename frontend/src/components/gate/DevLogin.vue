@@ -35,7 +35,7 @@ async function enter({ nickname, destination }) {
   } catch (e) {
     error.value = errorMessage(
       e,
-      `${destination} 들어가지 못했어요. local 백엔드가 켜져 있는지 확인해 주세요.`,
+      `${destination} 들어가지 못했어요. 백엔드가 켜져 있는지 확인해 주세요.`,
     )
   } finally {
     loadingNickname.value = null
@@ -57,7 +57,7 @@ async function enter({ nickname, destination }) {
       </button>
     </div>
     <p :class="{ error: Boolean(error) }" :role="error ? 'alert' : undefined">
-      {{ error || '개발용 · local 백엔드 계정' }}
+      {{ error || '개발용 테스트 계정' }}
     </p>
   </div>
 </template>

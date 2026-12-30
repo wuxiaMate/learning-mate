@@ -19,8 +19,9 @@
 │  ├─ src/main/        API·도메인 코드, db/migration, MyBatis 매퍼
 │  └─ sobaek/          소백(영물 길잡이) Python 안내 서비스
 ├─ frontend/           Vue 3 + Vite 웹 앱 (실행·빌드 파일만)
-├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe·YOLO, Docker)
+├─ tools/phone-use/    수련 카메라 AI 판정 서버 (MediaPipe, Docker)
 ├─ tools/dev-server/   develop 전용 개발 서버와 자동 반영
+├─ tools/prod-server/  실서비스 서버 실행 설정 (HTTPS, 백업, 되돌리기)
 ├─ docs/
 │  ├─ SPEC/            기능명세서(v1.2), 유스케이스
 │  ├─ WBS/             WBS·간트차트
@@ -344,7 +345,7 @@ flowchart LR
         job[정기 작업<br/>자동 종료·재판정·계정 정리]
         sig[실시간 연결<br/>WebSocket 상태 공유]
     end
-    ai[카메라 AI 판정 서버<br/>MediaPipe·YOLO]
+    ai[카메라 AI 판정 서버<br/>MediaPipe]
     db[(MySQL 8.4)]
     oauth[소셜 로그인<br/>Google·카카오·네이버]
 
@@ -361,7 +362,7 @@ flowchart LR
 | Front-End | Vue 3.5, Vite 8, Pinia, Vue Router, axios | PC·모바일 웹 |
 | Back-End | Spring Boot 4.2, Java 21, MyBatis | Spring Session JDBC 로그인 유지(30일), SQL은 XML 매퍼에서 관리 |
 | Database | MySQL 8.4 · InnoDB · Flyway | Docker Compose로 로컬 실행 |
-| 카메라 AI | Python 판정 서버 (MediaPipe, YOLOv8n) | WebSocket으로 초당 최대 5장 분석, 화면은 저장하지 않음 |
+| 카메라 AI | Python 판정 서버 (MediaPipe) | WebSocket으로 초당 최대 2장 분석, 화면은 저장하지 않음 |
 | 실시간 | WebSocket | 합동 수련방 (3단계) |
 | 협업 | Git (main·develop·작업 브랜치), Figma | [CONTRIBUTING.md](CONTRIBUTING.md) |
 

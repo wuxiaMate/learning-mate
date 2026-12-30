@@ -1,0 +1,71 @@
+# 화면 파일을 보내고 API와 카메라 연결을 각 서버로 넘긴다. HTTPS 인증서는 자동으로 발급하고 갱신한다.
+{
+	admin off
+}
+
+# 컨테이너 안에서만 쓰는 상태 확인용
+http://127.0.0.1:8000 {
+	respond 200
+}
+
+# 팀 전용: 비밀번호를 확인한 쿠키가 없으면 화면, API, 카메라 연결을 모두 막는다. 켜고 끄는 값은 server.sh가 정한다.
+# 휴대폰 설치 정보와 아이콘은 브라우저가 쿠키 없이 요청하므로 열어 둔다.
+(team-on) {
+	@team-key {
+		path /team-enter
+		header X-Team-Key {$TEAM_KEY}
+	}
+	handle @team-key {
+		header Set-Cookie "wuxiamate_team={$TEAM_KEY}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+		respond 204
+	}
+	@outsider {
+		not header Cookie *wuxiamate_team={$TEAM_KEY}*
+		not path /manifest.webmanifest /apple-touch-icon.png /icon-192.png /icon-512.png
+	}
+	handle @outsider {
+		header Cache-Control "no-store"
+		root * /team
+		rewrite * /team.html
+		file_server {
+			status 401
+		}
+	}
+}
+
+(team-off) {
+	# 공개 상태라 막지 않는다.
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# 적힌 순서대로 처리해 팀 확인이 항상 먼저다.
+	route {
+		import team-{$TEAM_MODE}
+
+		handle /api/* {
+			reverse_proxy backend:8080 {
+				# 백엔드는 접속 주소의 포트까지 비교해 WebSocket을 허용한다.
+				header_up X-Forwarded-Port 443
+			}
+		}
+		handle /camera-ai {
+			reverse_proxy camera-ai:8090
+		}
+		handle {
+			root * /srv
+			@hashed path /assets/*
+			header @hashed Cache-Control "public, max-age=31536000, immutable"
+			@pages not path /assets/*
+			header @pages Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

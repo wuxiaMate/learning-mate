@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>팀 전용 | 화산열공</title>
+    <style>
+      :root { --back: #f6f3ec; --ink: #26231f; --muted: #6b645b; --line: #b9b0a2; --main: #8c2f2b; --error: #a3241d; }
+      @media (prefers-color-scheme: dark) {
+        :root { --back: #1c1a18; --ink: #f0ebe2; --muted: #b0a799; --line: #5c554b; --main: #a53d37; --error: #ff9a90; }
+      }
+      * { box-sizing: border-box; }
+      body { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 24px; background: var(--back); color: var(--ink); font-family: system-ui, sans-serif; line-height: 1.5; }
+      form { display: grid; gap: 12px; width: min(320px, 100%); }
+      h1 { margin: 0; font-size: 22px; }
+      p { margin: 0; color: var(--muted); font-size: 14px; }
+      label { margin-top: 8px; font-size: 14px; font-weight: 600; }
+      input, button { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+      input { background: transparent; color: inherit; }
+      button { border-color: var(--main); background: var(--main); color: #fff; font-weight: 700; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      #error { min-height: 21px; color: var(--error); }
+    </style>
+  </head>
+  <body>
+    <form>
+      <h1>화산열공</h1>
+      <p>아직 개발 중이라 팀원만 들어갈 수 있어요.</p>
+      <label for="password">팀 비밀번호</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus />
+      <button>들어가기</button>
+      <p id="error" role="alert"></p>
+    </form>
+    <script>
+      const form = document.querySelector('form')
+      const input = document.querySelector('input')
+      const button = document.querySelector('button')
+      const error = document.querySelector('#error')
+
+      /**
+       * 팀 비밀번호 확인
+       * 1. 비밀번호를 SHA-256으로 바꿔 전송 (server.sh의 team_key와 같은 방식)
+       * 2. 맞으면 웹 서버가 쿠키 발급 → 원래 열려던 주소를 다시 불러옴
+       * 3. 틀리거나 연결이 안 되면 안내 문구 표시
+       */
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        button.disabled = true
+        error.textContent = ''
+        try {
+          const text = new TextEncoder().encode('wuxiamate-team:' + input.value.trim())
+          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', text))
+          const key = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
+          const response = await fetch('/team-enter', { method: 'POST', headers: { 'X-Team-Key': key } })
+          if (response.ok) return location.reload()
+          error.textContent = '비밀번호가 맞지 않아요.'
+          input.select()
+        } catch {
+          error.textContent = '연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+        }
+        button.disabled = false
+      })
+    </script>
+  </body>
+</html>

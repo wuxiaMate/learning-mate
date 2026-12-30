@@ -97,6 +97,10 @@ services:
     image: wuxiamate-dev-camera-ai:${CAMERA_TAG:?}
     restart: unless-stopped
     init: true
+    environment:
+      CAMERA_AI_BACKEND_URL: http://backend:8080
+      # 켜질 때 준비할 자리 수. 한 자리에 메모리 약 130MB이고, 아래 메모리 한도를 넘지 않아야 함
+      CAMERA_AI_MAX_SEATS: 6
     volumes:
       - camera-ai-models:/models
     healthcheck:

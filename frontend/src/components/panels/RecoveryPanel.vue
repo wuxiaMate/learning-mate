@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors'
 import { endFocusSession, endFocusSessionFromOtherDevice } from '@/api/sessions'
 import { formatDuration } from '@/lib/dates'
 import { PANEL_PROPS } from '@/lib/panel'
+import { requestMotionAccess } from '@/lib/phoneLift'
 import { rewardNote } from '@/lib/reward'
 import { useTrainingStore } from '@/stores/training'
 import { useYardStore } from '@/stores/yard'
@@ -89,6 +90,7 @@ async function closeOtherSession() {
 
 async function resume(skipCamera = false) {
   if (!session.value || checkingCamera.value) return
+  requestMotionAccess()
   const expected = session.value
   checkingCamera.value = true
   cameraError.value = ''

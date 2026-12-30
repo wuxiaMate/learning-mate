@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contabo 배포 작업 기록 2026-12-29</title>
+<style>
+  :root { --bg: #ffffff; --soft: #f3f5f6; --line: #d5dbde; --ink: #1b2327; --muted: #56636a; --accent: #a8321f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14191c; --soft: #1e2529; --line: #38434a; --ink: #e7ecee; --muted: #a6b2b8; --accent: #f08a74; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 32px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 4px; letter-spacing: -0.02em; }
+  main > p { margin: 0 0 16px; color: var(--muted); }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: start; }
+  section { margin: 0 0 18px; }
+  h2 { display: flex; align-items: baseline; gap: 10px; font-size: 18px; margin: 0; padding: 0 0 6px; border-bottom: 2px solid var(--ink); }
+  h2 b { color: var(--accent); }
+  h2 time { margin-left: auto; font-weight: 400; }
+  time { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 24px 42px 1fr auto; gap: 0 10px; align-items: baseline; padding: 4px 0 5px; border-bottom: 1px solid var(--line); }
+  .no { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+  li p { margin: 0; color: var(--muted); font-size: 14px; }
+  .label { padding: 1px 8px; border-radius: 4px; background: var(--soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  code { font: 0.93em Consolas, D2Coding, monospace; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } main { padding: 24px 16px 40px; } h1 { font-size: 24px; } }
+  @media print { body { font-size: 12px; } li { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Contabo 배포 작업 기록</h1>
+<p>2026-12-29. 서버 선정부터 외부인 접속 차단까지 6단계, 29개 작업. 시각은 끝난 시점 기준</p>
+<div class="steps">
+<div>
+<section aria-labelledby="A">
+<h2 id="A"><b>A</b>플랫폼 선정<time>17:06 ~ 17:31</time></h2>
+<ol start="1">
+<li><span class="no">01</span><time>17:11</time><div><strong>필요한 서버 크기 측정</strong><p>동시 20명 카메라 판정에 CPU 0.95개, 메모리 2.5GB 사용 (내 PC 기준)</p></div><span class="label">측정</span></li>
+<li><span class="no">02</span><time>17:21</time><div><strong>배포 플랫폼 비교</strong><p>DigitalOcean, Vultr, AWS와 요금·지역 비교</p></div><span class="label">비교</span></li>
+<li><span class="no">03</span><time>17:31</time><div><strong>Contabo로 결정</strong><p>CPU 6개·12GB, 동시 20명 목표. 1개월만 계약해 먼저 시험</p></div><span class="label">결정</span></li>
+</ol>
+</section>
+<section aria-labelledby="B">
+<h2 id="B"><b>B</b>배포 준비<time>20:06 ~ 20:21</time></h2>
+<ol start="4">
+<li><span class="no">04</span><time>20:20</time><div><strong>서버 실행 파일 작성</strong><p>코드 전송, 켜기, 백업, 되돌리기. 빈 Ubuntu 가상 서버에서 확인</p></div><span class="label">개발</span></li>
+<li><span class="no">05</span><time>20:21</time><div><strong>배포 가이드 작성</strong><p>서버 주문부터 문제 해결까지 12단계</p></div><span class="label">문서</span></li>
+</ol>
+</section>
+<section aria-labelledby="C">
+<h2 id="C"><b>C</b>주문과 결제<time>20:35 ~ 21:42</time></h2>
+<ol start="6">
+<li><span class="no">06</span><time>20:36</time><div><strong>서버 사양 선택</strong><p>Cloud VPS 6, 1개월, 일본, Ubuntu 24.04, 200GB SSD</p></div><span class="label">주문</span></li>
+<li><span class="no">07</span><time>20:47</time><div><strong>결제 완료</strong><p>$14.90 (서버 $9.95 + 일본 지역 $4.95)</p></div><span class="label">결제</span></li>
+<li><span class="no">08</span><time>20:54</time><div><strong>시험용 주소 결정</strong><p><code>hwasan.pslog-gwangju.com</code>. 공개할 때 새 도메인 구매</p></div><span class="label">결정</span></li>
+<li><span class="no">09</span><time>20:56</time><div><strong>서버 접속 키 만들기</strong><p>키 암호까지 설정</p></div><span class="label">설정</span></li>
+<li><span class="no">10</span><time>21:26</time><div><strong>본인 확인 서류 제출</strong><p>Contabo가 요청한 서류를 메일로 발송</p></div><span class="label">인증</span></li>
+<li><span class="no">11</span><time>21:31</time><div><strong>본인 확인 통과</strong><p>제출 5분 만에 승인, 서버 준비 시작</p></div><span class="label">인증</span></li>
+<li><span class="no">12</span><time>21:42</time><div><strong>서버 예상 성능 정리</strong><p>공개 측정값으로 추정한 A4 한 장 PDF</p></div><span class="label">문서</span></li>
+</ol>
+</section>
+</div>
+<div>
+<section aria-labelledby="D">
+<h2 id="D"><b>D</b>서버 설정<time>21:44 ~ 22:00</time></h2>
+<ol start="13">
+<li><span class="no">13</span><time>21:49</time><div><strong>서버 첫 접속</strong><p>CPU 6개, 메모리 12GB, 디스크 200GB로 주문과 일치</p></div><span class="label">확인</span></li>
+<li><span class="no">14</span><time>21:51</time><div><strong>작업용 계정 만들기</strong><p><code>deploy</code> 계정에 접속 키 등록</p></div><span class="label">설정</span></li>
+<li><span class="no">15</span><time>21:53</time><div><strong>비밀번호 접속 차단</strong><p>키로만 접속 가능, root 직접 접속 차단</p></div><span class="label">보안</span></li>
+<li><span class="no">16</span><time>21:55</time><div><strong>방화벽 켜기</strong><p>22, 80, 443 포트만 열고 예비 메모리 4GB 추가</p></div><span class="label">보안</span></li>
+<li><span class="no">17</span><time>21:58</time><div><strong>Docker 설치</strong><p>서버를 다시 켠 뒤에도 정상 동작</p></div><span class="label">설정</span></li>
+<li><span class="no">18</span><time>22:00</time><div><strong>도메인 연결</strong><p>Cloudflare DNS에서 서버로 연결</p></div><span class="label">설정</span></li>
+</ol>
+</section>
+<section aria-labelledby="E">
+<h2 id="E"><b>E</b>서비스 켜기<time>22:00 ~ 22:17</time></h2>
+<ol start="19">
+<li><span class="no">19</span><time>22:02</time><div><strong>코드 전송</strong><p><code>feat/kjh</code> 코드 약 130MB 전송</p></div><span class="label">배포</span></li>
+<li><span class="no">20</span><time>22:02</time><div><strong>Google 로그인 주소 등록</strong><p>로그인 후 돌아올 배포 주소 추가</p></div><span class="label">설정</span></li>
+<li><span class="no">21</span><time>22:07</time><div><strong>서버 설정 파일 입력</strong><p>Google, OpenAI 등 키 입력. 카카오와 네이버는 비워 둠</p></div><span class="label">설정</span></li>
+<li><span class="no">22</span><time>22:14</time><div><strong>서비스 켜기</strong><p>HTTPS 접속과 Google 로그인 성공</p></div><span class="label">배포</span></li>
+<li><span class="no">23</span><time>22:17</time><div><strong>외부에서 점검</strong><p>인증서 정상, DB 포트 차단, 연결 시간 약 0.05초</p></div><span class="label">확인</span></li>
+<li><span class="no">24</span><time>22:17</time><div><strong>부하 시험 도구 준비</strong><p>20·30·40명 시험용. 시험은 아직 실행하지 않음</p></div><span class="label">준비</span></li>
+</ol>
+</section>
+<section aria-labelledby="F">
+<h2 id="F"><b>F</b>외부인 접속 차단<time>22:38 ~ 22:57</time></h2>
+<ol start="25">
+<li><span class="no">25</span><time>22:39</time><div><strong>외부인 가입 가능성 발견</strong><p>Google 앱이 테스트 상태여도 누구나 로그인할 수 있는 조건</p></div><span class="label">확인</span></li>
+<li><span class="no">26</span><time>22:48</time><div><strong>팀 비밀번호와 테스트 계정 추가</strong><p>비밀번호로 사이트 전체를 막고 그 안에서만 테스트 계정 A·B·C 사용</p></div><span class="label">개발</span></li>
+<li><span class="no">27</span><time>22:55</time><div><strong>서버에 반영</strong><p>비밀번호 없이는 화면, API, 카메라 연결이 모두 막힘</p></div><span class="label">배포</span></li>
+<li><span class="no">28</span><time>22:56</time><div><strong>팀 비밀번호로 입장 확인</strong><p>배포 사이트에 정상 입장</p></div><span class="label">확인</span></li>
+<li><span class="no">29</span><time>22:57</time><div><strong>커밋과 푸시</strong><p><code>5dfdf6f</code> 기능, <code>ec1f3e4</code> 가이드</p></div><span class="label">저장</span></li>
+</ol>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>

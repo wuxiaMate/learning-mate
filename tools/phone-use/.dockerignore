@@ -2,4 +2,5 @@
 *
 !requirements.txt
 !phone_use.py
+!capacity.py
 !session_worker.py

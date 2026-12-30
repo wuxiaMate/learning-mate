@@ -2,7 +2,7 @@
 // 한 회차의 상세: 기록 수정, 목표·실제 순공과 내공, 수련 구간, 이벤트 기록, 타임랩스
 import { computed, nextTick, ref } from 'vue'
 import { SERVICE_TIME_ZONE, clockFormatter, formatDuration } from '@/lib/dates'
-import { hasTimeline, recordEvents } from '@/lib/records'
+import { recordEvents, recordTimeline } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
 import { rewardReasons } from '@/lib/reward'
 import { useJournalStore } from '@/stores/journal'
@@ -70,6 +70,7 @@ const metrics = computed(() => {
 })
 
 const events = computed(() => recordEvents(props.record))
+const hasTimeline = computed(() => recordTimeline(events.value, props.record?.segments) !== null)
 const endReason = computed(
   () =>
     ({
@@ -84,25 +85,6 @@ const stateTotals = computed(() => [
   ['판정 불가', props.record.unknownSeconds * 1000],
   ['일시정지', props.record.pausedSeconds * 1000],
 ])
-const eventRows = computed(() => {
-  const clock = clockFormatter(SERVICE_TIME_ZONE, true)
-  return events.value.map((event, position) => {
-    const duration =
-      event.duration ??
-      (event.label === '목표 달성'
-        ? 0
-        : (events.value[position + 1]?.time ?? event.time) - event.time)
-    return {
-      key: position,
-      time: clock.format(event.time),
-      iso: new Date(event.time).toISOString(),
-      label: event.label,
-      state: event.state,
-      duration: duration <= 0 ? '—' : duration < 1000 ? '1초 미만' : formatDuration(duration),
-    }
-  })
-})
-
 function startEdit() {
   formKey.value += 1
   editing.value = true
@@ -183,7 +165,7 @@ async function onVideoDeleted() {
       </div>
     </dl>
     <p v-if="endReason" class="hint" role="status">자동 종료 · {{ endReason }}</p>
-    <section v-if="isServerRecord || hasTimeline(events)" class="record-detail-section">
+    <section v-if="isServerRecord || hasTimeline" class="record-detail-section">
       <h4>수련 구간</h4>
       <RecordTimeline :events="events" :server-segments="record.segments" />
       <dl v-if="isServerRecord" class="overview-totals record-state-totals">
@@ -192,30 +174,6 @@ async function onVideoDeleted() {
           <dd>{{ formatDuration(value) }}</dd>
         </div>
       </dl>
-    </section>
-    <section class="record-detail-section record-events">
-      <h4 id="record-event-title">이벤트 기록</h4>
-      <p v-if="!events.length" class="side-note">저장된 이벤트가 없어요.</p>
-      <table v-else aria-labelledby="record-event-title">
-        <thead>
-          <tr>
-            <th scope="col">시각</th>
-            <th scope="col">이벤트</th>
-            <th scope="col">구간 길이</th>
-            <th v-if="isServerRecord" scope="col">측정 상태</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in eventRows" :key="row.key">
-            <td>
-              <time :datetime="row.iso">{{ row.time }}</time>
-            </td>
-            <td>{{ row.label }}</td>
-            <td>{{ row.duration }}</td>
-            <td v-if="isServerRecord">{{ row.state }}</td>
-          </tr>
-        </tbody>
-      </table>
     </section>
     <DeviceTimelapse v-if="record.sessionId && record.status !== 'DISCARDED'" :record="record" />
     <section v-else-if="journal.hasTimelapse(record)" class="record-detail-section">

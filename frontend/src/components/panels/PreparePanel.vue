@@ -6,8 +6,10 @@ import { errorCode, errorMessage } from '@/api/errors'
 import { clearSessionStart, prepareSessionStart, startFocusSession } from '@/api/sessions'
 import { getTrainingSetup, saveTrainingSetup } from '@/api/trainingSetup'
 import SubjectField from '@/components/panels/SubjectField.vue'
+import CameraSetup from '@/components/yard/CameraSetup.vue'
 import { createCameraJudge } from '@/lib/cameraAi'
 import { PANEL_PROPS } from '@/lib/panel'
+import { requestMotionAccess } from '@/lib/phoneLift'
 import { SOUNDS, resolveEnvironment, validMinutes } from '@/lib/setup'
 import { UNKNOWN_REASONS } from '@/lib/records'
 import { FREE_TRAINING } from '@/lib/subjectLinks'
@@ -109,17 +111,23 @@ const connected = computed(() => {
   )
 })
 
+// 시작을 누른 뒤 카메라 거치 화면을 띄우고 있는지
+const settingCamera = ref(false)
 const cameraReady = computed(() => connected.value || cameraSkipped.value)
 
 /* ---------- 사람 확인 ---------- */
 
 // 연결 직후 이 시간 동안 사람을 찾지 못하면 카메라 위치 확인 안내
 const PERSON_CHECK_MS = 4000
-// 점검 결과: ''(점검 전) → checking → visible(사람 보임) / missing(안 보임) / failed(판정 서버 연결 실패)
+// 점검 결과: ''(점검 전) → checking → visible(사람 보임) / missing(안 보임)
+// 점검하지 못하면 waiting(차례 대기) / failed(판정 서버 연결 실패) / replaced(다른 화면에서 사용 중)
 const personCheck = ref('')
 const blockedReason = ref('')
 let stopPersonCheck
 let personTimer
+
+// 판정 서버의 답을 받지 못하는 상태
+const PENDING_CHECKS = { waiting: true, failed: true, replaced: true }
 
 const personMessage = computed(() => {
   if (personCheck.value === 'visible') return '사람이 잘 보여요. 이대로 수련할 수 있어요.'
@@ -128,7 +136,9 @@ const personMessage = computed(() => {
   return {
     checking: '사람이 보이는지 확인하고 있어요.',
     missing: '사람이 보이지 않아요. 얼굴과 상체가 보이게 카메라를 맞춰 주세요.',
+    waiting: '이용자가 많아 확인을 기다리고 있어요. 카메라는 그대로 쓸 수 있어요.',
     failed: '사람 확인을 하지 못했어요. 카메라는 그대로 쓸 수 있어요.',
+    replaced: '다른 화면에서 카메라를 확인하고 있어요. 카메라는 그대로 쓸 수 있어요.',
   }[personCheck.value]
 })
 
@@ -137,22 +147,22 @@ const personMessage = computed(() => {
  * 1. 수련 중과 같은 판정 서버로 미리보기 화면을 보내고 첫 확인을 기다림
  * 2. 4초 안에 보이지 않으면 위치 안내, 이후에 보이면 바로 확인 완료로 변경
  * 3. 어둡거나 가려져 있으면 이유를 함께 표시
- * 4. 확인 결과로 입관을 막지 않음 (카메라 연결만 필수)
+ * 4. 차례를 기다리거나 연결이 끊겼다가 이어지면 4초를 처음부터 다시 셈
+ * 5. 확인 결과로 입관을 막지 않음 (카메라 연결만 필수)
  */
 function checkPerson(current) {
   endPersonCheck()
-  personCheck.value = 'checking'
-  personTimer = window.setTimeout(() => {
-    if (personCheck.value === 'checking') personCheck.value = 'missing'
-  }, PERSON_CHECK_MS)
+  startPersonTimer()
   stopPersonCheck = createCameraJudge(
     current,
     () => !document.hidden && hasLiveCamera(),
     (status, reason) => {
-      if (status === 'failed') personCheck.value = 'failed'
-      if (status === 'checking') {
+      if (status in PENDING_CHECKS) {
+        personCheck.value = status
+        blockedReason.value = ''
+      } else if (status === 'checking') {
         blockedReason.value = reason in UNKNOWN_REASONS ? reason : ''
-        if (personCheck.value === 'failed') personCheck.value = 'checking'
+        if (personCheck.value in PENDING_CHECKS) startPersonTimer()
       }
     },
     ({ presence, reason }) => {
@@ -160,6 +170,15 @@ function checkPerson(current) {
       personCheck.value = presence === 'PRESENT' ? 'visible' : 'missing'
     },
   )
+}
+
+/** 점검 중으로 표시하고, 4초 뒤에도 사람을 찾지 못했으면 위치 안내로 변경 */
+function startPersonTimer() {
+  window.clearTimeout(personTimer)
+  personCheck.value = 'checking'
+  personTimer = window.setTimeout(() => {
+    if (personCheck.value === 'checking') personCheck.value = 'missing'
+  }, PERSON_CHECK_MS)
 }
 
 function endPersonCheck() {
@@ -184,6 +203,7 @@ function hasLiveCamera() {
 
 function stopPreview(release = true) {
   cameraRequest += 1
+  settingCamera.value = false
   endPersonCheck()
   if (release) stream.value?.getTracks().forEach((track) => track.stop())
   stream.value = null
@@ -291,6 +311,7 @@ async function showStep(index, focus = true) {
 
 async function submit() {
   if (starting.value) return
+  if (STEPS[step.value] === 'guide') requestMotionAccess()
   if (step.value > 0 && !cameraSkipped.value && !hasLiveCamera()) {
     cameraTick.value += 1
     return
@@ -307,6 +328,13 @@ async function submit() {
     formElement.value?.reportValidity()
     return
   }
+  if (cameraSkipped.value) await start(duration)
+  else settingCamera.value = true
+}
+
+/** 거치 화면에서 완료를 누르면 입관. angle은 그때의 거치 각도, 실패하면 거치 화면을 닫고 이유 표시 */
+async function start(duration, angle = null) {
+  if (starting.value) return
   subjectError.value = ''
   startError.value = ''
   starting.value = true
@@ -376,6 +404,7 @@ async function submit() {
         startedAt: Date.parse(session.startedAt),
       },
       activeCamera,
+      angle,
     )
     clearSessionStart(owner, request)
     void rememberServerSetup(owner, duration, linked, selected)
@@ -384,6 +413,7 @@ async function submit() {
       startError.value = errorMessage(cause, '입관을 확인하지 못했어요. 다시 시도해 주세요.')
   } finally {
     starting.value = false
+    settingCamera.value = false
   }
 }
 
@@ -583,5 +613,12 @@ onBeforeUnmount(() => {
         {{ STEPS[step] === 'guide' ? '시작' : '다음' }}
       </button>
     </div>
+    <CameraSetup
+      v-if="settingCamera && stream"
+      :stream="stream"
+      :busy="starting"
+      @done="(angle) => start(breathing ? null : validMinutes(form.minutes), angle)"
+      @cancel="settingCamera = false"
+    />
   </form>
 </template>
