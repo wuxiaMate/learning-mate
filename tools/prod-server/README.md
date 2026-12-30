@@ -10,6 +10,25 @@
 | `~/wuxiamate/app.old` | 바로 전에 보낸 코드 |
 | `~/wuxiamate/.env` | 실서비스 비밀번호와 키 |
 | `~/wuxiamate/backups` | DB 백업. 매일 03:30, 보관 기준은 [tools/db](../db/README.md) |
+| `~/wuxiamate/auto` | 자동 반영 기록. `log`는 반영 결과, `build.log`는 마지막 빌드의 자세한 내용 |
+
+## develop 자동 반영
+
+`develop`에 병합하면 서버가 1분 안에 확인해 반영합니다. 서버가 GitHub를 확인하는 방식이라 GitHub가 서버에 접속하지 않고, 저장소가 공개라 서버에 GitHub 키도 두지 않습니다.
+
+| 할 일 | 서버에서 실행 |
+| --- | --- |
+| 켜기, 직접 보낸 버전에서 `develop`으로 돌아가기 | `server.sh auto on` |
+| 끄기 (부하 시험, 발표 중) | `server.sh auto off` |
+| 상태와 최근 기록 | `server.sh auto` |
+
+- 바뀐 서버만 다시 켭니다. 백엔드가 바뀌면 잠깐 접속이 끊깁니다.
+- 빌드에 실패하면 켜져 있던 버전을 그대로 씁니다.
+- 새 버전이 켜지지 않으면 이전 버전으로 되돌립니다. DB 변경 파일이 적용됐을 때만 DB도 바꾸기 직전 백업으로 되돌리고, 되돌리기 전의 DB는 `backups/wuxiamate/before-restore.sql.gz`에 남깁니다.
+- 실패한 버전은 다시 시도하지 않습니다. 고쳐서 병합하거나 `auto on`을 실행합니다.
+- `send.ps1`로 다른 브랜치를 보내면 자동 반영이 멈춥니다. 시험이 끝나면 `auto on`을 실행합니다.
+- `TEAM_PASSWORD`가 비어 있는 공개 상태에서는 반영하지 않습니다.
+- `develop`에 병합된 코드는 서버에서 그대로 실행됩니다. 병합 전 리뷰를 생략하지 않습니다.
 
 ## 명령
 
@@ -24,11 +43,12 @@ powershell -ExecutionPolicy Bypass -File .\tools\prod-server\send.ps1 deploy@서
 | 명령 | 하는 일 |
 | --- | --- |
 | `init` | `.env`를 만들고 DB 비밀번호, 내부 토큰, 알림 키를 무작위로 채움. 이미 있으면 멈춤 |
-| `up` | DB 백업 → 빌드 → 바뀐 서버만 교체. 빌드에 실패하면 켜져 있던 버전 유지. `.env`를 바꾼 뒤에도 실행 |
+| `up` | 빌드 → DB 백업 → 바뀐 서버만 교체. 빌드에 실패하면 켜져 있던 버전 유지. `.env`를 바꾼 뒤에도 실행 |
 | `rollback` | 직전 버전의 프로그램으로 되돌림. DB는 되돌리지 않음 |
 | `status` | 실행 상태와 CPU, 메모리 |
 | `logs <이름>` | 최근 기록 100줄 |
 | `backup` | 지금 바로 DB 백업 |
+| `auto [on\|off]` | `develop` 자동 반영을 켜고 끔. 값이 없으면 상태 표시 |
 
 ## 팀 전용으로 막기
 
@@ -53,6 +73,6 @@ powershell -ExecutionPolicy Bypass -File .\tools\prod-server\send.ps1 deploy@서
 | 접속 | Tailscale로 팀원만 | 공개 HTTPS 주소. `TEAM_PASSWORD`가 있으면 팀원만. 인증서는 Caddy가 자동 발급 |
 | 로그인 | 비밀번호 없는 테스트 계정 | 소셜 로그인. 팀 전용일 때만 테스트 계정도 켜짐 |
 | 카메라 자리 | 6 | 40 |
-| 반영 | `develop` 병합 시 자동 | 직접 실행 |
+| 반영 | `develop` 병합 시 자동 | 팀 전용일 때 `develop` 병합 시 자동(`auto on`), 공개 상태에서는 직접 실행 |
 
 밖으로 열린 포트는 80과 443뿐입니다. Docker가 연 포트는 ufw로 막히지 않으므로 `compose.yml`에 `ports`를 추가할 때 주의합니다.
