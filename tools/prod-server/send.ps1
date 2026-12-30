@@ -3,6 +3,7 @@
 # - 대상: backend, frontend, tools. 커밋하지 않은 변경도 지금 폴더에 있는 그대로 보낸다.
 # - Git이 제외하는 파일(.env, application-local.yml, 테스트 코드)은 보내지 않는다.
 # - 임시 목록으로 묶으므로 커밋, 브랜치, 스테이징 상태는 바뀌지 않는다.
+# - 자동 반영이 켜져 있으면 멈춘다. 서버에서 server.sh auto on을 실행하면 develop으로 돌아간다.
 # - 서버에서는 wuxiamate/app만 바꾼다. 설정(.env)과 백업은 그 밖에 있어 그대로 남는다.
 param([Parameter(Mandatory)][string]$Server)
 
@@ -31,9 +32,10 @@ try {
 
     & scp.exe $archive "${Server}:wuxiamate-app.tgz"
     Assert-Success '전송'
-    & ssh.exe $Server 'set -e; mkdir -p wuxiamate; cd wuxiamate; rm -rf app.new; mkdir app.new; tar -xzf ../wuxiamate-app.tgz -C app.new; rm -rf app.old; if [ -d app ]; then mv app app.old; fi; mv app.new app; rm ../wuxiamate-app.tgz'
+    & ssh.exe $Server 'set -e; mkdir -p wuxiamate; cd wuxiamate; exec 9>deploy.lock; flock 9; rm -rf app.new; mkdir app.new; tar -xzf ../wuxiamate-app.tgz -C app.new; rm -rf app.old; if [ -d app ]; then mv app app.old; fi; mv app.new app; rm ../wuxiamate-app.tgz'
     Assert-Success '서버에서 풀기'
     Write-Host '보냈습니다. 다음은 서버에서 실행: bash ~/wuxiamate/app/tools/prod-server/server.sh up'
+    Write-Host '자동 반영을 쓰고 있었다면 멈춘 상태입니다. develop으로 돌아가기: bash ~/wuxiamate/app/tools/prod-server/server.sh auto on'
 }
 finally {
     Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue

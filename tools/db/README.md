@@ -29,6 +29,12 @@ docker compose exec db-backup bash /scripts/restore-check.sh wuxiamate
 docker compose logs db-backup
 ```
 
+백업 파일의 상태로 되돌립니다. 이 DB를 쓰는 백엔드를 먼저 끕니다. 되돌리기 전의 DB는 `backups/<DB 이름>/before-restore.sql.gz`에 남습니다.
+
+```powershell
+docker compose exec db-backup bash /scripts/restore.sh wuxiamate /backups/wuxiamate/daily/<백업 파일>
+```
+
 ## 스테이징 DB와 계정
 
 `.env`의 `STAGING_DB_PASSWORD`에 운영과 다른 12자 이상의 비밀번호를 넣고 실행합니다.
